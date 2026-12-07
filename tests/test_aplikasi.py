@@ -195,7 +195,7 @@ class UjiHalaman(DasarUji):
         html = self.klien.get("/").get_data(as_text=True)
         self.assertIn("Rapat Koordinasi Uji", html)
         self.assertIn("Proses ringkasan uji", html)
-        self.assertRegex(html, r'tabular-nums">1</span>\s*<span class="text-redup">Liputan ')   # hanya bulan ini
+        self.assertRegex(html, r'tabular-nums">1</span>\s*<span class="text-redup">Lembur ')   # hanya bulan ini
 
 
 class UjiTombolProgres(unittest.TestCase):

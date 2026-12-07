@@ -71,7 +71,7 @@
             <td class="whitespace-nowrap px-4 py-3 text-redup">{{ c.dibuat_lokal|waktu_singkat }}</td>
             <td class="whitespace-nowrap px-4 py-3">{{ c.ukuran|ukuran_berkas }}</td>
             <td class="px-4 py-3 text-redup">
-              {%- if h -%}{{ h.get("liputan", 0) }} liputan · {{ h.get("spt", 0) }} SPT · {{ h.get("materi_podcast", 0) }} materi{%- endif -%}
+              {%- if h -%}{{ h.get("liputan", 0) }} lembur · {{ h.get("spt", 0) }} SPT · {{ h.get("materi_podcast", 0) }} materi{%- endif -%}
             </td>
             <td class="px-4 py-3">
               {% if c.uji %}

@@ -20,16 +20,16 @@
 
 <section aria-label="Ringkasan" class="mb-8">
   <ul role="list" class="grid gap-4 sm:grid-cols-3">
-    <li class="grid">{{ angka(data.liputan_bulan_ini, "Liputan " ~ nama_bulan, url_for('arsip_liputan.index')) }}</li>
-    <li class="grid">{{ angka(data.liputan_draf, "Liputan masih draf", url_for('arsip_liputan.index', status='draf')) }}</li>
+    <li class="grid">{{ angka(data.liputan_bulan_ini, "Lembur " ~ nama_bulan, url_for('arsip_liputan.index')) }}</li>
+    <li class="grid">{{ angka(data.liputan_draf, "Lembur masih draf", url_for('arsip_liputan.index', status='draf')) }}</li>
     <li class="grid">{{ angka(data.spt_bulan_ini, "SPT dipecah " ~ nama_bulan, url_for('pemecah_spt.index')) }}</li>
   </ul>
 </section>
 
 <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-  <section aria-labelledby="judul-liputan" class="panel min-w-0">
+  <section aria-labelledby="judul-lembur" class="panel min-w-0">
     <div class="mb-3 flex items-baseline justify-between gap-3">
-      <h2 id="judul-liputan">Liputan terakhir diubah</h2>
+      <h2 id="judul-lembur">Lembur terakhir diubah</h2>
       <a href="{{ url_for('arsip_liputan.index') }}" class="shrink-0 text-sm whitespace-nowrap">Lihat arsip</a>
     </div>
     {% if data.liputan_terbaru %}
@@ -47,7 +47,7 @@
       {% endfor %}
     </ul>
     {% else %}
-    <p class="text-redup">Belum ada liputan. <a href="{{ url_for('arsip_liputan.baru') }}">Buat kegiatan baru</a></p>
+    <p class="text-redup">Belum ada lembur. <a href="{{ url_for('arsip_liputan.baru') }}">Buat kegiatan baru</a></p>
     {% endif %}
   </section>
 

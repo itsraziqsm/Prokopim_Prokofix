@@ -63,7 +63,7 @@ MODUL = [
     {
         "id": "arsip_liputan",
         "nama": "Arsip Lembur",
-        "deskripsi": "Arsip liputan kegiatan resmi: berita dan foto, diekspor ke Word F4 untuk dicetak.",
+        "deskripsi": "Arsip lembur kegiatan resmi: berita dan foto, diekspor ke Word F4 untuk dicetak.",
         "tujuan": (
             "Menyimpan data kegiatan, isi berita, dan foto dokumentasi dari medsos atau web, lalu membuat "
             "satu berkas Word F4 berisi berita diikuti lembar foto bergaris potong."

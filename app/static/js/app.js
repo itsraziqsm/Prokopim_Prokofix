@@ -442,7 +442,7 @@
   /* ---------- 20. Zona seret-lepas berkas umum: <div data-seret-berkas> berisi <input type=file> ----------
      Berkas yang dilepas digabung dengan pilihan sebelumnya lalu dipasang ke input (event "change" agar nama
      berkas & tombol [data-butuh-berkas] ikut diperbarui). Hanya berkas yang cocok dengan atribut accept
-     yang diambil. Berbeda dari [data-zona-unggah] yang khusus foto Arsip Liputan. */
+     yang diambil. Berbeda dari [data-zona-unggah] yang khusus foto Arsip Lembur. */
   if (window.DataTransfer) {
     Array.prototype.forEach.call(document.querySelectorAll("[data-seret-berkas]"), function (zonaBerkas) {
       var input = zonaBerkas.querySelector("input[type=file]");

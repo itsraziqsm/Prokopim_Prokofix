@@ -23,7 +23,7 @@ PENANDA = "{instance}"
 TABEL_UTAMA = ("pengguna", "log_proses", "spt_batch", "spt", "liputan", "liputan_foto", "materi_podcast",
                "materi_instansi", "materi_pertanyaan", "gabung_hasil")
 LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch": "batch SPT", "spt": "SPT",
-               "liputan": "liputan", "liputan_foto": "foto liputan", "materi_podcast": "materi podcast",
+               "liputan": "lembur", "liputan_foto": "foto lembur", "materi_podcast": "materi podcast",
                "materi_instansi": "instansi materi", "materi_pertanyaan": "pertanyaan materi",
                "gabung_hasil": "hasil gabung PDF"}
 _TABEL_SISTEM = {"sqlite_sequence", "sqlite_stat1", "sqlite_stat4"}

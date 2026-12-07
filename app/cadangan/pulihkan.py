@@ -107,11 +107,11 @@ def rekaman_tanpa_berkas(db, instance):
         if {"liputan", "liputan_foto"} <= ada:
             for lid, tanggal, nama in koneksi.execute(
                     "SELECT l.id, l.tanggal, f.nama_berkas FROM liputan_foto f JOIN liputan l ON l.id = f.liputan_id"):
-                tambah("foto liputan", (folder_liputan(lid, tanggal) / "foto" / nama).is_file())
+                tambah("foto lembur", (folder_liputan(lid, tanggal) / "foto" / nama).is_file())
         if "liputan" in ada:
             for lid, tanggal, nama in koneksi.execute(
                     "SELECT id, tanggal, berkas_ekspor FROM liputan WHERE berkas_ekspor IS NOT NULL"):
-                tambah("Word liputan", (folder_liputan(lid, tanggal) / "ekspor" / nama).is_file())
+                tambah("Word lembur", (folder_liputan(lid, tanggal) / "ekspor" / nama).is_file())
         if "materi_podcast" in ada:
             for mid, nama in koneksi.execute(
                     "SELECT id, berkas_ekspor FROM materi_podcast WHERE berkas_ekspor IS NOT NULL"):
