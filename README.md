@@ -41,13 +41,14 @@ berita, kemudian lembar foto bergaris potong (1–3 foto per lembar) untuk dicet
    atur urutan dengan Naik/Turun, centang "Mulai lembar baru" bila perlu.
 3. **Buat Word** → **Unduh Word** (`13 Oktober Wali - Zoom Meeting.docx`) atau **Unduh paket ZIP** (Word + SPT).
 
-**Cari berita** (di kartu Data kegiatan): satu klik membuka beberapa tab pencarian (maks. 6) berisi kata kunci dari
-tokoh, kegiatan, dan judul, dibatasi sampai N hari sesudah tanggal kegiatan. Sumber pencarian (Instagram Prokopim,
-Google Web/Berita/Gambar, dan media lain) serta akun Instagram Prokopim diatur di **Pengaturan → Cari berita**.
+**Cari berita** (di kartu Data kegiatan): satu klik membuka beberapa tab Google (maks. 6) dengan kata kunci
+pendek dari tokoh + kegiatan, ditambah tanggal dan kata penanda sumber, mis. `wakil wali raker pan 29/11/2026 prokopim`
+(judul berita sengaja tidak dipakai). Chip **Tokoh** mengeluarkan tokoh dari kata kunci; kata bisa ditambah sendiri.
+Sumber pencarian (Instagram Prokopim, Google AI dengan tanggal angka/huruf, Google Gambar, dan media lain), akun
+Instagram Prokopim, dan kata penanda sumber diatur di **Pengaturan → Cari berita**.
 Browser biasanya hanya membuka satu tab per klik dan memblokir sisanya tanpa bertanya. Bila itu terjadi, muncul
-tombol **Buka <sumber>** untuk membuka tab berikutnya satu per satu, beserta langkah mengizinkan pop-up untuk alamat
-aplikasi (cukup sekali; Chrome/Edge: ikon pop-up diblokir di kanan bilah alamat → **Selalu izinkan**). Setelah itu
-semua tab terbuka sekaligus. Tautan berita yang ditemukan bisa disimpan di **Tautan sumber berita** (satu per
+tautan **Buka manual** per tab, beserta langkah mengizinkan pop-up untuk alamat aplikasi (cukup sekali; Chrome/Edge:
+ikon pop-up diblokir di kanan bilah alamat → **Selalu izinkan**). Setelah itu semua tab terbuka sekaligus. Tautan berita yang ditemukan bisa disimpan di **Tautan sumber berita** (satu per
 baris, maks. 20); tautan ini tidak masuk ke Word.
 
 Templat Word: `app/templat_docx/berita.docx` (lihat README di folder itu).

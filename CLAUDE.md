@@ -66,7 +66,8 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; fie
                                Lembur), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
                                Gabungkan PDF); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
-                               /pengaturan (tema + bagian #cari-berita), POST /pengaturan/akun-ig, POST /pengaturan/sumber-cari
+                               /pengaturan (tema + bagian #cari-berita), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
+                               per kolom, tidak disimpan sebagian), POST /pengaturan/sumber-cari
                                (tambah; galat inline per field), POST /pengaturan/sumber-cari/<id> (aksi=simpan|aktif|nonaktif|
                                naik|turun|hapus; naik/turun → ?fokus=<aksi>-sumber-<id>)
 app/ringkasan.py               data Dashboard: angka liputan bulan ini/draf, SPT bulan ini, 5 liputan & 5 log terakhir
@@ -99,19 +100,26 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  "13 Oktober Wali - Zoom Meeting" (tokoh kosong: "13 Oktober - Zoom Meeting"),
                                  rapikan_tautan() (kolom liputan.tautan_sumber: satu per baris, trim, tanpa duplikat, hanya
                                  http/https, maks. TAUTAN_MAKS 20; baris dibuang → flash "info"), daftar_tautan()
-  cari_berita.py                 "Cari berita": tabel sumber_cari (nama, templat, aktif, urutan) + akun Instagram Prokopim
-                                 (tabel pengaturan, hanya nama akun huruf kecil; normalkan_akun_ig menerima @/tautan profil).
-                                 periksa_templat(): http/https + nama situs tertulis, tanpa spasi, hanya PENANDA {kata_kunci}
-                                 {tokoh} {kegiatan} {judul} {tanggal} {tanggal_iso} {akun_ig} {tbs}. isi_awal() = SUMBER_AWAL
-                                 (5 sumber) SEKALI saja (penanda "sumber_cari_awal" di pengaturan; juga setelah memulihkan
-                                 cadangan lama). URL dibentuk DI BROWSER (app.js bagian 21, fungsi murni nilaiCari/bentukUrlCari
-                                 di antara penanda <cari-berita-murni>, diuji lewat node); server tidak mengakses jaringan.
-                                 Format {tbs} "tbs=cdr:1,cd_min:M/D/YYYY,cd_max:M/D/YYYY" = ASUMSI belum terverifikasi, hanya
-                                 di nilaiCari. Tab dibuka window.open("") → opener=null → location.replace (agar tab yang
-                                 diblokir terdeteksi); browser biasanya hanya mengizinkan 1 pop-up per klik dan web TIDAK bisa
-                                 memberi izin pop-up sendiri → [data-panduan-popup]: tombol "Buka <sumber>" (antrean, satu klik
-                                 satu tab) + langkah izin pop-up per browser (chromium|firefox) + salin alamat aplikasi &
-                                 alamat pengaturan pop-up; rute /liputan mengirim Referrer-Policy: same-origin
+  cari_berita.py                 "Cari berita": tabel sumber_cari (nama, templat, aktif, urutan) + pengaturan "Akun Instagram
+                                 Prokopim" (nama akun huruf kecil; normalkan_akun_ig menerima @/tautan profil) & "Kata penanda
+                                 sumber" (penanda_sumber, bawaan "prokopim", boleh kosong). periksa_templat(): http/https + nama
+                                 situs tertulis, tanpa spasi, hanya PENANDA {kata_kunci} {tokoh} {kegiatan} {judul}
+                                 {tanggal_dmy} (29/11/2026) {tanggal} (29 November 2026) {tanggal_iso} {penanda} {akun_ig}.
+                                 isi_awal() = SUMBER_AWAL (4: Instagram profil, Google AI udm=50 tanggal angka & huruf, Google
+                                 Gambar) SEKALI (tanda "sumber_cari_awal_2"; juga setelah memulihkan cadangan lama) + MIGRASI
+                                 versi pertama ({tbs}): templat bawaan lama (TEMPLAT_AWAL_LAMA) dihapus, {tbs} dibuang dari
+                                 sumber buatan pengguna (buang_tbs), sumber baru di atas. udm=50 = ASUMSI belum diuji.
+                                 Pola kata kunci yang berhasil: pendek, tanggal sebagai teks, ada kata penanda, TANPA judul.
+                                 URL dibentuk DI BROWSER (app.js bagian 21; fungsi murni nilaiCari/bentukUrlCari/daftarTabCari/
+                                 kataPratinjau/keluarkanTokoh/masukkanTokoh di antara penanda <cari-berita-murni>, diuji lewat
+                                 node); nilai di-encode dengan spasi -> "+", "+" berlebih akibat nilai kosong dirapikan; URL
+                                 kembar dibuka sekali; maks. MAKS_TAB 6. Server tidak mengakses jaringan.
+                                 Tab dibuka window.open("") → opener=null → location.replace (BUKAN "noopener": itu selalu
+                                 mengembalikan null sehingga tab yang diblokir tak terdeteksi); rute /liputan mengirim
+                                 Referrer-Policy: same-origin. Browser biasanya hanya mengizinkan 1 pop-up per klik dan web
+                                 TIDAK bisa memberi izin pop-up sendiri → [data-panduan-popup]: tautan "Buka manual" per tab
+                                 yang diblokir + langkah izin pop-up per browser (chromium|firefox) + salin alamat aplikasi &
+                                 alamat pengaturan pop-up
   foto.py                        olah_foto(): validasi Pillow; DIOLAH hanya bila > 800 KB, format bukan
                                  JPG/PNG/GIF/BMP, atau EXIF orientasi ≠ normal → JPEG q85 (turun s.d. 60),
                                  sisi maks. 1920 (turun s.d. 1200) sampai ≤ 800 KB; selain itu byte tidak disentuh
@@ -203,8 +211,10 @@ app/templates/data_podcast/    materi/ index, baru, detail (tabel instansi + nai
 app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, terbaru di atas, satu tabel per bulan), form
                                (tanggal kegiatan baru kosong; SPT terkait: radio pakai_spt Tanpa/Dengan — daftar &
                                pencarian [data-wadah-spt] hanya tampil bila "Dengan SPT"; server: "tidak" → spt_id NULL,
-                               "ya" tanpa pilihan → galat) (panel [data-cari-berita] di bawah SPT: kata kunci mengikuti tokoh/kegiatan/judul sampai diubah manual,
-                               batasi tanggal + hari 0–7, chip sumber aktif, maks. 6 tab, isian TANPA name = tidak disimpan;
+                               "ya" tanpa pilihan → galat) (panel [data-cari-berita] di bawah SPT: kata kunci = tokoh + kegiatan (tanpa tanggal & judul), mengikuti
+                               isian sampai diubah manual; chip "Tokoh: <isi>" [data-pakai-tokoh] mengeluarkan/memasukkan tokoh
+                               (juga {tokoh}); pratinjau satu baris kata kunci akhir (q dari tab pertama yang punya q); chip
+                               sumber aktif; maks. 6 tab; isian TANPA name = tidak disimpan;
                                JSON sumber di data-sumber lewat |tojson|forceescape; panel hidden sampai JS aktif; textarea
                                tautan_sumber di bawah Isi berita + daftar tautan target=_blank rel="noopener noreferrer")
                                (konten kiri: Data kegiatan, Isi berita, Foto; panel kanan

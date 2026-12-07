@@ -121,6 +121,7 @@ def _halaman_pengaturan(galat=None, isian=None, status_kode=200):
     return render_template(
         "pengaturan.html",
         akun_ig=cari_berita.akun_ig(),
+        penanda_sumber=cari_berita.penanda_sumber(),
         sumber=cari_berita.daftar_sumber(),
         penanda=cari_berita.PENANDA,
         galat=galat or {},
@@ -149,16 +150,28 @@ def pengaturan():
     return _halaman_pengaturan()
 
 
-@bp.route("/pengaturan/akun-ig", methods=["POST"])
-def simpan_akun_ig():
-    teks = request.form.get("akun_ig", "")[:300]
-    try:
-        akun = cari_berita.simpan_akun_ig(teks)
-    except cari_berita.GalatSumber as e:
-        flash("Akun Instagram belum disimpan.", "galat")
-        return _halaman_pengaturan(galat={"akun_ig": str(e)}, isian={"akun_ig": teks}, status_kode=400)
-    log_proses.catat("arsip_liputan", "Ubah akun Instagram", detail=f"@{akun}" if akun else "dikosongkan")
-    flash(f"Akun Instagram disimpan: @{akun}" if akun else "Akun Instagram dikosongkan.", "sukses")
+@bp.route("/pengaturan/cari-berita", methods=["POST"])
+def simpan_pengaturan_cari():
+    """Akun Instagram Prokopim + Kata penanda sumber (satu formulir; galat per kolom, tidak ada yang disimpan
+    bila salah satu tidak valid)."""
+    isian = {"akun_ig": request.form.get("akun_ig", "")[:300],
+             "penanda_sumber": request.form.get("penanda_sumber", "")[:300]}
+    galat, hasil = {}, {}
+    for kunci, periksa in (("akun_ig", cari_berita.normalkan_akun_ig),
+                           ("penanda_sumber", cari_berita.normalkan_penanda)):
+        try:
+            hasil[kunci] = periksa(isian[kunci])
+        except cari_berita.GalatSumber as e:
+            galat[kunci] = str(e)
+    if galat:
+        flash("Pengaturan Cari berita belum disimpan. Periksa isian yang ditandai.", "galat")
+        return _halaman_pengaturan(galat=galat, isian=isian, status_kode=400)
+    cari_berita.simpan_akun_ig(hasil["akun_ig"])
+    cari_berita.simpan_penanda_sumber(hasil["penanda_sumber"])
+    log_proses.catat("arsip_liputan", "Ubah pengaturan Cari berita",
+                     detail=f"akun: {'@' + hasil['akun_ig'] if hasil['akun_ig'] else '-'}; "
+                            f"penanda: {hasil['penanda_sumber'] or '-'}")
+    flash("Pengaturan Cari berita disimpan.", "sukses")
     return _ke_cari_berita()
 
 

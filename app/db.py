@@ -141,7 +141,7 @@ CREATE TABLE IF NOT EXISTS gabung_hasil (
 );
 CREATE INDEX IF NOT EXISTS idx_gabung_hasil_pengguna ON gabung_hasil (pengguna_id, id DESC);
 
--- Arsip Lembur > Cari berita: sumber pencarian (templat URL dengan penanda {kata_kunci}, {tbs}, ...).
+-- Arsip Lembur > Cari berita: sumber pencarian (templat URL dengan penanda {kata_kunci}, {tanggal_dmy}, {penanda}, ...).
 -- Diatur di halaman Pengaturan; data awal diisi SEKALI (lihat arsip_liputan/cari_berita.py: isi_awal)
 CREATE TABLE IF NOT EXISTS sumber_cari (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -5,37 +5,52 @@ Tombol "Cari berita" di formulir kegiatan membuka beberapa tab browser berisi pe
 
     periksa_nama() / periksa_templat()  validasi isian sumber (murni, tanpa Flask) -> GalatSumber
     normalkan_akun_ig()                 "@akun", "instagram.com/akun/?hl=id" -> "akun"
-    isi_awal()                          data awal, diisi SEKALI (penanda di tabel pengaturan)
-    daftar_sumber(), tambah/ubah/atur_aktif/geser/hapus_sumber(), akun_ig(), simpan_akun_ig()
+    normalkan_penanda()                 "Kata penanda sumber" (bawaan "prokopim", boleh kosong)
+    isi_awal()                          data awal, diisi SEKALI (tanda di tabel pengaturan) + migrasi versi pertama
+    daftar_sumber(), tambah/ubah/atur_aktif/geser/hapus_sumber(), akun_ig(), simpan_akun_ig(), penanda_sumber(),
+    simpan_penanda_sumber()
+
+Pola kata kunci yang terbukti berhasil: pendek, tanggal sebagai teks, ada kata penanda sumber, tanpa judul berita
+(judul panjang gagal), mis. "wakil wali raker pan 29/11/2026 prokopim".
 """
 import re
 
 from ...db import ambil_db, ambil_pengaturan, simpan_pengaturan
 
-# Penanda yang boleh dipakai di templat URL. {tbs} = filter tanggal Google (lihat app.js: nilaiCari);
-# format "tbs=cdr:1,cd_min:M/D/YYYY,cd_max:M/D/YYYY" adalah ASUMSI (tidak didokumentasikan resmi oleh Google),
-# sengaja hanya dipakai lewat penanda ini agar mudah diganti di satu tempat.
-PENANDA = ("kata_kunci", "tokoh", "kegiatan", "judul", "tanggal", "tanggal_iso", "akun_ig", "tbs")
+# Penanda yang boleh dipakai di templat URL; nilainya dibentuk & di-URL-encode di browser (app.js: nilaiCari).
+#   {tanggal_dmy} = 29/11/2026, {tanggal} = 29 November 2026, {tanggal_iso} = 2026-11-29,
+#   {penanda} = Kata penanda sumber (Pengaturan), {akun_ig} = Akun Instagram Prokopim.
+PENANDA = ("kata_kunci", "tokoh", "kegiatan", "judul", "tanggal_dmy", "tanggal", "tanggal_iso", "penanda", "akun_ig")
 
-# Data awal (Instagram Prokopim diutamakan). Media lokal ditambahkan pengguna lewat Pengaturan.
+# Data awal (Instagram Prokopim diutamakan). udm=50 = "AI Mode" Google: ASUMSI, belum diuji di akun pengguna.
 SUMBER_AWAL = (
     ("Instagram Prokopim (profil)", "https://www.instagram.com/{akun_ig}/"),
-    ("Instagram Prokopim (cari)",
-     "https://www.google.com/search?q=site%3Ainstagram.com%2F{akun_ig}+{kata_kunci}&{tbs}"),
-    ("Google Web", "https://www.google.com/search?q={kata_kunci}&{tbs}"),
-    ("Google Berita", "https://www.google.com/search?q={kata_kunci}&tbm=nws&{tbs}"),
-    ("Google Gambar", "https://www.google.com/search?q={kata_kunci}&tbm=isch&{tbs}"),
+    ("Google AI (tanggal angka)", "https://www.google.com/search?udm=50&q={kata_kunci}+{tanggal_dmy}+{penanda}"),
+    ("Google AI (tanggal huruf)", "https://www.google.com/search?udm=50&q={kata_kunci}+{tanggal}+{penanda}"),
+    ("Google Gambar", "https://www.google.com/search?q={kata_kunci}+{penanda}&tbm=isch"),
 )
 
-MAKS_TAB = 6            # tab per klik
-HARI_MAKS = 7           # "hari sesudah kegiatan" 0..7
-HARI_BAWAAN = 1
+# Data awal VERSI PERTAMA fitur ini (memakai {tbs}). Saat migrasi, sumber yang templatnya persis salah satu dari ini
+# diganti SUMBER_AWAL; sumber buatan pengguna dipertahankan ({tbs} dibuang dari templatnya).
+TEMPLAT_AWAL_LAMA = (
+    "https://www.instagram.com/{akun_ig}/",
+    "https://www.google.com/search?q=site%3Ainstagram.com%2F{akun_ig}+{kata_kunci}&{tbs}",
+    "https://www.google.com/search?q={kata_kunci}&{tbs}",
+    "https://www.google.com/search?q={kata_kunci}&tbm=nws&{tbs}",
+    "https://www.google.com/search?q={kata_kunci}&tbm=isch&{tbs}",
+)
+
+MAKS_TAB = 6            # tab per klik (URL kembar dihitung sekali)
+PENANDA_BAWAAN = "prokopim"
+PENANDA_MAKS = 40
 NAMA_MAKS = 80
 TEMPLAT_MAKS = 1000
 SUMBER_MAKS = 50
 
 PENGATURAN_AKUN_IG = "akun_ig_prokopim"
-PENGATURAN_SUDAH_DIISI = "sumber_cari_awal"      # ada = data awal pernah diisi (tidak diisi ulang walau semua dihapus)
+PENGATURAN_PENANDA = "penanda_sumber"
+PENGATURAN_SUDAH_DIISI = "sumber_cari_awal_2"    # ada = data awal versi ini pernah diisi (tidak diisi ulang)
+PENGATURAN_LAMA = "sumber_cari_awal"             # tanda versi pertama (hanya dibaca saat migrasi)
 
 
 class GalatSumber(ValueError):
@@ -93,15 +108,40 @@ def normalkan_akun_ig(teks):
     return teks.lower()
 
 
+def normalkan_penanda(teks):
+    """Kata penanda sumber (mis. "prokopim"): spasi dirapikan; kosong = tanpa penanda."""
+    teks = " ".join((teks or "").split())
+    if len(teks) > PENANDA_MAKS:
+        raise GalatSumber(f"Kata penanda maksimal {PENANDA_MAKS} karakter.")
+    if re.search(r"[{}]", teks):
+        raise GalatSumber("Kata penanda tidak boleh berisi kurung kurawal.")
+    return teks
+
+
+def buang_tbs(templat):
+    """Templat versi pertama: hapus {tbs} beserta '&' di depannya lalu rapikan sisa tanda sambung."""
+    templat = re.sub(r"&?\{tbs\}", "", templat)
+    return re.sub(r"\?&", "?", re.sub(r"&{2,}", "&", templat)).rstrip("?&")
+
+
 # ---------- Database ----------
 def isi_awal(db=None):
-    """Isi SUMBER_AWAL satu kali saja. Juga berjalan setelah pemulihan cadangan lama (tabelnya belum ada)."""
+    """Isi SUMBER_AWAL satu kali saja (juga setelah memulihkan cadangan lama yang belum punya tabelnya), dan
+    migrasikan data versi pertama fitur ini: sumber bawaan lama diganti, {tbs} dibuang dari sumber buatan pengguna,
+    sumber baru diletakkan paling atas. Kata penanda sumber diberi nilai bawaan bila belum pernah diatur."""
     db = db or ambil_db()
     if db.execute("SELECT 1 FROM pengaturan WHERE nama = ?", (PENGATURAN_SUDAH_DIISI,)).fetchone():
         return False
-    if not db.execute("SELECT 1 FROM sumber_cari LIMIT 1").fetchone():
-        db.executemany("INSERT INTO sumber_cari (nama, templat, aktif, urutan) VALUES (?, ?, 1, ?)",
-                       [(nama, templat, i) for i, (nama, templat) in enumerate(SUMBER_AWAL, start=1)])
+    db.executemany("DELETE FROM sumber_cari WHERE templat = ?", [(t,) for t in TEMPLAT_AWAL_LAMA])
+    for b in db.execute("SELECT id, templat FROM sumber_cari WHERE templat LIKE '%{tbs}%'").fetchall():
+        db.execute("UPDATE sumber_cari SET templat = ? WHERE id = ?", (buang_tbs(b[1]), b[0]))
+    db.execute("UPDATE sumber_cari SET urutan = urutan + ?", (len(SUMBER_AWAL),))
+    db.executemany("INSERT INTO sumber_cari (nama, templat, aktif, urutan) VALUES (?, ?, 1, ?)",
+                   [(nama, templat, i) for i, (nama, templat) in enumerate(SUMBER_AWAL, start=1)])
+    ids = [b[0] for b in db.execute("SELECT id FROM sumber_cari ORDER BY urutan, id")]
+    db.executemany("UPDATE sumber_cari SET urutan = ? WHERE id = ?", [(n, i) for n, i in enumerate(ids, 1)])
+    db.execute("INSERT OR IGNORE INTO pengaturan (nama, nilai) VALUES (?, ?)", (PENGATURAN_PENANDA, PENANDA_BAWAAN))
+    db.execute("DELETE FROM pengaturan WHERE nama = ?", (PENGATURAN_LAMA,))
     db.execute("INSERT OR REPLACE INTO pengaturan (nama, nilai) VALUES (?, '1')", (PENGATURAN_SUDAH_DIISI,))
     db.commit()
     return True
@@ -173,6 +213,17 @@ def simpan_akun_ig(teks):
     akun = normalkan_akun_ig(teks)
     simpan_pengaturan(PENGATURAN_AKUN_IG, akun)
     return akun
+
+
+def penanda_sumber():
+    return ambil_pengaturan(PENGATURAN_PENANDA, PENANDA_BAWAAN)
+
+
+def simpan_penanda_sumber(teks):
+    """Normalisasi lalu simpan; mengembalikan kata penanda ('' = tanpa penanda). GalatSumber bila tidak valid."""
+    penanda = normalkan_penanda(teks)
+    simpan_pengaturan(PENGATURAN_PENANDA, penanda)
+    return penanda
 
 
 def data_untuk_formulir():

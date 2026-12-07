@@ -33,13 +33,16 @@
     <p class="text-sm text-redup">Sumber pencarian untuk tombol "Cari berita" di formulir kegiatan Arsip Lembur.</p>
   </div>
 
-  <form method="post" action="{{ url_for('utama.simpan_akun_ig') }}" class="grid gap-3 sm:grid-cols-3 sm:items-start">
+  <form method="post" action="{{ url_for('utama.simpan_pengaturan_cari') }}" class="grid gap-4">
     {{ csrf_field() }}
-    <div class="sm:col-span-2">
+    <div class="grid gap-4 sm:grid-cols-2">
       {{ field("akun_ig", "Akun Instagram Prokopim", nilai=isian.akun_ig if "akun_ig" in isian else akun_ig,
                galat=galat.akun_ig, wajib=false, autocomplete="off", placeholder="Mis. @akun atau tautan profilnya") }}
+      {{ field("penanda_sumber", "Kata penanda sumber",
+               nilai=isian.penanda_sumber if "penanda_sumber" in isian else penanda_sumber,
+               galat=galat.penanda_sumber, wajib=false, autocomplete="off", placeholder="Mis. prokopim") }}
     </div>
-    <div class="sm:pt-7"><button type="submit" class="tombol tombol-sekunder">Simpan akun</button></div>
+    <div><button type="submit" class="tombol tombol-sekunder">Simpan pengaturan</button></div>
   </form>
 
   <div>
@@ -95,8 +98,8 @@
     {{ field("nama_baru", "Nama", nilai=isian.nama_baru or "", galat=galat.nama_baru, placeholder="Mis. Media lokal") }}
     <div class="sm:col-span-2">
       {{ field("templat_baru", "Templat URL", nilai=isian.templat_baru or "", galat=galat.templat_baru,
-               placeholder="Mis. https://www.google.com/search?q=site%3Acontoh.com+{kata_kunci}&{tbs}",
-               petunjuk="Penanda: {" ~ penanda|join("} {") ~ "}. {tbs} berisi filter tanggal Google.") }}
+               placeholder="Mis. https://www.google.com/search?q=site%3Acontoh.com+{kata_kunci}+{tanggal_dmy}",
+               petunjuk="Penanda: {" ~ penanda|join("} {") ~ "}. Pisahkan kata dengan +.") }}
     </div>
     <div><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah sumber</span></button></div>
   </form>
