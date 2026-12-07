@@ -281,6 +281,8 @@ tests/test_gabung_dokumen.py   uji Gabungkan PDF (rentang, nama, pypdf, alur web
 - **Komponen ulang-pakai** di `komponen/ui.html`: `lencana`, `kartu_modul`, `breadcrumb`, `kembali(label, url)` (satu tautan
   kembali untuk halaman yang lebih dalam dari tingkat kedua, mis. halaman materi/instansi), `tombol`, `toast`, `field` (+ `placeholder`,
   `label_tersembunyi` untuk isian di dalam tabel yang sudah punya judul kolom),
+  `field(tipe="password")` otomatis memberi tombol mata tampilkan/sembunyikan (`data-tampil-sandi`, hidden sampai JS aktif;
+  isian sandi WAJIB lewat makro ini — dijaga uji `UjiTampilSandi`),
   `alert` (peringatan inline yang menetap, jenis info|peringatan|galat). Kelas komponen CSS: `.tombol(-primer|-sekunder|-teks|-bahaya)`,
   `.lencana(-siap|-pengembangan|-peringatan|-gagal)`,
   `.panel`, `.input`, `.label`, `.petunjuk`, `.galat-field`, `.ikon`.
@@ -334,7 +336,7 @@ tests/test_gabung_dokumen.py   uji Gabungkan PDF (rentang, nama, pypdf, alur web
 - Rapi, tenang, profesional (kantor pemerintahan); satu warna aksen biru tua + netral; tanpa gradasi mencolok.
 - Kontras WCAG AA, fokus keyboard terlihat, elemen HTML semantik + ARIA seperlunya, hormati `prefers-reduced-motion`.
 - Responsif 1366×768 sampai monitor lebar; tetap rapi di tablet/ponsel (sidebar jadi ikon saja).
-- Navigasi **hanya sidebar**: logo di puncak = tautan ke Dashboard (disorot saat aktif); atas = Alat (ikon empat kotak), Log; tombol "Lebarkan/Ciutkan menu" (ikon caret, `#tombol-sidebar`,
+- Navigasi **hanya sidebar**: logo di puncak = tautan ke Dashboard (disorot saat aktif); atas = Alat (ikon empat kotak), Log; tombol "Lebarkan/Ciutkan menu" (ikon caret, langsung berganti arah tanpa animasi putar, `#tombol-sidebar`,
   hanya md ke atas) tepat di atas garis pemisah; bawah = Cadangan (aktif untuk semua rute /cadangan), Pengaturan, Akun. Bawaan menu **tertutup** (ringkas)
   kecuali `localStorage["sidebar"] == "lebar"`.
 - Tanpa footer. Halaman auth: formulir 60% kiri, gambar 40% kanan, satu layar tanpa scroll.

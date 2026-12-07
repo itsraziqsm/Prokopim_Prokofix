@@ -11,6 +11,7 @@ import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
+from pathlib import Path
 
 from app import create_app
 from app import log_proses
@@ -119,6 +120,23 @@ class UjiMasuk(DasarUji):
         r = self.klien.post("/akun", data={"csrf_token": self.token(self.klien, "/akun"),
                                            "sandi_lama": "keliru", "sandi_baru": "barubaru1", "konfirmasi": "barubaru1"})
         self.assertEqual(r.status_code, 400)
+
+
+class UjiTampilSandi(DasarUji):
+    """Setiap isian kata sandi punya tombol tampilkan/sembunyikan (makro field + app.js bagian 19)."""
+
+    def test_halaman_masuk_dan_siapkan_punya_tombol_mata(self):
+        html = self.klien.get("/siapkan").get_data(as_text=True)
+        for nama in ("sandi", "konfirmasi"):
+            self.assertRegex(html, rf'<button type="button" hidden data-tampil-sandi="f-{nama}" aria-controls="f-{nama}"')
+
+    def test_tidak_ada_isian_sandi_di_luar_makro(self):
+        # isian sandi wajib lewat makro field agar tombol mata selalu ada
+        akar = Path(__file__).resolve().parent.parent / "app" / "templates"
+        for berkas in akar.rglob("*.html"):
+            if berkas.name == "ui.html":
+                continue
+            self.assertNotIn('type="password"', berkas.read_text(encoding="utf-8"), berkas.name)
 
 
 class UjiHalaman(DasarUji):

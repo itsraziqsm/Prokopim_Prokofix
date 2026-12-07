@@ -92,13 +92,24 @@
 {% macro field(nama, label, tipe="text", nilai="", galat=None, petunjuk=None, autocomplete=None, wajib=true, autofocus=false, placeholder=None, label_tersembunyi=false) -%}
 <div>
   <label for="f-{{ nama }}" class="{{ 'sr-only' if label_tersembunyi else 'label' }}">{{ label }}</label>
-  <input id="f-{{ nama }}" name="{{ nama }}" type="{{ tipe }}" class="input"
+  {% if tipe == "password" %}<div class="relative">{% endif %}
+  <input id="f-{{ nama }}" name="{{ nama }}" type="{{ tipe }}" class="input{{ ' pr-12' if tipe == 'password' }}"
          {% if tipe != "password" %}value="{{ nilai }}"{% endif %}
          {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
          {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
          {% if wajib %}required{% endif %} {% if autofocus %}autofocus{% endif %}
          {% if galat %}aria-invalid="true"{% endif %}
          {% if galat or petunjuk %}aria-describedby="{% if petunjuk %}p-{{ nama }}{% endif %} {% if galat %}g-{{ nama }}{% endif %}"{% endif %}>
+  {% if tipe == "password" %}
+  {#- Tampilkan/sembunyikan kata sandi (app.js bagian 19). Tersembunyi sampai JS aktif agar tidak ada tombol mati. #}
+  <button type="button" hidden data-tampil-sandi="f-{{ nama }}" aria-controls="f-{{ nama }}" aria-pressed="false"
+          aria-label="Tampilkan {{ label|lower }}" title="Tampilkan kata sandi"
+          class="absolute inset-y-0 right-0 grid w-11 cursor-pointer place-items-center rounded-r-lg text-redup hover:text-teks">
+    <span data-ikon-tampil class="inline-flex">{{ ikon("mata", "size-5") }}</span>
+    <span data-ikon-sembunyi class="inline-flex" hidden>{{ ikon("mata-coret", "size-5") }}</span>
+  </button>
+  </div>
+  {% endif %}
   {% if petunjuk %}<p id="p-{{ nama }}" class="petunjuk">{{ petunjuk }}</p>{% endif %}
   {% if galat %}<p id="g-{{ nama }}" class="galat-field">{{ galat }}</p>{% endif %}
 </div>
