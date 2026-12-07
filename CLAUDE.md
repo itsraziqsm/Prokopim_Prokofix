@@ -377,7 +377,8 @@ tests/test_gabung_dokumen.py   uji Gabungkan PDF (rentang, nama, pypdf, alur web
   `--garis`, ...) yang dipetakan ke kelas Tailwind (`bg-aksen`, `text-redup`, `border-garis`, `bg-siap-latar`, ...).
   Jangan menulis warna hex langsung di template.
 - **Tema**: `<html data-theme="light|dark">`, dipilih di halaman Pengaturan (Terang/Gelap/Ikuti sistem),
-  disimpan di `localStorage["tema"]`. `--latar-sorot` = latar gelap ::backdrop panel Cari (gelap di KEDUA tema).
+  disimpan di `localStorage["tema"]`. `--latar-sorot` = latar gelap ::backdrop panel Cari (gelap di KEDUA tema); posisi atas kotak dikunci agar isian + hasil setinggi maks. 60vh tepat di tengah layar.
+  Scrollbar tipis global (`scrollbar-width: thin` + `::-webkit-scrollbar`, warna `--garis-kuat`) di input.css.
   **Sidebar**: `<html data-sidebar="lebar|ringkas">` (bawaan ringkas), `localStorage["sidebar"]`.
 - **Cari global** (app.js bagian 23; `<dialog id="dialog-cari">` di base.html, hanya bila login): dibuka Ctrl+F/Cmd+F
   (bisa dimatikan di Pengaturan → "Ambil alih Ctrl+F", `localStorage["cari-ctrl-f"]` = "mati"; bawaan aktif), Ctrl+K, atau

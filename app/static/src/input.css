@@ -105,6 +105,14 @@
 }
 
 /* ---------- 3. DASAR ---------- */
+/* Scrollbar tipis untuk seluruh halaman (Firefox & Chromium 121+ lewat scrollbar-width/-color;
+   Safari & Chromium lama lewat ::-webkit-scrollbar). Warna dari variabel tema agar ikut terang/gelap. */
+* { scrollbar-width: thin; scrollbar-color: var(--garis-kuat) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--garis-kuat); border-radius: 9999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--teks-redup); }
+
 @layer base {
   body { @apply bg-latar text-teks font-sans text-base leading-relaxed antialiased; }
   h1 { @apply text-2xl font-semibold leading-tight tracking-tight sm:text-3xl; }
@@ -198,15 +206,16 @@
 [data-sorot-pudar] { outline-color: transparent; transition: outline-color .6s ease; }
 
 /* ---------- Cari global (panel gaya Spotlight, app.js bagian 23) ----------
-   Dialog memenuhi layar agar klik di luar kotak = klik latar. Kotak cari DIKUNCI di ±30% dari atas (bukan di tengah
-   vertikal) supaya tidak bergeser saat hasil muncul/hilang; hasil tumbuh ke bawah dan bergulir di dalamnya. */
+   Dialog memenuhi layar agar klik di luar kotak = klik latar. Posisi atas kotak DIKUNCI (tidak bergeser saat hasil
+   muncul/hilang) dan dihitung agar isian + daftar hasil setinggi maksimum (60vh) tepat di tengah layar:
+   atas = (100vh - 60vh - tinggi isian & jarak ±4.25rem) / 2. Hasil tumbuh ke bawah dan bergulir di dalamnya. */
 .dialog-cari {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
   margin: 0; padding: 0; border: 0; background: transparent; color: var(--teks); overflow: hidden;
 }
 .dialog-cari::backdrop { background: var(--latar-sorot); backdrop-filter: blur(3px); }
-.cari-kotak { position: absolute; left: 50%; top: 28vh; width: min(42rem, calc(100% - 2rem)); transform: translateX(-50%); }
-.cari-hasil { max-height: min(60vh, calc(72vh - 5rem)); overflow-y: auto; overscroll-behavior: contain; }
+.cari-kotak { position: absolute; left: 50%; top: calc(20vh - 2.125rem); width: min(42rem, calc(100% - 2rem)); transform: translateX(-50%); }
+.cari-hasil { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 639px) {
   .cari-kotak { top: .75rem; width: calc(100% - 1.5rem); }
   .cari-hasil { max-height: calc(100dvh - 6.5rem); }
