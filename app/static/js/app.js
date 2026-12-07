@@ -121,7 +121,7 @@
     }, 150);
   }
 
-  /* ---------- 4. Tombol salin: <button data-salin="teks yang disalin"> ---------- */
+  /* ---------- 4. Tombol salin: <button data-salin="teks yang disalin" [data-salin-pesan="Alamat disalin."]> ---------- */
   function salinCadangan(teks) {
     // Cara lama (execCommand) — dipakai bila Clipboard API tidak tersedia / ditolak
     var area = document.createElement("textarea");
@@ -132,9 +132,9 @@
     document.body.removeChild(area);
     return ok;
   }
-  function salin(teks) {
+  function salin(teks, pesan) {
     var lapor = function (ok) {
-      window.notifikasi(ok ? "Lokasi disalin ke clipboard." : "Gagal menyalin lokasi.", ok ? "sukses" : "galat");
+      window.notifikasi(ok ? (pesan || "Lokasi disalin ke clipboard.") : "Gagal menyalin.", ok ? "sukses" : "galat");
     };
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(teks).then(function () { lapor(true); }, function () { lapor(salinCadangan(teks)); });
@@ -144,7 +144,7 @@
   }
   document.addEventListener("click", function (e) {
     var tombol = e.target.closest("[data-salin]");
-    if (tombol) salin(tombol.getAttribute("data-salin"));
+    if (tombol) salin(tombol.getAttribute("data-salin"), tombol.getAttribute("data-salin-pesan"));
   });
 
   /* ---------- 5. Kirim sekali + tombol progres ----------
@@ -510,6 +510,10 @@
      URL dibentuk di sini (tanpa akses jaringan dari server) secara SINKRON di dalam penangan klik, karena browser
      hanya mengizinkan pop-up langsung dari klik pengguna. Tab dibuka kosong dulu agar tab yang DIBLOKIR terdeteksi
      (window.open dengan "noopener" selalu mengembalikan null), lalu opener diputus dan tab diarahkan ke URL.
+     Chrome/Edge/Firefox biasanya hanya mengizinkan SATU pop-up per klik dan memblokir sisanya diam-diam (hanya ikon
+     kecil di bilah alamat). Halaman web tidak bisa memberi izin pop-up untuk dirinya sendiri, jadi bila ada yang
+     diblokir tampil [data-panduan-popup]: tombol "Buka <sumber>" (satu klik = satu tab, selalu lolos) dan langkah
+     mengizinkan pop-up SEKALI untuk alamat aplikasi sesuai browser (chromium | firefox).
      Halaman ini dikirim dengan Referrer-Policy: same-origin, jadi alamatnya tidak terkirim ke situs tujuan. */
 
   /* <cari-berita-murni> Fungsi murni tanpa DOM; diuji tests/test_cari_berita.py (UjiPembentukUrl, lewat node). */
@@ -578,35 +582,72 @@
       syarat.hidden = !lebih;
       hari.disabled = !batasi.checked;
     };
-    var tampilkanHasil = function (dibuka, diblokir) {
+    // ---- Panduan izin pop-up + antrean tab yang diblokir ----
+    var panduan = panel.querySelector("[data-panduan-popup]");
+    var tombolLanjut = panel.querySelector("[data-tombol-lanjut]");
+    var labelLanjut = panel.querySelector("[data-label-lanjut]");
+    var sisaLanjut = panel.querySelector("[data-sisa-lanjut]");
+    var barisLanjut = panel.querySelector("[data-baris-lanjut]");
+    var antrean = [];
+    var ua = navigator.userAgent;
+    var jenisBrowser = /Firefox\//.test(ua) ? "firefox" : "chromium";
+    var alamatPengaturan = jenisBrowser === "firefox" ? "about:preferences#privacy"
+      : /Edg\//.test(ua) ? "edge://settings/content/popups" : "chrome://settings/content/popups";
+    if (panduan) {
+      Array.prototype.forEach.call(panduan.querySelectorAll("[data-panduan-browser]"), function (ol) {
+        ol.hidden = ol.dataset.panduanBrowser !== jenisBrowser;
+      });
+      Array.prototype.forEach.call(panduan.querySelectorAll("[data-alamat-situs]"), function (el) {
+        el.textContent = location.origin;
+      });
+      var salinSitus = panduan.querySelector("[data-salin-situs]");
+      var salinPengaturan = panduan.querySelector("[data-salin-pengaturan]");
+      salinSitus.setAttribute("data-salin", location.origin);
+      salinSitus.setAttribute("data-salin-pesan", "Alamat aplikasi disalin.");
+      // Alamat chrome:// / edge:// / about: tidak bisa dibuka dari halaman web: salin lalu tempel di bilah alamat
+      salinPengaturan.setAttribute("data-salin", alamatPengaturan);
+      salinPengaturan.setAttribute("data-salin-pesan", "Disalin. Tempel di bilah alamat tab baru.");
+    }
+    var bukaTab = function (url) {
+      var tab = window.open("", "_blank");
+      if (!tab) return false;
+      try { tab.opener = null; } catch (e) { /* abaikan */ }
+      tab.location.replace(url);
+      return true;
+    };
+    var tulisHasil = function (teks, kelas) {
       hasil.textContent = "";
+      var p = document.createElement("p");
+      p.className = kelas;
+      p.textContent = teks;
+      hasil.appendChild(p);
+    };
+    var perbaruiAntrean = function () {
+      if (!panduan) return;
+      barisLanjut.hidden = antrean.length === 0;
+      if (antrean.length) {
+        labelLanjut.textContent = "Buka " + antrean[0].nama;
+        sisaLanjut.textContent = antrean.length > 1 ? "lalu " + (antrean.length - 1) + " tab lagi" : "";
+      }
+    };
+    var tampilkanHasil = function (dibuka, diblokir) {
+      antrean = diblokir.slice();
       if (!diblokir.length) {
-        var info = document.createElement("p");
-        info.className = "text-redup";
-        info.textContent = dibuka + " tab dibuka.";
-        hasil.appendChild(info);
+        tulisHasil(dibuka + " tab dibuka.", "text-redup");
+        if (panduan) panduan.hidden = true;
         return;
       }
-      var pesan = document.createElement("p");
-      pesan.className = "font-medium text-bahaya-teks";
-      pesan.textContent = "Browser memblokir " + diblokir.length + " tab. Izinkan pop-up untuk alamat aplikasi ini " +
-        "agar semua tab terbuka sekaligus, atau buka manual:";
-      var ul = document.createElement("ul");
-      ul.setAttribute("role", "list");
-      ul.className = "flex flex-wrap gap-x-4 gap-y-1";
-      diblokir.forEach(function (item) {
-        var li = document.createElement("li");
-        var a = document.createElement("a");
-        a.href = item.url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.textContent = "Buka manual: " + item.nama;
-        li.appendChild(a);
-        ul.appendChild(li);
-      });
-      hasil.appendChild(pesan);
-      hasil.appendChild(ul);
+      tulisHasil("Browser memblokir " + diblokir.length + " dari " + (dibuka + diblokir.length) + " tab.",
+        "font-medium text-bahaya-teks");
+      if (panduan) { panduan.hidden = false; perbaruiAntrean(); }
     };
+    if (tombolLanjut) tombolLanjut.addEventListener("click", function () {
+      if (!antrean.length) return;
+      if (!bukaTab(antrean[0].url)) { tulisHasil("Tab masih diblokir. Izinkan pop-up untuk alamat ini.", "font-medium text-bahaya-teks"); return; }
+      antrean.shift();
+      perbaruiAntrean();
+      if (!antrean.length) { tulisHasil("Semua tab sudah dibuka.", "text-redup"); tombol.focus(); }
+    });
 
     kunci.addEventListener("input", function () { diubahManual = kunci.value.trim() !== ""; perbarui(); });
     ["f-tokoh", "f-kegiatan", "f-judul"].forEach(function (id) {
@@ -632,13 +673,7 @@
         var s = petaSumber[c.value];
         return { nama: s.nama, url: bentukUrlCari(s.templat, nilai) };
       });
-      var diblokir = [];
-      daftar.forEach(function (item) {
-        var tab = window.open("", "_blank");
-        if (!tab) { diblokir.push(item); return; }
-        try { tab.opener = null; } catch (e) { /* abaikan */ }
-        tab.location.replace(item.url);
-      });
+      var diblokir = daftar.filter(function (item) { return !bukaTab(item.url); });
       tampilkanHasil(daftar.length - diblokir.length, diblokir);
     });
 

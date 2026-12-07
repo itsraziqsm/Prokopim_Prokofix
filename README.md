@@ -44,8 +44,10 @@ berita, kemudian lembar foto bergaris potong (1–3 foto per lembar) untuk dicet
 **Cari berita** (di kartu Data kegiatan): satu klik membuka beberapa tab pencarian (maks. 6) berisi kata kunci dari
 tokoh, kegiatan, dan judul, dibatasi sampai N hari sesudah tanggal kegiatan. Sumber pencarian (Instagram Prokopim,
 Google Web/Berita/Gambar, dan media lain) serta akun Instagram Prokopim diatur di **Pengaturan → Cari berita**.
-Bila browser memblokir pop-up, tautan "Buka manual" muncul di bawah tombol; izinkan pop-up untuk alamat aplikasi
-agar semua tab terbuka sekaligus. Tautan berita yang ditemukan bisa disimpan di **Tautan sumber berita** (satu per
+Browser biasanya hanya membuka satu tab per klik dan memblokir sisanya tanpa bertanya. Bila itu terjadi, muncul
+tombol **Buka <sumber>** untuk membuka tab berikutnya satu per satu, beserta langkah mengizinkan pop-up untuk alamat
+aplikasi (cukup sekali; Chrome/Edge: ikon pop-up diblokir di kanan bilah alamat → **Selalu izinkan**). Setelah itu
+semua tab terbuka sekaligus. Tautan berita yang ditemukan bisa disimpan di **Tautan sumber berita** (satu per
 baris, maks. 20); tautan ini tidak masuk ke Word.
 
 Templat Word: `app/templat_docx/berita.docx` (lihat README di folder itu).

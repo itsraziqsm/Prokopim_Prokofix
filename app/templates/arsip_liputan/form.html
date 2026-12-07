@@ -210,6 +210,41 @@
             <p id="syarat-cari" class="petunjuk mt-0" data-syarat-cari hidden></p>
             <div class="grid gap-1 text-sm" aria-live="polite" data-hasil-cari></div>
           </div>
+          {# Tampil (lewat app.js) bila browser memblokir sebagian tab. Halaman web tidak bisa memberi izin pop-up
+             untuk dirinya sendiri; izin diberikan pengguna SEKALI per alamat, setelah itu semua tab terbuka sekaligus. #}
+          <div class="grid gap-3 rounded-lg bg-dev-latar px-4 py-3 text-sm text-dev-teks" data-panduan-popup hidden>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2" data-baris-lanjut>
+              <button type="button" class="tombol tombol-sekunder" data-tombol-lanjut>
+                {{ ikon("tautan-luar", "size-4") }}<span data-label-lanjut>Buka tab berikutnya</span>
+              </button>
+              <span data-sisa-lanjut></span>
+            </div>
+            <div class="grid gap-1.5">
+              <p class="font-semibold">Izinkan pop-up sekali agar semua tab terbuka bersamaan</p>
+              <ol class="grid list-decimal gap-1 ps-5" data-panduan-browser="chromium">
+                <li>Klik ikon <strong>pop-up diblokir</strong> di ujung kanan bilah alamat, pilih <strong>Selalu izinkan
+                  pop-up dan pengalihan dari <span data-alamat-situs>alamat ini</span></strong>, lalu <strong>Selesai</strong>.</li>
+                <li>Ikon tidak ada? Klik ikon di kiri bilah alamat, buka <strong>Setelan situs</strong>, lalu ubah
+                  <strong>Pop-up dan pengalihan</strong> menjadi <strong>Izinkan</strong>.</li>
+                <li>Kembali ke halaman ini dan klik <strong>Cari berita</strong> lagi.</li>
+              </ol>
+              <ol class="grid list-decimal gap-1 ps-5" data-panduan-browser="firefox" hidden>
+                <li>Pada bilah kuning di atas halaman, klik <strong>Opsi</strong> (atau <strong>Preferensi</strong>), lalu
+                  <strong>Izinkan pop-up untuk <span data-alamat-situs>alamat ini</span></strong>.</li>
+                <li>Bilah tidak muncul? Buka pengaturan browser di alamat di bawah, bagian <strong>Izin</strong> &rsaquo;
+                  <strong>Blokir jendela pop-up</strong> &rsaquo; <strong>Pengecualian</strong>, lalu tambahkan alamat ini.</li>
+                <li>Kembali ke halaman ini dan klik <strong>Cari berita</strong> lagi.</li>
+              </ol>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="tombol tombol-teks min-h-9 px-2 text-current" data-salin="" data-salin-situs>
+                {{ ikon("salin", "size-4") }}<span>Salin alamat aplikasi</span>
+              </button>
+              <button type="button" class="tombol tombol-teks min-h-9 px-2 text-current" data-salin="" data-salin-pengaturan>
+                {{ ikon("salin", "size-4") }}<span>Salin alamat pengaturan pop-up</span>
+              </button>
+            </div>
+          </div>
         </div>
       </fieldset>
     </div>

@@ -108,7 +108,10 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  di antara penanda <cari-berita-murni>, diuji lewat node); server tidak mengakses jaringan.
                                  Format {tbs} "tbs=cdr:1,cd_min:M/D/YYYY,cd_max:M/D/YYYY" = ASUMSI belum terverifikasi, hanya
                                  di nilaiCari. Tab dibuka window.open("") → opener=null → location.replace (agar tab yang
-                                 diblokir terdeteksi → tautan "Buka manual"); rute /liputan mengirim Referrer-Policy: same-origin
+                                 diblokir terdeteksi); browser biasanya hanya mengizinkan 1 pop-up per klik dan web TIDAK bisa
+                                 memberi izin pop-up sendiri → [data-panduan-popup]: tombol "Buka <sumber>" (antrean, satu klik
+                                 satu tab) + langkah izin pop-up per browser (chromium|firefox) + salin alamat aplikasi &
+                                 alamat pengaturan pop-up; rute /liputan mengirim Referrer-Policy: same-origin
   foto.py                        olah_foto(): validasi Pillow; DIOLAH hanya bila > 800 KB, format bukan
                                  JPG/PNG/GIF/BMP, atau EXIF orientasi ≠ normal → JPEG q85 (turun s.d. 60),
                                  sisi maks. 1920 (turun s.d. 1200) sampai ≤ 800 KB; selain itu byte tidak disentuh

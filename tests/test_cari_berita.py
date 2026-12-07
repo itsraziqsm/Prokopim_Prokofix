@@ -286,6 +286,12 @@ class UjiFormulir(DasarWeb):
         self.assertTrue(all(s["bisa"] for s in data))
         self.assertNotIn("akun Instagram Prokopim belum diisi", teks)
         self.assertIn('data-akun-ig="prokopim"', teks)
+        # Panduan izin pop-up (tersembunyi sampai ada tab yang diblokir), untuk Chrome/Edge dan Firefox
+        panduan = re.search(r"<div[^>]*data-panduan-popup hidden>(.*?)</div>\s*</div>\s*</fieldset>", teks, re.S)
+        self.assertIsNotNone(panduan)
+        for isi in ('data-panduan-browser="chromium"', 'data-panduan-browser="firefox"', "data-tombol-lanjut",
+                    "Selalu izinkan", "data-salin-situs", "data-salin-pengaturan"):
+            self.assertIn(isi, panduan.group(1))
         # Isian panel tidak punya name -> tidak ikut tersimpan
         self.assertNotRegex(teks, r'<input[^>]*data-kata-kunci[^>]*name=')
 
