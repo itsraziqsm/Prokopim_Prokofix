@@ -3,7 +3,7 @@
 Kumpulan tools kerja pribadi yang berjalan **lokal** di komputer sendiri (tanpa internet).
 Python + Flask + python-docx + Pillow + Jinja2, tampilan dengan **Tailwind CSS v4** (paket npm), JS biasa.
 
-> Status: **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Liputan**, **Fitur 3 Podcast › Materi Podcast**, dan
+> Status: **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Fitur 3 Podcast › Materi Podcast**, dan
 > **Fitur 4 Utilitas › Gabungkan PDF** siap.
 
 ## Cadangan
@@ -33,10 +33,10 @@ Menyimpan pertanyaan untuk tiap instansi (OPD) beserta jawabannya per tema podca
 
 Data contoh fiktif untuk mencoba: `flask --app run podcast contoh`.
 
-## Arsip Liputan
+## Arsip Lembur
 Menyimpan liputan kegiatan resmi (data kegiatan, isi berita, foto) lalu membuat satu Word F4:
 berita, kemudian lembar foto bergaris potong (1–3 foto per lembar) untuk dicetak dan digunting.
-1. **Arsip Liputan → Kegiatan baru**: isi tanggal, tokoh, kegiatan, judul, SPT terkait (opsional), isi berita.
+1. **Arsip Lembur → Kegiatan baru**: isi tanggal, tokoh, kegiatan, judul, SPT terkait (opsional), isi berita.
 2. **Foto**: pilih, seret, atau tempel (Ctrl+V). Foto di atas 800 KB dikompres otomatis. Isi keterangan & sumber,
    atur urutan dengan Naik/Turun, centang "Mulai lembar baru" bila perlu.
 3. **Buat Word** → **Unduh Word** (`13 Oktober Wali - Zoom Meeting.docx`) atau **Unduh paket ZIP** (Word + SPT).

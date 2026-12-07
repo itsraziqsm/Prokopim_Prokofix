@@ -62,8 +62,8 @@ package.json                   skrip build Tailwind
 app/__init__.py                create_app(): config, secret key di instance/, blueprint, halaman galat
 app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; field `induk` (None = tingkat atas). Modul yang
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
-                               anaknya tampil di bawah judul itu. Kelompok saat ini: "Berita" (id berita: Pemecah SPT, Arsip
-                               Liputan), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
+                               anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Pemecah SPT, Arsip
+                               Lembur), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
                                Gabungkan PDF); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan
@@ -83,14 +83,14 @@ app/modul/pemecah_spt/         Fitur 1 — blueprint "pemecah_spt" di /spt:
                                  3) lastRenderedPageBreak; maks. KOP_MAKS elemen berisi di atas judul
   penamaan.py                    nama berkas dari nomor (sanitasi, duplikat → (1),(2) untuk SEMUA anggota)
   pdf.py                         konversi PDF (Word COM / LibreOffice), deteksi otomatis
-  layanan.py                     DB & berkas; daftar_spt(), ambil_spt(id) untuk modul lain (Arsip Liputan)
+  layanan.py                     DB & berkas; daftar_spt(), ambil_spt(id) untuk modul lain (Arsip Lembur)
   pekerja.py                     pemrosesan batch di thread latar + laporan progres ke DB
   routes.py                      /spt, /spt/analisis, /spt/pratinjau/<token>, /spt/proses, /spt/batch/<id>,
                                  /spt/batch/<id>/status (JSON progres), /spt/batch/<id>/zip,
                                  /spt/batch/<id>/buka, /spt/unduh/<spt_id>/<docx|pdf>,
                                  POST /spt/hapus (satu/banyak batch + berkas hasilnya)
 app/templates/pemecah_spt/     index (unggah + riwayat), pratinjau, batch (hasil)
-app/modul/arsip_liputan/       Fitur 2 — blueprint "arsip_liputan" di /liputan (semua pengguna melihat seluruh arsip):
+app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_liputan / /liputan) — blueprint "arsip_liputan" di /liputan (semua pengguna melihat seluruh arsip):
   teks.py                        paragraf_berita() (normalisasi saat ekspor; DB tetap apa adanya), nama_ekspor()
                                  "13 Oktober Wali - Zoom Meeting" (tokoh kosong: "13 Oktober - Zoom Meeting")
   foto.py                        olah_foto(): validasi Pillow; DIOLAH hanya bila > 800 KB, format bukan
@@ -208,7 +208,7 @@ instance/cadangan/berkas/                      cadangan-<lengkap|database|sebelu
 instance/pulihkan_tmp/<stempel>/               staging pemulihan (dihapus setelah selesai/gagal)
 tests/test_aplikasi.py         uji inti (create_app(instance_path=folder_sementara))
 tests/test_pemecah_spt.py      uji Pemecah SPT; tests/fixture_spt.py membangun .docx contoh (batch_contoh())
-tests/test_arsip_liputan.py    uji Arsip Liputan; tests/fixture_liputan.py membuat foto contoh (tujuh_foto())
+tests/test_arsip_liputan.py    uji Arsip Lembur (modul arsip_liputan); tests/fixture_liputan.py membuat foto contoh (tujuh_foto())
 tests/test_materi_podcast.py   uji Materi Podcast (pengurai + XSS, status, CRUD, N+1, ekspor Word, keamanan, CLI)
 tests/test_cadangan.py         uji Cadangan (sandi & pembatas, gerbang, pembuatan, SERANGAN pada pemulihan, pemulihan
                                end-to-end ke instance lain, rollback, terminal, Dashboard)

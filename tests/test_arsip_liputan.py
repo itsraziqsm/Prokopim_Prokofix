@@ -383,7 +383,7 @@ class UjiWeb(unittest.TestCase):
         self.assertEqual(len(doc.tables), 3)
         log = [b[0] for b in self.db().execute("SELECT aksi FROM log_proses WHERE modul='arsip_liputan'")]
         self.assertEqual(log, ["Simpan kegiatan", "Unggah foto", "Ekspor Word"])
-        self.assertIn("Arsip Liputan", self.klien.get("/log").get_data(as_text=True))
+        self.assertIn("Arsip Lembur", self.klien.get("/log").get_data(as_text=True))
 
     def test_tanggal_baru_kosong(self):
         html = self.klien.get("/liputan/baru").get_data(as_text=True)

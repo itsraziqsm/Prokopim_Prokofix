@@ -13,7 +13,7 @@ Keterangan kolom:
     url        : alamat tujuan bila status "siap"; None = pakai halaman /modul/<id>.
     urutan     : urutan pengerjaan (1 = dikerjakan pertama).
     rencana    : daftar rencana fitur (3-5 butir).
-    induk      : id modul induk, atau None untuk modul tingkat atas. Modul yang PUNYA anak (mis. "Berita", "Podcast")
+    induk      : id modul induk, atau None untuk modul tingkat atas. Modul yang PUNYA anak (mis. "Lembur", "Podcast")
                  tidak tampil sebagai kartu, melainkan sebagai JUDUL KELOMPOK di halaman Alat; kartu anak-anaknya
                  (mis. "Materi Podcast") tampil di bawah judul itu. Fitur anak baru cukup diberi induk yang sama.
 """
@@ -30,8 +30,8 @@ MODUL = [
     {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /alat#berita
         "id": "berita",
-        "nama": "Berita",
-        "deskripsi": "Alat untuk berita kegiatan: SPT dan arsip liputan.",
+        "nama": "Lembur",
+        "deskripsi": "Alat untuk lembur kegiatan: SPT dan arsip lembur.",
         "tujuan": "Kelompok alat untuk menyiapkan berita kegiatan.",
         "ikon": "kamera",
         "status": "siap",
@@ -62,7 +62,7 @@ MODUL = [
     },
     {
         "id": "arsip_liputan",
-        "nama": "Arsip Liputan",
+        "nama": "Arsip Lembur",
         "deskripsi": "Arsip liputan kegiatan resmi: berita dan foto, diekspor ke Word F4 untuk dicetak.",
         "tujuan": (
             "Menyimpan data kegiatan, isi berita, dan foto dokumentasi dari medsos atau web, lalu membuat "

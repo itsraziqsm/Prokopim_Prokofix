@@ -3,7 +3,7 @@
 {% from "komponen/ui.html" import breadcrumb, field, alert, lencana %}
 {% from "komponen/ikon.html" import ikon %}
 {% set judul_halaman = liputan.judul if liputan else "Kegiatan baru" %}
-{% block judul %}{{ judul_halaman }} · Arsip Liputan · {{ nama_aplikasi }}{% endblock %}
+{% block judul %}{{ judul_halaman }} · Arsip Lembur · {{ nama_aplikasi }}{% endblock %}
 
 {% macro pilihan(nama, nilai, label, terpilih) -%}
 <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-garis bg-permukaan px-3 py-2 transition-colors
@@ -15,7 +15,7 @@
 {%- endmacro %}
 
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Arsip Liputan", url_for('arsip_liputan.index')), (judul_halaman, None)]) }}</div>
+<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Arsip Lembur", url_for('arsip_liputan.index')), (judul_halaman, None)]) }}</div>
 <h1 class="mb-6">{{ judul_halaman }}</h1>
 
 {# ===== Tata letak: konten utama (kiri) + panel laporan (kanan, menempel saat digulir) =====

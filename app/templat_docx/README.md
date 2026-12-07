@@ -3,7 +3,7 @@
 Taruh berkas templat berita di sini dengan nama **`berita.docx`**
 (asal: "13 Oktober Wali - Zoom Meeting.docx").
 
-Arsip Liputan memakai berkas ini untuk ukuran halaman F4, margin, serta gaya **Title** dan **Normal**.
+Arsip Lembur memakai berkas ini untuk ukuran halaman F4, margin, serta gaya **Title** dan **Normal**.
 Isi dan gambar contohnya dibuang otomatis saat ekspor.
 
 Selama `berita.docx` belum ada, aplikasi memakai **templat sementara** yang dibuat terprogram
