@@ -10,9 +10,10 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from ... import log_proses
 from ...waktu import BULAN
 from ..pemecah_spt import layanan as layanan_spt
-from . import layanan
+from . import cari_berita, layanan
 from .ekspor import FOTO_PER_LEMBAR_MAKS, bagi_lembar
 from .kelengkapan import daftar_kelengkapan, wajib_belum
+from .teks import TAUTAN_MAKS, daftar_tautan, rapikan_tautan
 from .foto import UKURAN_MAKS, GalatFoto
 
 bp = Blueprint("arsip_liputan", __name__, url_prefix="/liputan")
@@ -20,9 +21,19 @@ bp = Blueprint("arsip_liputan", __name__, url_prefix="/liputan")
 
 @bp.record_once
 def _rapikan_folder_lama(keadaan):
-    """Saat aplikasi dinyalakan: pindahkan folder berkas versi lama ke susunan per bulan kegiatan."""
+    """Saat aplikasi dinyalakan: pindahkan folder berkas versi lama ke susunan per bulan kegiatan,
+    dan isi sumber "Cari berita" awal (sekali saja; juga setelah memulihkan cadangan versi lama)."""
     with keadaan.app.app_context():
         layanan.rapikan_folder_lama()
+        cari_berita.isi_awal()
+
+
+@bp.after_request
+def _tanpa_perujuk_ke_luar(respons):
+    """Tab "Cari berita" dibuka dari halaman ini: alamat halaman (berisi id kegiatan) tidak dikirim sebagai
+    perujuk (Referer) ke situs luar. Navigasi di dalam aplikasi tetap membawa perujuk."""
+    respons.headers.setdefault("Referrer-Policy", "same-origin")
+    return respons
 
 ID_MODUL = "arsip_liputan"
 BATAS_UNGGAH_FOTO = 260 * 1024 * 1024   # satu kiriman unggah foto (dipasang di create_app)
@@ -64,6 +75,10 @@ def _baca_form():
         "foto_per_lembar": f.get("foto_per_lembar", "2"),
         "status": f.get("status", "draf"),
     }
+    # Tautan sumber berita: dirapikan (hanya http/https, tanpa duplikat, maks. TAUTAN_MAKS); yang dibuang diberitahukan
+    tautan, bukan, lebih = rapikan_tautan(f.get("tautan_sumber", "")[:60_000])
+    data["tautan_sumber"] = "\n".join(tautan)
+    data["_tautan_dibuang"] = (bukan, lebih)
     galat = {}
     try:
         date.fromisoformat(data["tanggal"])
@@ -87,6 +102,15 @@ def _baca_form():
     return data, galat
 
 
+def _beri_tahu_tautan(data):
+    """Setelah tersimpan: beri tahu baris tautan yang tidak ikut disimpan."""
+    bukan, lebih = data.get("_tautan_dibuang", (0, 0))
+    if bukan:
+        flash(f"{bukan} baris di Tautan sumber berita bukan tautan http/https dan tidak disimpan.", "info")
+    if lebih:
+        flash(f"Tautan sumber berita maksimal {TAUTAN_MAKS}; {lebih} tautan terakhir tidak disimpan.", "info")
+
+
 def _render_form(liputan=None, isian=None, galat=None, status_kode=200):
     foto = layanan.daftar_foto(liputan["id"]) if liputan else []
     per_lembar = (isian or liputan or {}).get("foto_per_lembar", 2) if not liputan else liputan["foto_per_lembar"]
@@ -98,11 +122,19 @@ def _render_form(liputan=None, isian=None, galat=None, status_kode=200):
     isian = dict(isian or (dict(liputan) if liputan else {"tanggal": "", "foto_per_lembar": 2, "status": "draf"}))
     isian.setdefault("pakai_spt", "ya" if isian.get("spt_id") else "tidak")
     daftar_cek = daftar_kelengkapan(isian, foto, ada_ekspor, perlu_ekspor_ulang)
+    sumber_cari, akun_ig = cari_berita.data_untuk_formulir()
     return render_template(
         "arsip_liputan/form.html",
         liputan=liputan,
         isian=isian,
         kelengkapan=daftar_cek,
+        tautan=daftar_tautan(liputan["tautan_sumber"]) if liputan else [],
+        sumber_cari=sumber_cari,
+        akun_ig=akun_ig,
+        maks_tab=cari_berita.MAKS_TAB,
+        hari_maks=cari_berita.HARI_MAKS,
+        hari_bawaan=cari_berita.HARI_BAWAAN,
+        bulan=BULAN,
         wajib_kurang=wajib_belum(daftar_cek),
         galat=galat or {},
         foto=foto,
@@ -158,6 +190,7 @@ def buat():
         return _render_form(isian=data, galat=galat, status_kode=400)
     liputan_id = layanan.simpan(None, data, g.pengguna["id"])
     log_proses.catat(ID_MODUL, "Simpan kegiatan", detail=f"Baru: {data['judul']}")
+    _beri_tahu_tautan(data)
     flash("Kegiatan disimpan. Sekarang Anda dapat menambahkan foto.", "sukses")
     return redirect(url_for(".detail", liputan_id=liputan_id) + "#bagian-foto")
 
@@ -180,6 +213,7 @@ def _simpan_dari_form(liputan):
               "Tutup berkas Word/foto kegiatan ini lalu coba lagi.", "galat")
         return None, _render_form(liputan, isian=data, status_kode=409)
     log_proses.catat(ID_MODUL, "Simpan kegiatan", detail=data["judul"])
+    _beri_tahu_tautan(data)
     return data, None
 
 

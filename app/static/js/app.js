@@ -503,6 +503,150 @@
     if (isian.form) isian.form.addEventListener("submit", function () { atur(false); });
   });
 
+  /* ---------- 21. Cari berita (formulir kegiatan Arsip Lembur): beberapa tab pencarian sekali klik ----------
+     <div data-cari-berita data-sumber="[{id, nama, templat, butuh_akun, bisa}]" data-bulan="[...]" data-akun-ig
+     data-maks-tab> berisi [data-kata-kunci], [data-batasi-tanggal], [data-hari-cari], checkbox [data-sumber-cari],
+     [data-tombol-cari] > [data-label-cari], [data-syarat-cari], [data-hasil-cari] (aria-live).
+     URL dibentuk di sini (tanpa akses jaringan dari server) secara SINKRON di dalam penangan klik, karena browser
+     hanya mengizinkan pop-up langsung dari klik pengguna. Tab dibuka kosong dulu agar tab yang DIBLOKIR terdeteksi
+     (window.open dengan "noopener" selalu mengembalikan null), lalu opener diputus dan tab diarahkan ke URL.
+     Halaman ini dikirim dengan Referrer-Policy: same-origin, jadi alamatnya tidak terkirim ke situs tujuan. */
+
+  /* <cari-berita-murni> Fungsi murni tanpa DOM; diuji tests/test_cari_berita.py (UjiPembentukUrl, lewat node). */
+  function nilaiCari(data) {
+    // data: {kataKunci, tokoh, kegiatan, judul, tanggalIso, batasi, hari, hariMaks, bulan: [12 nama], akunIg}
+    var cocok = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data.tanggalIso || "");
+    var awal = cocok ? new Date(Date.UTC(+cocok[1], +cocok[2] - 1, +cocok[3])) : null;
+    if (awal && awal.getUTCDate() !== +cocok[3]) awal = null;   // tanggal tidak ada, mis. 2026-02-30
+    var tbs = "";
+    if (awal && data.batasi) {
+      var hari = Math.min(Math.max(parseInt(data.hari, 10) || 0, 0), data.hariMaks || 7);
+      var akhir = new Date(awal.getTime() + hari * 86400000);
+      var mdy = function (d) { return (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "/" + d.getUTCFullYear(); };
+      // ASUMSI format filter tanggal Google (belum terverifikasi resmi); hanya di sini agar mudah diubah
+      tbs = "tbs=cdr:1,cd_min:" + mdy(awal) + ",cd_max:" + mdy(akhir);
+    }
+    var rapi = function (t) { return String(t || "").replace(/\s+/g, " ").trim(); };
+    return {
+      kata_kunci: rapi(data.kataKunci), tokoh: rapi(data.tokoh), kegiatan: rapi(data.kegiatan), judul: rapi(data.judul),
+      tanggal: awal ? awal.getUTCDate() + " " + (data.bulan || [])[awal.getUTCMonth()] + " " + awal.getUTCFullYear() : "",
+      tanggal_iso: awal ? cocok[0] : "", akun_ig: rapi(data.akunIg), tbs: tbs
+    };
+  }
+  function bentukUrlCari(templat, nilai) {
+    // Teks di-URL-encode; {tbs} disisipkan apa adanya (dibentuk sendiri oleh nilaiCari, bukan isian pengguna)
+    var url = String(templat).replace(/\{([a-z_]+)\}/g, function (utuh, nama) {
+      if (!Object.prototype.hasOwnProperty.call(nilai, nama)) return utuh;
+      return nama === "tbs" ? nilai.tbs : encodeURIComponent(nilai[nama]);
+    });
+    // Penanda kosong (mis. {tbs} tanpa tanggal): rapikan "&&", "?&", dan "&"/"?" di akhir
+    return url.replace(/&{2,}/g, "&").replace(/\?&/, "?").replace(/[?&]+$/, "");
+  }
+  /* </cari-berita-murni> */
+
+  Array.prototype.forEach.call(document.querySelectorAll("[data-cari-berita]"), function (panel) {
+    var sumber, bulan;
+    try {
+      sumber = JSON.parse(panel.dataset.sumber || "[]");
+      bulan = JSON.parse(panel.dataset.bulan || "[]");
+    } catch (e) { return; }
+    var petaSumber = {};
+    sumber.forEach(function (s) { petaSumber[String(s.id)] = s; });
+    var maks = parseInt(panel.dataset.maksTab, 10) || 6;
+    var kunci = panel.querySelector("[data-kata-kunci]");
+    var batasi = panel.querySelector("[data-batasi-tanggal]");
+    var hari = panel.querySelector("[data-hari-cari]");
+    var tombol = panel.querySelector("[data-tombol-cari]");
+    var label = panel.querySelector("[data-label-cari]");
+    var syarat = panel.querySelector("[data-syarat-cari]");
+    var hasil = panel.querySelector("[data-hasil-cari]");
+    var nilaiIsian = function (id) { var el = document.getElementById(id); return el ? el.value : ""; };
+    var kunciOtomatis = function () {
+      return ["f-tokoh", "f-kegiatan", "f-judul"].map(function (id) { return nilaiIsian(id).trim(); })
+        .filter(Boolean).join(" ");
+    };
+    var diubahManual = false;   // kata kunci ikut tokoh/kegiatan/judul selama belum diketik sendiri
+    var terpilih = function () {
+      return Array.prototype.filter.call(panel.querySelectorAll("[data-sumber-cari]"),
+        function (c) { return c.checked && !c.disabled && petaSumber[c.value]; });
+    };
+    var perbarui = function () {
+      var n = terpilih().length, lebih = n > maks;
+      label.textContent = n ? "Cari berita (" + n + " tab)" : "Cari berita";
+      tombol.disabled = kunci.value.trim() === "" || n === 0 || lebih;
+      syarat.textContent = lebih ? "Pilih maksimal " + maks + " sumber sekali klik." : "";
+      syarat.hidden = !lebih;
+      hari.disabled = !batasi.checked;
+    };
+    var tampilkanHasil = function (dibuka, diblokir) {
+      hasil.textContent = "";
+      if (!diblokir.length) {
+        var info = document.createElement("p");
+        info.className = "text-redup";
+        info.textContent = dibuka + " tab dibuka.";
+        hasil.appendChild(info);
+        return;
+      }
+      var pesan = document.createElement("p");
+      pesan.className = "font-medium text-bahaya-teks";
+      pesan.textContent = "Browser memblokir " + diblokir.length + " tab. Izinkan pop-up untuk alamat aplikasi ini " +
+        "agar semua tab terbuka sekaligus, atau buka manual:";
+      var ul = document.createElement("ul");
+      ul.setAttribute("role", "list");
+      ul.className = "flex flex-wrap gap-x-4 gap-y-1";
+      diblokir.forEach(function (item) {
+        var li = document.createElement("li");
+        var a = document.createElement("a");
+        a.href = item.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = "Buka manual: " + item.nama;
+        li.appendChild(a);
+        ul.appendChild(li);
+      });
+      hasil.appendChild(pesan);
+      hasil.appendChild(ul);
+    };
+
+    kunci.addEventListener("input", function () { diubahManual = kunci.value.trim() !== ""; perbarui(); });
+    ["f-tokoh", "f-kegiatan", "f-judul"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener("input", function () {
+        if (!diubahManual) { kunci.value = kunciOtomatis(); perbarui(); }
+      });
+    });
+    panel.addEventListener("change", perbarui);
+    // Enter di kata kunci / jumlah hari = cari, bukan mengirim formulir kegiatan
+    panel.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || !e.target.matches("input[type=search], input[type=number]")) return;
+      e.preventDefault();
+      if (!tombol.disabled) tombol.click();
+    });
+    tombol.addEventListener("click", function () {
+      var nilai = nilaiCari({
+        kataKunci: kunci.value, tokoh: nilaiIsian("f-tokoh"), kegiatan: nilaiIsian("f-kegiatan"),
+        judul: nilaiIsian("f-judul"), tanggalIso: nilaiIsian("f-tanggal"), batasi: batasi.checked,
+        hari: hari.value, hariMaks: parseInt(hari.max, 10) || 7, bulan: bulan, akunIg: panel.dataset.akunIg
+      });
+      var daftar = terpilih().slice(0, maks).map(function (c) {
+        var s = petaSumber[c.value];
+        return { nama: s.nama, url: bentukUrlCari(s.templat, nilai) };
+      });
+      var diblokir = [];
+      daftar.forEach(function (item) {
+        var tab = window.open("", "_blank");
+        if (!tab) { diblokir.push(item); return; }
+        try { tab.opener = null; } catch (e) { /* abaikan */ }
+        tab.location.replace(item.url);
+      });
+      tampilkanHasil(daftar.length - diblokir.length, diblokir);
+    });
+
+    panel.hidden = false;
+    if (kunci.value.trim() !== kunciOtomatis()) diubahManual = kunci.value.trim() !== "";
+    perbarui();
+  });
+
   /* ---------- 11. Saring daftar: <input data-saring="#wadah">, item [data-saring-teks] ---------- */
   Array.prototype.forEach.call(document.querySelectorAll("[data-saring]"), function (masukanSaring) {
     var wadah = document.querySelector(masukanSaring.dataset.saring);
@@ -543,6 +687,16 @@
           var n = hitungParagraf(el.value);
           lengkap = n > 0;
           detail = n ? n + " paragraf" : "";
+        } else if (li.dataset.kelengkapan === "tautan") {
+          // Sama dengan teks.rapikan_tautan di server: hanya http/https, tanpa duplikat, maks. 20
+          var unik = {};
+          el.value.split(/\r?\n|\r/).forEach(function (b) {
+            b = b.trim();
+            if (/^https?:\/\/[^\s\/?#]+\S*$/i.test(b)) unik[b] = true;
+          });
+          var jumlahTautan = Math.min(Object.keys(unik).length, 20);
+          lengkap = jumlahTautan > 0;
+          detail = jumlahTautan ? jumlahTautan + " tautan" : "";
         } else {
           lengkap = el.value.trim() !== "";
         }

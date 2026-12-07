@@ -54,7 +54,8 @@ class UjiKelengkapan(unittest.TestCase):
     def test_lengkap(self):
         foto = [{"keterangan": "a", "sumber": "IG"}, {"keterangan": "b", "sumber": "Web"}]
         hasil = self.status({"tanggal": "2026-10-13", "judul": "J", "isi": "x", "kegiatan": "Rapat",
-                             "spt_id": 3, "status": "final"}, foto, ada_ekspor=True)
+                             "spt_id": 3, "status": "final",
+                             "tautan_sumber": "https://contoh.go.id/berita/1"}, foto, ada_ekspor=True)
         self.assertTrue(all(hasil.values()), hasil)
 
     def test_keterangan_sebagian_dan_isi_hanya_spasi(self):
@@ -78,7 +79,7 @@ class UjiKelengkapan(unittest.TestCase):
         daftar = daftar_kelengkapan({})
         self.assertEqual([b["kunci"] for b in daftar if b["wajib"]], ["tanggal", "kegiatan", "judul", "isi", "foto"])
         self.assertEqual([b["kunci"] for b in daftar if not b["wajib"]],
-                         ["status", "spt", "keterangan", "sumber", "word"])
+                         ["status", "spt", "tautan", "keterangan", "sumber", "word"])
 
     def test_word_perlu_dibuat_ulang(self):
         hasil = daftar_kelengkapan({"tanggal": "2026-10-13"}, ada_ekspor=True, perlu_ekspor_ulang=True)

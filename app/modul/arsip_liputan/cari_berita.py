@@ -1,0 +1,183 @@
+"""Cari berita (Arsip Lembur): sumber pencarian & akun Instagram Prokopim.
+
+Tombol "Cari berita" di formulir kegiatan membuka beberapa tab browser berisi pencarian. URL dibentuk DI BROWSER
+(app.js bagian 21, fungsi murni bentukUrlCari) dari templat di tabel sumber_cari; server tidak mengakses jaringan.
+
+    periksa_nama() / periksa_templat()  validasi isian sumber (murni, tanpa Flask) -> GalatSumber
+    normalkan_akun_ig()                 "@akun", "instagram.com/akun/?hl=id" -> "akun"
+    isi_awal()                          data awal, diisi SEKALI (penanda di tabel pengaturan)
+    daftar_sumber(), tambah/ubah/atur_aktif/geser/hapus_sumber(), akun_ig(), simpan_akun_ig()
+"""
+import re
+
+from ...db import ambil_db, ambil_pengaturan, simpan_pengaturan
+
+# Penanda yang boleh dipakai di templat URL. {tbs} = filter tanggal Google (lihat app.js: nilaiCari);
+# format "tbs=cdr:1,cd_min:M/D/YYYY,cd_max:M/D/YYYY" adalah ASUMSI (tidak didokumentasikan resmi oleh Google),
+# sengaja hanya dipakai lewat penanda ini agar mudah diganti di satu tempat.
+PENANDA = ("kata_kunci", "tokoh", "kegiatan", "judul", "tanggal", "tanggal_iso", "akun_ig", "tbs")
+
+# Data awal (Instagram Prokopim diutamakan). Media lokal ditambahkan pengguna lewat Pengaturan.
+SUMBER_AWAL = (
+    ("Instagram Prokopim (profil)", "https://www.instagram.com/{akun_ig}/"),
+    ("Instagram Prokopim (cari)",
+     "https://www.google.com/search?q=site%3Ainstagram.com%2F{akun_ig}+{kata_kunci}&{tbs}"),
+    ("Google Web", "https://www.google.com/search?q={kata_kunci}&{tbs}"),
+    ("Google Berita", "https://www.google.com/search?q={kata_kunci}&tbm=nws&{tbs}"),
+    ("Google Gambar", "https://www.google.com/search?q={kata_kunci}&tbm=isch&{tbs}"),
+)
+
+MAKS_TAB = 6            # tab per klik
+HARI_MAKS = 7           # "hari sesudah kegiatan" 0..7
+HARI_BAWAAN = 1
+NAMA_MAKS = 80
+TEMPLAT_MAKS = 1000
+SUMBER_MAKS = 50
+
+PENGATURAN_AKUN_IG = "akun_ig_prokopim"
+PENGATURAN_SUDAH_DIISI = "sumber_cari_awal"      # ada = data awal pernah diisi (tidak diisi ulang walau semua dihapus)
+
+
+class GalatSumber(ValueError):
+    """Isian sumber/akun tidak valid; pesan aman untuk ditampilkan."""
+
+
+# ---------- Validasi (murni) ----------
+def periksa_nama(nama):
+    nama = " ".join((nama or "").split())
+    if not nama:
+        raise GalatSumber("Isi nama sumber.")
+    if len(nama) > NAMA_MAKS:
+        raise GalatSumber(f"Nama sumber maksimal {NAMA_MAKS} karakter.")
+    return nama
+
+
+def periksa_templat(templat):
+    """Templat URL yang sudah dirapikan, atau GalatSumber.
+    Syarat: diawali http:// atau https:// dengan nama situs tertulis (bukan penanda), tanpa spasi, dan kurung
+    kurawal hanya untuk penanda yang dikenal (PENANDA)."""
+    templat = (templat or "").strip()
+    if not templat:
+        raise GalatSumber("Isi templat URL.")
+    if len(templat) > TEMPLAT_MAKS:
+        raise GalatSumber(f"Templat URL maksimal {TEMPLAT_MAKS} karakter.")
+    if not re.match(r"https?://[^\s/?#{}]+", templat, re.I):
+        raise GalatSumber("Templat URL harus diawali http:// atau https:// lalu nama situs.")
+    if re.search(r"\s", templat):
+        raise GalatSumber("Templat URL tidak boleh berisi spasi. Gunakan + atau %20.")
+    for nama in re.findall(r"\{([^{}]*)\}", templat):
+        if nama not in PENANDA:
+            raise GalatSumber(f"Penanda {{{nama}}} tidak dikenal.")
+    if re.search(r"[{}]", re.sub(r"\{(?:" + "|".join(PENANDA) + r")\}", "", templat)):
+        raise GalatSumber("Kurung kurawal { } hanya untuk penanda.")
+    return templat
+
+
+def pakai_akun_ig(templat):
+    return "{akun_ig}" in (templat or "")
+
+
+def normalkan_akun_ig(teks):
+    """'@prokopim', 'https://www.instagram.com/prokopim/?hl=id', 'instagram.com/prokopim' -> 'prokopim'.
+    Kosong = akun dihapus. GalatSumber bila bukan nama akun Instagram yang sah."""
+    teks = (teks or "").strip()
+    if not teks:
+        return ""
+    cocok = re.match(r"^(?:https?://)?(?:www\.|m\.)?instagram\.com/+([^/?#\s]+)", teks, re.I)
+    if cocok:
+        teks = cocok.group(1)
+    teks = teks.strip().lstrip("@").strip("/")
+    if not re.fullmatch(r"[A-Za-z0-9._]{1,30}", teks):
+        raise GalatSumber("Akun Instagram hanya berisi huruf, angka, titik, dan garis bawah (maks. 30), "
+                          "mis. @akun atau tautan profilnya.")
+    return teks.lower()
+
+
+# ---------- Database ----------
+def isi_awal(db=None):
+    """Isi SUMBER_AWAL satu kali saja. Juga berjalan setelah pemulihan cadangan lama (tabelnya belum ada)."""
+    db = db or ambil_db()
+    if db.execute("SELECT 1 FROM pengaturan WHERE nama = ?", (PENGATURAN_SUDAH_DIISI,)).fetchone():
+        return False
+    if not db.execute("SELECT 1 FROM sumber_cari LIMIT 1").fetchone():
+        db.executemany("INSERT INTO sumber_cari (nama, templat, aktif, urutan) VALUES (?, ?, 1, ?)",
+                       [(nama, templat, i) for i, (nama, templat) in enumerate(SUMBER_AWAL, start=1)])
+    db.execute("INSERT OR REPLACE INTO pengaturan (nama, nilai) VALUES (?, '1')", (PENGATURAN_SUDAH_DIISI,))
+    db.commit()
+    return True
+
+
+def daftar_sumber(hanya_aktif=False):
+    sql = "SELECT * FROM sumber_cari" + (" WHERE aktif = 1" if hanya_aktif else "") + " ORDER BY urutan, id"
+    return ambil_db().execute(sql).fetchall()
+
+
+def ambil_sumber(sumber_id):
+    return ambil_db().execute("SELECT * FROM sumber_cari WHERE id = ?", (sumber_id,)).fetchone()
+
+
+def tambah_sumber(nama, templat):
+    """Validasi lalu simpan di urutan paling bawah. Mengembalikan id; GalatSumber bila tidak valid."""
+    nama, templat = periksa_nama(nama), periksa_templat(templat)
+    db = ambil_db()
+    if db.execute("SELECT COUNT(*) FROM sumber_cari").fetchone()[0] >= SUMBER_MAKS:
+        raise GalatSumber(f"Maksimal {SUMBER_MAKS} sumber.")
+    urutan = db.execute("SELECT COALESCE(MAX(urutan), 0) + 1 FROM sumber_cari").fetchone()[0]
+    cur = db.execute("INSERT INTO sumber_cari (nama, templat, aktif, urutan) VALUES (?, ?, 1, ?)",
+                     (nama, templat, urutan))
+    db.commit()
+    return cur.lastrowid
+
+
+def ubah_sumber(sumber_id, nama, templat):
+    nama, templat = periksa_nama(nama), periksa_templat(templat)
+    db = ambil_db()
+    db.execute("UPDATE sumber_cari SET nama = ?, templat = ? WHERE id = ?", (nama, templat, sumber_id))
+    db.commit()
+
+
+def atur_aktif(sumber_id, aktif):
+    db = ambil_db()
+    db.execute("UPDATE sumber_cari SET aktif = ? WHERE id = ?", (1 if aktif else 0, sumber_id))
+    db.commit()
+
+
+def geser_sumber(sumber_id, arah):
+    """Tukar urutan dengan tetangganya ('naik' / 'turun'); urutan dirapikan jadi 1..n."""
+    ids = [b["id"] for b in daftar_sumber()]
+    if sumber_id not in ids:
+        return False
+    i = ids.index(sumber_id)
+    j = i - 1 if arah == "naik" else i + 1
+    if not 0 <= j < len(ids):
+        return False
+    ids[i], ids[j] = ids[j], ids[i]
+    db = ambil_db()
+    db.executemany("UPDATE sumber_cari SET urutan = ? WHERE id = ?", [(n, sid) for n, sid in enumerate(ids, 1)])
+    db.commit()
+    return True
+
+
+def hapus_sumber(sumber_id):
+    db = ambil_db()
+    db.execute("DELETE FROM sumber_cari WHERE id = ?", (sumber_id,))
+    db.commit()
+
+
+def akun_ig():
+    return ambil_pengaturan(PENGATURAN_AKUN_IG, "")
+
+
+def simpan_akun_ig(teks):
+    """Normalisasi lalu simpan; mengembalikan nama akun ('' = dihapus). GalatSumber bila tidak valid."""
+    akun = normalkan_akun_ig(teks)
+    simpan_pengaturan(PENGATURAN_AKUN_IG, akun)
+    return akun
+
+
+def data_untuk_formulir():
+    """Sumber AKTIF untuk panel Cari berita (dikirim ke halaman sebagai JSON di atribut data-)."""
+    akun = akun_ig()
+    return [{"id": s["id"], "nama": s["nama"], "templat": s["templat"],
+             "butuh_akun": pakai_akun_ig(s["templat"]), "bisa": bool(akun) or not pakai_akun_ig(s["templat"])}
+            for s in daftar_sumber(hanya_aktif=True)], akun

@@ -144,7 +144,7 @@ def ambil(liputan_id):
 def simpan(liputan_id, data, pengguna_id):
     """Buat (liputan_id None) atau perbarui kegiatan. Mengembalikan id."""
     db = ambil_db()
-    kolom = ("tanggal", "tokoh", "kegiatan", "judul", "isi", "spt_id", "foto_per_lembar", "status")
+    kolom = ("tanggal", "tokoh", "kegiatan", "judul", "isi", "spt_id", "foto_per_lembar", "status", "tautan_sumber")
     nilai = [data[k] for k in kolom]
     if liputan_id is None:
         cur = db.execute(f"INSERT INTO liputan (pengguna_id, {', '.join(kolom)}) VALUES (?{', ?' * len(kolom)})",

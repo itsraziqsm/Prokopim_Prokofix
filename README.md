@@ -41,6 +41,13 @@ berita, kemudian lembar foto bergaris potong (1–3 foto per lembar) untuk dicet
    atur urutan dengan Naik/Turun, centang "Mulai lembar baru" bila perlu.
 3. **Buat Word** → **Unduh Word** (`13 Oktober Wali - Zoom Meeting.docx`) atau **Unduh paket ZIP** (Word + SPT).
 
+**Cari berita** (di kartu Data kegiatan): satu klik membuka beberapa tab pencarian (maks. 6) berisi kata kunci dari
+tokoh, kegiatan, dan judul, dibatasi sampai N hari sesudah tanggal kegiatan. Sumber pencarian (Instagram Prokopim,
+Google Web/Berita/Gambar, dan media lain) serta akun Instagram Prokopim diatur di **Pengaturan → Cari berita**.
+Bila browser memblokir pop-up, tautan "Buka manual" muncul di bawah tombol; izinkan pop-up untuk alamat aplikasi
+agar semua tab terbuka sekaligus. Tautan berita yang ditemukan bisa disimpan di **Tautan sumber berita** (satu per
+baris, maks. 20); tautan ini tidak masuk ke Word.
+
 Templat Word: `app/templat_docx/berita.docx` (lihat README di folder itu).
 
 ## Pemecah SPT
@@ -127,7 +134,7 @@ app/
   db.py                     # koneksi & skema SQLite (pengguna, log_proses)
   log_proses.py             # catat() riwayat proses & lokasi simpan, buka folder
   modules_registry.py       # DAFTAR MODUL — satu-satunya tempat menambah modul
-  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan
+  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan (+ sumber Cari berita)
   waktu.py                  # sapaan & tanggal Bahasa Indonesia
   templates/
     base.html               # kerangka: sidebar + konten (atau tanpa sidebar sebelum masuk)
@@ -139,7 +146,7 @@ app/
     css/app.css             # hasil build (jangan diedit)
     js/app.js               # tema, sidebar, notifikasi, konfirmasi, unggah foto, editor pertanyaan, mode baca
 app/modul/pemecah_spt/      # Fitur 1: pemecah, penamaan, pdf, layanan, routes
-app/modul/arsip_liputan/    # Fitur 2: teks, foto, ekspor, layanan, routes
+app/modul/arsip_liputan/    # Fitur 2: teks, foto, ekspor, kelengkapan, cari_berita, layanan, routes
 app/modul/data_podcast/     # Fitur 3 (induk Podcast): materi/ = Materi Podcast (pengurai, ekspor, layanan, routes)
 app/modul/utilitas/         # Fitur 4 (induk Utilitas): gabung_dokumen/ = Gabungkan PDF (penggabung, layanan, routes)
 app/templat_docx/           # templat Word berita (berita.docx)

@@ -14,6 +14,18 @@
 </label>
 {%- endmacro %}
 
+{# Chip centang sumber pencarian (gaya sama dengan `pilihan`). Tanpa atribut name: tidak ikut terkirim/tersimpan. #}
+{% macro centang_sumber(s) -%}
+<label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-garis bg-permukaan px-3 py-2 transition-colors
+              hover:border-garis-kuat has-checked:border-aksen has-checked:bg-aksen-lembut
+              has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-aksen
+              has-disabled:cursor-not-allowed has-disabled:border-garis has-disabled:text-redup">
+  <input type="checkbox" value="{{ s.id }}" class="size-4 accent-aksen focus-visible:outline-none" data-sumber-cari
+         {% if s.bisa %}checked{% else %}disabled{% endif %}>
+  <span class="font-medium">{{ s.nama }}</span>
+</label>
+{%- endmacro %}
+
 {% block konten %}
 <div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Arsip Lembur", url_for('arsip_liputan.index')), (judul_halaman, None)]) }}</div>
 <h1 class="mb-6">{{ judul_halaman }}</h1>
@@ -153,6 +165,54 @@
         {% endif %}
       </div>
     </fieldset>
+
+    {# ===== Cari berita: beberapa tab pencarian dari data kegiatan (app.js bagian 21; URL dibentuk di browser).
+       Tersembunyi sampai JS aktif (tanpa JS tombolnya tidak berfungsi). Isian di sini tidak bernama -> tidak disimpan. #}
+    {% set sumber_bisa = sumber_cari|selectattr("bisa")|list %}
+    <div class="border-t border-garis pt-5" data-cari-berita hidden
+         data-sumber="{{ sumber_cari|tojson|forceescape }}" data-bulan="{{ bulan|tojson|forceescape }}"
+         data-akun-ig="{{ akun_ig }}" data-maks-tab="{{ maks_tab }}">
+      <fieldset id="cari-berita" aria-describedby="p-cari">
+        <legend class="label">Cari berita</legend>
+        <p id="p-cari" class="petunjuk mb-3 mt-0">Membuka hasil pencarian di tab baru untuk menemukan berita dan foto kegiatan ini.</p>
+        <div class="grid gap-4">
+          <div>
+            <label for="f-kata-kunci" class="label">Kata kunci</label>
+            <input id="f-kata-kunci" type="search" class="input" autocomplete="off" data-kata-kunci placeholder="Mis. Wali Zoom Meeting"
+                   value="{{ [isian.tokoh, isian.kegiatan, isian.judul]|select|join(' ') }}">
+          </div>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <label class="inline-flex items-center gap-2.5">
+              <input type="checkbox" class="size-4 accent-aksen" data-batasi-tanggal checked>
+              Batasi tanggal
+            </label>
+            <span class="inline-flex items-center gap-2">
+              <input id="f-hari-cari" type="number" min="0" max="{{ hari_maks }}" value="{{ hari_bawaan }}" inputmode="numeric"
+                     class="input min-h-9 w-20 py-1" data-hari-cari>
+              <label for="f-hari-cari">hari sesudah kegiatan</label>
+            </span>
+          </div>
+          {% if sumber_cari %}
+          <div class="flex flex-wrap gap-2" role="group" aria-label="Sumber pencarian">
+            {% for s in sumber_cari %}{{ centang_sumber(s) }}{% endfor %}
+          </div>
+          {% if sumber_bisa|length < sumber_cari|length %}
+          <p class="petunjuk mt-0">Sumber Instagram belum bisa dipakai karena akun Instagram Prokopim belum diisi.
+            <a href="{{ url_for('utama.pengaturan') }}#cari-berita">Isi di Pengaturan</a></p>
+          {% endif %}
+          {% else %}
+          <p class="text-sm text-redup">Belum ada sumber pencarian aktif. <a href="{{ url_for('utama.pengaturan') }}#cari-berita">Atur di Pengaturan</a></p>
+          {% endif %}
+          <div class="grid justify-items-start gap-2">
+            <button type="button" class="tombol tombol-sekunder" data-tombol-cari aria-describedby="syarat-cari">
+              {{ ikon("cari", "size-4") }}<span data-label-cari>Cari berita</span>
+            </button>
+            <p id="syarat-cari" class="petunjuk mt-0" data-syarat-cari hidden></p>
+            <div class="grid gap-1 text-sm" aria-live="polite" data-hasil-cari></div>
+          </div>
+        </div>
+      </fieldset>
+    </div>
   </section>
 
   {# ===== 2. Isi berita ===== #}
@@ -160,6 +220,21 @@
     <h2 id="judul-isi"><label for="f-isi">Isi berita</label></h2>
     <textarea id="f-isi" name="isi" rows="14" class="input min-h-64 leading-relaxed" aria-describedby="p-isi">{{ isian.isi or "" }}</textarea>
     <p id="p-isi" class="petunjuk mt-0">Tempel dari web/medsos atau ketik langsung. Setiap baris menjadi satu paragraf; spasi berlebih dirapikan saat Word dibuat.</p>
+    <div class="mt-2">
+      <label for="f-tautan_sumber" class="label">Tautan sumber berita (satu per baris)</label>
+      <textarea id="f-tautan_sumber" name="tautan_sumber" rows="3" class="input text-sm" spellcheck="false"
+                placeholder="Mis. https://www.instagram.com/p/...">{{ isian.tautan_sumber or "" }}</textarea>
+      {% if tautan %}
+      <ul role="list" class="mt-2 grid gap-1 text-sm" aria-label="Tautan sumber berita tersimpan">
+        {% for t in tautan %}
+        <li class="flex min-w-0 items-start gap-2">
+          <span class="mt-0.5 shrink-0 text-redup">{{ ikon("tautan-luar", "size-4") }}</span>
+          <a href="{{ t }}" target="_blank" rel="noopener noreferrer" class="min-w-0 wrap-anywhere">{{ t }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
   </section>
 
   <div class="mb-10 flex flex-wrap gap-3">

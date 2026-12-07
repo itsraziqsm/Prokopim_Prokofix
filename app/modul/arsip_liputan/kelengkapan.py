@@ -3,7 +3,7 @@
 Tiap butir: kunci, label, lengkap (bool), detail (teks kecil), wajib (bool), target (id elemen di halaman),
 cek (aturan pemeriksaan langsung di browser untuk isian formulir; None = hanya dari data tersimpan).
 """
-from .teks import paragraf_berita
+from .teks import paragraf_berita, rapikan_tautan
 
 
 def daftar_kelengkapan(isian, foto=(), ada_ekspor=False, perlu_ekspor_ulang=False):
@@ -22,6 +22,7 @@ def daftar_kelengkapan(isian, foto=(), ada_ekspor=False, perlu_ekspor_ulang=Fals
     berketerangan = sum(1 for f in foto if (f["keterangan"] or "").strip())
     bersumber = sum(1 for f in foto if (f["sumber"] or "").strip())
     paragraf = len(paragraf_berita(isian.get("isi") or ""))
+    tautan = len(rapikan_tautan(isian.get("tautan_sumber") or "")[0])
 
     return [
         # ---------- Wajib (urut sesuai posisi isian di formulir) ----------
@@ -40,6 +41,9 @@ def daftar_kelengkapan(isian, foto=(), ada_ekspor=False, perlu_ekspor_ulang=Fals
          "wajib": False, "target": "judul-data", "cek": "nilai:status=final"},
         {"kunci": "spt", "label": "SPT terkait", "lengkap": bool(isian.get("spt_id")), "detail": "",
          "wajib": False, "target": "pilihan-spt", "cek": "pilih:spt_id"},
+        {"kunci": "tautan", "label": "Tautan sumber berita", "lengkap": tautan > 0,
+         "detail": f"{tautan} tautan" if tautan else "", "wajib": False, "target": "f-tautan_sumber",
+         "cek": "isi:f-tautan_sumber"},
         {"kunci": "keterangan", "label": "Keterangan foto",
          "lengkap": jumlah_foto > 0 and berketerangan == jumlah_foto,
          "detail": f"{berketerangan} dari {jumlah_foto} foto" if jumlah_foto else "",

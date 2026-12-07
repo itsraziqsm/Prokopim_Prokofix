@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "komponen/ikon.html" import ikon %}
+{% from "komponen/ui.html" import field, lencana %}
 {% block judul %}Pengaturan · {{ nama_aplikasi }}{% endblock %}
 
 {% macro opsi_tema(nilai, label, nama_ikon) -%}
@@ -23,5 +24,81 @@
       {{ opsi_tema("sistem", "Ikuti sistem", "monitor") }}
     </div>
   </fieldset>
+</section>
+
+{# ===== Cari berita (Arsip Lembur): akun Instagram & sumber pencarian (arsip_liputan/cari_berita.py) ===== #}
+<section id="cari-berita" class="panel mt-8 grid max-w-4xl gap-6" aria-labelledby="judul-cari-berita">
+  <div>
+    <h2 id="judul-cari-berita" class="text-xl">Cari berita</h2>
+    <p class="text-sm text-redup">Sumber pencarian untuk tombol "Cari berita" di formulir kegiatan Arsip Lembur.</p>
+  </div>
+
+  <form method="post" action="{{ url_for('utama.simpan_akun_ig') }}" class="grid gap-3 sm:grid-cols-3 sm:items-start">
+    {{ csrf_field() }}
+    <div class="sm:col-span-2">
+      {{ field("akun_ig", "Akun Instagram Prokopim", nilai=isian.akun_ig if "akun_ig" in isian else akun_ig,
+               galat=galat.akun_ig, wajib=false, autocomplete="off", placeholder="Mis. @akun atau tautan profilnya") }}
+    </div>
+    <div class="sm:pt-7"><button type="submit" class="tombol tombol-sekunder">Simpan akun</button></div>
+  </form>
+
+  <div>
+    <h3 class="mb-1 text-base">Sumber pencarian</h3>
+    {% if sumber %}
+    <ol role="list" class="divide-y divide-garis border-y border-garis">
+      {% for s in sumber %}
+      {% set kn, kt = "nama_" ~ s.id, "templat_" ~ s.id %}
+      <li class="py-4">
+        <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
+          <div class="min-w-0 flex-1 basis-64">
+            <p class="flex flex-wrap items-center gap-2 font-semibold">
+              <span class="wrap-break-word">{{ s.nama }}</span>{% if not s.aktif %}{{ lencana("netral", "Nonaktif") }}{% endif %}
+            </p>
+            <p class="font-mono text-xs text-redup wrap-anywhere">{{ s.templat }}</p>
+          </div>
+          <form method="post" action="{{ url_for('utama.aksi_sumber_cari', sumber_id=s.id) }}" class="flex flex-wrap gap-1">
+            {{ csrf_field() }}
+            <button type="submit" name="aksi" value="{{ 'nonaktif' if s.aktif else 'aktif' }}" class="tombol tombol-teks min-h-9 px-2">
+              {{ "Nonaktifkan" if s.aktif else "Aktifkan" }}</button>
+            <button type="submit" name="aksi" value="naik" id="naik-sumber-{{ s.id }}" class="tombol tombol-teks min-h-9 px-2"
+                    {% if loop.first %}disabled{% endif %} aria-label="Naikkan {{ s.nama }}" title="Naikkan">{{ ikon("naik", "size-4") }}</button>
+            <button type="submit" name="aksi" value="turun" id="turun-sumber-{{ s.id }}" class="tombol tombol-teks min-h-9 px-2"
+                    {% if loop.last %}disabled{% endif %} aria-label="Turunkan {{ s.nama }}" title="Turunkan">{{ ikon("turun", "size-4") }}</button>
+            <button type="submit" name="aksi" value="hapus" class="tombol tombol-teks min-h-9 px-2 text-bahaya-teks"
+                    aria-label="Hapus {{ s.nama }}" title="Hapus"
+                    data-konfirmasi="Hapus sumber &quot;{{ s.nama }}&quot; dari Cari berita?" data-konfirmasi-judul="Hapus sumber"
+                    data-konfirmasi-tombol="Hapus">{{ ikon("hapus", "size-4") }}</button>
+          </form>
+        </div>
+        <details class="mt-2" {% if galat.baris == s.id %}open{% endif %}>
+          <summary class="w-fit cursor-pointer text-sm font-medium text-aksen">Ubah</summary>
+          <form method="post" action="{{ url_for('utama.aksi_sumber_cari', sumber_id=s.id) }}" class="mt-3 grid gap-3 sm:grid-cols-3">
+            {{ csrf_field() }}
+            {{ field(kn, "Nama", nilai=isian[kn] if kn in isian else s.nama, galat=galat[kn]) }}
+            <div class="sm:col-span-2">
+              {{ field(kt, "Templat URL", nilai=isian[kt] if kt in isian else s.templat, galat=galat[kt]) }}
+            </div>
+            <div><button type="submit" name="aksi" value="simpan" class="tombol tombol-primer">Simpan sumber</button></div>
+          </form>
+        </details>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="text-sm text-redup">Belum ada sumber pencarian.</p>
+    {% endif %}
+  </div>
+
+  <form method="post" action="{{ url_for('utama.tambah_sumber_cari') }}" class="grid gap-3 sm:grid-cols-3">
+    {{ csrf_field() }}
+    <h3 class="text-base sm:col-span-3">Tambah sumber</h3>
+    {{ field("nama_baru", "Nama", nilai=isian.nama_baru or "", galat=galat.nama_baru, placeholder="Mis. Media lokal") }}
+    <div class="sm:col-span-2">
+      {{ field("templat_baru", "Templat URL", nilai=isian.templat_baru or "", galat=galat.templat_baru,
+               placeholder="Mis. https://www.google.com/search?q=site%3Acontoh.com+{kata_kunci}&{tbs}",
+               petunjuk="Penanda: {" ~ penanda|join("} {") ~ "}. {tbs} berisi filter tanggal Google.") }}
+    </div>
+    <div><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah sumber</span></button></div>
+  </form>
 </section>
 {% endblock %}

@@ -140,6 +140,23 @@ CREATE TABLE IF NOT EXISTS gabung_hasil (
     dibuat          TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_gabung_hasil_pengguna ON gabung_hasil (pengguna_id, id DESC);
+
+-- Arsip Lembur > Cari berita: sumber pencarian (templat URL dengan penanda {kata_kunci}, {tbs}, ...).
+-- Diatur di halaman Pengaturan; data awal diisi SEKALI (lihat arsip_liputan/cari_berita.py: isi_awal)
+CREATE TABLE IF NOT EXISTS sumber_cari (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    nama     TEXT NOT NULL,
+    templat  TEXT NOT NULL,                  -- diawali http(s):// dan hanya memuat penanda yang dikenal
+    aktif    INTEGER NOT NULL DEFAULT 1,
+    urutan   INTEGER NOT NULL
+);
+
+-- Pengaturan aplikasi sederhana (nama -> nilai), mis. akun Instagram Prokopim.
+-- (Jangan menamai kolom "kunci": uji Cadangan memastikan tak ada kunci/sandi cadangan di database.)
+CREATE TABLE IF NOT EXISTS pengaturan (
+    nama   TEXT PRIMARY KEY,
+    nilai  TEXT NOT NULL DEFAULT ''
+);
 """
 
 
@@ -150,6 +167,19 @@ def ambil_db():
         g.db.row_factory = sqlite3.Row  # hasil query bisa diakses seperti dict: baris["nama"]
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
+
+
+def ambil_pengaturan(nama, bawaan=""):
+    """Nilai dari tabel pengaturan (nama -> nilai), atau `bawaan` bila belum ada."""
+    baris = ambil_db().execute("SELECT nilai FROM pengaturan WHERE nama = ?", (nama,)).fetchone()
+    return baris["nilai"] if baris else bawaan
+
+
+def simpan_pengaturan(nama, nilai):
+    db = ambil_db()
+    db.execute("INSERT INTO pengaturan (nama, nilai) VALUES (?, ?) "
+               "ON CONFLICT(nama) DO UPDATE SET nilai = excluded.nilai", (nama, nilai))
+    db.commit()
 
 
 def tutup_db(_error=None):
@@ -165,6 +195,9 @@ KOLOM_SUSULAN = {
         "progres": "INTEGER NOT NULL DEFAULT 0",
         "total_langkah": "INTEGER NOT NULL DEFAULT 0",
         "tahap": "TEXT",
+    },
+    "liputan": {
+        "tautan_sumber": "TEXT NOT NULL DEFAULT ''",   # tautan berita asli, satu per baris (tidak masuk Word)
     },
 }
 

@@ -66,12 +66,16 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; fie
                                Lembur), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
                                Gabungkan PDF); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
-                               /pengaturan
+                               /pengaturan (tema + bagian #cari-berita), POST /pengaturan/akun-ig, POST /pengaturan/sumber-cari
+                               (tambah; galat inline per field), POST /pengaturan/sumber-cari/<id> (aksi=simpan|aktif|nonaktif|
+                               naik|turun|hapus; naik/turun → ?fokus=<aksi>-sumber-<id>)
 app/ringkasan.py               data Dashboard: angka liputan bulan ini/draf, SPT bulan ini, 5 liputan & 5 log terakhir
 app/auth.py                    blueprint "auth": /siapkan, /masuk, /keluar, /akun, CLI reset-sandi, penjaga login
 app/keamanan.py                CSRF (csrf_field)
 app/db.py                      koneksi SQLite per request + SKEMA (pengguna, log_proses, spt_batch, spt,
-                               liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan); PRAGMA foreign_keys=ON di setiap koneksi
+                               liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, pengaturan [nama/nilai;
+                               JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan()/simpan_pengaturan();
+                               PRAGMA foreign_keys=ON di setiap koneksi
 app/log_proses.py              catat(), per_halaman(), lokasi_terakhir(), buka_di_penjelajah()
 app/waktu.py                   sapaan, tanggal_indonesia, waktu_singkat
 app/modul/pemecah_spt/         Fitur 1 — blueprint "pemecah_spt" di /spt:
@@ -92,7 +96,19 @@ app/modul/pemecah_spt/         Fitur 1 — blueprint "pemecah_spt" di /spt:
 app/templates/pemecah_spt/     index (unggah + riwayat), pratinjau, batch (hasil)
 app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_liputan / /liputan) — blueprint "arsip_liputan" di /liputan (semua pengguna melihat seluruh arsip):
   teks.py                        paragraf_berita() (normalisasi saat ekspor; DB tetap apa adanya), nama_ekspor()
-                                 "13 Oktober Wali - Zoom Meeting" (tokoh kosong: "13 Oktober - Zoom Meeting")
+                                 "13 Oktober Wali - Zoom Meeting" (tokoh kosong: "13 Oktober - Zoom Meeting"),
+                                 rapikan_tautan() (kolom liputan.tautan_sumber: satu per baris, trim, tanpa duplikat, hanya
+                                 http/https, maks. TAUTAN_MAKS 20; baris dibuang → flash "info"), daftar_tautan()
+  cari_berita.py                 "Cari berita": tabel sumber_cari (nama, templat, aktif, urutan) + akun Instagram Prokopim
+                                 (tabel pengaturan, hanya nama akun huruf kecil; normalkan_akun_ig menerima @/tautan profil).
+                                 periksa_templat(): http/https + nama situs tertulis, tanpa spasi, hanya PENANDA {kata_kunci}
+                                 {tokoh} {kegiatan} {judul} {tanggal} {tanggal_iso} {akun_ig} {tbs}. isi_awal() = SUMBER_AWAL
+                                 (5 sumber) SEKALI saja (penanda "sumber_cari_awal" di pengaturan; juga setelah memulihkan
+                                 cadangan lama). URL dibentuk DI BROWSER (app.js bagian 21, fungsi murni nilaiCari/bentukUrlCari
+                                 di antara penanda <cari-berita-murni>, diuji lewat node); server tidak mengakses jaringan.
+                                 Format {tbs} "tbs=cdr:1,cd_min:M/D/YYYY,cd_max:M/D/YYYY" = ASUMSI belum terverifikasi, hanya
+                                 di nilaiCari. Tab dibuka window.open("") → opener=null → location.replace (agar tab yang
+                                 diblokir terdeteksi → tautan "Buka manual"); rute /liputan mengirim Referrer-Policy: same-origin
   foto.py                        olah_foto(): validasi Pillow; DIOLAH hanya bila > 800 KB, format bukan
                                  JPG/PNG/GIF/BMP, atau EXIF orientasi ≠ normal → JPEG q85 (turun s.d. 60),
                                  sisi maks. 1920 (turun s.d. 1200) sampai ≤ 800 KB; selain itu byte tidak disentuh
@@ -106,7 +122,8 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  di baris pertama tabel, JANGAN page break manual (di Word memicu halaman kosong);
                                  CADANGAN_CM 1,5 di bawah tabel; paragraf pemisah/penutup 1 pt
   kelengkapan.py                 daftar_kelengkapan(): butir URUT SESUAI FORMULIR — wajib (tanggal, nama kegiatan, judul,
-                                 isi, foto) & pelengkap (status final, SPT, keterangan foto, sumber foto, Word terbaru);
+                                 isi, foto) & pelengkap (status final, SPT, tautan sumber berita, keterangan foto, sumber foto,
+                                 Word terbaru);
                                  wajib_belum() = PENGAMAN: rute /ekspor menolak membuat Word bila ada butir wajib kurang
                                  (isian tetap disimpan); tombol [data-butuh-wajib] nonaktif langsung via app.js
   layanan.py                     DB, folder PER BULAN KEGIATAN instance/data/liputan/<tahun>/<MM-Bulan>/<id>/{foto,ekspor}
@@ -166,7 +183,8 @@ app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, 
                                  verifikasi() dengan pembatas 5x salah -> kunci 5 menit (percobaan.json, bertahan antar-restart)
   basisdata.py                   salin_snapshot() (sqlite3 backup API) + jalur absolut -> "{instance}/..." HANYA di salinan;
                                  KOLOM_JALUR = log_proses.lokasi, spt_batch.folder, gabung_hasil.folder (cek ulang dengan grep
-                                 bila menambah kolom jalur!); ke_relatif/ke_absolut (Windows & POSIX); validasi_db();
+                                 bila menambah kolom jalur!); TABEL_UTAMA + LABEL_TABEL (hitungan pratinjau; tabel baru
+                                 ditambahkan di sini); ke_relatif/ke_absolut (Windows & POSIX); validasi_db();
                                  siapkan_untuk_pasang() (jalur absolut sesuai instance tujuan + putar ulang sesi_token)
   arsip.py                       buat_cadangan() (ZIP bertahap -> .sementara -> os.replace; kunci buat.kunci; cek ruang disk
                                  >= 1,2x; batas_byte), manifest + tanda HMAC, POLA_NAMA, daftar putih entri, periksa_struktur()/
@@ -182,13 +200,17 @@ app/templates/data_podcast/    materi/ index, baru, detail (tabel instansi + nai
 app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, terbaru di atas, satu tabel per bulan), form
                                (tanggal kegiatan baru kosong; SPT terkait: radio pakai_spt Tanpa/Dengan — daftar &
                                pencarian [data-wadah-spt] hanya tampil bila "Dengan SPT"; server: "tidak" → spt_id NULL,
-                               "ya" tanpa pilihan → galat) (konten kiri: Data kegiatan, Isi berita, Foto; panel kanan
+                               "ya" tanpa pilihan → galat) (panel [data-cari-berita] di bawah SPT: kata kunci mengikuti tokoh/kegiatan/judul sampai diubah manual,
+                               batasi tanggal + hari 0–7, chip sumber aktif, maks. 6 tab, isian TANPA name = tidak disimpan;
+                               JSON sumber di data-sumber lewat |tojson|forceescape; panel hidden sampai JS aktif; textarea
+                               tautan_sumber di bawah Isi berita + daftar tautan target=_blank rel="noopener noreferrer")
+                               (konten kiri: Data kegiatan, Isi berita, Foto; panel kanan
                                #panel-laporan: Word/ekspor di atas + Kelengkapan ✓/✗; sticky setinggi layar)
 app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat README di folder itu)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, ui.html (makro), ikon.html (SVG)
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
-app/templates/                 dashboard (ringkasan), alat (kartu modul), log, modul_dev, pengaturan, galat
+app/templates/                 dashboard (ringkasan), alat (kartu modul), log, modul_dev, pengaturan (tema + sumber Cari berita & akun IG), galat
 app/static/src/input.css       SUMBER CSS (edit ini)
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)
 app/static/img/                logo.png (logo Prokopim polos, latar transparan; sidebar & halaman masuk), logo-teks.png
@@ -208,6 +230,8 @@ instance/cadangan/berkas/                      cadangan-<lengkap|database|sebelu
 instance/pulihkan_tmp/<stempel>/               staging pemulihan (dihapus setelah selesai/gagal)
 tests/test_aplikasi.py         uji inti (create_app(instance_path=folder_sementara))
 tests/test_pemecah_spt.py      uji Pemecah SPT; tests/fixture_spt.py membangun .docx contoh (batch_contoh())
+tests/test_cari_berita.py      uji Cari berita (validasi templat/akun IG/tautan, seed, CRUD Pengaturan, panel & JSON aman,
+                               tautan_sumber, kelengkapan, cadangan baru & lama, fungsi murni app.js lewat node)
 tests/test_arsip_liputan.py    uji Arsip Lembur (modul arsip_liputan); tests/fixture_liputan.py membuat foto contoh (tujuh_foto())
 tests/test_materi_podcast.py   uji Materi Podcast (pengurai + XSS, status, CRUD, N+1, ekspor Word, keamanan, CLI)
 tests/test_cadangan.py         uji Cadangan (sandi & pembatas, gerbang, pembuatan, SERANGAN pada pemulihan, pemulihan
