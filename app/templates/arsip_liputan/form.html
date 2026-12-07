@@ -47,7 +47,16 @@
             data-tombol-progres="{{ 'Membuat ulang Word…' if ada_ekspor else 'Membuat Word…' }}"
             data-butuh-wajib aria-describedby="syarat-word" {% if wajib_kurang %}disabled{% endif %}
             class="tombol w-full {{ 'tombol-primer' if not ada_ekspor or perlu_ekspor_ulang else 'tombol-sekunder' }}">{{ ikon("dokumen-pecah", "size-4") }}<span>{{ "Buat ulang Word" if ada_ekspor else "Buat Word" }}</span></button>
-    {% if ada_ekspor %}
+    {% if ada_ekspor and boleh_buka_word %}
+    {# Buka Word menggantikan "Unduh paket ZIP" (paket tetap tersedia di mode server, tempat Buka Word dimatikan).
+       Yang dibuka SALINAN read-only di instance/tmp/buka_word, dengan aplikasi bawaan .docx di komputer ini. #}
+    <form method="post" action="{{ url_for('arsip_liputan.buka_word', liputan_id=liputan.id) }}" data-kirim-sekali data-teks-proses="Membuka…">
+      {{ csrf_field() }}
+      <button type="submit" title="Membuka salinan Word dengan aplikasi bawaan untuk .docx di komputer ini"
+              class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("tautan-luar", "size-4") }}<span>Buka Word</span></button>
+    </form>
+    <a href="{{ url_for('arsip_liputan.unduh', liputan_id=liputan.id) }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    {% elif ada_ekspor %}
     <a href="{{ url_for('arsip_liputan.unduh', liputan_id=liputan.id) }}" class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
     <a href="{{ url_for('arsip_liputan.paket', liputan_id=liputan.id) }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh paket ZIP{{ " (Word + SPT)" if liputan.spt_id else "" }}</span></a>
     {% endif %}
@@ -142,7 +151,7 @@
 
     <fieldset id="pilihan-spt" aria-describedby="p-spt{% if galat.spt_id %} g-spt{% endif %}">
       <legend class="label">SPT terkait</legend>
-      <p id="p-spt" class="petunjuk mb-2 mt-0">Dari hasil Pemecah SPT. SPT tidak dimasukkan ke Word, tetapi ikut di paket ZIP.</p>
+      <p id="p-spt" class="petunjuk mb-2 mt-0">Dari hasil Pemecah SPT. SPT tidak dimasukkan ke Word{% if not boleh_buka_word %}, tetapi ikut di paket ZIP{% endif %}.</p>
       {% if galat.spt_id %}<p id="g-spt" class="galat-field mb-2">{{ galat.spt_id }}</p>{% endif %}
       <div class="flex flex-wrap gap-2">
         {{ pilihan("pakai_spt", "tidak", "Tanpa SPT", isian.pakai_spt != "ya") }}

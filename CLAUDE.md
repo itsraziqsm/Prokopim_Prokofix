@@ -162,8 +162,21 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  otomatis saat aplikasi dinyalakan; folder bulan/tahun kosong dibersihkan),
                                  cari(..., tokoh=) → (daftar, total, jumlah_per_bulan) (filter tokoh dengan bentuk normal
                                  di SQL), jalur_aman()
+  buka_word.py                   "Buka Word" (tanpa Flask): SALINAN sementara Word ekspor di instance/tmp/buka_word/<id>-<6 heksa>/
+                                 <nama asli>.docx, read-only (Word membuka Read-Only, Ctrl+S = Simpan Sebagai); berkas asli TIDAK
+                                 PERNAH dibuka. siapkan_salinan() memakai ulang salinan yang mtime-nya >= Word asli (copy2; umur =
+                                 mtime FOLDER, disentuh saat dipakai ulang), maks. MAKS_SALINAN 5 per kegiatan (tertua dihapus).
+                                 buka_berkas() = buka BERKAS dengan aplikasi bawaan (Windows os.startfile, macOS open, Linux
+                                 xdg-open; TidakAdaAplikasi/GagalMembuka) — beda dari log_proses.buka_di_penjelajah (folder).
+                                 Pembersihan salinan > 5 menit: folder diganti nama ke "_hapus-..." dulu (gagal di Windows selama
+                                 berkas terbuka = sedang dipakai -> dibiarkan), lalu read-only dilepas & dihapus (termasuk ~$...).
+                                 Pemicu: jadwalkan_hapus() timer daemon per salinan baru (ulang tiap 5 menit, maks. 12 jam), sapu()
+                                 saat aplikasi dinyalakan & saat rute dipanggil. Yang dihapus WAJIB folder langsung di bawah akar
+                                 (di_dalam_akar, tanpa symlink); yang sudah hilang diabaikan (aman untuk 2 proses mode debug)
   routes.py                      /liputan (cari & filter, termasuk ?tokoh=), /liputan/baru, /liputan/<id> (+ /simpan, /ekspor,
-                                 /unduh, /paket, /hapus), /liputan/<id>/foto (+ /<fid>, /simpan, /<fid>/simpan|
+                                 /unduh, /paket, /hapus, POST /buka-word [hanya bila current_app.config.get("IZINKAN_BUKA_FOLDER",
+                                 True); False di branch Deploy -> 404 & tombol tersembunyi; jalur hanya dari jalur_ekspor(); Log
+                                 TANPA lokasi agar "lokasi terakhir" tidak berubah]), /liputan/<id>/foto (+ /<fid>, /simpan, /<fid>/simpan|
                                  geser|hapus), /liputan/spt/<spt_id>/<docx|pdf>
 app/modul/data_podcast/        Fitur 3 — INDUK "Podcast" (id data_podcast) = judul kelompok di halaman Alat (#data-podcast); blueprint
                                "data_podcast" hanya mengalihkan /podcast ke /alat#data-podcast, cli_group "podcast"
@@ -264,6 +277,9 @@ app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, te
                                tautan_sumber di bawah Isi berita + daftar tautan target=_blank rel="noopener noreferrer")
                                (konten kiri: Data kegiatan, Cari berita, Isi berita, Foto; panel kanan
                                #panel-laporan: Word/ekspor di atas + Kelengkapan ✓/✗; sticky setinggi layar)
+                               (panel Word: Buat/Buat ulang Word, lalu "Buka Word" [primer; sekunder bila perlu ekspor ulang] +
+                               "Unduh Word" sekunder. Buka Word MENGGANTIKAN "Unduh paket ZIP"; tombol paket ZIP + kalimat "ikut di
+                               paket ZIP" hanya tampil bila Buka Word dimatikan [mode server]; rute /paket tetap ada)
 app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat README di folder itu)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, ui.html (makro), ikon.html (SVG)
@@ -279,6 +295,7 @@ instance/data/spt/<id_batch>/  berkas hasil Pemecah SPT
 instance/tmp/                  unggahan sementara selama pratinjau (<token>.docx + .json), dihapus >24 jam
 instance/data/liputan/<tahun>/<MM-Bulan>/<id>/  foto/ (nama acak, versi olahan) dan ekspor/ (satu Word terbaru)
 instance/data/podcast/<id>/ekspor/             satu Word terbaru Materi Podcast (nama dari judul + keterangan)
+instance/tmp/buka_word/<id>-<token>/          salinan read-only "Buka Word" (dihapus setelah > 5 menit bila tidak terbuka)
 instance/tmp/gabung_dokumen/<token>/           sesi penyusunan Gabungkan PDF (PDF sumber bernama acak + sesi.json), > 24 jam dihapus
 instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu berkas, nama tersanitasi dari pengguna)
 instance/cadangan/kunci.json                   hash scrypt kata sandi cadangan (DI LUAR database; tidak ikut cadangan)
@@ -293,6 +310,9 @@ tests/test_cari_berita.py      uji Cari berita (validasi templat/akun IG/tautan,
 tests/test_tokoh.py            uji Tokoh terdaftar (normal/mirip, data awal idempoten, simpan + tokoh_tambah, Pengaturan
                                ubah/gabung/hapus, filter arsip, cadangan baru & lama, fungsi murni app.js bagian 22 lewat node
                                termasuk kesamaan mirip() Python vs JS)
+tests/test_buka_word.py        uji Buka Word (salinan read-only & isi sama, asli tak berubah, pakai ulang, maks. 5, sapuan
+                               melewati yang terkunci [os.rename -> PermissionError], validasi jalur, timer, pembuka per OS,
+                               rute & tombol dengan IZINKAN_BUKA_FOLDER True/False; pembuka & timer di-mock)
 tests/test_arsip_liputan.py    uji Arsip Lembur (modul arsip_liputan); tests/fixture_liputan.py membuat foto contoh (tujuh_foto())
 tests/test_materi_podcast.py   uji Materi Podcast (pengurai + XSS, status, CRUD, N+1, ekspor Word, keamanan, CLI)
 tests/test_cadangan.py         uji Cadangan (sandi & pembatas, gerbang, pembuatan, SERANGAN pada pemulihan, pemulihan

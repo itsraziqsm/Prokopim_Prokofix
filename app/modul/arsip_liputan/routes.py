@@ -5,12 +5,12 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
 
 from ... import log_proses
 from ...waktu import BULAN
 from ..pemecah_spt import layanan as layanan_spt
-from . import cari_berita, layanan, tokoh as daftar_tokoh
+from . import buka_word as salinan_word, cari_berita, layanan, tokoh as daftar_tokoh
 from .ekspor import FOTO_PER_LEMBAR_MAKS, bagi_lembar
 from .kelengkapan import daftar_kelengkapan, wajib_belum
 from .teks import TAUTAN_MAKS, daftar_tautan, rapikan_tautan
@@ -28,6 +28,10 @@ def _rapikan_folder_lama(keadaan):
         layanan.rapikan_folder_lama()
         cari_berita.isi_awal()
         daftar_tokoh.isi_awal()
+    # Salinan "Buka Word" sisa sesi sebelumnya: hapus yang sudah > 5 menit, sisanya dijadwalkan dicoba lagi
+    akar = salinan_word.folder_akar(keadaan.app.instance_path)
+    for folder in salinan_word.sapu(akar):
+        salinan_word.jadwalkan_hapus(folder, akar)
 
 
 @bp.after_request
@@ -161,7 +165,14 @@ def _render_form(liputan=None, isian=None, galat=None, status_kode=200):
         per_lembar_maks=FOTO_PER_LEMBAR_MAKS,
         perlu_ekspor_ulang=perlu_ekspor_ulang,
         ada_ekspor=ada_ekspor,
+        boleh_buka_word=_boleh_buka_word(),
     ), status_kode
+
+
+def _boleh_buka_word():
+    """Bendera yang SAMA dengan "Buka folder": di branch Deploy (mode server) bernilai False, sehingga tombol
+    Buka Word tersembunyi dan rutenya 404 (aplikasi di server tidak boleh membuka berkas di komputer server)."""
+    return bool(current_app.config.get("IZINKAN_BUKA_FOLDER", True))
 
 
 # ---------- Daftar arsip ----------
@@ -280,6 +291,42 @@ def unduh(liputan_id):
     if jalur is None:
         abort(404)
     return send_file(jalur, as_attachment=True, download_name=jalur.name)
+
+
+@bp.route("/<int:liputan_id>/buka-word", methods=["POST"])
+def buka_word(liputan_id):
+    """Buka SALINAN sementara Word hasil ekspor di aplikasi bawaan .docx (berkas asli tidak pernah dibuka).
+    Jalur hanya dari layanan.jalur_ekspor() (rekaman DB), tidak pernah dari input."""
+    if not _boleh_buka_word():
+        abort(404)
+    liputan = _liputan_atau_404(liputan_id)
+    if not liputan["berkas_ekspor"]:
+        abort(404)
+    tujuan = url_for(".detail", liputan_id=liputan_id) + "#panel-laporan"
+    akar = salinan_word.folder_akar(current_app.instance_path)
+    salinan_word.sapu(akar)                           # sapuan: hapus salinan lama yang sudah ditutup
+    asli = layanan.jalur_ekspor(liputan)
+    if asli is None:
+        log_proses.catat(ID_MODUL, "Buka Word", status="gagal", detail=f"{liputan['judul']}: berkas tidak ditemukan")
+        flash("Berkas Word tidak ditemukan. Buat ulang Word lalu coba lagi.", "galat")
+        return redirect(tujuan)
+    try:
+        salinan, dipakai_ulang = salinan_word.siapkan_salinan(akar, liputan_id, asli)
+        if not dipakai_ulang:                         # salinan baru selalu dijadwalkan dihapus, juga bila gagal dibuka
+            salinan_word.jadwalkan_hapus(salinan.parent, akar)
+        salinan_word.buka_berkas(salinan)
+    except salinan_word.TidakAdaAplikasi:
+        log_proses.catat(ID_MODUL, "Buka Word", status="gagal", detail=f"{asli.name}: tidak ada aplikasi untuk .docx")
+        flash("Tidak ada aplikasi untuk membuka berkas Word di komputer ini. Pakai Unduh Word.", "galat")
+        return redirect(tujuan)
+    except (salinan_word.GagalMembuka, OSError) as e:
+        log_proses.catat(ID_MODUL, "Buka Word", status="gagal", detail=f"{asli.name}: {e}")
+        flash("Word gagal dibuka. Coba lagi, atau pakai Unduh Word.", "galat")
+        return redirect(tujuan)
+    # Tanpa lokasi: salinan sementara tidak boleh menjadi "lokasi terakhir" di Log
+    log_proses.catat(ID_MODUL, "Buka Word", detail=asli.name)
+    flash("Salinan dibuka. Ini salinan sementara; simpan hasil edit lewat Simpan Sebagai.", "sukses")
+    return redirect(tujuan)
 
 
 @bp.route("/<int:liputan_id>/paket")

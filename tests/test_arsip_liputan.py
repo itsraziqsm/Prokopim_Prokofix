@@ -547,7 +547,7 @@ class UjiWeb(unittest.TestCase):
         self.ekspor(lid)
         html = self.klien.get(f"/liputan/{lid}").get_data(as_text=True)
         panel = self.potong_panel(html)
-        for teks in ("Buat ulang Word", "Unduh Word", "Unduh paket ZIP"):
+        for teks in ("Buat ulang Word", "Buka Word", "Unduh Word"):   # paket ZIP digantikan Buka Word (lihat test_buka_word)
             self.assertIn(teks, panel)
         self.assertRegex(panel, r">5</span> dari 5 wajib")   # foto ada (keterangan hanya pelengkap)
         self.assertRegex(panel, r'data-kelengkapan="word"\s+data-lengkap="1"')
