@@ -1,4 +1,5 @@
 {% from "komponen/ui.html" import toast %}
+{% from "komponen/ikon.html" import ikon %}
 <!doctype html>
 <html lang="id">
 <head>
@@ -28,7 +29,8 @@
   <div class="flex min-h-dvh">
     {% include "komponen/sidebar.html" %}
     <main id="konten" tabindex="-1" class="min-w-0 flex-1 focus:outline-none">
-      <div class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      {# data-sorot-cari: kata dari ?cari=... (hasil Cari global) disorot di dalam wadah ini (app.js bagian 23) #}
+      <div class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8" data-sorot-cari>
         {% block konten %}{% endblock %}
       </div>
     </main>
@@ -55,6 +57,29 @@
         <button type="submit" value="ya" class="tombol tombol-bahaya" id="dk-ya">Hapus</button>
       </div>
     </form>
+  </dialog>
+
+  {# ===== Cari global (gaya Spotlight): Ctrl+F / Cmd+F, Ctrl+K, atau "/" (app.js bagian 23) =====
+     Dialog memenuhi layar (latar = ::backdrop --latar-sorot); kotak cari dikunci di ±30% dari atas (.cari-kotak).
+     Hasil dibangun JS dari JSON /cari/saran dengan textContent/<mark>, tanpa innerHTML. #}
+  <dialog id="dialog-cari" class="dialog-cari" aria-label="Cari" data-url-saran="{{ url_for('cari.saran') }}"
+          data-url-semua="{{ url_for('cari.index') }}">
+    <div class="cari-kotak" data-cari-kotak>
+      <div class="relative overflow-hidden rounded-xl border border-garis bg-permukaan shadow-angkat">
+        <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-redup">{{ ikon("cari", "size-5") }}</span>
+        <input id="cari-global" type="search" maxlength="100" autocomplete="off" spellcheck="false"
+               class="block min-h-14 w-full bg-transparent py-3 pl-12 pr-4 text-lg text-teks placeholder:text-redup focus-visible:outline-none"
+               placeholder="Cari kegiatan, SPT, materi, log, atau halaman" aria-label="Cari di semua fitur"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cari-daftar">
+        <div class="cari-muat" data-cari-muat hidden></div>
+      </div>
+      <div class="cari-hasil mt-2 rounded-xl border border-garis bg-permukaan shadow-angkat" data-cari-hasil hidden>
+        <div id="cari-daftar" role="listbox" aria-label="Hasil pencarian"></div>
+        <p class="px-4 py-6 text-center text-redup" data-cari-kosong hidden></p>
+      </div>
+      <p class="sr-only" aria-live="polite" data-cari-status></p>
+    </div>
+    {% for nama in ikon_hasil_cari %}<template data-ikon-cari="{{ nama }}">{{ ikon(nama, "size-5") }}</template>{% endfor %}
   </dialog>
   {% endif %}
 

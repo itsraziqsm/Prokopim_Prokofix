@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}{{ ("“" ~ q ~ "” · ") if q }}Cari · {{ nama_aplikasi }}{% endblock %}
+
+{#- Teks bersegmen dari server ({t, m}); bagian cocok dibungkus <mark>. Semua teks di-escape Jinja. -#}
+{% macro segmen(daftar) -%}
+{% for s in daftar %}{% if s.m %}<mark>{{ s.t }}</mark>{% else %}{{ s.t }}{% endif %}{% endfor %}
+{%- endmacro %}
+
+{% macro baris_hasil(h, ikon_kelompok) -%}
+<li>
+  <a href="{{ h.url }}" class="flex gap-3 px-4 py-3 text-teks no-underline hover:bg-permukaan-2 focus-visible:bg-permukaan-2">
+    <span class="mt-0.5 shrink-0 text-redup">{{ ikon(h.ikon or ikon_kelompok, "size-5") }}</span>
+    <span class="grid min-w-0 gap-0.5">
+      <span class="font-semibold wrap-break-word">{{ segmen(h.judul_segmen) }}</span>
+      {% if h.meta %}<span class="text-sm text-redup wrap-break-word">{{ h.meta }}</span>{% endif %}
+      {% if h.segmen %}
+      <span class="truncate text-sm">{% if h.ditemukan_di %}<span class="text-redup">{{ h.ditemukan_di }}: </span>{% endif %}{{ segmen(h.segmen) }}</span>
+      {% endif %}
+    </span>
+  </a>
+</li>
+{%- endmacro %}
+
+{% block konten %}
+<div class="mb-6">{{ breadcrumb([("Cari", None)]) }}</div>
+<h1 class="mb-6">Cari</h1>
+
+<form method="get" action="{{ url_for('cari.index') }}" role="search" class="mb-6 flex max-w-2xl gap-2" data-tanpa-cari-global>
+  <label for="f-q-cari" class="sr-only">Cari di semua fitur</label>
+  <input id="f-q-cari" name="q" type="search" value="{{ q }}" class="input" maxlength="100" autocomplete="off"
+         placeholder="Kegiatan, nomor SPT, materi, log, atau tanggal" {% if not q %}autofocus{% endif %}>
+  {% if modul %}<input type="hidden" name="modul" value="{{ modul }}">{% endif %}
+  <button type="submit" class="tombol tombol-primer">{{ ikon("cari", "size-4") }}<span>Cari</span></button>
+</form>
+
+{% if q and kueri.kosong %}
+<p class="text-redup">Ketik minimal 2 karakter.</p>
+{% elif q and not kelompok %}
+<p class="text-redup">Tidak ada hasil untuk “{{ q }}”.</p>
+{% elif kelompok %}
+<nav aria-label="Saring hasil" class="mb-6 flex flex-wrap gap-2">
+  {% macro chip(label, jumlah, url, aktif) -%}
+  <a href="{{ url }}" {% if aktif %}aria-current="true"{% endif %}
+     class="inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium no-underline
+            {{ 'border-aksen bg-aksen-lembut text-aksen' if aktif else 'border-garis bg-permukaan text-teks hover:border-garis-kuat' }}">
+    {{ label }} <span class="text-redup">{{ jumlah }}</span></a>
+  {%- endmacro %}
+  {{ chip("Semua", total, url_for('cari.index', q=q), not modul) }}
+  {% for k in kelompok %}{{ chip(k.label, k.total, url_for('cari.index', q=q, modul=k.id), modul == k.id) }}{% endfor %}
+</nav>
+{% if kueri.terpotong %}<p class="mb-4 text-sm text-redup">Hanya 8 kata pertama yang dicari.</p>{% endif %}
+
+{% if modul and not dipilih %}
+<p class="text-redup">Tidak ada hasil untuk “{{ q }}” di kelompok ini.</p>
+{% endif %}
+<div class="grid grid-cols-1 gap-8" data-tanpa-sorot>
+  {% for k in ([dipilih] if dipilih else ([] if modul else kelompok)) %}
+  <section aria-labelledby="kelompok-{{ k.id }}">
+    <div class="mb-2 flex flex-wrap items-baseline gap-x-3">
+      <h2 id="kelompok-{{ k.id }}" class="text-lg">{{ k.label }}</h2>
+      <p class="text-sm text-redup">{{ k.total }} hasil</p>
+    </div>
+    <ul role="list" class="panel divide-y divide-garis overflow-hidden p-0!">
+      {% for h in k.hasil %}{{ baris_hasil(h, k.ikon) }}{% endfor %}
+    </ul>
+    {% if not modul and k.total > k.hasil|length %}
+    <p class="mt-2"><a href="{{ url_for('cari.index', q=q, modul=k.id) }}">Lihat semua {{ k.total }} hasil {{ k.label }}</a></p>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+
+{% if dipilih and jumlah_halaman > 1 %}
+<nav aria-label="Halaman hasil" class="mt-6 flex items-center justify-between gap-3">
+  {% if halaman > 1 %}<a class="tombol tombol-sekunder" href="{{ url_for('cari.index', q=q, modul=modul, hal=halaman - 1) }}">Sebelumnya</a>{% else %}<span></span>{% endif %}
+  <span class="text-sm text-redup">Halaman {{ halaman }} dari {{ jumlah_halaman }}</span>
+  {% if halaman < jumlah_halaman %}<a class="tombol tombol-sekunder" href="{{ url_for('cari.index', q=q, modul=modul, hal=halaman + 1) }}">Berikutnya</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+{% endif %}
+{% endblock %}

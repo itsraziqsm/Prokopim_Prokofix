@@ -26,7 +26,7 @@
       <tbody class="divide-y divide-garis">
         {% for log in log_list %}
         {% set terakhir = log.id == id_lokasi_terakhir %}
-        <tr class="align-top{{ ' bg-aksen-lembut' if terakhir }}">
+        <tr id="log-{{ log.id }}" class="scroll-mt-6 align-top{{ ' bg-aksen-lembut' if terakhir }}">
           <td class="whitespace-nowrap px-4 py-3 text-redup">
             <time datetime="{{ log.waktu|replace(' ', 'T') }}" title="{{ log.waktu }}">{{ log.waktu|waktu_singkat }}</time>
           </td>

@@ -32,9 +32,20 @@
   <nav aria-label="Navigasi utama" class="sidebar-nav flex flex-1 flex-col p-2 md:p-3">
     {# Bagian atas #}
     <ul role="list" class="grid gap-1">
+      {# Cari: tautan ke /cari (tanpa JS); dengan JS membuka panel Cari (app.js bagian 23) #}
+      <li>
+        <a href="{{ url_for('cari.index') }}" data-buka-cari title="Cari (Ctrl+F, Ctrl+K, atau /)"
+           aria-label="Cari (Ctrl+F, Ctrl+K, atau /)" aria-keyshortcuts="Control+F Control+K /"
+           {% if request.blueprint == "cari" %}aria-current="page"{% endif %}
+           class="sidebar-item flex min-h-11 items-center justify-center gap-3 rounded-lg px-3 py-2 no-underline transition-colors md:justify-start
+                  {{ 'bg-aksen-lembut text-aksen font-semibold' if request.blueprint == 'cari' else 'text-redup hover:bg-permukaan-2 hover:text-teks' }}">
+          {{ ikon("cari") }}
+          <span class="sidebar-label sr-only md:not-sr-only md:truncate">Cari</span>
+        </a>
+      </li>
       {{ item_nav("Alat", url_for('utama.alat'), "kotak-empat",
                   request.endpoint in ("utama.alat", "utama.modul")
-                  or request.blueprint not in (None, "utama", "auth", "cadangan")) }}
+                  or request.blueprint not in (None, "utama", "auth", "cadangan", "cari")) }}
       {{ item_nav("Log", url_for('utama.log'), "riwayat", request.endpoint == "utama.log") }}
     </ul>
 

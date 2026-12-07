@@ -50,7 +50,7 @@
       </thead>
       <tbody class="divide-y divide-garis">
         {% for spt in daftar %}
-        <tr class="align-top">
+        <tr id="spt-{{ spt.id }}" class="align-top scroll-mt-6">
           <td class="px-4 py-3 text-redup">{{ spt.urutan }}</td>
           <td class="px-4 py-3">
             <span class="font-medium wrap-break-word">{{ spt.nomor|jalur }}</span>

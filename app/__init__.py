@@ -46,6 +46,7 @@ def create_app(konfigurasi=None, instance_path=None):
     db.siapkan_db(app)
 
     from . import auth, cadangan, routes
+    from .cari import routes as cari_routes
     from .modul import arsip_liputan, data_podcast, pemecah_spt, utilitas
 
     # Batas unggahan khusus per rute. Harus dipasang SEBELUM penjaga login (yang membaca formulir untuk
@@ -64,6 +65,7 @@ def create_app(konfigurasi=None, instance_path=None):
     app.register_blueprint(auth.bp)
     app.register_blueprint(routes.bp)
     app.register_blueprint(cadangan.bp)          # halaman sistem (sidebar), bukan modul registry
+    app.register_blueprint(cari_routes.bp)       # pencarian global (sidebar + Ctrl+F/Ctrl+K)
     app.register_blueprint(pemecah_spt.bp)
     app.register_blueprint(arsip_liputan.bp)
     for bp in data_podcast.SEMUA_BLUEPRINT + utilitas.SEMUA_BLUEPRINT:   # induk + fitur anaknya

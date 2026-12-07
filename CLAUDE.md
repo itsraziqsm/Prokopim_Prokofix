@@ -66,7 +66,7 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; fie
                                Lembur), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
                                Gabungkan PDF); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
-                               /pengaturan (tema + bagian #cari-berita + #daftar-tokoh), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
+                               /pengaturan (tema + #pintasan-cari + bagian #cari-berita + #daftar-tokoh), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
                                per kolom, tidak disimpan sebagian), POST /pengaturan/sumber-cari
                                (tambah; galat inline per field), POST /pengaturan/sumber-cari/<id> (aksi=simpan|aktif|nonaktif|
                                naik|turun|hapus; naik/turun → ?fokus=<aksi>-sumber-<id>), POST /pengaturan/tokoh (tambah),
@@ -226,6 +226,27 @@ app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, 
                                  /unduh/<nama>, POST /uji/<nama>, POST /hapus/<nama>, POST /ganti-sandi
   perintah.py                    flask --app run cadangan buat|periksa|pulihkan|reset-sandi
 app/templates/cadangan/        kunci, sandi_baru, index
+app/cari/                      Fitur 6 — CARI global gaya Spotlight (halaman SISTEM, bukan modul registry): blueprint "cari" di /cari.
+  kueri.py                       logika murni: urai() (huruf kecil, tanda baca diabaikan, AND antarkata, min. 2 karakter, maks. 8
+                                 kata & 100 karakter; % dan _ literal); token TANGGAL (29/11/2026, 29-11-2026, 2026-11-29, 29 Nov
+                                 2026, 29 Agu/Agt/Agus 2026, "November 2026") = OR varian teks + awalan ISO utk kolom tanggal;
+                                 syarat_sql() (LIKE ? ESCAPE '\', SELALU ber-binding — JANGAN menyusun SQL dari teks pengguna),
+                                 skor_sql() (cocok di judul dulu), segmen() → [{t, m}] cuplikan (BUKAN HTML)
+  registri.py                    PENDAFTAR = daftar "modul" (fungsi penyedia_cari()) atau "modul:nama" (penyedia_<nama>); urutan =
+                                 urutan kelompok. Penyedia(id, label, ikon, cari(kueri, pengguna_id, batas, mulai) → (total,
+                                 hasil)); SATU query per penyedia (total lewat COUNT(*) OVER ()), tanpa N+1. Pembantu url_hasil()
+                                 (menambah ?cari=), rangkum() ("ditemukan di" + segmen), buat_hasil(), jalankan(). cari_semua()
+                                 (kelompok yang tidak dipilih dijalankan dengan batas 1 hanya untuk jumlahnya)
+  penyedia_inti.py               "halaman" (registry modul + halaman tetap, tanpa DB; Cadangan HANYA tautan) dan "log" (milik sendiri)
+  routes.py                      GET /cari/saran?q= (JSON {q, url_semua, kelompok:[{id,label,total,url_semua,hasil:[{judul,
+                                 judul_segmen,meta,ditemukan_di,segmen,url,ikon}]}]}, maks. 5/kelompok, no-store + nosniff),
+                                 GET /cari?q=&modul=&hal= (20/kelompok, chip filter, no-store)
+  Penyedia fitur: arsip_liputan/penyedia_cari.py (semua kegiatan, satu hasil per kegiatan, jangkar #f-isi/#f-tautan_sumber/
+  #bagian-foto), pemecah_spt/penyedia_cari.py (milik sendiri, #spt-<id>), data_podcast/materi/penyedia_cari.py (semua; materi/
+  instansi/pertanyaan lewat UNION ALL, teks_polos, /baca#instansi-<id>|#pertanyaan-<id>), utilitas/gabung_dokumen/
+  penyedia_cari.py (milik sendiri). Fitur baru: buat penyedia_cari() lalu tambahkan ke PENDAFTAR. ISI cadangan, kunci & data
+  sandi TIDAK PERNAH dicari.
+app/templates/cari/            index (halaman hasil lengkap; formulir data-tanpa-cari-global, hasil data-tanpa-sorot)
 app/templates/data_podcast/    materi/ index, baru, detail (tabel instansi + naik/turun, Word, judul, duplikat,
                                hapus), instansi (editor pertanyaan + pratinjau + "Tandai selesai"), baca (mode baca)
 app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, terbaru di atas, satu tabel per bulan; filter
@@ -276,6 +297,8 @@ tests/test_arsip_liputan.py    uji Arsip Lembur (modul arsip_liputan); tests/fix
 tests/test_materi_podcast.py   uji Materi Podcast (pengurai + XSS, status, CRUD, N+1, ekspor Word, keamanan, CLI)
 tests/test_cadangan.py         uji Cadangan (sandi & pembatas, gerbang, pembuatan, SERANGAN pada pemulihan, pemulihan
                                end-to-end ke instance lain, rollback, terminal, Dashboard)
+tests/test_cari.py             uji Cari global (kueri & tanggal, LIKE literal, injeksi, hak akses penyedia, cadangan tak dicari,
+                               XSS sebagai teks, login & no-store, jumlah query tetap, fungsi murni app.js bagian 23 lewat node)
 tests/test_gabung_dokumen.py   uji Gabungkan PDF (rentang, nama, pypdf, alur web, batas, keamanan, kelompok Utilitas);
                                tests/fixture_pdf.py membuat PDF contoh (lebar halaman = "sidik" urutan, terkunci, rusak)
 ```
@@ -354,7 +377,20 @@ tests/test_gabung_dokumen.py   uji Gabungkan PDF (rentang, nama, pypdf, alur web
   `--garis`, ...) yang dipetakan ke kelas Tailwind (`bg-aksen`, `text-redup`, `border-garis`, `bg-siap-latar`, ...).
   Jangan menulis warna hex langsung di template.
 - **Tema**: `<html data-theme="light|dark">`, dipilih di halaman Pengaturan (Terang/Gelap/Ikuti sistem),
-  disimpan di `localStorage["tema"]`. **Sidebar**: `<html data-sidebar="lebar|ringkas">` (bawaan ringkas), `localStorage["sidebar"]`.
+  disimpan di `localStorage["tema"]`. `--latar-sorot` = latar gelap ::backdrop panel Cari (gelap di KEDUA tema).
+  **Sidebar**: `<html data-sidebar="lebar|ringkas">` (bawaan ringkas), `localStorage["sidebar"]`.
+- **Cari global** (app.js bagian 23; `<dialog id="dialog-cari">` di base.html, hanya bila login): dibuka Ctrl+F/Cmd+F
+  (bisa dimatikan di Pengaturan → "Ambil alih Ctrl+F", `localStorage["cari-ctrl-f"]` = "mati"; bawaan aktif), Ctrl+K, atau
+  `/` di luar isian, atau tombol sidebar `[data-buka-cari]` (tautan /cari tanpa JS). TIDAK mengambil alih saat
+  isComposing, saat panel sudah terbuka (Ctrl+F kedua = cari bawaan browser; Ctrl+K memfokuskan isian), saat dialog modal
+  lain terbuka, atau fokus di dalam `[data-tanpa-cari-global]`. Seleksi satu baris ≤ 100 karakter jadi isian awal.
+  Debounce 200 ms + AbortController + nomor urut (respons basi diabaikan); cuplikan dibangun dengan textContent/<mark>,
+  TANPA innerHTML. Enter = hasil aktif, Shift+Enter = /cari. Fungsi murni di antara penanda <cari-global-murni> (diuji node).
+- **Sorotan `?cari=`**: tautan hasil membawa `?cari=<kueri>` (+ jangkar). Halaman tujuan menyorot kata di dalam
+  `[data-sorot-cari]` (pembungkus konten base.html) dengan `mark[data-sorot-global]` (lewati script/style/textarea/input
+  dan `[data-tanpa-sorot]`), menggulir ke jangkar/sorotan pertama; textarea → fokus + setSelectionRange; Esc menghapus.
+  Mode baca materi (`[data-alat-baca]`) mengisi kolom carinya sendiri dari `?cari=` (sorotannya `mark[data-sorot-baca]`).
+  Halaman yang jadi tujuan hasil WAJIB punya jangkar id (#spt-<id>, #log-<id>, #instansi-<id>, #pertanyaan-<id>).
 - Tanggal/waktu tampil format Indonesia (`waktu.py`, filter Jinja `waktu_singkat`, `jalur` untuk path panjang).
   Sapaan & tanggal dihitung di server saja (server = komputer pengguna); jangan duplikasi di JS.
 - **Ukuran**: pakai skala bawaan Tailwind (`text-sm`, `size-4`, `min-h-10`, ...). Hindari nilai sembarang `[...]`.
@@ -403,7 +439,7 @@ tests/test_gabung_dokumen.py   uji Gabungkan PDF (rentang, nama, pypdf, alur web
 - Rapi, tenang, profesional (kantor pemerintahan); satu warna aksen biru tua + netral; tanpa gradasi mencolok.
 - Kontras WCAG AA, fokus keyboard terlihat, elemen HTML semantik + ARIA seperlunya, hormati `prefers-reduced-motion`.
 - Responsif 1366×768 sampai monitor lebar; tetap rapi di tablet/ponsel (sidebar jadi ikon saja).
-- Navigasi **hanya sidebar**: logo di puncak = tautan ke Dashboard (disorot saat aktif); atas = Alat (ikon empat kotak), Log; tombol "Lebarkan/Ciutkan menu" (ikon caret, langsung berganti arah tanpa animasi putar, `#tombol-sidebar`,
+- Navigasi **hanya sidebar**: logo di puncak = tautan ke Dashboard (disorot saat aktif); atas = Cari (panel Spotlight), Alat (ikon empat kotak), Log; tombol "Lebarkan/Ciutkan menu" (ikon caret, langsung berganti arah tanpa animasi putar, `#tombol-sidebar`,
   hanya md ke atas) tepat di atas garis pemisah; bawah = Cadangan (aktif untuk semua rute /cadangan), Pengaturan, Akun. Bawaan menu **tertutup** (ringkas)
   kecuali `localStorage["sidebar"] == "lebar"`.
 - Tanpa footer. Halaman auth: formulir 60% kiri, gambar 40% kanan, satu layar tanpa scroll.

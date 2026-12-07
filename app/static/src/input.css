@@ -35,6 +35,7 @@
   --tanda-latar: #ffe08a;  --tanda-teks: #1b2430;    /* sorotan hasil pencarian (<mark>) */
 
   --tirai: rgba(15, 20, 27, .55);   /* latar gelap di belakang dialog */
+  --latar-sorot: rgba(10, 14, 20, .58);   /* latar panel Cari global (gelap di kedua tema) */
   --bayangan: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
   --bayangan-angkat: 0 6px 16px rgba(16, 24, 40, .10);
   color-scheme: light;
@@ -64,6 +65,7 @@
   --tanda-latar: #8a6a00;  --tanda-teks: #fffaf0;
 
   --tirai: rgba(0, 0, 0, .65);
+  --latar-sorot: rgba(0, 0, 0, .7);
   --bayangan: 0 1px 2px rgba(0, 0, 0, .4);
   --bayangan-angkat: 0 6px 16px rgba(0, 0, 0, .45);
   color-scheme: dark;
@@ -194,6 +196,40 @@
 /* Sorotan sesaat pada isian tujuan setelah butir Kelengkapan diklik (dipasang app.js) */
 [data-sorot] { outline: 3px solid var(--warna-aksen); outline-offset: 4px; border-radius: .5rem; }
 [data-sorot-pudar] { outline-color: transparent; transition: outline-color .6s ease; }
+
+/* ---------- Cari global (panel gaya Spotlight, app.js bagian 23) ----------
+   Dialog memenuhi layar agar klik di luar kotak = klik latar. Kotak cari DIKUNCI di ±30% dari atas (bukan di tengah
+   vertikal) supaya tidak bergeser saat hasil muncul/hilang; hasil tumbuh ke bawah dan bergulir di dalamnya. */
+.dialog-cari {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; background: transparent; color: var(--teks); overflow: hidden;
+}
+.dialog-cari::backdrop { background: var(--latar-sorot); backdrop-filter: blur(3px); }
+.cari-kotak { position: absolute; left: 50%; top: 28vh; width: min(42rem, calc(100% - 2rem)); transform: translateX(-50%); }
+.cari-hasil { max-height: min(60vh, calc(72vh - 5rem)); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 639px) {
+  .cari-kotak { top: .75rem; width: calc(100% - 1.5rem); }
+  .cari-hasil { max-height: calc(100dvh - 6.5rem); }
+}
+.dialog-cari[open] .cari-kotak { animation: cari-masuk 120ms ease-out; }
+.dialog-cari[open]::backdrop { animation: cari-pudar 120ms ease-out; }
+.dialog-cari.menutup .cari-kotak { animation: cari-keluar 120ms ease-in forwards; }
+.dialog-cari.menutup::backdrop { animation: cari-pudar 120ms ease-in reverse forwards; }
+@keyframes cari-masuk { from { opacity: 0; transform: translateX(-50%) translateY(-.5rem) scale(.98); } }
+@keyframes cari-keluar { to { opacity: 0; transform: translateX(-50%) translateY(-.5rem) scale(.98); } }
+@keyframes cari-pudar { from { opacity: 0; } }
+/* Pemuatan: bilah tipis berjalan di tepi bawah kotak cari */
+.cari-muat { position: absolute; inset: auto 0 0 0; height: 2px; overflow: hidden; }
+.cari-muat::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -35%; width: 35%;
+  background: var(--warna-aksen); animation: cari-muat 900ms linear infinite;
+}
+@keyframes cari-muat { to { left: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .dialog-cari[open] .cari-kotak, .dialog-cari[open]::backdrop,
+  .dialog-cari.menutup .cari-kotak, .dialog-cari.menutup::backdrop { animation: none; }
+  .cari-muat::after { animation: none; left: 0; width: 100%; opacity: .5; }
+}
 
 /* ---------- Materi Podcast ---------- */
 /* Isi jawaban hasil pengurai.html(): paragraf, judul kecil, daftar (bersarang), tabel */

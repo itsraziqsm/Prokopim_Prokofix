@@ -83,13 +83,15 @@
       {% set n = loop.index %}
       <section id="baca-instansi-{{ n }}" class="mb-12 scroll-mt-6" data-instansi-baca="{{ n }}" data-status="{{ ins.status }}"
                aria-labelledby="judul-baca-{{ n }}" data-cetak-bagian>
+        {# Jangkar hasil Cari global: /baca?cari=...#instansi-<id> dan #pertanyaan-<id> #}
+        <span id="instansi-{{ ins.id }}" class="block scroll-mt-6" aria-hidden="true"></span>
         <h2 id="judul-baca-{{ n }}" class="border-b-2 border-aksen pb-1 text-aksen">{{ n }}. <span data-cari-isi>{{ ins.nama }}</span></h2>
         <p class="mb-5 mt-2 flex flex-wrap items-center gap-2 text-sm text-redup">
           <span class="lencana lencana-{{ ins.lencana }}">{{ ins.label_status }}</span>
           <span>{{ ins.terjawab }} dari {{ ins.jumlah }} pertanyaan terjawab</span>
         </p>
         {% for p in ins.pertanyaan %}
-        <article class="mb-7" data-pertanyaan-baca aria-labelledby="tanya-baca-{{ p.id }}">
+        <article id="pertanyaan-{{ p.id }}" class="mb-7 scroll-mt-6" data-pertanyaan-baca aria-labelledby="tanya-baca-{{ p.id }}">
           <h3 id="tanya-baca-{{ p.id }}" class="flex gap-3 rounded-r-lg border-l-4 border-aksen bg-aksen-lembut px-4 py-2.5 font-semibold leading-snug"
               {% if p.terjawab %}data-cetak-tetap{% endif %}>
             <span class="shrink-0 text-aksen">{{ n }}.{{ loop.index }}</span>

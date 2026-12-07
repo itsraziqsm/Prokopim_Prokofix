@@ -26,6 +26,17 @@
   </fieldset>
 </section>
 
+{# ===== Pintasan Cari global (disimpan di browser: localStorage["cari-ctrl-f"], app.js bagian 23) ===== #}
+<section id="pintasan-cari" class="panel mt-8 max-w-2xl" aria-labelledby="judul-pintasan-cari">
+  <h2 id="judul-pintasan-cari" class="mb-3 text-xl">Pencarian</h2>
+  <label class="flex cursor-pointer items-start gap-3">
+    <input type="checkbox" class="mt-1 size-4 shrink-0 accent-aksen" checked data-saklar-ctrl-f>
+    <span><span class="font-semibold">Ambil alih Ctrl+F</span>
+      <span class="block text-sm text-redup">Ctrl+F membuka Cari di semua fitur. Bila dimatikan, Ctrl+F memakai pencarian
+        bawaan browser; Ctrl+K dan / tetap membuka Cari.</span></span>
+  </label>
+</section>
+
 {% macro centang_bawaan(nama, nyala) -%}
 <label class="inline-flex items-center gap-2.5 text-sm">
   <input type="checkbox" name="{{ nama }}" value="1" class="size-4 accent-aksen" {% if nyala %}checked{% endif %}>
