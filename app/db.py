@@ -199,6 +199,9 @@ KOLOM_SUSULAN = {
     "liputan": {
         "tautan_sumber": "TEXT NOT NULL DEFAULT ''",   # tautan berita asli, satu per baris (tidak masuk Word)
     },
+    "sumber_cari": {
+        "centang_bawaan": "INTEGER NOT NULL DEFAULT 0",   # 1 = chip sumber dicentang bawaan di formulir kegiatan
+    },
 }
 
 

@@ -178,15 +178,17 @@ def simpan_pengaturan_cari():
 @bp.route("/pengaturan/sumber-cari", methods=["POST"])
 def tambah_sumber_cari():
     nama, templat = request.form.get("nama_baru", "")[:300], request.form.get("templat_baru", "")[:2000]
+    centang = request.form.get("centang_baru") == "1"
     galat = _galat_sumber(nama, templat, "nama_baru", "templat_baru")
     if not galat:
         try:
-            cari_berita.tambah_sumber(nama, templat)
+            cari_berita.tambah_sumber(nama, templat, centang)
         except cari_berita.GalatSumber as e:      # mis. batas jumlah sumber
             galat = {"nama_baru": str(e)}
     if galat:
         flash("Sumber belum ditambahkan. Periksa isian yang ditandai.", "galat")
-        return _halaman_pengaturan(galat=galat, isian={"nama_baru": nama, "templat_baru": templat}, status_kode=400)
+        isian = {"nama_baru": nama, "templat_baru": templat, "centang_baru": centang}
+        return _halaman_pengaturan(galat=galat, isian=isian, status_kode=400)
     log_proses.catat("arsip_liputan", "Tambah sumber pencarian", detail=" ".join(nama.split())[:80])
     flash("Sumber pencarian ditambahkan.", "sukses")
     return _ke_cari_berita()
@@ -202,13 +204,15 @@ def aksi_sumber_cari(sumber_id):
     if aksi == "simpan":
         nama = request.form.get(f"nama_{sumber_id}", "")[:300]
         templat = request.form.get(f"templat_{sumber_id}", "")[:2000]
+        centang = request.form.get(f"centang_{sumber_id}") == "1"
         galat = _galat_sumber(nama, templat, f"nama_{sumber_id}", f"templat_{sumber_id}")
         if galat:
             flash(f"Perubahan sumber \"{sumber['nama']}\" belum disimpan.", "galat")
             return _halaman_pengaturan(galat={**galat, "baris": sumber_id},
-                                       isian={f"nama_{sumber_id}": nama, f"templat_{sumber_id}": templat},
+                                       isian={f"nama_{sumber_id}": nama, f"templat_{sumber_id}": templat,
+                                              f"centang_{sumber_id}": centang},
                                        status_kode=400)
-        cari_berita.ubah_sumber(sumber_id, nama, templat)
+        cari_berita.ubah_sumber(sumber_id, nama, templat, centang)
         log_proses.catat("arsip_liputan", "Ubah sumber pencarian", detail=" ".join(nama.split())[:80])
         flash("Sumber pencarian disimpan.", "sukses")
     elif aksi in ("aktif", "nonaktif"):

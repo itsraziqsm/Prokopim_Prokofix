@@ -105,10 +105,14 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  sumber" (penanda_sumber, bawaan "prokopim", boleh kosong). periksa_templat(): http/https + nama
                                  situs tertulis, tanpa spasi, hanya PENANDA {kata_kunci} {tokoh} {kegiatan} {judul}
                                  {tanggal_dmy} (29/11/2026) {tanggal} (29 November 2026) {tanggal_iso} {penanda} {akun_ig}.
-                                 isi_awal() = SUMBER_AWAL (4: Instagram profil, Google AI udm=50 tanggal angka & huruf, Google
-                                 Gambar) SEKALI (tanda "sumber_cari_awal_2"; juga setelah memulihkan cadangan lama) + MIGRASI
-                                 versi pertama ({tbs}): templat bawaan lama (TEMPLAT_AWAL_LAMA) dihapus, {tbs} dibuang dari
-                                 sumber buatan pengguna (buang_tbs), sumber baru di atas. udm=50 = ASUMSI belum diuji.
+                                 Kolom sumber_cari.centang_bawaan (KOLOM_SUSULAN) = chip dicentang bawaan di formulir (atur di
+                                 "Ubah"/"Tambah sumber"; lencana "Dicentang bawaan"). isi_awal() = SUMBER_AWAL (5: Instagram
+                                 profil, Google Web [satu-satunya yang dicentang bawaan], Google AI udm=50 tanggal angka &
+                                 huruf, Google Gambar) SEKALI (tanda "sumber_cari_awal_3"; juga setelah memulihkan cadangan
+                                 lama) + MIGRASI: versi pertama ({tbs}) → templat bawaan lama (TEMPLAT_AWAL_LAMA) dihapus, {tbs}
+                                 dibuang dari sumber buatan pengguna (buang_tbs), sumber baru di atas; versi ke-2 (tanda
+                                 "sumber_cari_awal_2") → Google Web disisipkan di urutan 2 dan hanya ia yang dicentang
+                                 bawaan. udm=50 = ASUMSI belum diuji.
                                  Pola kata kunci yang berhasil: pendek, tanggal sebagai teks, ada kata penanda, TANPA judul.
                                  URL dibentuk DI BROWSER (app.js bagian 21; fungsi murni nilaiCari/bentukUrlCari/daftarTabCari/
                                  kataPratinjau/keluarkanTokoh/masukkanTokoh di antara penanda <cari-berita-murni>, diuji lewat
@@ -211,13 +215,14 @@ app/templates/data_podcast/    materi/ index, baru, detail (tabel instansi + nai
 app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, terbaru di atas, satu tabel per bulan), form
                                (tanggal kegiatan baru kosong; SPT terkait: radio pakai_spt Tanpa/Dengan — daftar &
                                pencarian [data-wadah-spt] hanya tampil bila "Dengan SPT"; server: "tidak" → spt_id NULL,
-                               "ya" tanpa pilihan → galat) (panel [data-cari-berita] di bawah SPT: kata kunci = tokoh + kegiatan (tanpa tanggal & judul), mengikuti
+                               "ya" tanpa pilihan → galat) (KARTU sendiri section[data-cari-berita] "Cari berita" di antara Data
+                               kegiatan dan Isi berita: kata kunci = tokoh + kegiatan (tanpa tanggal & judul), mengikuti
                                isian sampai diubah manual; chip "Tokoh: <isi>" [data-pakai-tokoh] mengeluarkan/memasukkan tokoh
                                (juga {tokoh}); pratinjau satu baris kata kunci akhir (q dari tab pertama yang punya q); chip
                                sumber aktif; maks. 6 tab; isian TANPA name = tidak disimpan;
                                JSON sumber di data-sumber lewat |tojson|forceescape; panel hidden sampai JS aktif; textarea
                                tautan_sumber di bawah Isi berita + daftar tautan target=_blank rel="noopener noreferrer")
-                               (konten kiri: Data kegiatan, Isi berita, Foto; panel kanan
+                               (konten kiri: Data kegiatan, Cari berita, Isi berita, Foto; panel kanan
                                #panel-laporan: Word/ekspor di atas + Kelengkapan ✓/✗; sticky setinggi layar)
 app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat README di folder itu)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>

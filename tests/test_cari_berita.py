@@ -150,15 +150,17 @@ class DasarWeb(unittest.TestCase):
 class UjiSeed(DasarWeb):
     def test_seed_sekali(self):
         nama = [s["nama"] for s in self.sumber()]
-        self.assertEqual(nama, [n for n, _ in cb.SUMBER_AWAL])
+        self.assertEqual(nama, [n for n, *_ in cb.SUMBER_AWAL])
         self.assertTrue(nama[0].startswith("Instagram"))
-        self.assertEqual([s["urutan"] for s in self.sumber()], [1, 2, 3, 4])
-        self.assertEqual([s["templat"] for s in self.sumber()], [t for _, t in cb.SUMBER_AWAL])
+        self.assertEqual([s["urutan"] for s in self.sumber()], [1, 2, 3, 4, 5])
+        self.assertEqual([s["templat"] for s in self.sumber()], [t for _, t, _ in cb.SUMBER_AWAL])
+        # Hanya Google Web yang dicentang bawaan
+        self.assertEqual([s["nama"] for s in self.sumber() if s["centang_bawaan"]], ["Google Web"])
         self.assertTrue(all(s["aktif"] for s in self.sumber()))
         self.assertEqual(self.sql("SELECT nilai FROM pengaturan WHERE nama = ?", cb.PENGATURAN_PENANDA), [("prokopim",)])
         # Aplikasi dinyalakan ulang -> tidak terisi dua kali
         create_app({"TESTING": True}, instance_path=str(self.instance))
-        self.assertEqual(len(self.sumber()), 4)
+        self.assertEqual(len(self.sumber()), 5)
 
     def test_tidak_diisi_ulang_setelah_semua_dihapus(self):
         for s in self.sumber():
@@ -175,7 +177,7 @@ class UjiSeed(DasarWeb):
         self.sql("DROP TABLE pengaturan")
         self.sql("ALTER TABLE liputan DROP COLUMN tautan_sumber")
         create_app({"TESTING": True}, instance_path=str(self.instance))
-        self.assertEqual(len(self.sumber()), 4)
+        self.assertEqual(len(self.sumber()), 5)
         self.assertIn("tautan_sumber", [b[1] for b in self.sql("PRAGMA table_info(liputan)")])
 
 
@@ -192,19 +194,39 @@ class UjiSeed(DasarWeb):
         self.sql("INSERT INTO pengaturan (nama, nilai) VALUES (?, '')", cb.PENGATURAN_PENANDA)
         create_app({"TESTING": True}, instance_path=str(self.instance))
         self.assertEqual([(s["nama"], s["templat"], s["urutan"]) for s in self.sumber()],
-                         [(n, t, i) for i, (n, t) in enumerate(cb.SUMBER_AWAL, 1)]
-                         + [("Media Lokal", "https://lokal.id/?q={kata_kunci}", 5)])
+                         [(n, t, i) for i, (n, t, _) in enumerate(cb.SUMBER_AWAL, 1)]
+                         + [("Media Lokal", "https://lokal.id/?q={kata_kunci}", 6)])
         self.assertEqual(self.sql("SELECT nilai FROM pengaturan WHERE nama = ?", cb.PENGATURAN_PENANDA), [("",)])
         self.assertEqual(self.sql("SELECT 1 FROM pengaturan WHERE nama = ?", cb.PENGATURAN_LAMA), [])
         create_app({"TESTING": True}, instance_path=str(self.instance))
-        self.assertEqual(len(self.sumber()), 5)                                  # sekali saja
+        self.assertEqual(len(self.sumber()), 6)                                  # sekali saja
+
+    def test_migrasi_versi_kedua(self):
+        """Versi ke-2 (4 sumber, semua dicentang): Google Web disisipkan di urutan ke-2, hanya ia yang dicentang
+        bawaan; sumber lain (urutan, aktif, buatan pengguna) tidak berubah."""
+        self.sql("DELETE FROM sumber_cari")
+        self.sql("DELETE FROM pengaturan")
+        lama = [s for s in cb.SUMBER_AWAL if s is not cb.GOOGLE_WEB] + [("Media Lokal", "https://lokal.id/?q={kata_kunci}", 0)]
+        for i, (nama, templat, _) in enumerate(lama, 1):
+            self.sql("INSERT INTO sumber_cari (nama, templat, aktif, urutan) VALUES (?, ?, ?, ?)",
+                     nama, templat, 0 if nama == "Google Gambar" else 1, i)
+        self.sql("INSERT INTO pengaturan (nama, nilai) VALUES (?, '1')", cb.PENGATURAN_VERSI_2)
+        self.sql("INSERT INTO pengaturan (nama, nilai) VALUES (?, 'humas')", cb.PENGATURAN_PENANDA)
+        create_app({"TESTING": True}, instance_path=str(self.instance))
+        self.assertEqual([(s["nama"], s["urutan"], s["aktif"], s["centang_bawaan"]) for s in self.sumber()], [
+            ("Instagram Prokopim (profil)", 1, 1, 0), ("Google Web", 2, 1, 1), ("Google AI (tanggal angka)", 3, 1, 0),
+            ("Google AI (tanggal huruf)", 4, 1, 0), ("Google Gambar", 5, 0, 0), ("Media Lokal", 6, 1, 0)])
+        self.assertEqual(self.sql("SELECT nilai FROM pengaturan WHERE nama = ?", cb.PENGATURAN_PENANDA), [("humas",)])
+        self.assertEqual(self.sql("SELECT 1 FROM pengaturan WHERE nama = ?", cb.PENGATURAN_VERSI_2), [])
+        create_app({"TESTING": True}, instance_path=str(self.instance))
+        self.assertEqual(len(self.sumber()), 6)                                  # sekali saja
 
 
 class UjiPengaturan(DasarWeb):
     def test_halaman(self):
         teks = self.klien.get("/pengaturan").get_data(as_text=True)
         self.assertIn('id="cari-berita"', teks)
-        for nama, _ in cb.SUMBER_AWAL:
+        for nama, *_ in cb.SUMBER_AWAL:
             self.assertIn(html.escape(nama), teks)
 
     def test_akun_ig_dan_penanda(self):
@@ -237,12 +259,15 @@ class UjiPengaturan(DasarWeb):
         self.assertEqual(r.status_code, 302)
         self.assertTrue(r.location.endswith("#cari-berita"))
         baru = self.sumber()[-1]
-        self.assertEqual((baru["nama"], baru["urutan"], baru["aktif"]), ("Media Lokal", 5, 1))
+        self.assertEqual((baru["nama"], baru["urutan"], baru["aktif"], baru["centang_bawaan"]), ("Media Lokal", 6, 1, 0))
         sid = baru["id"]
 
         r = self.post(f"/pengaturan/sumber-cari/{sid}", aksi="simpan", **{
-            f"nama_{sid}": "Media Daerah", f"templat_{sid}": "https://daerah.id/?s={kata_kunci}&d={tanggal_iso}"})
+            f"nama_{sid}": "Media Daerah", f"templat_{sid}": "https://daerah.id/?s={kata_kunci}&d={tanggal_iso}",
+            f"centang_{sid}": "1"})
         self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.sumber()[-1]["centang_bawaan"], 1)
+        self.assertIn("Dicentang bawaan", self.klien.get("/pengaturan").get_data(as_text=True))
         self.assertEqual(self.sumber()[-1]["templat"], "https://daerah.id/?s={kata_kunci}&d={tanggal_iso}")
 
         self.post(f"/pengaturan/sumber-cari/{sid}", aksi="nonaktif")
@@ -254,8 +279,8 @@ class UjiPengaturan(DasarWeb):
 
         r = self.post(f"/pengaturan/sumber-cari/{sid}", aksi="naik")
         self.assertIn(f"fokus=naik-sumber-{sid}", r.location)
-        self.assertEqual([s["id"] for s in self.sumber()].index(sid), 3)
-        self.assertEqual([s["urutan"] for s in self.sumber()], [1, 2, 3, 4, 5])
+        self.assertEqual([s["id"] for s in self.sumber()].index(sid), 4)
+        self.assertEqual([s["urutan"] for s in self.sumber()], [1, 2, 3, 4, 5, 6])
         pertama = self.sumber()[0]["id"]
         self.post(f"/pengaturan/sumber-cari/{pertama}", aksi="naik")             # sudah paling atas: tetap
         self.assertEqual(self.sumber()[0]["id"], pertama)
@@ -303,7 +328,7 @@ class UjiPengaturan(DasarWeb):
         self.assertEqual(r.status_code, 400)
         r = self.klien.post("/pengaturan/cari-berita", data={"akun_ig": "x", "penanda_sumber": "y"})
         self.assertEqual(r.status_code, 400)
-        self.assertEqual(len(self.sumber()), 4)
+        self.assertEqual(len(self.sumber()), 5)
         self.assertEqual(self.sql("SELECT nilai FROM pengaturan WHERE nama = ?", cb.PENGATURAN_PENANDA), [("prokopim",)])
 
 
@@ -324,12 +349,19 @@ class UjiFormulir(DasarWeb):
         self.assertIn("data-cari-berita", teks)
         self.assertNotIn('Media "<Lokal>"', teks)                                # tidak lolos tanpa escape
         self.assertEqual(data[-1]["nama"], 'Media "<Lokal>" & \'Kita\'')
-        self.assertEqual(len(data), 5)
+        self.assertEqual(len(data), 6)
         self.assertIn('data-penanda="prokopim"', teks)
         # Akun IG kosong: sumber ber-{akun_ig} nonaktif + petunjuk ke Pengaturan
-        self.assertEqual([s["bisa"] for s in data], [False, True, True, True, True])
-        self.assertEqual([s["butuh_akun"] for s in data], [True, False, False, False, False])
+        self.assertEqual([s["bisa"] for s in data], [False, True, True, True, True, True])
+        self.assertEqual([s["butuh_akun"] for s in data], [True, False, False, False, False, False])
         self.assertEqual(len(re.findall(r"data-sumber-cari\s+disabled", teks)), 1)
+        # Bawaan hanya Google Web yang dicentang
+        self.assertEqual([s["nama"] for s in data if s["centang"]], ["Google Web"])
+        self.assertEqual(len(re.findall(r"data-sumber-cari\s+checked", teks)), 1)
+        # Cari berita = kartu sendiri, setelah Data kegiatan dan sebelum Isi berita
+        self.assertLess(teks.index('id="judul-data"'), teks.index('id="judul-cari"'))
+        self.assertLess(teks.index('id="judul-cari"'), teks.index('id="judul-isi"'))
+        self.assertRegex(teks, r'<section class="panel[^"]*" aria-labelledby="judul-cari" data-cari-berita hidden')
         self.assertIn("akunnya belum diisi", teks)
         self.post("/pengaturan/cari-berita", akun_ig="@prokopim", penanda_sumber="prokopim")
         teks, data = self.panel()
@@ -339,7 +371,7 @@ class UjiFormulir(DasarWeb):
         # Tanpa tokoh, chip Tokoh disembunyikan
         self.assertRegex(teks, r"data-wadah-tokoh\s+hidden")
         # Panduan izin pop-up (tersembunyi sampai ada tab yang diblokir), untuk Chrome/Edge dan Firefox
-        panduan = re.search(r"<div[^>]*data-panduan-popup hidden>(.*?)</div>\s*</div>\s*</fieldset>", teks, re.S)
+        panduan = re.search(r"<div[^>]*data-panduan-popup hidden>(.*?)</section>", teks, re.S)
         self.assertIsNotNone(panduan)
         for isi in ('data-panduan-browser="chromium"', 'data-panduan-browser="firefox"', "data-daftar-manual",
                     "Selalu izinkan", "data-salin-situs", "data-salin-pengaturan"):
@@ -413,7 +445,7 @@ class UjiCadangan(DasarCadangan):
         self.siapkan_sandi()
         hasil = self.buat_cadangan()
         tujuan, templat_b, _, _ = self.instance_lain()
-        self.assertEqual(len(self.baca(tujuan, "SELECT * FROM sumber_cari")), 4)        # data awal instance B
+        self.assertEqual(len(self.baca(tujuan, "SELECT * FROM sumber_cari")), 5)        # data awal instance B
         pulihkan.pulihkan(jalur_zip=hasil["jalur"], instance=tujuan, folder_templat=templat_b, sandi=SANDI,
                           konfirmasi=lambda: "PULIHKAN", tampil=lambda b: None)
         self.assertEqual(self.baca(tujuan, "SELECT nama, aktif FROM sumber_cari ORDER BY urutan")[-1],
@@ -426,7 +458,7 @@ class UjiCadangan(DasarCadangan):
         self.assertIn(("https://a.id/1\nhttps://b.id/2",), self.baca(tujuan, "SELECT tautan_sumber FROM liputan"))
         # Dinyalakan ulang: tidak diisi data awal lagi (penanda ikut dipulihkan)
         create_app({"TESTING": True, "FOLDER_TEMPLAT": str(templat_b)}, instance_path=str(tujuan))
-        self.assertEqual(len(self.baca(tujuan, "SELECT * FROM sumber_cari")), 5)
+        self.assertEqual(len(self.baca(tujuan, "SELECT * FROM sumber_cari")), 6)
 
     def test_cadangan_lama_tanpa_tabel_baru(self):
         """Cadangan dari versi sebelum Cari Berita: lolos validasi, dipulihkan, lalu tabel/kolom/data awal dibuat."""
@@ -450,7 +482,7 @@ class UjiCadangan(DasarCadangan):
         self.assertNotIn("tautan_sumber", [b[1] for b in self.baca(tujuan, "PRAGMA table_info(liputan)")])
         create_app({"TESTING": True, "FOLDER_TEMPLAT": str(templat_b)}, instance_path=str(tujuan))
         self.assertEqual([b[0] for b in self.baca(tujuan, "SELECT nama FROM sumber_cari ORDER BY urutan")],
-                         [n for n, _ in cb.SUMBER_AWAL])
+                         [n for n, *_ in cb.SUMBER_AWAL])
         self.assertEqual(self.baca(tujuan, "SELECT judul, tautan_sumber FROM liputan"), [("Lama", "")])
         self.assertEqual(self.baca(tujuan, f"SELECT nilai FROM pengaturan WHERE nama = '{cb.PENGATURAN_PENANDA}'"),
                          [("prokopim",)])
@@ -508,10 +540,11 @@ class UjiPembentukUrl(unittest.TestCase):
         self.assertEqual((n[2]["tanggal_dmy"], n[2]["tanggal"], n[2]["tanggal_iso"]), ("", "", ""))
 
     def test_url_sumber_awal(self):
-        t = [templat for _, templat in cb.SUMBER_AWAL]
+        t = [templat for _, templat, _ in cb.SUMBER_AWAL]
         d = self.data()
         self.assertEqual(self.url([(d, x) for x in t]), [
             "https://www.instagram.com/prokopimmedan/",
+            "https://www.google.com/search?q=Wakil+Wali+Raker+PAN+29%2F11%2F2026+prokopim",
             "https://www.google.com/search?udm=50&q=Wakil+Wali+Raker+PAN+29%2F11%2F2026+prokopim",
             "https://www.google.com/search?udm=50&q=Wakil+Wali+Raker+PAN+29+November+2026+prokopim",
             "https://www.google.com/search?q=Wakil+Wali+Raker+PAN+prokopim&tbm=isch",
@@ -520,8 +553,8 @@ class UjiPembentukUrl(unittest.TestCase):
     def test_nilai_kosong_dirapikan(self):
         kosong = self.data(tanggalIso="", penanda="")
         self.assertEqual(self.url([
-            (kosong, cb.SUMBER_AWAL[1][1]),
-            (self.data(penanda=""), cb.SUMBER_AWAL[3][1]),
+            (kosong, cb.SUMBER_AWAL[2][1]),
+            (self.data(penanda=""), cb.SUMBER_AWAL[4][1]),
             (self.data(kataKunci=""), "https://a.id/?q={kata_kunci}+{tanggal_dmy}"),
             (kosong, "https://a.id/?x=1&q={kata_kunci}+{tanggal}+{penanda}&y=2"),
             (self.data(kataKunci="C++ & a+b"), "https://a.id/?q={kata_kunci}"),
@@ -536,13 +569,13 @@ class UjiPembentukUrl(unittest.TestCase):
         ])
 
     def test_url_kembar_dan_pratinjau(self):
-        sumber = [{"nama": n, "templat": t} for n, t in cb.SUMBER_AWAL]
+        sumber = [{"nama": n, "templat": t} for n, t, _ in cb.SUMBER_AWAL]
         hasil = self.jalankan("[daftarTabCari(m.s, nilaiCari(m.a)), daftarTabCari(m.s, nilaiCari(m.b))]",
                               {"s": sumber, "a": self.data(), "b": self.data(tanggalIso="")})
-        self.assertEqual(len(hasil[0]), 4)
+        self.assertEqual(len(hasil[0]), 5)
         # Tanpa tanggal, kedua sumber Google AI menghasilkan URL sama -> dibuka sekali
         self.assertEqual([t["nama"] for t in hasil[1]],
-                         ["Instagram Prokopim (profil)", "Google AI (tanggal angka)", "Google Gambar"])
+                         ["Instagram Prokopim (profil)", "Google Web", "Google AI (tanggal angka)", "Google Gambar"])
         # Pratinjau = kata kunci akhir dari tab pertama yang punya parameter q (profil Instagram dilewati)
         self.assertEqual(self.jalankan("kataPratinjau(m)", hasil[0]), "Wakil Wali Raker PAN 29/11/2026 prokopim")
         self.assertEqual(self.jalankan("kataPratinjau(m)", hasil[0][:1]), "")

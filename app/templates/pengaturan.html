@@ -26,6 +26,13 @@
   </fieldset>
 </section>
 
+{% macro centang_bawaan(nama, nyala) -%}
+<label class="inline-flex items-center gap-2.5 text-sm">
+  <input type="checkbox" name="{{ nama }}" value="1" class="size-4 accent-aksen" {% if nyala %}checked{% endif %}>
+  Dicentang bawaan di formulir kegiatan
+</label>
+{%- endmacro %}
+
 {# ===== Cari berita (Arsip Lembur): akun Instagram & sumber pencarian (arsip_liputan/cari_berita.py) ===== #}
 <section id="cari-berita" class="panel mt-8 grid max-w-4xl gap-6" aria-labelledby="judul-cari-berita">
   <div>
@@ -55,7 +62,8 @@
         <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
           <div class="min-w-0 flex-1 basis-64">
             <p class="flex flex-wrap items-center gap-2 font-semibold">
-              <span class="wrap-break-word">{{ s.nama }}</span>{% if not s.aktif %}{{ lencana("netral", "Nonaktif") }}{% endif %}
+              <span class="wrap-break-word">{{ s.nama }}</span>{% if not s.aktif %}{{ lencana("netral", "Nonaktif") }}
+              {%- elif s.centang_bawaan %}{{ lencana("siap", "Dicentang bawaan") }}{% endif %}
             </p>
             <p class="font-mono text-xs text-redup wrap-anywhere">{{ s.templat }}</p>
           </div>
@@ -81,6 +89,8 @@
             <div class="sm:col-span-2">
               {{ field(kt, "Templat URL", nilai=isian[kt] if kt in isian else s.templat, galat=galat[kt]) }}
             </div>
+            {% set kc = "centang_" ~ s.id %}
+            <div class="sm:col-span-3">{{ centang_bawaan(kc, (isian[kc] if kn in isian else s.centang_bawaan)) }}</div>
             <div><button type="submit" name="aksi" value="simpan" class="tombol tombol-primer">Simpan sumber</button></div>
           </form>
         </details>
@@ -101,6 +111,7 @@
                placeholder="Mis. https://www.google.com/search?q=site%3Acontoh.com+{kata_kunci}+{tanggal_dmy}",
                petunjuk="Penanda: {" ~ penanda|join("} {") ~ "}. Pisahkan kata dengan +.") }}
     </div>
+    <div class="sm:col-span-3">{{ centang_bawaan("centang_baru", isian.centang_baru) }}</div>
     <div><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah sumber</span></button></div>
   </form>
 </section>

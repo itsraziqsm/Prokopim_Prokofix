@@ -22,12 +22,16 @@ from ...db import ambil_db, ambil_pengaturan, simpan_pengaturan
 #   {penanda} = Kata penanda sumber (Pengaturan), {akun_ig} = Akun Instagram Prokopim.
 PENANDA = ("kata_kunci", "tokoh", "kegiatan", "judul", "tanggal_dmy", "tanggal", "tanggal_iso", "penanda", "akun_ig")
 
-# Data awal (Instagram Prokopim diutamakan). udm=50 = "AI Mode" Google: ASUMSI, belum diuji di akun pengguna.
+# Data awal: (nama, templat, dicentang bawaan di formulir). Instagram Prokopim di urutan teratas; yang dicentang
+# bawaan hanya Google Web (sumber lain tetap tampil sebagai chip, tinggal dicentang).
+# udm=50 = "AI Mode" Google: ASUMSI, belum diuji di akun pengguna.
+GOOGLE_WEB = ("Google Web", "https://www.google.com/search?q={kata_kunci}+{tanggal_dmy}+{penanda}", True)
 SUMBER_AWAL = (
-    ("Instagram Prokopim (profil)", "https://www.instagram.com/{akun_ig}/"),
-    ("Google AI (tanggal angka)", "https://www.google.com/search?udm=50&q={kata_kunci}+{tanggal_dmy}+{penanda}"),
-    ("Google AI (tanggal huruf)", "https://www.google.com/search?udm=50&q={kata_kunci}+{tanggal}+{penanda}"),
-    ("Google Gambar", "https://www.google.com/search?q={kata_kunci}+{penanda}&tbm=isch"),
+    ("Instagram Prokopim (profil)", "https://www.instagram.com/{akun_ig}/", False),
+    GOOGLE_WEB,
+    ("Google AI (tanggal angka)", "https://www.google.com/search?udm=50&q={kata_kunci}+{tanggal_dmy}+{penanda}", False),
+    ("Google AI (tanggal huruf)", "https://www.google.com/search?udm=50&q={kata_kunci}+{tanggal}+{penanda}", False),
+    ("Google Gambar", "https://www.google.com/search?q={kata_kunci}+{penanda}&tbm=isch", False),
 )
 
 # Data awal VERSI PERTAMA fitur ini (memakai {tbs}). Saat migrasi, sumber yang templatnya persis salah satu dari ini
@@ -49,8 +53,9 @@ SUMBER_MAKS = 50
 
 PENGATURAN_AKUN_IG = "akun_ig_prokopim"
 PENGATURAN_PENANDA = "penanda_sumber"
-PENGATURAN_SUDAH_DIISI = "sumber_cari_awal_2"    # ada = data awal versi ini pernah diisi (tidak diisi ulang)
-PENGATURAN_LAMA = "sumber_cari_awal"             # tanda versi pertama (hanya dibaca saat migrasi)
+PENGATURAN_SUDAH_DIISI = "sumber_cari_awal_3"    # ada = data awal versi ini pernah diisi (tidak diisi ulang)
+PENGATURAN_VERSI_2 = "sumber_cari_awal_2"        # tanda versi ke-2 (4 sumber, semua dicentang; hanya untuk migrasi)
+PENGATURAN_LAMA = "sumber_cari_awal"             # tanda versi pertama ({tbs}; hanya untuk migrasi)
 
 
 class GalatSumber(ValueError):
@@ -125,23 +130,38 @@ def buang_tbs(templat):
 
 
 # ---------- Database ----------
+def _sisipkan(db, posisi, nama, templat, centang):
+    """Sisipkan sumber di urutan `posisi` (1 = teratas); sumber di bawahnya bergeser."""
+    db.execute("UPDATE sumber_cari SET urutan = urutan + 1 WHERE urutan >= ?", (posisi,))
+    db.execute("INSERT INTO sumber_cari (nama, templat, aktif, urutan, centang_bawaan) VALUES (?, ?, 1, ?, ?)",
+               (nama, templat, posisi, 1 if centang else 0))
+
+
 def isi_awal(db=None):
     """Isi SUMBER_AWAL satu kali saja (juga setelah memulihkan cadangan lama yang belum punya tabelnya), dan
-    migrasikan data versi pertama fitur ini: sumber bawaan lama diganti, {tbs} dibuang dari sumber buatan pengguna,
-    sumber baru diletakkan paling atas. Kata penanda sumber diberi nilai bawaan bila belum pernah diatur."""
+    migrasikan data versi sebelumnya:
+      - versi pertama ({tbs}): sumber bawaan lama dihapus, {tbs} dibuang dari sumber buatan pengguna, SUMBER_AWAL di atas;
+      - versi ke-2 (4 sumber, semua dicentang): Google Web disisipkan di urutan ke-2 dan HANYA Google Web yang
+        dicentang bawaan; sumber lain (termasuk buatan pengguna) tetap ada, tidak dicentang bawaan.
+    Kata penanda sumber diberi nilai bawaan bila belum pernah diatur."""
     db = db or ambil_db()
-    if db.execute("SELECT 1 FROM pengaturan WHERE nama = ?", (PENGATURAN_SUDAH_DIISI,)).fetchone():
+    ada = lambda nama: db.execute("SELECT 1 FROM pengaturan WHERE nama = ?", (nama,)).fetchone() is not None
+    if ada(PENGATURAN_SUDAH_DIISI):
         return False
-    db.executemany("DELETE FROM sumber_cari WHERE templat = ?", [(t,) for t in TEMPLAT_AWAL_LAMA])
-    for b in db.execute("SELECT id, templat FROM sumber_cari WHERE templat LIKE '%{tbs}%'").fetchall():
-        db.execute("UPDATE sumber_cari SET templat = ? WHERE id = ?", (buang_tbs(b[1]), b[0]))
-    db.execute("UPDATE sumber_cari SET urutan = urutan + ?", (len(SUMBER_AWAL),))
-    db.executemany("INSERT INTO sumber_cari (nama, templat, aktif, urutan) VALUES (?, ?, 1, ?)",
-                   [(nama, templat, i) for i, (nama, templat) in enumerate(SUMBER_AWAL, start=1)])
+    if ada(PENGATURAN_VERSI_2):
+        if not db.execute("SELECT 1 FROM sumber_cari WHERE templat = ?", (GOOGLE_WEB[1],)).fetchone():
+            _sisipkan(db, 2, *GOOGLE_WEB)
+        db.execute("UPDATE sumber_cari SET centang_bawaan = CASE WHEN templat = ? THEN 1 ELSE 0 END", (GOOGLE_WEB[1],))
+    else:
+        db.executemany("DELETE FROM sumber_cari WHERE templat = ?", [(t,) for t in TEMPLAT_AWAL_LAMA])
+        for b in db.execute("SELECT id, templat FROM sumber_cari WHERE templat LIKE '%{tbs}%'").fetchall():
+            db.execute("UPDATE sumber_cari SET templat = ? WHERE id = ?", (buang_tbs(b[1]), b[0]))
+        for sumber in reversed(SUMBER_AWAL):         # disisipkan dari bawah agar urutannya sama dengan SUMBER_AWAL
+            _sisipkan(db, 1, *sumber)
     ids = [b[0] for b in db.execute("SELECT id FROM sumber_cari ORDER BY urutan, id")]
     db.executemany("UPDATE sumber_cari SET urutan = ? WHERE id = ?", [(n, i) for n, i in enumerate(ids, 1)])
     db.execute("INSERT OR IGNORE INTO pengaturan (nama, nilai) VALUES (?, ?)", (PENGATURAN_PENANDA, PENANDA_BAWAAN))
-    db.execute("DELETE FROM pengaturan WHERE nama = ?", (PENGATURAN_LAMA,))
+    db.executemany("DELETE FROM pengaturan WHERE nama = ?", [(PENGATURAN_LAMA,), (PENGATURAN_VERSI_2,)])
     db.execute("INSERT OR REPLACE INTO pengaturan (nama, nilai) VALUES (?, '1')", (PENGATURAN_SUDAH_DIISI,))
     db.commit()
     return True
@@ -156,23 +176,25 @@ def ambil_sumber(sumber_id):
     return ambil_db().execute("SELECT * FROM sumber_cari WHERE id = ?", (sumber_id,)).fetchone()
 
 
-def tambah_sumber(nama, templat):
-    """Validasi lalu simpan di urutan paling bawah. Mengembalikan id; GalatSumber bila tidak valid."""
+def tambah_sumber(nama, templat, centang=False):
+    """Validasi lalu simpan di urutan paling bawah. centang = dicentang bawaan di formulir kegiatan.
+    Mengembalikan id; GalatSumber bila tidak valid."""
     nama, templat = periksa_nama(nama), periksa_templat(templat)
     db = ambil_db()
     if db.execute("SELECT COUNT(*) FROM sumber_cari").fetchone()[0] >= SUMBER_MAKS:
         raise GalatSumber(f"Maksimal {SUMBER_MAKS} sumber.")
     urutan = db.execute("SELECT COALESCE(MAX(urutan), 0) + 1 FROM sumber_cari").fetchone()[0]
-    cur = db.execute("INSERT INTO sumber_cari (nama, templat, aktif, urutan) VALUES (?, ?, 1, ?)",
-                     (nama, templat, urutan))
+    cur = db.execute("INSERT INTO sumber_cari (nama, templat, aktif, urutan, centang_bawaan) VALUES (?, ?, 1, ?, ?)",
+                     (nama, templat, urutan, 1 if centang else 0))
     db.commit()
     return cur.lastrowid
 
 
-def ubah_sumber(sumber_id, nama, templat):
+def ubah_sumber(sumber_id, nama, templat, centang=False):
     nama, templat = periksa_nama(nama), periksa_templat(templat)
     db = ambil_db()
-    db.execute("UPDATE sumber_cari SET nama = ?, templat = ? WHERE id = ?", (nama, templat, sumber_id))
+    db.execute("UPDATE sumber_cari SET nama = ?, templat = ?, centang_bawaan = ? WHERE id = ?",
+               (nama, templat, 1 if centang else 0, sumber_id))
     db.commit()
 
 
@@ -229,6 +251,6 @@ def simpan_penanda_sumber(teks):
 def data_untuk_formulir():
     """Sumber AKTIF untuk panel Cari berita (dikirim ke halaman sebagai JSON di atribut data-)."""
     akun = akun_ig()
-    return [{"id": s["id"], "nama": s["nama"], "templat": s["templat"],
+    return [{"id": s["id"], "nama": s["nama"], "templat": s["templat"], "centang": bool(s["centang_bawaan"]),
              "butuh_akun": pakai_akun_ig(s["templat"]), "bisa": bool(akun) or not pakai_akun_ig(s["templat"])}
             for s in daftar_sumber(hanya_aktif=True)], akun

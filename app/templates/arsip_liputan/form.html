@@ -19,7 +19,7 @@
 {% macro centang_sumber(s) -%}
 <label class="{{ kelas_chip() }}">
   <input type="checkbox" value="{{ s.id }}" class="size-4 accent-aksen focus-visible:outline-none" data-sumber-cari
-         {% if s.bisa %}checked{% else %}disabled{% endif %}>
+         {% if not s.bisa %}disabled{% elif s.centang %}checked{% endif %}>
   <span class="font-medium">{{ s.nama }}</span>
 </label>
 {%- endmacro %}
@@ -163,86 +163,86 @@
         {% endif %}
       </div>
     </fieldset>
+  </section>
 
-    {# ===== Cari berita: beberapa tab pencarian dari data kegiatan (app.js bagian 21; URL dibentuk di browser).
-       Tersembunyi sampai JS aktif (tanpa JS tombolnya tidak berfungsi). Isian di sini tidak bernama -> tidak disimpan.
-       Kata kunci = tokoh + kegiatan (tanpa tanggal & judul: judul panjang terbukti gagal); tanggal & kata penanda
-       ditambahkan oleh templat sumber ({tanggal_dmy}, {tanggal}, {penanda}). #}
-    {% set sumber_bisa = sumber_cari|selectattr("bisa")|list %}
-    <div class="border-t border-garis pt-5" data-cari-berita hidden
-         data-sumber="{{ sumber_cari|tojson|forceescape }}" data-bulan="{{ bulan|tojson|forceescape }}"
-         data-akun-ig="{{ akun_ig }}" data-penanda="{{ penanda_sumber }}" data-maks-tab="{{ maks_tab }}">
-      <fieldset id="cari-berita" aria-describedby="p-cari">
-        <legend class="label">Cari berita</legend>
-        <p id="p-cari" class="petunjuk mb-3 mt-0">Membuka hasil pencarian di tab baru untuk menemukan berita dan foto kegiatan ini.</p>
-        <div class="grid gap-4">
-          <div class="grid gap-2">
-            <label for="f-kata-kunci" class="label mb-0">Kata kunci</label>
-            <input id="f-kata-kunci" type="search" class="input" autocomplete="off" data-kata-kunci placeholder="Mis. Wakil Wali Raker PAN"
-                   value="{{ [isian.tokoh, isian.kegiatan]|select|join(' ') }}">
-            <div class="flex flex-wrap items-center gap-2" data-wadah-tokoh {% if not isian.tokoh %}hidden{% endif %}>
-              <label class="{{ kelas_chip() }}">
-                <input type="checkbox" class="size-4 accent-aksen focus-visible:outline-none" data-pakai-tokoh checked>
-                <span class="font-medium">Tokoh: <span data-label-tokoh>{{ isian.tokoh or "" }}</span></span>
-              </label>
-            </div>
-            <p class="min-w-0 truncate text-sm text-redup" data-pratinjau-cari hidden>Pencarian:
-              <span class="font-medium text-teks" data-teks-pratinjau></span></p>
+  {# ===== 2. Cari berita (kartu sendiri, sebelum Isi berita): beberapa tab pencarian dari data kegiatan (app.js bagian 21; URL dibentuk di browser).
+     Tersembunyi sampai JS aktif (tanpa JS tombolnya tidak berfungsi). Isian di sini tidak bernama -> tidak disimpan.
+     Kata kunci = tokoh + kegiatan (tanpa tanggal & judul: judul panjang terbukti gagal); tanggal & kata penanda
+     ditambahkan oleh templat sumber ({tanggal_dmy}, {tanggal}, {penanda}). #}
+  {% set sumber_bisa = sumber_cari|selectattr("bisa")|list %}
+  <section class="panel mb-8 grid gap-5" aria-labelledby="judul-cari" data-cari-berita hidden
+       data-sumber="{{ sumber_cari|tojson|forceescape }}" data-bulan="{{ bulan|tojson|forceescape }}"
+       data-akun-ig="{{ akun_ig }}" data-penanda="{{ penanda_sumber }}" data-maks-tab="{{ maks_tab }}">
+    <div id="cari-berita">
+      <h2 id="judul-cari">Cari berita</h2>
+      <p class="petunjuk mb-4 mt-1">Membuka hasil pencarian di tab baru untuk menemukan berita dan foto kegiatan ini.</p>
+      <div class="grid gap-4">
+        <div class="grid gap-2">
+          <label for="f-kata-kunci" class="label mb-0">Kata kunci</label>
+          <input id="f-kata-kunci" type="search" class="input" autocomplete="off" data-kata-kunci placeholder="Mis. Wakil Wali Raker PAN"
+                 value="{{ [isian.tokoh, isian.kegiatan]|select|join(' ') }}">
+          <div class="flex flex-wrap items-center gap-2" data-wadah-tokoh {% if not isian.tokoh %}hidden{% endif %}>
+            <label class="{{ kelas_chip() }}">
+              <input type="checkbox" class="size-4 accent-aksen focus-visible:outline-none" data-pakai-tokoh checked>
+              <span class="font-medium">Tokoh: <span data-label-tokoh>{{ isian.tokoh or "" }}</span></span>
+            </label>
           </div>
-          {% if sumber_cari %}
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Sumber pencarian">
-            {% for s in sumber_cari %}{{ centang_sumber(s) }}{% endfor %}
+          <p class="min-w-0 truncate text-sm text-redup" data-pratinjau-cari hidden>Pencarian:
+            <span class="font-medium text-teks" data-teks-pratinjau></span></p>
+        </div>
+        {% if sumber_cari %}
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Sumber pencarian">
+          {% for s in sumber_cari %}{{ centang_sumber(s) }}{% endfor %}
+        </div>
+        {% if sumber_bisa|length < sumber_cari|length %}
+        <p class="petunjuk mt-0">Sumber yang memakai akun Instagram Prokopim belum bisa dipakai karena akunnya belum diisi.
+          <a href="{{ url_for('utama.pengaturan') }}#cari-berita">Isi di Pengaturan</a></p>
+        {% endif %}
+        {% else %}
+        <p class="text-sm text-redup">Belum ada sumber pencarian aktif. <a href="{{ url_for('utama.pengaturan') }}#cari-berita">Atur di Pengaturan</a></p>
+        {% endif %}
+        <div class="grid justify-items-start gap-2">
+          <button type="button" class="tombol tombol-sekunder" data-tombol-cari aria-describedby="syarat-cari">
+            {{ ikon("cari", "size-4") }}<span data-label-cari>Cari berita</span>
+          </button>
+          <p id="syarat-cari" class="petunjuk mt-0" data-syarat-cari hidden></p>
+          <div class="grid gap-1 text-sm" aria-live="polite" data-hasil-cari></div>
+        </div>
+        {# Tampil (lewat app.js) bila browser memblokir sebagian tab. Halaman web tidak bisa memberi izin pop-up
+           untuk dirinya sendiri; izin diberikan pengguna SEKALI per alamat, setelah itu semua tab terbuka sekaligus. #}
+        <div class="grid gap-3 rounded-lg bg-dev-latar px-4 py-3 text-sm text-dev-teks" data-panduan-popup hidden>
+          <ul role="list" class="flex flex-wrap gap-x-4 gap-y-1" data-daftar-manual></ul>
+          <div class="grid gap-1.5">
+            <p class="font-semibold">Izinkan pop-up sekali agar semua tab terbuka bersamaan</p>
+            <ol class="grid list-decimal gap-1 ps-5" data-panduan-browser="chromium">
+              <li>Klik ikon <strong>pop-up diblokir</strong> di ujung kanan bilah alamat, pilih <strong>Selalu izinkan
+                pop-up dan pengalihan dari <span data-alamat-situs>alamat ini</span></strong>, lalu <strong>Selesai</strong>.</li>
+              <li>Ikon tidak ada? Klik ikon di kiri bilah alamat, buka <strong>Setelan situs</strong>, lalu ubah
+                <strong>Pop-up dan pengalihan</strong> menjadi <strong>Izinkan</strong>.</li>
+              <li>Kembali ke halaman ini dan klik <strong>Cari berita</strong> lagi.</li>
+            </ol>
+            <ol class="grid list-decimal gap-1 ps-5" data-panduan-browser="firefox" hidden>
+              <li>Pada bilah kuning di atas halaman, klik <strong>Opsi</strong> (atau <strong>Preferensi</strong>), lalu
+                <strong>Izinkan pop-up untuk <span data-alamat-situs>alamat ini</span></strong>.</li>
+              <li>Bilah tidak muncul? Buka pengaturan browser di alamat di bawah, bagian <strong>Izin</strong> &rsaquo;
+                <strong>Blokir jendela pop-up</strong> &rsaquo; <strong>Pengecualian</strong>, lalu tambahkan alamat ini.</li>
+              <li>Kembali ke halaman ini dan klik <strong>Cari berita</strong> lagi.</li>
+            </ol>
           </div>
-          {% if sumber_bisa|length < sumber_cari|length %}
-          <p class="petunjuk mt-0">Sumber yang memakai akun Instagram Prokopim belum bisa dipakai karena akunnya belum diisi.
-            <a href="{{ url_for('utama.pengaturan') }}#cari-berita">Isi di Pengaturan</a></p>
-          {% endif %}
-          {% else %}
-          <p class="text-sm text-redup">Belum ada sumber pencarian aktif. <a href="{{ url_for('utama.pengaturan') }}#cari-berita">Atur di Pengaturan</a></p>
-          {% endif %}
-          <div class="grid justify-items-start gap-2">
-            <button type="button" class="tombol tombol-sekunder" data-tombol-cari aria-describedby="syarat-cari">
-              {{ ikon("cari", "size-4") }}<span data-label-cari>Cari berita</span>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="tombol tombol-teks min-h-9 px-2 text-current" data-salin="" data-salin-situs>
+              {{ ikon("salin", "size-4") }}<span>Salin alamat aplikasi</span>
             </button>
-            <p id="syarat-cari" class="petunjuk mt-0" data-syarat-cari hidden></p>
-            <div class="grid gap-1 text-sm" aria-live="polite" data-hasil-cari></div>
-          </div>
-          {# Tampil (lewat app.js) bila browser memblokir sebagian tab. Halaman web tidak bisa memberi izin pop-up
-             untuk dirinya sendiri; izin diberikan pengguna SEKALI per alamat, setelah itu semua tab terbuka sekaligus. #}
-          <div class="grid gap-3 rounded-lg bg-dev-latar px-4 py-3 text-sm text-dev-teks" data-panduan-popup hidden>
-            <ul role="list" class="flex flex-wrap gap-x-4 gap-y-1" data-daftar-manual></ul>
-            <div class="grid gap-1.5">
-              <p class="font-semibold">Izinkan pop-up sekali agar semua tab terbuka bersamaan</p>
-              <ol class="grid list-decimal gap-1 ps-5" data-panduan-browser="chromium">
-                <li>Klik ikon <strong>pop-up diblokir</strong> di ujung kanan bilah alamat, pilih <strong>Selalu izinkan
-                  pop-up dan pengalihan dari <span data-alamat-situs>alamat ini</span></strong>, lalu <strong>Selesai</strong>.</li>
-                <li>Ikon tidak ada? Klik ikon di kiri bilah alamat, buka <strong>Setelan situs</strong>, lalu ubah
-                  <strong>Pop-up dan pengalihan</strong> menjadi <strong>Izinkan</strong>.</li>
-                <li>Kembali ke halaman ini dan klik <strong>Cari berita</strong> lagi.</li>
-              </ol>
-              <ol class="grid list-decimal gap-1 ps-5" data-panduan-browser="firefox" hidden>
-                <li>Pada bilah kuning di atas halaman, klik <strong>Opsi</strong> (atau <strong>Preferensi</strong>), lalu
-                  <strong>Izinkan pop-up untuk <span data-alamat-situs>alamat ini</span></strong>.</li>
-                <li>Bilah tidak muncul? Buka pengaturan browser di alamat di bawah, bagian <strong>Izin</strong> &rsaquo;
-                  <strong>Blokir jendela pop-up</strong> &rsaquo; <strong>Pengecualian</strong>, lalu tambahkan alamat ini.</li>
-                <li>Kembali ke halaman ini dan klik <strong>Cari berita</strong> lagi.</li>
-              </ol>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" class="tombol tombol-teks min-h-9 px-2 text-current" data-salin="" data-salin-situs>
-                {{ ikon("salin", "size-4") }}<span>Salin alamat aplikasi</span>
-              </button>
-              <button type="button" class="tombol tombol-teks min-h-9 px-2 text-current" data-salin="" data-salin-pengaturan>
-                {{ ikon("salin", "size-4") }}<span>Salin alamat pengaturan pop-up</span>
-              </button>
-            </div>
+            <button type="button" class="tombol tombol-teks min-h-9 px-2 text-current" data-salin="" data-salin-pengaturan>
+              {{ ikon("salin", "size-4") }}<span>Salin alamat pengaturan pop-up</span>
+            </button>
           </div>
         </div>
-      </fieldset>
+      </div>
     </div>
   </section>
 
-  {# ===== 2. Isi berita ===== #}
+  {# ===== 3. Isi berita ===== #}
   <section class="panel mb-4 grid gap-3" aria-labelledby="judul-isi">
     <h2 id="judul-isi"><label for="f-isi">Isi berita</label></h2>
     <textarea id="f-isi" name="isi" rows="14" class="input min-h-64 leading-relaxed" aria-describedby="p-isi">{{ isian.isi or "" }}</textarea>
