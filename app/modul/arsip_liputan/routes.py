@@ -10,7 +10,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from ... import log_proses
 from ...waktu import BULAN
 from ..pemecah_spt import layanan as layanan_spt
-from . import cari_berita, layanan
+from . import cari_berita, layanan, tokoh as daftar_tokoh
 from .ekspor import FOTO_PER_LEMBAR_MAKS, bagi_lembar
 from .kelengkapan import daftar_kelengkapan, wajib_belum
 from .teks import TAUTAN_MAKS, daftar_tautan, rapikan_tautan
@@ -22,10 +22,12 @@ bp = Blueprint("arsip_liputan", __name__, url_prefix="/liputan")
 @bp.record_once
 def _rapikan_folder_lama(keadaan):
     """Saat aplikasi dinyalakan: pindahkan folder berkas versi lama ke susunan per bulan kegiatan,
-    dan isi sumber "Cari berita" awal (sekali saja; juga setelah memulihkan cadangan versi lama)."""
+    isi sumber "Cari berita" awal, dan isi daftar tokoh dari arsip (masing-masing sekali saja; juga setelah memulihkan
+    cadangan versi lama)."""
     with keadaan.app.app_context():
         layanan.rapikan_folder_lama()
         cari_berita.isi_awal()
+        daftar_tokoh.isi_awal()
 
 
 @bp.after_request
@@ -67,7 +69,10 @@ def _baca_form():
     f = request.form
     data = {
         "tanggal": f.get("tanggal", "").strip(),
-        "tokoh": f.get("tokoh", "").strip()[:120],
+        # Cocok dengan tokoh terdaftar (abaikan huruf besar-kecil/spasi/titik) -> disimpan dengan penulisan terdaftar
+        "tokoh": daftar_tokoh.penulisan_terdaftar(f.get("tokoh", "")),
+        # "Tambah ke daftar" dipilih di formulir: berisi nama yang ditambahkan (diproses setelah kegiatan tersimpan)
+        "_tokoh_tambah": f.get("tokoh_tambah", "")[:200],
         "kegiatan": f.get("kegiatan", "").strip()[:200],
         "judul": f.get("judul", "").strip()[:300],
         "isi": f.get("isi", "")[:200_000],
@@ -102,6 +107,16 @@ def _baca_form():
     return data, galat
 
 
+def _catat_tokoh(data):
+    """Setelah kegiatan tersimpan: perbarui jumlah/terakhir dipakai, dan daftarkan tokoh baru bila diminta
+    (hanya bila nama yang diminta masih sama dengan isian Tokoh)."""
+    tambah = bool(data["tokoh"]) and daftar_tokoh.normal(data["_tokoh_tambah"]) == daftar_tokoh.normal(data["tokoh"])
+    baru = tambah and daftar_tokoh.cari_terdaftar(data["tokoh"]) is None
+    daftar_tokoh.catat_pakai(data["tokoh"], tambah=tambah)
+    if baru:
+        flash(f"“{data['tokoh']}” ditambahkan ke daftar tokoh.", "info")
+
+
 def _beri_tahu_tautan(data):
     """Setelah tersimpan: beri tahu baris tautan yang tidak ikut disimpan."""
     bukan, lebih = data.get("_tautan_dibuang", (0, 0))
@@ -130,6 +145,7 @@ def _render_form(liputan=None, isian=None, galat=None, status_kode=200):
         kelengkapan=daftar_cek,
         tautan=daftar_tautan(liputan["tautan_sumber"]) if liputan else [],
         sumber_cari=sumber_cari,
+        daftar_tokoh=daftar_tokoh.data_untuk_formulir(),
         akun_ig=akun_ig,
         maks_tab=cari_berita.MAKS_TAB,
         penanda_sumber=cari_berita.penanda_sumber(),
@@ -155,10 +171,11 @@ def index():
     tahun = request.args.get("tahun", "")
     bulan = request.args.get("bulan", "")
     status = request.args.get("status", "")
+    tokoh = daftar_tokoh.rapikan_nama(request.args.get("tokoh", ""))
     tahun = tahun if tahun.isdigit() else ""
     bulan = bulan if bulan.isdigit() and 1 <= int(bulan) <= 12 else ""
     halaman = max(request.args.get("hal", 1, type=int), 1)
-    daftar, total, per_bulan = layanan.cari(q, tahun, bulan, status, halaman)
+    daftar, total, per_bulan = layanan.cari(q, tahun, bulan, status, halaman, tokoh=tokoh)
     # Kelompokkan baris halaman ini per bulan kegiatan (urutan sudah dari tanggal terbaru)
     kelompok = []
     for baris in daftar:
@@ -172,6 +189,7 @@ def index():
         "arsip_liputan/index.html", kelompok=kelompok, daftar=daftar, total=total, halaman=halaman,
         jumlah_halaman=max(math.ceil(total / layanan.PER_HALAMAN), 1),
         q=q, tahun=tahun, bulan=bulan, status_pilih=status, daftar_tahun=layanan.daftar_tahun(),
+        tokoh_pilih=tokoh, pilihan_tokoh=[b["nama"] for b in daftar_tokoh.daftar("nama")],
         status=layanan.STATUS)
 
 
@@ -188,6 +206,7 @@ def buat():
         flash("Periksa kembali isian yang ditandai.", "galat")
         return _render_form(isian=data, galat=galat, status_kode=400)
     liputan_id = layanan.simpan(None, data, g.pengguna["id"])
+    _catat_tokoh(data)
     log_proses.catat(ID_MODUL, "Simpan kegiatan", detail=f"Baru: {data['judul']}")
     _beri_tahu_tautan(data)
     flash("Kegiatan disimpan. Sekarang Anda dapat menambahkan foto.", "sukses")
@@ -211,6 +230,7 @@ def _simpan_dari_form(liputan):
         flash("Perubahan belum disimpan: folder berkas tidak dapat dipindah ke bulan yang baru. "
               "Tutup berkas Word/foto kegiatan ini lalu coba lagi.", "galat")
         return None, _render_form(liputan, isian=data, status_kode=409)
+    _catat_tokoh(data)
     log_proses.catat(ID_MODUL, "Simpan kegiatan", detail=data["judul"])
     _beri_tahu_tautan(data)
     return data, None
@@ -291,6 +311,7 @@ def hapus(liputan_id):
         flash("Sebagian berkas tidak dapat dihapus, mungkin sedang dibuka. Tutup berkasnya lalu coba lagi.", "galat")
         log_proses.catat(ID_MODUL, "Hapus kegiatan", status="gagal", detail=f"{liputan['judul']}: berkas terkunci")
         return redirect(url_for(".detail", liputan_id=liputan_id))
+    daftar_tokoh.segarkan_hitungan()
     log_proses.catat(ID_MODUL, "Hapus kegiatan", detail=f"{liputan['judul']} ({liputan['jumlah_foto']} foto)")
     flash("Kegiatan beserta foto dan berkasnya dihapus.", "sukses")
     return redirect(url_for(".index"))

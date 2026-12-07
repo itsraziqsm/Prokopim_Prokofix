@@ -52,6 +52,14 @@ tautan **Buka manual** per tab, beserta langkah mengizinkan pop-up untuk alamat 
 ikon pop-up diblokir di kanan bilah alamat → **Selalu izinkan**). Setelah itu semua tab terbuka sekaligus. Tautan berita yang ditemukan bisa disimpan di **Tautan sumber berita** (satu per
 baris, maks. 20); tautan ini tidak masuk ke Word.
 
+**Tokoh terdaftar**: isian Tokoh menyarankan nama dari daftar tokoh (paling sering dipakai lebih dulu). Saran terbaik
+tampil sebagai teks abu-abu di belakang ketikan: **Tab** memakainya (penulisan terdaftar, kursor tetap di kolom), Tab
+berikutnya pindah kolom; **panah atas/bawah** mengganti saran, **Esc** menutup. Huruf besar-kecil, spasi, dan titik
+diabaikan (`pj wali` = `Pj. Wali`). Nama yang belum terdaftar memunculkan pesan di bawah kolom: **Tambah ke daftar**
+(didaftarkan saat kegiatan disimpan) atau **Pakai sekali saja**; bila mirip nama terdaftar, ditawarkan **Pakai <nama>**.
+Daftar awal diisi otomatis dari tokoh di arsip. Ubah nama (bisa sekaligus memperbarui kegiatan lama), gabungkan entri
+kembar, atau hapus dari daftar di **Pengaturan → Daftar tokoh**. Arsip bisa disaring per **Tokoh**.
+
 Templat Word: `app/templat_docx/berita.docx` (lihat README di folder itu).
 
 ## Pemecah SPT
@@ -138,7 +146,7 @@ app/
   db.py                     # koneksi & skema SQLite (pengguna, log_proses)
   log_proses.py             # catat() riwayat proses & lokasi simpan, buka folder
   modules_registry.py       # DAFTAR MODUL — satu-satunya tempat menambah modul
-  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan (+ sumber Cari berita)
+  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan (+ sumber Cari berita, Daftar tokoh)
   waktu.py                  # sapaan & tanggal Bahasa Indonesia
   templates/
     base.html               # kerangka: sidebar + konten (atau tanpa sidebar sebelum masuk)
@@ -150,7 +158,7 @@ app/
     css/app.css             # hasil build (jangan diedit)
     js/app.js               # tema, sidebar, notifikasi, konfirmasi, unggah foto, editor pertanyaan, mode baca
 app/modul/pemecah_spt/      # Fitur 1: pemecah, penamaan, pdf, layanan, routes
-app/modul/arsip_liputan/    # Fitur 2: teks, foto, ekspor, kelengkapan, cari_berita, layanan, routes
+app/modul/arsip_liputan/    # Fitur 2: teks, foto, ekspor, kelengkapan, cari_berita, tokoh, layanan, routes
 app/modul/data_podcast/     # Fitur 3 (induk Podcast): materi/ = Materi Podcast (pengurai, ekspor, layanan, routes)
 app/modul/utilitas/         # Fitur 4 (induk Utilitas): gabung_dokumen/ = Gabungkan PDF (penggabung, layanan, routes)
 app/templat_docx/           # templat Word berita (berita.docx)

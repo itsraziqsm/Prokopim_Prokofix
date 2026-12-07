@@ -151,6 +151,15 @@ CREATE TABLE IF NOT EXISTS sumber_cari (
     urutan   INTEGER NOT NULL
 );
 
+-- Arsip Lembur: daftar tokoh terdaftar = sumber saran isian Tokoh (liputan.tokoh tetap teks, BUKAN relasi).
+-- Diisi awal dari liputan.tokoh SEKALI (arsip_liputan/tokoh.py: isi_awal); jumlah_pakai dihitung ulang saat simpan.
+CREATE TABLE IF NOT EXISTS tokoh (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    nama              TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    jumlah_pakai      INTEGER NOT NULL DEFAULT 0,
+    terakhir_dipakai  TEXT
+);
+
 -- Pengaturan aplikasi sederhana (nama -> nilai), mis. akun Instagram Prokopim.
 -- (Jangan menamai kolom "kunci": uji Cadangan memastikan tak ada kunci/sandi cadangan di database.)
 CREATE TABLE IF NOT EXISTS pengaturan (

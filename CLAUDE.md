@@ -66,15 +66,18 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; fie
                                Lembur), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
                                Gabungkan PDF); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
-                               /pengaturan (tema + bagian #cari-berita), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
+                               /pengaturan (tema + bagian #cari-berita + #daftar-tokoh), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
                                per kolom, tidak disimpan sebagian), POST /pengaturan/sumber-cari
                                (tambah; galat inline per field), POST /pengaturan/sumber-cari/<id> (aksi=simpan|aktif|nonaktif|
-                               naik|turun|hapus; naik/turun → ?fokus=<aksi>-sumber-<id>)
+                               naik|turun|hapus; naik/turun → ?fokus=<aksi>-sumber-<id>), POST /pengaturan/tokoh (tambah),
+                               POST /pengaturan/tokoh/<id> (aksi=ubah [nama_<id>, perbarui_<id>=1 → kegiatan ikut diganti]|
+                               gabung [tujuan_<id>]|hapus [hanya dari daftar; kegiatan tetap])
 app/ringkasan.py               data Dashboard: angka liputan bulan ini/draf, SPT bulan ini, 5 liputan & 5 log terakhir
 app/auth.py                    blueprint "auth": /siapkan, /masuk, /keluar, /akun, CLI reset-sandi, penjaga login
 app/keamanan.py                CSRF (csrf_field)
 app/db.py                      koneksi SQLite per request + SKEMA (pengguna, log_proses, spt_batch, spt,
-                               liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, pengaturan [nama/nilai;
+                               liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh,
+                               pengaturan [nama/nilai;
                                JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan()/simpan_pengaturan();
                                PRAGMA foreign_keys=ON di setiap koneksi
 app/log_proses.py              catat(), per_halaman(), lokasi_terakhir(), buka_di_penjelajah()
@@ -124,6 +127,18 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  TIDAK bisa memberi izin pop-up sendiri → [data-panduan-popup]: tautan "Buka manual" per tab
                                  yang diblokir + langkah izin pop-up per browser (chromium|firefox) + salin alamat aplikasi &
                                  alamat pengaturan pop-up
+  tokoh.py                       "Tokoh terdaftar": tabel tokoh (nama UNIK COLLATE NOCASE, jumlah_pakai, terakhir_dipakai) =
+                                 daftar SARAN; liputan.tokoh TETAP teks (bukan relasi). Cocok = BENTUK NORMAL normal() (huruf
+                                 kecil, tanpa spasi/titik). isi_awal() dari nilai berbeda liputan.tokoh SEKALI (tanda
+                                 "tokoh_awal"; varian normal digabung, penulisan tersering menang; entri yang dihapus tidak
+                                 muncul lagi; cadangan lama tanpa tabel → diisi ulang). Saat simpan kegiatan: isian yang cocok
+                                 disimpan dengan penulisan terdaftar (penulisan_terdaftar), field tersembunyi tokoh_tambah
+                                 (berisi nama; hanya dipakai bila normal-nya = isian) mendaftarkan nama baru, catat_pakai()
+                                 memperbarui terakhir_dipakai + hitung_ulang() jumlah_pakai semua entri (juga setelah hapus
+                                 kegiatan). mirip(): Levenshtein pada bentuk normal, maks. 2 huruf (bila salah satu nama
+                                 < 6 huruf maks. 1) — aturan SAMA dengan tokohMirip() di app.js (dijaga uji). ubah_nama()
+                                 (nama milik entri lain ditolak → Gabungkan), gabungkan(), hapus(); kegiatan yang tokohnya
+                                 diganti ikut diperbarui kolom diubah (nama berkas Word memuat tokoh)
   foto.py                        olah_foto(): validasi Pillow; DIOLAH hanya bila > 800 KB, format bukan
                                  JPG/PNG/GIF/BMP, atau EXIF orientasi ≠ normal → JPEG q85 (turun s.d. 60),
                                  sisi maks. 1920 (turun s.d. 1200) sampai ≤ 800 KB; selain itu byte tidak disentuh
@@ -145,8 +160,9 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  (folder_liputan(id) dihitung dari tanggal di DB; tanggal pindah bulan → folder ikut
                                  dipindah SEBELUM DB diubah, gagal → simpan ditolak; folder versi lama <id>/ dipindah
                                  otomatis saat aplikasi dinyalakan; folder bulan/tahun kosong dibersihkan),
-                                 cari() → (daftar, total, jumlah_per_bulan), jalur_aman()
-  routes.py                      /liputan (cari & filter), /liputan/baru, /liputan/<id> (+ /simpan, /ekspor,
+                                 cari(..., tokoh=) → (daftar, total, jumlah_per_bulan) (filter tokoh dengan bentuk normal
+                                 di SQL), jalur_aman()
+  routes.py                      /liputan (cari & filter, termasuk ?tokoh=), /liputan/baru, /liputan/<id> (+ /simpan, /ekspor,
                                  /unduh, /paket, /hapus), /liputan/<id>/foto (+ /<fid>, /simpan, /<fid>/simpan|
                                  geser|hapus), /liputan/spt/<spt_id>/<docx|pdf>
 app/modul/data_podcast/        Fitur 3 — INDUK "Podcast" (id data_podcast) = judul kelompok di halaman Alat (#data-podcast); blueprint
@@ -212,7 +228,10 @@ app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, 
 app/templates/cadangan/        kunci, sandi_baru, index
 app/templates/data_podcast/    materi/ index, baru, detail (tabel instansi + naik/turun, Word, judul, duplikat,
                                hapus), instansi (editor pertanyaan + pratinjau + "Tandai selesai"), baca (mode baca)
-app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, terbaru di atas, satu tabel per bulan), form
+app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, terbaru di atas, satu tabel per bulan; filter
+                               Tokoh = select dari daftar tokoh), form (isian Tokoh = [data-combobox-tokoh] dengan
+                               data-tokoh JSON urut saran terbaik, bayangan [data-bayang-tokoh], listbox #saran-tokoh, hidden
+                               tokoh_tambah, [data-pesan-tokoh]; tanpa JS = isian teks biasa)
                                (tanggal kegiatan baru kosong; SPT terkait: radio pakai_spt Tanpa/Dengan — daftar &
                                pencarian [data-wadah-spt] hanya tampil bila "Dengan SPT"; server: "tidak" → spt_id NULL,
                                "ya" tanpa pilihan → galat) (KARTU sendiri section[data-cari-berita] "Cari berita" di antara Data
@@ -250,6 +269,9 @@ tests/test_aplikasi.py         uji inti (create_app(instance_path=folder_sementa
 tests/test_pemecah_spt.py      uji Pemecah SPT; tests/fixture_spt.py membangun .docx contoh (batch_contoh())
 tests/test_cari_berita.py      uji Cari berita (validasi templat/akun IG/tautan, seed, CRUD Pengaturan, panel & JSON aman,
                                tautan_sumber, kelengkapan, cadangan baru & lama, fungsi murni app.js lewat node)
+tests/test_tokoh.py            uji Tokoh terdaftar (normal/mirip, data awal idempoten, simpan + tokoh_tambah, Pengaturan
+                               ubah/gabung/hapus, filter arsip, cadangan baru & lama, fungsi murni app.js bagian 22 lewat node
+                               termasuk kesamaan mirip() Python vs JS)
 tests/test_arsip_liputan.py    uji Arsip Lembur (modul arsip_liputan); tests/fixture_liputan.py membuat foto contoh (tujuh_foto())
 tests/test_materi_podcast.py   uji Materi Podcast (pengurai + XSS, status, CRUD, N+1, ekspor Word, keamanan, CLI)
 tests/test_cadangan.py         uji Cadangan (sandi & pembatas, gerbang, pembuatan, SERANGAN pada pemulihan, pemulihan
@@ -367,7 +389,10 @@ tests/test_gabung_dokumen.py   uji Gabungkan PDF (rentang, nama, pypdf, alur web
   (editor fokus layar penuh untuk satu jawaban: bilah format tebal/miring/judul/daftar/tabel/indentasi, Ctrl+B/I,
   Enter melanjutkan daftar, Tab/Shift+Tab menjorok; teks disalin langsung ke kolom asli; pratinjau kanan bisa
   disembunyikan dan lebarnya diseret 20–50% — `--lebar-pratinjau`, localStorage "editor-pratinjau" &
-  "editor-lebar-pratinjau"; di ponsel pratinjau di bawah), `[data-alat-baca]` (mode baca: filter status, cari + sorot
+  "editor-lebar-pratinjau"; di ponsel pratinjau di bawah),
+  `[data-combobox-tokoh]` (bagian 22: combobox ARIA aria-autocomplete="both" untuk Tokoh; fungsi murni normalTokoh/
+  saranTokoh/sisaInline/jarakEdit/tokohTerdaftar/tokohMirip di antara penanda <tokoh-murni>; Tab hanya dicegat bila ada
+  saran terlihat; nilai yang diisi combobox memicu event "input" agar chip Tokoh Cari berita ikut), `[data-alat-baca]` (mode baca: filter status, cari + sorot
   `<mark>`, ukuran huruf `localStorage["ukuran-baca"]`, cetak), `data-saring="#wadah"` +
   `data-saring-teks` + `data-saring-kosong` (saring daftar di sisi klien), `data-kelengkapan` + `data-cek=
   "isi:ID | pilih:NAMA | nilai:NAMA=NILAI"` (centang/silang panel diperbarui langsung dari isian formulir;

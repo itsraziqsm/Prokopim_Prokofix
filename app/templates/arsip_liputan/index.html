@@ -11,9 +11,17 @@
 </div>
 
 <form method="get" action="{{ url_for('arsip_liputan.index') }}" class="panel mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end" role="search">
-  <div class="sm:col-span-2 lg:col-span-3">
+  <div class="sm:col-span-2">
     <label for="f-q" class="label">Cari</label>
     <input id="f-q" name="q" type="search" value="{{ q }}" class="input" placeholder="Judul, tokoh, kegiatan, isi, atau nomor SPT">
+  </div>
+  <div>
+    <label for="f-tokoh" class="label">Tokoh</label>
+    <select id="f-tokoh" name="tokoh" class="input">
+      <option value="">Semua</option>
+      {% for t in pilihan_tokoh %}<option value="{{ t }}" {% if t == tokoh_pilih %}selected{% endif %}>{{ t }}</option>{% endfor %}
+      {% if tokoh_pilih and tokoh_pilih not in pilihan_tokoh %}<option value="{{ tokoh_pilih }}" selected>{{ tokoh_pilih }}</option>{% endif %}
+    </select>
   </div>
   <div>
     <label for="f-tahun" class="label">Tahun</label>
@@ -38,8 +46,8 @@
   </div>
   <div class="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-6">
     <button type="submit" class="tombol tombol-sekunder">{{ ikon("cari", "size-4") }}<span>Cari</span></button>
-    {% if q or tahun or bulan or status_pilih %}<a href="{{ url_for('arsip_liputan.index') }}" class="tombol tombol-teks">Atur ulang</a>{% endif %}
-    {% if q or tahun or bulan or status_pilih %}<p class="text-sm text-redup">{{ total }} kegiatan cocok</p>{% endif %}
+    {% if q or tokoh_pilih or tahun or bulan or status_pilih %}<a href="{{ url_for('arsip_liputan.index') }}" class="tombol tombol-teks">Atur ulang</a>{% endif %}
+    {% if q or tokoh_pilih or tahun or bulan or status_pilih %}<p class="text-sm text-redup">{{ total }} kegiatan cocok</p>{% endif %}
   </div>
 </form>
 
@@ -88,14 +96,14 @@
 </div>
 
 {% if jumlah_halaman > 1 %}
-{% set filter = {"q": q, "tahun": tahun, "bulan": bulan, "status": status_pilih} %}
+{% set filter = {"q": q, "tokoh": tokoh_pilih, "tahun": tahun, "bulan": bulan, "status": status_pilih} %}
 <nav aria-label="Halaman arsip" class="mt-6 flex items-center justify-between gap-3 text-sm">
   {% if halaman > 1 %}<a class="tombol tombol-sekunder" href="{{ url_for('arsip_liputan.index', hal=halaman - 1, **filter) }}">Sebelumnya</a>{% else %}<span></span>{% endif %}
   <span class="text-redup">Halaman {{ halaman }} dari {{ jumlah_halaman }}</span>
   {% if halaman < jumlah_halaman %}<a class="tombol tombol-sekunder" href="{{ url_for('arsip_liputan.index', hal=halaman + 1, **filter) }}">Berikutnya</a>{% else %}<span></span>{% endif %}
 </nav>
 {% endif %}
-{% elif q or tahun or bulan or status_pilih %}
+{% elif q or tokoh_pilih or tahun or bulan or status_pilih %}
 <p class="text-redup">Tidak ada kegiatan yang cocok dengan pencarian.</p>
 {% else %}
 <p class="text-redup">Belum ada kegiatan di arsip.</p>

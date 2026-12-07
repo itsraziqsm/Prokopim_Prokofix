@@ -10,6 +10,7 @@ from ...db import ambil_db
 from . import ekspor as ekspor_word
 from .foto import olah_foto
 from .teks import nama_ekspor
+from .tokoh import normal as normal_tokoh
 from ...waktu import BULAN
 
 FOTO_MAKS = 40
@@ -106,10 +107,14 @@ _PILIH = """
 """
 
 
-def cari(teks="", tahun="", bulan="", status="", halaman=1):
+def cari(teks="", tahun="", bulan="", status="", halaman=1, tokoh=""):
     """(daftar, total, jumlah_per_bulan) arsip yang cocok, urut tanggal kegiatan terbaru.
-    Pencarian di judul, tokoh, kegiatan, isi, dan nomor SPT. jumlah_per_bulan: {"2026-10": 5, ...}."""
+    Pencarian di judul, tokoh, kegiatan, isi, dan nomor SPT. jumlah_per_bulan: {"2026-10": 5, ...}.
+    tokoh: filter tokoh persis, dibandingkan tanpa huruf besar-kecil, spasi, dan titik (seperti daftar tokoh)."""
     syarat, param = [], []
+    if tokoh:
+        syarat.append("lower(replace(replace(replace(l.tokoh, ' ', ''), char(160), ''), '.', '')) = ?")
+        param.append(normal_tokoh(tokoh))
     if teks:
         syarat.append("(l.judul LIKE ? OR l.tokoh LIKE ? OR l.kegiatan LIKE ? OR l.isi LIKE ? OR spt.nomor LIKE ?)")
         param += [f"%{teks}%"] * 5

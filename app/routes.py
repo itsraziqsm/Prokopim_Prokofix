@@ -9,7 +9,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from markupsafe import Markup, escape
 
 from . import log_proses
-from .modul.arsip_liputan import cari_berita
+from .modul.arsip_liputan import cari_berita, tokoh as daftar_tokoh
 from .modules_registry import STATUS_LABEL, cari_modul, kelompok_alat
 from .ringkasan import perlu_cadangan, ringkasan
 from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
@@ -123,6 +123,7 @@ def _halaman_pengaturan(galat=None, isian=None, status_kode=200):
         akun_ig=cari_berita.akun_ig(),
         penanda_sumber=cari_berita.penanda_sumber(),
         sumber=cari_berita.daftar_sumber(),
+        tokoh=daftar_tokoh.data_untuk_pengaturan(),
         penanda=cari_berita.PENANDA,
         galat=galat or {},
         isian=isian or {},
@@ -173,6 +174,61 @@ def simpan_pengaturan_cari():
                             f"penanda: {hasil['penanda_sumber'] or '-'}")
     flash("Pengaturan Cari berita disimpan.", "sukses")
     return _ke_cari_berita()
+
+
+# ---------- Pengaturan > Daftar tokoh (saran isian Tokoh di Arsip Lembur) ----------
+def _ke_daftar_tokoh():
+    return redirect(url_for(".pengaturan") + "#daftar-tokoh")
+
+
+@bp.route("/pengaturan/tokoh", methods=["POST"])
+def tambah_tokoh():
+    nama = request.form.get("tokoh_baru", "")[:300]
+    try:
+        nama = daftar_tokoh.tambah(nama)
+    except daftar_tokoh.GalatTokoh as e:
+        flash("Tokoh belum ditambahkan.", "galat")
+        return _halaman_pengaturan(galat={"tokoh_baru": str(e)}, isian={"tokoh_baru": nama}, status_kode=400)
+    log_proses.catat("arsip_liputan", "Tambah tokoh", detail=nama)
+    flash(f"“{nama}” ditambahkan ke daftar tokoh.", "sukses")
+    return _ke_daftar_tokoh()
+
+
+@bp.route("/pengaturan/tokoh/<int:tokoh_id>", methods=["POST"])
+def aksi_tokoh(tokoh_id):
+    """aksi = ubah (nama_<id>, perbarui_<id>) | gabung (tujuan_<id>) | hapus. Hapus hanya dari daftar; kegiatan tetap."""
+    entri = daftar_tokoh.ambil(tokoh_id)
+    if entri is None:
+        abort(404)
+    aksi = request.form.get("aksi", "")
+    try:
+        if aksi == "ubah":
+            nama = request.form.get(f"nama_{tokoh_id}", "")[:300]
+            perbarui = request.form.get(f"perbarui_{tokoh_id}") == "1"
+            try:
+                n = daftar_tokoh.ubah_nama(tokoh_id, nama, perbarui)
+            except daftar_tokoh.GalatTokoh as e:
+                flash(f"Nama “{entri['nama']}” belum diubah.", "galat")
+                return _halaman_pengaturan(galat={f"nama_{tokoh_id}": str(e), "tokoh": tokoh_id},
+                                           isian={f"nama_{tokoh_id}": nama, f"perbarui_{tokoh_id}": perbarui},
+                                           status_kode=400)
+            nama = daftar_tokoh.rapikan_nama(nama)
+            log_proses.catat("arsip_liputan", "Ubah nama tokoh", detail=f"{entri['nama']} → {nama}; {n} kegiatan")
+            flash(f"Nama tokoh diubah menjadi “{nama}”" + (f"; {n} kegiatan diperbarui." if n else "."), "sukses")
+        elif aksi == "gabung":
+            tujuan = request.form.get(f"tujuan_{tokoh_id}", "")
+            asal, ke, n = daftar_tokoh.gabungkan(tokoh_id, int(tujuan) if tujuan.isdigit() else 0)
+            log_proses.catat("arsip_liputan", "Gabungkan tokoh", detail=f"{asal} → {ke}; {n} kegiatan")
+            flash(f"“{asal}” digabungkan ke “{ke}”" + (f"; {n} kegiatan diperbarui." if n else "."), "sukses")
+        elif aksi == "hapus":
+            nama = daftar_tokoh.hapus(tokoh_id)
+            log_proses.catat("arsip_liputan", "Hapus tokoh", detail=nama)
+            flash(f"“{nama}” dihapus dari daftar tokoh. Kegiatan yang memakainya tidak berubah.", "sukses")
+        else:
+            abort(400)
+    except daftar_tokoh.GalatTokoh as e:
+        flash(str(e), "galat")
+    return _ke_daftar_tokoh()
 
 
 @bp.route("/pengaturan/sumber-cari", methods=["POST"])
