@@ -6,7 +6,7 @@ Isi:
     periksa_pdf(jalur)           jumlah halaman; GalatBerkas bila rusak / terkunci kata sandi / kosong
     siapkan_sumber(jalur)        berkas sumber -> berkas PDF siap gabung (TITIK PERLUASAN untuk Word)
     gabungkan(sumber, tujuan, judul, daftar_isi)   tulis PDF gabungan ke berkas
-    nama_berkas_hasil(nama, sudah_ada, bawaan)     nama aman untuk Windows, berakhiran .pdf, unik
+    nama_berkas_hasil(nama, sudah_ada, bawaan, ekstensi)  nama aman untuk Windows, berakhiran .pdf (bawaan), unik
 
 Memperluas ke Word nanti: di siapkan_sumber(), ubah .docx menjadi PDF lewat
 app/modul/pemecah_spt/pdf.py (Word COM / LibreOffice) lalu kembalikan jalur PDF-nya; sisanya tidak berubah.
@@ -141,24 +141,26 @@ def gabungkan(sumber, tujuan, judul, daftar_isi=True):
 
 
 # ---------- Nama berkas hasil ----------
-def nama_berkas_hasil(nama, sudah_ada=(), bawaan="Gabungan.pdf"):
+def nama_berkas_hasil(nama, sudah_ada=(), bawaan="Gabungan.pdf", ekstensi=".pdf"):
     """Nama aman untuk Windows: karakter terlarang diganti '-', maks. 100 karakter, bukan nama cadangan
-    (CON, PRN, COM1, ...), selalu berakhiran .pdf, dan unik terhadap `sudah_ada` (tambah ' (1)', ' (2)', ...)."""
+    (CON, PRN, COM1, ...), selalu berakhiran `ekstensi` (bawaan .pdf), dan unik terhadap `sudah_ada`
+    (tambah ' (1)', ' (2)', ...). Dipakai juga oleh Perkecil Berkas (ekstensi .docx/.jpg/.png/.webp)."""
+    ekstensi = ekstensi.lower()
     dasar = _KARAKTER_TERLARANG.sub("-", nama or "")
     dasar = re.sub(r"\s+", " ", dasar).strip()
-    if dasar.lower().endswith(".pdf"):
-        dasar = dasar[:-4]
+    if dasar.lower().endswith(ekstensi):
+        dasar = dasar[:-len(ekstensi)]
     dasar = dasar.strip(" .")
     if not dasar:
         dasar = Path(bawaan).stem
     if dasar.split(".")[0].strip().upper() in _NAMA_CADANGAN:
         dasar = f"{dasar} (berkas)"
-    ruang = PANJANG_NAMA_MAKS - len(".pdf")
+    ruang = PANJANG_NAMA_MAKS - len(ekstensi)
     dasar = dasar[:ruang].rstrip(" .")
     sudah = {n.lower() for n in sudah_ada}
-    kandidat, n = f"{dasar}.pdf", 1
+    kandidat, n = f"{dasar}{ekstensi}", 1
     while kandidat.lower() in sudah:
         akhiran = f" ({n})"
-        kandidat = f"{dasar[:ruang - len(akhiran)].rstrip(' .')}{akhiran}.pdf"
+        kandidat = f"{dasar[:ruang - len(akhiran)].rstrip(' .')}{akhiran}{ekstensi}"
         n += 1
     return kandidat

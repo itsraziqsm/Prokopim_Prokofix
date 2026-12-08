@@ -1,0 +1,89 @@
+{#- Hasil Perkecil Berkas: progres selama diproses, lalu tabel per berkas + unduhan. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import kembali, alert, progres, lencana %}
+{% from "komponen/ikon.html" import ikon %}
+{% set proses = sesi.status == "proses" %}
+{% set p = sesi.pengaturan %}
+{% block judul %}{{ "Memproses" if proses else "Hasil" }} · Perkecil Berkas · {{ nama_aplikasi }}{% endblock %}
+
+{% block konten %}
+<div class="mb-6">{{ kembali("Perkecil Berkas", url_for('perkecil_berkas.index')) }}</div>
+<h1 class="mb-1">{{ "Memperkecil berkas" if proses else "Hasil perkecil berkas" }}</h1>
+<p class="mb-6 text-redup">
+  {{ sesi.berkas|length }} berkas ·
+  {% if p.mode == "target" %}Target {{ p.target_byte|ukuran_berkas }} per berkas{% else %}Tingkat {{ tingkat[p.tingkat].label }}{% endif %}
+  {% if p.format_foto == "jpg" %} · Foto diubah ke JPG{% endif %}
+</p>
+
+{% if proses %}
+<section class="panel max-w-2xl" aria-label="Progres pemrosesan">
+  {{ progres(url_for('perkecil_berkas.status', token=token), sesi.progres or 0, sesi.total or sesi.berkas|length, sesi.tahap) }}
+</section>
+{% else %}
+{% if sesi.status == "gagal" %}
+<div class="mb-6 max-w-3xl">{{ alert(sesi.tahap or "Proses gagal.", "galat") }}</div>
+{% endif %}
+
+{% if jumlah %}
+<section class="panel mb-6 grid max-w-3xl gap-6" aria-label="Ringkasan hasil">
+  <dl class="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+    <div><dt class="text-sm text-redup">Ukuran asli</dt><dd class="text-lg font-semibold">{{ total_asli|ukuran_berkas }}</dd></div>
+    <div><dt class="text-sm text-redup">Ukuran hasil</dt><dd class="text-lg font-semibold">{{ total_hasil|ukuran_berkas }}</dd></div>
+    <div><dt class="text-sm text-redup">Hemat</dt>
+      <dd class="text-lg font-semibold">{{ ((total_asli - total_hasil) * 100 / total_asli)|round|int if total_asli else 0 }}%</dd></div>
+  </dl>
+  <div class="flex flex-wrap items-center gap-3">
+    {% if tersedia %}
+    <a href="{{ url_for('perkecil_berkas.unduh_zip', token=token) }}" class="tombol tombol-primer">{{ ikon("unduh", "size-4") }}<span>Unduh semua (ZIP)</span></a>
+    {% endif %}
+    <a href="{{ url_for('perkecil_berkas.index') }}" class="tombol tombol-sekunder">{{ ikon("perkecil", "size-4") }}<span>Perkecil lagi</span></a>
+  </div>
+  <p class="text-sm text-redup">Hasil disimpan sementara selama {{ umur_jam }} jam, lalu dihapus otomatis.</p>
+</section>
+{% else %}
+<div class="mb-6 flex flex-wrap gap-3">
+  <a href="{{ url_for('perkecil_berkas.index') }}" class="tombol tombol-sekunder">{{ ikon("perkecil", "size-4") }}<span>Perkecil lagi</span></a>
+</div>
+{% endif %}
+
+{% set gaya_status = {"diperkecil": "siap", "optimal": "netral", "target": "peringatan", "dilewati": "netral", "gagal": "gagal"} %}
+<div class="relative overflow-x-auto rounded-xl border border-garis bg-permukaan" tabindex="0" role="region" aria-label="Hasil per berkas">
+  <table class="w-full text-sm">
+    <thead class="text-left text-redup">
+      <tr class="border-b border-garis">
+        <th scope="col" class="px-4 py-3 font-semibold">Berkas</th>
+        <th scope="col" class="px-4 py-3 font-semibold whitespace-nowrap">Asli → hasil</th>
+        <th scope="col" class="px-4 py-3 text-right font-semibold">Hemat</th>
+        <th scope="col" class="px-4 py-3 font-semibold">Status</th>
+        <th scope="col" class="px-4 py-3"><span class="sr-only">Unduh</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in sesi.berkas %}
+      {% set ada = b.id in tersedia %}
+      <tr class="border-b border-garis last:border-b-0 align-top">
+        <td class="min-w-56 px-4 py-3">
+          <p class="font-medium wrap-anywhere">{{ b.nama }}</p>
+          <p class="text-redup">{{ jenis_label.get(b.jenis, b.jenis) }}{% if ada and b.nama_hasil != b.nama %} · <span class="wrap-anywhere">{{ b.nama_hasil }}</span>{% endif %}</p>
+        </td>
+        <td class="px-4 py-3 whitespace-nowrap">{{ b.ukuran|ukuran_berkas }}{% if ada %} → {{ b.ukuran_hasil|ukuran_berkas }}{% endif %}</td>
+        <td class="px-4 py-3 text-right whitespace-nowrap">
+          {% if ada and b.ukuran %}{{ ((b.ukuran - b.ukuran_hasil) * 100 / b.ukuran)|round|int }}%{% else %}<span class="text-redup">–</span>{% endif %}
+        </td>
+        <td class="min-w-48 px-4 py-3">
+          {% if b.status %}{{ lencana(gaya_status.get(b.status, "netral"), status_label.get(b.status, b.status)) }}{% endif %}
+          {% if b.keterangan %}<p class="mt-1 text-redup">{{ b.keterangan }}</p>{% endif %}
+        </td>
+        <td class="px-4 py-3 text-right">
+          {% if ada %}
+          <a href="{{ url_for('perkecil_berkas.unduh', token=token, id_berkas=b.id) }}" class="tombol tombol-teks"
+             aria-label="Unduh {{ b.nama_hasil }}">{{ ikon("unduh", "size-4") }}<span>Unduh</span></a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

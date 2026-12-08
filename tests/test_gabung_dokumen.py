@@ -365,7 +365,7 @@ class UjiKelompok(DasarWeb):
             kelompok = kelompok_alat()
         self.assertEqual([(k["induk"]["id"], [m["id"] for m in k["modul"]]) for k in kelompok],
                          [("berita", ["pemecah_spt", "arsip_liputan"]), ("data_podcast", ["materi_podcast"]),
-                          ("utilitas", ["gabung_dokumen"])])
+                          ("utilitas", ["gabung_dokumen", "perkecil_berkas"])])
         alat = self.klien.get("/alat").get_data(as_text=True)
         self.assertIn('id="utilitas"', alat)
         self.assertIn('href="/utilitas/gabung"', alat)

@@ -145,6 +145,23 @@ MODUL = [
             "Riwayat hasil yang bisa diunduh dan dihapus",
         ],
     },
+    {
+        "id": "perkecil_berkas",
+        "nama": "Perkecil Berkas",
+        "deskripsi": "Kecilkan ukuran PDF, Word, dan foto.",
+        "tujuan": "Mengecilkan PDF, Word (.docx), dan foto (JPG/PNG/WebP) dengan mengompres gambar di dalamnya, "
+                  "tanpa mengubah berkas asli.",
+        "ikon": "perkecil",
+        "status": "siap",
+        "url": "/utilitas/perkecil",
+        "urutan": 2,
+        "induk": "utilitas",
+        "rencana": [
+            "Tingkat Ringan/Sedang/Kuat atau target ukuran per berkas",
+            "PDF bertanda tangan elektronik tidak diubah",
+            "Hasil sementara 24 jam, unduh per berkas atau ZIP",
+        ],
+    },
 ]
 
 

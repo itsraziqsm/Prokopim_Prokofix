@@ -55,6 +55,7 @@ def create_app(konfigurasi=None, instance_path=None):
         "arsip_liputan.unggah_foto": arsip_liputan.routes.BATAS_UNGGAH_FOTO,
         "gabung_dokumen.unggah": utilitas.gabung_dokumen.routes.BATAS_UNGGAH,
         "gabung_dokumen.tambah": utilitas.gabung_dokumen.routes.BATAS_UNGGAH,
+        "perkecil_berkas.unggah": utilitas.perkecil_berkas.routes.BATAS_UNGGAH,
     }
 
     @app.before_request
