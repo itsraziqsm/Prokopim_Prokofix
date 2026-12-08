@@ -4,7 +4,7 @@ Kumpulan tools kerja pribadi yang berjalan **lokal** di komputer sendiri (tanpa 
 Python + Flask + python-docx + Pillow + Jinja2, tampilan dengan **Tailwind CSS v4** (paket npm), JS biasa.
 
 > Status: **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Fitur 3 Podcast › Materi Podcast**, dan
-> **Fitur 4 Utilitas › Gabungkan PDF** siap.
+> **Fitur 4 Utilitas › Gabungkan PDF & Perkecil Berkas** siap.
 
 ## Cadangan
 Menu **Cadangan** di sidebar (dilindungi kata sandi cadangan tersendiri): buat cadangan "Semua data dan hasil" atau
@@ -21,6 +21,16 @@ Menggabungkan beberapa PDF menjadi satu, dengan urutan dan rentang halaman per f
 2. Atur urutan (Naik/Turun/Hapus), isi kolom **Halaman** bila perlu (mis. `1-3,5,8-`; kosong = semua halaman),
    ubah nama berkas hasil, lalu **Gabungkan** → **Unduh**. Daftar isi (bookmark) per file bisa dimatikan.
 3. PDF bersandi atau rusak ditolak per file. Batas: 50 MB per file, 200 MB dan 30 file per penggabungan.
+
+## Utilitas › Perkecil Berkas
+Mengecilkan ukuran PDF, Word (.docx), dan foto (JPG/PNG/WebP) dengan mengompres gambar di dalamnya. Berkas asli tidak diubah.
+1. **Alat → (kelompok Utilitas) Perkecil Berkas**: pilih atau seret berkas (maks. 20 berkas, 50 MB per berkas, 200 MB sekali proses).
+2. Pilih **Tingkat** (Ringan / Sedang / Kuat) atau **Target ukuran** per berkas (500 KB, 1 MB, 2 MB, atau angka sendiri),
+   dan format foto (sama seperti asli atau ubah ke JPG; foto transparan tetap PNG). Klik **Perkecil**.
+3. Halaman hasil menampilkan ukuran asli → hasil per berkas; **Unduh** satu per satu atau **Unduh semua (ZIP)**.
+   Hasil hanya disimpan sementara (24 jam) dan tidak masuk cadangan.
+4. PDF bertanda tangan elektronik (TTE) dan PDF bersandi **dilewati** agar tanda tangan/perlindungannya tetap sah.
+   File .doc dan .docm ditolak (simpan ulang sebagai .docx).
 
 ## Podcast › Materi Podcast
 Menyimpan pertanyaan untuk tiap instansi (OPD) beserta jawabannya per tema podcast.
@@ -40,6 +50,9 @@ berita, kemudian lembar foto bergaris potong (1–3 foto per lembar) untuk dicet
 2. **Foto**: pilih, seret, atau tempel (Ctrl+V). Foto di atas 800 KB dikompres otomatis. Isi keterangan & sumber,
    atur urutan dengan Naik/Turun, centang "Mulai lembar baru" bila perlu.
 3. **Buat Word** → **Unduh Word** (`13 Oktober Wali - Zoom Meeting.docx`) atau **Unduh paket ZIP** (Word + SPT).
+4. **Unduh banyak sekaligus**: di daftar Arsip Lembur centang beberapa kegiatan (atau "Pilih semua di halaman ini"),
+   klik **Unduh terpilih (ZIP)** → `Arsip Lembur <tanggal>.zip` berisi satu folder per kegiatan (Word terbaru + SPT).
+   Kegiatan yang belum punya Word tidak bisa dicentang.
 
 **Cari berita** (kartu di antara Data kegiatan dan Isi berita): satu klik membuka beberapa tab (maks. 6) dengan kata kunci
 pendek dari tokoh + kegiatan, ditambah tanggal dan kata penanda sumber, mis. `wakil wali raker pan 29/11/2026 prokopim`
@@ -160,7 +173,8 @@ app/
 app/modul/pemecah_spt/      # Fitur 1: pemecah, penamaan, pdf, layanan, routes
 app/modul/arsip_liputan/    # Fitur 2: teks, foto, ekspor, kelengkapan, cari_berita, tokoh, layanan, routes
 app/modul/data_podcast/     # Fitur 3 (induk Podcast): materi/ = Materi Podcast (pengurai, ekspor, layanan, routes)
-app/modul/utilitas/         # Fitur 4 (induk Utilitas): gabung_dokumen/ = Gabungkan PDF (penggabung, layanan, routes)
+app/modul/utilitas/         # Fitur 4 (induk Utilitas): gabung_dokumen/ = Gabungkan PDF (penggabung, layanan, routes),
+                            #   perkecil_berkas/ = Perkecil Berkas (pengecil, layanan, pekerja, routes)
 app/templat_docx/           # templat Word berita (berita.docx)
 tests/                      # uji otomatis: python -m unittest -v
 ```

@@ -1,6 +1,7 @@
 """Halaman web Arsip Liputan (alamat diawali /liputan). Semua pengguna yang masuk melihat seluruh arsip."""
 import io
 import math
+import tempfile
 import zipfile
 from datetime import date
 from pathlib import Path
@@ -8,7 +9,7 @@ from pathlib import Path
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
 
 from ... import log_proses
-from ...waktu import BULAN
+from ...waktu import BULAN, tanggal_tanpa_hari
 from ..pemecah_spt import layanan as layanan_spt
 from . import buka_word as salinan_word, cari_berita, layanan, tokoh as daftar_tokoh
 from .ekspor import FOTO_PER_LEMBAR_MAKS, bagi_lembar
@@ -17,6 +18,7 @@ from .teks import TAUTAN_MAKS, daftar_tautan, rapikan_tautan
 from .foto import UKURAN_MAKS, GalatFoto
 
 bp = Blueprint("arsip_liputan", __name__, url_prefix="/liputan")
+MAKS_ZIP = 100        # batas kegiatan per unduhan ZIP
 
 
 @bp.record_once
@@ -339,14 +341,60 @@ def paket(liputan_id):
         return redirect(url_for(".detail", liputan_id=liputan_id))
     penyangga = io.BytesIO()
     with zipfile.ZipFile(penyangga, "w", zipfile.ZIP_DEFLATED) as arsip:
-        arsip.write(word, arcname=word.name)
-        if liputan["spt_id"]:
-            spt = layanan_spt.ambil_spt(liputan["spt_id"], semua_pengguna=True)
-            for jalur in (spt["jalur_docx"], spt["jalur_pdf"]) if spt else ():
-                if jalur is not None:
-                    arsip.write(jalur, arcname=f"SPT/{jalur.name}")
+        _isi_paket(arsip, liputan, word)
     penyangga.seek(0)
     return send_file(penyangga, as_attachment=True, download_name=f"{word.stem}.zip", mimetype="application/zip")
+
+
+def _isi_paket(arsip, liputan, word, folder=""):
+    """Tulis Word kegiatan + berkas SPT terhubung (.docx/.pdf) ke ZIP, di dalam `folder` (kosong = akar ZIP)."""
+    arsip.write(word, arcname=f"{folder}{word.name}")
+    if liputan["spt_id"]:
+        spt = layanan_spt.ambil_spt(liputan["spt_id"], semua_pengguna=True)
+        for jalur in (spt["jalur_docx"], spt["jalur_pdf"]) if spt else ():
+            if jalur is not None:
+                arsip.write(jalur, arcname=f"{folder}SPT/{jalur.name}")
+
+
+@bp.route("/zip")
+def unduh_zip():
+    """Beberapa kegiatan sekaligus (centang di halaman arsip): satu folder per kegiatan berisi Word terbaru + SPT.
+    Hanya id dari database; kegiatan tanpa Word dilewati. ZIP ditulis ke berkas sementara (bisa besar karena foto)."""
+    ids = []
+    for nilai in request.args.getlist("id"):
+        if nilai.isdigit() and int(nilai) not in ids:
+            ids.append(int(nilai))
+    if len(ids) > MAKS_ZIP:
+        flash(f"Pilih paling banyak {MAKS_ZIP} kegiatan sekaligus.", "galat")
+        return redirect(url_for(".index"))
+    paket, dilewati = [], 0
+    for liputan_id in ids:
+        liputan = layanan.ambil(liputan_id)
+        if liputan is None:
+            continue
+        word = layanan.jalur_ekspor(liputan)
+        if word is None:
+            dilewati += 1
+        else:
+            paket.append((liputan, word))
+    if not paket:
+        flash("Tidak ada kegiatan terpilih yang sudah punya Word. Buat Word di halaman kegiatannya dulu.", "galat")
+        return redirect(url_for(".index"))
+    penyangga = tempfile.TemporaryFile()          # dihapus otomatis setelah dikirim
+    dipakai = set()
+    with zipfile.ZipFile(penyangga, "w", zipfile.ZIP_STORED) as arsip:   # Word & PDF sudah terkompresi
+        for liputan, word in paket:
+            folder, n = word.stem, 1
+            while folder.lower() in dipakai:
+                n += 1
+                folder = f"{word.stem} ({n})"
+            dipakai.add(folder.lower())
+            _isi_paket(arsip, liputan, word, f"{folder}/")
+    penyangga.seek(0)
+    log_proses.catat(ID_MODUL, "Unduh ZIP", detail=f"{len(paket)} kegiatan"
+                     + (f", {dilewati} dilewati (belum ada Word)" if dilewati else ""))
+    return send_file(penyangga, as_attachment=True, mimetype="application/zip",
+                     download_name=f"Arsip Lembur {tanggal_tanpa_hari()}.zip")
 
 
 @bp.route("/<int:liputan_id>/hapus", methods=["POST"])

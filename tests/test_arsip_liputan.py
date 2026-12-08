@@ -483,6 +483,42 @@ class UjiWeb(unittest.TestCase):
         self.assertEqual(judul("/liputan?tahun=2026&bulan=3"), ["Zoom Kemendagri"])
         self.assertEqual(judul("/liputan?status=final"), ["Upacara Hari Pahlawan"])
 
+    def test_unduh_zip_banyak_kegiatan(self):
+        _, a = self.buat()
+        _, b = self.buat()                                  # nama Word sama -> folder kedua diberi " (2)"
+        _, c = self.buat(kegiatan="Rapat", judul="Rapat Pleno")
+        _, tanpa_word = self.buat(kegiatan="Apel", judul="Apel Pagi")
+        for lid in (a, b, c):
+            self.ekspor(lid)
+        html = self.klien.get("/liputan").get_data(as_text=True)
+        self.assertIn('action="/liputan/zip"', html)
+        self.assertIn("Unduh terpilih (ZIP)", html)
+        self.assertRegex(html, rf'value="{tanpa_word}"[^>]*disabled[^>]*belum ada Word')
+        r = self.klien.get(f"/liputan/zip?id={a}&id={b}&id={c}&id={tanpa_word}&id={a}&id=x&id=999")
+        self.addCleanup(r.close)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Arsip Lembur", r.headers["Content-Disposition"])
+        with zipfile.ZipFile(io.BytesIO(r.data)) as arsip:
+            nama = sorted(arsip.namelist())
+            self.assertIsNone(arsip.testzip())
+        self.assertEqual(nama, ["13 Oktober Wali - Rapat/13 Oktober Wali - Rapat.docx",
+                                "13 Oktober Wali - Zoom Meeting (2)/13 Oktober Wali - Zoom Meeting.docx",
+                                "13 Oktober Wali - Zoom Meeting/13 Oktober Wali - Zoom Meeting.docx"])
+        log = self.db().execute("SELECT detail, lokasi FROM log_proses WHERE aksi = 'Unduh ZIP'").fetchone()
+        self.assertEqual(log, ("3 kegiatan, 1 dilewati (belum ada Word)", None))
+
+    def test_unduh_zip_tanpa_word_atau_terlalu_banyak(self):
+        _, lid = self.buat()
+        r = self.klien.get(f"/liputan/zip?id={lid}")
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("Buat Word di halaman kegiatannya dulu", self.klien.get(r.location).get_data(as_text=True))
+        self.assertEqual(self.klien.get("/liputan/zip").status_code, 302)
+        from app.modul.arsip_liputan import routes as rute
+        r = self.klien.get("/liputan/zip?" + "&".join(f"id={i}" for i in range(1, rute.MAKS_ZIP + 2)))
+        self.assertEqual(r.status_code, 302)
+        self.assertIn(f"paling banyak {rute.MAKS_ZIP}", self.klien.get("/liputan").get_data(as_text=True))
+        self.assertEqual(self.app.test_client().get(f"/liputan/zip?id={lid}").status_code, 302)   # wajib login
+
     def test_spt_terhubung_dan_paket(self):
         # Buat SPT lewat Pemecah SPT
         sumber = fx.batch_contoh(self.folder / "batch.docx")

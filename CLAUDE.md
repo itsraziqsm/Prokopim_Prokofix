@@ -23,8 +23,8 @@ Setiap fitur = satu **modul** yang terdaftar di registry dan tampil sebagai kart
 ## Stack & batasan
 - Python 3.10+, Jinja2, SQLite (`sqlite3` bawaan). Dependensi Python yang **disetujui**: `flask`,
   `python-docx` (membawa `lxml`), `Pillow`, `pypdf` (Python murni; HANYA untuk membaca/menggabung PDF di
-  Gabungkan PDF — tanpa paket tambahan seperti `cryptography`, jadi PDF terenkripsi AES/bersandi ditolak sebagai
-  "terkunci kata sandi"). Tidak ada yang lain (lihat `requirements.txt`).
+  Gabungkan PDF dan memperkecil gambar di dalam PDF di Perkecil Berkas — tanpa paket tambahan seperti `cryptography`,
+  jadi PDF terenkripsi AES/bersandi ditolak sebagai "terkunci kata sandi"). Tidak ada yang lain (lihat `requirements.txt`).
 - PDF dibuat **tanpa paket Python**: Windows → Microsoft Word lewat PowerShell/COM; Linux/Windows tanpa Word →
   LibreOffice `soffice --headless`. Bila keduanya tidak ada, hasil tetap Word dan batch berstatus "sebagian".
 - **Tailwind CSS v4 lewat paket npm** (`@tailwindcss/cli` 4.3.2) — BUKAN CDN.
@@ -64,7 +64,7 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; fie
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Pemecah SPT, Arsip
                                Lembur), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
-                               Gabungkan PDF); kelompok_alat(), modul_utama(), anak_dari()
+                               Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan (tema + #pintasan-cari + bagian #cari-berita + #daftar-tokoh), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
                                per kolom, tidak disimpan sebagian), POST /pengaturan/sumber-cari
@@ -173,7 +173,10 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  Pemicu: jadwalkan_hapus() timer daemon per salinan baru (ulang tiap 5 menit, maks. 12 jam), sapu()
                                  saat aplikasi dinyalakan & saat rute dipanggil. Yang dihapus WAJIB folder langsung di bawah akar
                                  (di_dalam_akar, tanpa symlink); yang sudah hilang diabaikan (aman untuk 2 proses mode debug)
-  routes.py                      /liputan (cari & filter, termasuk ?tokoh=), /liputan/baru, /liputan/<id> (+ /simpan, /ekspor,
+  routes.py                      /liputan (cari & filter, termasuk ?tokoh=), GET /liputan/zip?id=..&id=.. (banyak kegiatan sekaligus:
+                                 folder per kegiatan = nama Word [kembar → " (2)"] berisi Word terbaru + SPT/ lewat _isi_paket()
+                                 yang sama dengan /paket; tanpa Word dilewati; maks. MAKS_ZIP 100; ZIP_STORED ke berkas
+                                 sementara; catat "Unduh ZIP" tanpa lokasi), /liputan/baru, /liputan/<id> (+ /simpan, /ekspor,
                                  /unduh, /paket, /hapus, POST /buka-word [hanya bila current_app.config.get("IZINKAN_BUKA_FOLDER",
                                  True); False di branch Deploy -> 404 & tombol tersembunyi; jalur hanya dari jalur_ekspor(); Log
                                  TANPA lokasi agar "lokasi terakhir" tidak berubah]), /liputan/<id>/foto (+ /<fid>, /simpan, /<fid>/simpan|
@@ -206,7 +209,8 @@ app/modul/utilitas/            Fitur 4 — INDUK "Utilitas" (id utilitas) = judu
                                    EKSTENSI_DIDUKUNG), gabungkan() (hanya halaman terpilih; OpenAction/JavaScript dokumen & /AA
                                    halaman tidak ikut; bookmark per file = nama file tanpa ekstensi; Title = nama hasil; ditulis
                                    langsung ke berkas), nama_berkas_hasil() (karakter terlarang Windows → "-", maks. 100, bukan
-                                   CON/PRN/COMn/LPTn, berakhiran .pdf, unik " (1)")
+                                   CON/PRN/COMn/LPTn, berakhiran `ekstensi` [bawaan .pdf], unik " (1)";
+                                   dipakai ulang Perkecil Berkas — JANGAN diduplikasi)
     layanan.py                     sesi penyusunan instance/tmp/gabung_dokumen/<token>/ (<id acak>.pdf + sesi.json; token
                                    secrets.token_urlsafe terikat pengguna; folder > 24 jam dihapus saat halaman awal dibuka —
                                    pembersih sendiri karena pembersih tmp SPT hanya untuk berkas), unggahan per file (ekstensi
@@ -221,6 +225,45 @@ app/modul/utilitas/            Fitur 4 — INDUK "Utilitas" (id utilitas) = judu
 app/templates/utilitas/gabung/ index (zona seret [data-seret-berkas] + riwayat dengan pilih-semua & hapus), susun (SATU form
                                multipart, banyak tombol formaction; tombol sr-only pertama = Periksa rentang untuk Enter; rentang
                                per baris lewat field(label_tersembunyi=true) dengan galat inline), hasil (Unduh, Gabungkan lagi)
+  perkecil_berkas/               Fitur anak "Perkecil Berkas" (id perkecil_berkas) — blueprint "perkecil_berkas" di /utilitas/perkecil;
+                                 kecilkan GAMBAR di dalam PDF/Word dan foto JPG/PNG/WebP; berkas asli TIDAK PERNAH diubah. Hanya
+                                 pypdf + Pillow (tanpa program luar; sama di Windows & Ubuntu). SEMENTARA saja: tanpa tabel DB, tanpa
+                                 instance/data, tanpa riwayat → Cadangan tidak terdampak (JANGAN tambahkan ke KOLOM_JALUR/TABEL_UTAMA).
+    pengecil.py                    logika murni: TINGKAT (ringan 2400 px q85 | sedang [bawaan] 1800 q75 | kuat 1280 q60) = SATU
+                                   tabel konstanta; mode target (500 KB/1 MB/2 MB atau angka KB/MB, 50 KB–50 MB) menuruni
+                                   tangga_target() sampai ≤ target, lantai LANTAI_SISI 1000 px & LANTAI_KUALITAS 40, maks.
+                                   MAKS_PERCOBAAN; lantai tercapai tapi masih di atas target → hasil terkecil, status "target".
+                                   STATUS: diperkecil | optimal (hasil ≥ asli → SALINAN asli; juga bila asli sudah ≤ target) |
+                                   target ("Target tak tercapai") | dilewati | gagal. PDF: PdfWriter(clone_from=) (bookmark &
+                                   metadata tetap), gambar diganti di tempat HANYA bila JPEG baru lebih kecil; dilewati: gambar
+                                   ber-SMask/Mask/ImageMask, JBIG2/CCITT/JPX, bukan 8 bit, /Decode, ruang warna selain RGB/Gray/
+                                   ICCBased N=1|3, gambar kecil (< 128 px atau < 20 KB); lalu compress_content_streams() +
+                                   compress_identical_objects() TANPA argumen (nama parameternya beda antarversi pypdf>=5).
+                                   PDF terenkripsi & PDF BERTANDA TANGAN ELEKTRONIK (/FT /Sig dengan /V, lewat AcroForm & Annots,
+                                   /Parent diwarisi; atau /Perms) → DILEWATI, TANPA opsi memaksa. ASUMSI BELUM TERVERIFIKASI: TTE
+                                   BSrE tersimpan sebagai signature field PDF standar (perlu diuji dengan dokumen TTE asli).
+                                   Word: word/media lewat zipfile (urutan & kompresi entri dipertahankan; batas 5000 entri, 600 MB
+                                   terdekompresi); PNG → JPEG hanya bila tidak transparan DAN JPEG < 50% PNG, lalu SEMUA .rels
+                                   (termasuk header/footer) & [Content_Types].xml diperbarui; ragu → format asli. .doc & .docm
+                                   ditolak; .docx bertanda tangan (_xmlsignatures/) dilewati. Foto: EXIF & ICC dipertahankan
+                                   (tanpa diputar), animasi dilewati, "Ubah ke JPG" pada foto transparan → tetap PNG + catatan.
+                                   Berbeda dari arsip_liputan/foto.py (jangan diubah/digabung).
+    layanan.py                     sesi instance/tmp/perkecil_berkas/<token>/ (sesi.json = pemilik, pengaturan, status/progres,
+                                   daftar berkas; sumber/<id acak><ext> dihapus setelah diproses; hasil/"<nama asli> (kecil).<ext>"
+                                   lewat penggabung.nama_berkas_hasil). Token terikat pengguna; > 24 jam dihapus (halaman awal &
+                                   saat aplikasi dinyalakan, tanpa membuat folder kosong); sesi "proses" yang tertinggal saat
+                                   aplikasi dinyalakan → "gagal". Unggahan: maks. MAKS_BERKAS 20, 50 MB/berkas, 200 MB/proses,
+                                   ekstensi + tanda byte + periksa_berkas; penolakan per berkas. jalur_hasil_aman() (tepat di hasil/)
+    pekerja.py                     thread latar (pola Pemecah SPT) tetapi progres di sesi.json (tulis atomik); satu berkas gagal
+                                   tidak menghentikan yang lain; catat("perkecil_berkas", "Perkecil berkas", detail="3 berkas ·
+                                   12,4 MB → 3,1 MB") TANPA lokasi
+    routes.py                      /utilitas/perkecil (unggah + pilihan), POST /unggah (status "proses" ditulis sebelum thread),
+                                   /<token> (progres lalu tabel hasil), /<token>/status (JSON, no-store), /<token>/unduh/<id>,
+                                   /<token>/zip (di memori, ZIP_STORED). Batas kiriman unggah di create_app (batas_khusus).
+                                   Cari global: TANPA penyedia baru (kartu sudah ditemukan penyedia "halaman").
+app/templates/utilitas/perkecil/ index (zona seret + radio mode; bagian Tingkat/Target ditukar TANPA JS lewat
+                               group-has-[#m-target:checked]; galat target inline), hasil (makro progres selama "proses"; ringkasan
+                               asli → hasil + hemat, Unduh semua (ZIP), Perkecil lagi; tabel per berkas dengan lencana status)
 app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, bukan modul registry): blueprint "cadangan" di
                                /cadangan + cli_group "cadangan"; didaftarkan di create_app. Logika murni dipakai web & terminal:
   sandi.py                       kunci.json (hash scrypt n=2**14 r=8 p=1 + salt; tulis atomik, izin 0600), cocok(),
@@ -263,7 +306,8 @@ app/templates/cari/            index (halaman hasil lengkap; formulir data-tanpa
 app/templates/data_podcast/    materi/ index, baru, detail (tabel instansi + naik/turun, Word, judul, duplikat,
                                hapus), instansi (editor pertanyaan + pratinjau + "Tandai selesai"), baca (mode baca)
 app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, terbaru di atas, satu tabel per bulan; filter
-                               Tokoh = select dari daftar tokoh), form (isian Tokoh = [data-combobox-tokoh] dengan
+                               Tokoh = select dari daftar tokoh; SATU form GET #form-zip membungkus semua tabel: kolom centang
+                               name="id" [disabled bila berkas_ekspor kosong], "Pilih semua di halaman ini", "Unduh terpilih (ZIP)"), form (isian Tokoh = [data-combobox-tokoh] dengan
                                data-tokoh JSON urut saran terbaik, bayangan [data-bayang-tokoh], listbox #saran-tokoh, hidden
                                tokoh_tambah, [data-pesan-tokoh]; tanpa JS = isian teks biasa)
                                (tanggal kegiatan baru kosong; SPT terkait: radio pakai_spt Tanpa/Dengan — daftar &
@@ -298,6 +342,7 @@ instance/data/podcast/<id>/ekspor/             satu Word terbaru Materi Podcast 
 instance/tmp/buka_word/<id>-<token>/          salinan read-only "Buka Word" (dihapus setelah > 5 menit bila tidak terbuka)
 instance/tmp/gabung_dokumen/<token>/           sesi penyusunan Gabungkan PDF (PDF sumber bernama acak + sesi.json), > 24 jam dihapus
 instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu berkas, nama tersanitasi dari pengguna)
+instance/tmp/perkecil_berkas/<token>/          sesi Perkecil Berkas (sesi.json, sumber/, hasil/), > 24 jam dihapus; tidak dicadangkan
 instance/cadangan/kunci.json                   hash scrypt kata sandi cadangan (DI LUAR database; tidak ikut cadangan)
 instance/cadangan/percobaan.json               pembatas percobaan sandi cadangan
 instance/cadangan/audit.log                    catatan audit cadangan (append-only; tidak tertimpa saat pemulihan)
@@ -321,6 +366,10 @@ tests/test_cari.py             uji Cari global (kueri & tanggal, LIKE literal, i
                                XSS sebagai teks, login & no-store, jumlah query tetap, fungsi murni app.js bagian 23 lewat node)
 tests/test_gabung_dokumen.py   uji Gabungkan PDF (rentang, nama, pypdf, alur web, batas, keamanan, kelompok Utilitas);
                                tests/fixture_pdf.py membuat PDF contoh (lebar halaman = "sidik" urutan, terkunci, rusak)
+tests/test_perkecil_berkas.py  uji Perkecil Berkas (tingkat & target, lantai, salinan asli, PDF bookmark/metadata, TTE & terenkripsi
+                               dilewati, Word rels header/Content_Types, transparansi, alur web [thread di-mock serentak], batas,
+                               penolakan per berkas, keamanan, pembersihan 24 jam, log tanpa lokasi, tanpa tabel/Cadangan);
+                               tests/fixture_perkecil.py membangun foto, PDF scan/teks/terenkripsi/bertanda tangan, docx bergambar
 ```
 
 ## Pola & konvensi penting
