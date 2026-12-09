@@ -6,7 +6,7 @@ jadi "M. Taufiq Rizal" == "m taufiq rizal".
 """
 from ...db import ambil_db
 from ..arsip_liputan.tokoh import normal
-from .teks import rapikan, rapikan_baris
+from .teks import nama_rapi, rapikan, rapikan_baris
 
 NAMA_MAKS = 120
 NIP_MAKS = 40
@@ -58,7 +58,7 @@ def petugas_selalu_ikut():
 def baca_petugas(form, akhiran=""):
     """dict isian petugas dari formulir Pengaturan (akhiran "_<id>" untuk formulir ubah)."""
     return {
-        "nama": rapikan(form.get("nama" + akhiran, ""), NAMA_MAKS),
+        "nama": nama_rapi(rapikan(form.get("nama" + akhiran, ""), NAMA_MAKS)),
         "nip": rapikan(form.get("nip" + akhiran, ""), NIP_MAKS),
         "jabatan": rapikan(form.get("jabatan" + akhiran, ""), JABATAN_MAKS),
         "uraian": rapikan(form.get("uraian" + akhiran, ""), URAIAN_MAKS),
@@ -151,7 +151,7 @@ def salinan_penandatangan(baris):
 def baca_penandatangan(form, akhiran=""):
     return {
         "jabatan": rapikan_baris(form.get("jabatan" + akhiran, "")),
-        "nama": rapikan(form.get("nama" + akhiran, ""), NAMA_MAKS),
+        "nama": nama_rapi(rapikan(form.get("nama" + akhiran, ""), NAMA_MAKS)),
         "pangkat": rapikan(form.get("pangkat" + akhiran, ""), NAMA_MAKS),
         "nip": rapikan(form.get("nip" + akhiran, ""), NIP_MAKS),
     }

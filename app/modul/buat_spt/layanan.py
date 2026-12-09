@@ -98,8 +98,8 @@ def _buat_berkas(isian, kerja):
     """Word (+ PDF) di folder kerja. Mengembalikan (nama_docx|None, nama_pdf|None, status, catatan)."""
     nama = bersihkan(isian["nomor"])
     jalur_docx = kerja / f"{nama}.docx"
-    dokumen.buat_word(jalur_templat(), jalur_docx, teks.nilai_penanda(isian, isian["penandatangan"]),
-                      isian["petugas"])
+    petugas = [{**o, "nama": teks.nama_rapi(o.get("nama", ""))} for o in isian["petugas"]]   # penjaga nama kapital
+    dokumen.buat_word(jalur_templat(), jalur_docx, teks.nilai_penanda(isian, isian["penandatangan"]), petugas)
     nama_docx, nama_pdf, status, catatan = jalur_docx.name, None, "sukses", None
     if isian["format_keluaran"] in ("pdf", "keduanya"):
         hasil = pdf.konversi_ke_pdf([jalur_docx], kerja)

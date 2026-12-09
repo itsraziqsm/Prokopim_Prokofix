@@ -65,6 +65,25 @@ class UjiTeks(unittest.TestCase):
 
 
 # ====================== Pengisi Word ======================
+class UjiNamaRapi(unittest.TestCase):
+    def test_huruf_besar_semua_dibakukan(self):
+        for masuk, keluar in (("BUDI SANTOSO", "Budi Santoso"),
+                              ("M. TAUFIQ RIZAL, S.KOM, M.SI", "M. Taufiq Rizal, S.Kom, M.Si"),
+                              ("DRS. H. AHMAD SYAH, M.AP", "Drs. H. Ahmad Syah, M.AP"),
+                              ("NUR'AINI LUBIS, SE", "Nur'aini Lubis, S.E."),
+                              ("SITI BR. SITEPU, S.H.", "Siti br. Sitepu, S.H."),
+                              ("ABD. RAHMAN BIN ALI", "Abd. Rahman bin Ali"),
+                              ("RAHMAT  HIDAYAT ,  S.STP", "Rahmat Hidayat, S.STP"),
+                              ("budi santoso, s.sos", "Budi Santoso, S.Sos"),          # huruf kecil semua juga
+                              ("SITI-AMINAH", "Siti-Aminah"),
+                              ("IR SUTOMO", "Ir Sutomo")):                              # tanpa titik = bagian nama
+            self.assertEqual(teks.nama_rapi(masuk), keluar, masuk)
+
+    def test_campuran_dianggap_sengaja(self):
+        for nama in ("Budi Santoso, MAP", "McDonald Tarigan", "Siti Aminah, S.Sos., M.Si", "", "123"):
+            self.assertEqual(teks.nama_rapi(nama), nama)
+
+
 class UjiDokumen(unittest.TestCase):
     def paragraf(self, *potongan):
         runs = "".join(f'<w:r><w:t xml:space="preserve">{t}</w:t></w:r>' for t in potongan)
@@ -248,6 +267,12 @@ class UjiPengaturanSpt(DasarSpt):
         self.post(f"/pengaturan/petugas/{pid}", aksi="hapus")
         self.assertEqual(self.sql("SELECT COUNT(*) FROM spt_petugas")[0][0], 1)
 
+    def test_nama_kapital_disimpan_rapi(self):
+        self.post("/pengaturan/petugas", nama_pt_baru="SITI AMINAH, S.SOS", jabatan_pt_baru="STAF")
+        self.post("/pengaturan/penandatangan", jabatan_ttd_baru="Sekretaris", nama_ttd_baru="DRS. JOKO WIDODO, M.SI")
+        self.assertIn(("Siti Aminah, S.Sos", "STAF"), self.sql("SELECT nama, jabatan FROM spt_petugas"))   # jabatan tidak diubah
+        self.assertIn(("Drs. Joko Widodo, M.Si",), self.sql("SELECT nama FROM spt_penandatangan"))
+
     def test_penandatangan_bawaan(self):
         self.post("/pengaturan/penandatangan", jabatan_ttd_baru="Sekretaris", nama_ttd_baru="Kedua")
         self.assertEqual(self.sql("SELECT nama, bawaan FROM spt_penandatangan ORDER BY id"),
@@ -306,6 +331,17 @@ class UjiAlurSpt(DasarSpt):
         # Log
         self.assertEqual(self.sql("SELECT aksi FROM log_proses WHERE modul = 'buat_spt' AND aksi LIKE 'Buat%'"),
                          [("Buat SPT",)])
+
+    def test_nama_kapital_di_word_spt(self):
+        # Data lama yang terlanjur tersimpan HURUF BESAR tetap tercetak rapi; sekali pakai juga dirapikan
+        self.sql("UPDATE spt_penandatangan SET nama = 'PENANDA TANGAN, S.H.'")
+        self.sql("UPDATE spt_petugas SET nama = 'M. TAUFIQ RIZAL' WHERE nama = 'M. Taufiq Rizal'")
+        sid = self.buat(petugas_nama=["M. TAUFIQ RIZAL", "ORANG LUAR, S.KOM"])
+        folder, docx, _ = self.berkas(sid)
+        baris = dokumen.teks_dokumen(folder / docx)
+        for nama in ("M. Taufiq Rizal", "Orang Luar, S.Kom", "Penanda Tangan, S.H."):
+            self.assertIn(nama, baris)
+        self.assertNotIn("ORANG LUAR, S.KOM", baris)
 
     def test_validasi(self):
         r = self.klien.post("/buat-spt/proses", data={"csrf_token": self.token("/buat-spt/baru"), **self.data(

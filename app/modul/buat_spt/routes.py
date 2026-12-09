@@ -25,7 +25,7 @@ def _baris_petugas(form):
     kolom = [form.getlist(k)[:MAKS_BARIS] for k in ("petugas_id", "petugas_nama", "petugas_jabatan", "petugas_uraian")]
     hasil, galat = [], {}
     for pid, nama, jabatan, uraian in zip_longest(*kolom, fillvalue=""):
-        nama = teks.rapikan(nama, pengaturan.NAMA_MAKS)
+        nama = teks.nama_rapi(teks.rapikan(nama, pengaturan.NAMA_MAKS))   # HURUF BESAR SEMUA -> Kapital Di Awal
         jabatan = teks.rapikan(jabatan, pengaturan.JABATAN_MAKS)
         uraian = teks.rapikan(uraian, pengaturan.URAIAN_MAKS)
         if not (nama or jabatan or uraian):

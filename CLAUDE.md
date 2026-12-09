@@ -124,6 +124,12 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  {ttd_pangkat} {ttd_nip} + baris {no} {nama} "NIP {nip}" {jabatan} {uraian}
   teks.py                        hari_tanggal ("Minggu 6 Desember 2026"), jam_teks ("14.30 – 15.30 WIB"; tanpa selesai =
                                  "14.30 WIB s.d. selesai" [ASUMSI]), di_tempat (" di X" / ""), nilai_penanda(), kalimat()
+                                 nama_rapi(): PENJAGA NAMA — nama yang diketik SELURUHNYA huruf besar (atau kecil) dibakukan
+                                 jadi Kapital Di Awal + gelar baku (GELAR: "S.KOM" -> "S.Kom", "SE" -> "S.E."; gelar depan
+                                 hanya bila bertitik; bin/binti/br. kecil); nama campuran dianggap sengaja, tidak diubah.
+                                 Dipasang di 3 titik: baca_petugas/baca_penandatangan (simpan), nama sekali pakai di
+                                 formulir, dan layanan._buat_berkas + nilai_penanda (penjaga data lama saat Word dibuat).
+                                 Jabatan/uraian TIDAK diubah
   pengaturan.py                  spt_petugas (nama UNIK bentuk normal = tokoh.normal; jabatan wajib; selalu_ikut, aktif,
                                  urutan) & spt_penandatangan (jabatan beberapa baris, bawaan satu; hapus bawaan -> yang
                                  pertama jadi bawaan). Formulir SPT TIDAK PERNAH menambah/mengubah petugas
