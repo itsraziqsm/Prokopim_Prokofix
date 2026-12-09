@@ -9,10 +9,10 @@ tidak di-commit): judul gaya Title 20 pt, satu paragraf kosong, baris "Medan (<t
 diisi manual), lalu isi berita gaya Normal 14 pt. Ukuran huruf ditulis di run agar sama dengan templat apa pun.
 
 LEMBAR FOTO (bagian/section Word sendiri, mulai halaman baru): foto SERAGAM 14,25 x 9,5 cm (rasio 3:2), maks. 3 per
-halaman F4, disusun rapat atas-bawah dalam tabel 1 kolom tanpa jarak; garis POTONG
-putus-putus tepat di tepi foto (garis di antara dua foto dipakai bersama). Tanpa kotak garis lurus dan tanpa
-keterangan/sumber (keduanya tetap tersimpan di aplikasi). Margin atas/bawah bagian foto 1,5 cm (area 30 cm,
-sisa ±1,2 cm). Foto yang proporsinya bukan 3:2 dipotong di tengah agar penuh (seperti object-fit: cover)
+halaman F4, disusun atas-bawah dalam tabel 1 kolom berjarak 0,5 cm; garis POTONG
+putus-putus tepat di tepi tiap foto. Tanpa kotak garis lurus dan tanpa
+keterangan/sumber (keduanya tetap tersimpan di aplikasi). Margin atas/bawah bagian foto 1 cm (area 31 cm), jarak
+antar foto 0,5 cm (JEDA_FOTO_CM), sisa ±1,2 cm. Foto yang proporsinya bukan 3:2 dipotong di tengah agar penuh (seperti object-fit: cover)
 lewat a:srcRect — berkas foto tidak diubah, potongan masih bisa digeser di Word (Format Gambar > Pangkas).
 
 >>> TEMPLAT SEMENTARA <<<
@@ -35,9 +35,10 @@ from .teks import paragraf_berita
 
 JALUR_TEMPLAT = Path(__file__).resolve().parents[2] / "templat_docx" / "berita.docx"
 
-FOTO_PER_LEMBAR_MAKS = 3      # 3 x 9,6 cm = 28,8 cm, area bagian foto 33 - 2 x 1,5 = 30 cm
+FOTO_PER_LEMBAR_MAKS = 3      # 3 x 9,6 + 2 x 0,5 = 29,8 cm, area bagian foto 33 - 2 x 1 = 31 cm (sisa ±1,2 cm)
 FOTO_LEBAR_CM, FOTO_TINGGI_CM = 14.25, 9.5   # ukuran foto seragam di Word (rasio 3:2)
-MARGIN_FOTO_CM = 1.5          # margin atas & bawah bagian lembar foto (kiri/kanan sama dengan berita)
+MARGIN_FOTO_CM = 1.0          # margin atas & bawah bagian lembar foto (kiri/kanan sama dengan berita)
+JEDA_FOTO_CM = 0.5            # jarak kosong antar foto (tiap foto punya garis potong sendiri)
 UKURAN_JUDUL_PT, UKURAN_ISI_PT = 20, 14      # sesuai dokumen berita yang disetujui
 BARIS_TEMPAT = "Medan (\t\t\t)"           # baris tempat/sumber berita, diisi manual di Word
 LONGGAR_CM = 0.1              # sel 1 mm lebih besar dari foto: tebal garis tepi (1 pt x 2) mengurangi ruang isi;
@@ -234,8 +235,8 @@ def _tabel_tanpa_jarak(tabel, lebar):
 
 
 def _tabel_lembar(doc, isi_lembar, halaman_baru):
-    """Satu lembar = tabel 1 kolom selebar foto; tiap baris = satu foto 14,25 x 9,5 cm, tinggi baris PASTI, tanpa
-    margin sel, bergaris putus-putus (garis antar baris berimpit = satu garis potong)."""
+    """Satu lembar = tabel 1 kolom selebar foto; tiap foto = satu baris 14,25 x 9,5 cm (tinggi PASTI, tanpa
+    margin sel, bergaris putus-putus); di antara dua foto ada baris jeda 0,5 cm tanpa garis."""
     lebar = Cm(FOTO_LEBAR_CM + LONGGAR_CM)
     tabel = doc.add_table(rows=0, cols=1)
     tabel.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -243,6 +244,13 @@ def _tabel_lembar(doc, isi_lembar, halaman_baru):
     tabel.columns[0].width = lebar
     _tabel_tanpa_jarak(tabel, lebar)
     for k, foto in enumerate(isi_lembar):
+        if k:   # baris jeda tanpa garis di antara dua foto
+            jeda = tabel.add_row()
+            _baris_tetap(jeda, JEDA_FOTO_CM)
+            sel_jeda = jeda.cells[0]
+            sel_jeda.width = lebar
+            _batas_sel(sel_jeda, None)
+            _rapat(sel_jeda.paragraphs[0], 1).paragraph_format.line_spacing = Pt(1)
         baris = tabel.add_row()
         _baris_tetap(baris, FOTO_TINGGI_CM + LONGGAR_CM)
         sel = baris.cells[0]
