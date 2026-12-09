@@ -10,6 +10,7 @@ import zipfile
 from pathlib import Path
 
 from docx import Document
+from docx.shared import Pt
 from PIL import Image
 from werkzeug.test import EnvironBuilder
 
@@ -142,27 +143,37 @@ class UjiLembar(unittest.TestCase):
     def f(self, n, baru=()):
         return [{"id": i, "lembar_baru": i in baru} for i in range(1, n + 1)]
 
-    def test_tujuh_foto_tiga_per_lembar(self):
-        lembar = ekspor.bagi_lembar(self.f(7), 3)
-        self.assertEqual([len(l) for l in lembar], [3, 3, 1])
+    def test_tujuh_foto_dua_per_lembar(self):
+        lembar = ekspor.bagi_lembar(self.f(7), 2)
+        self.assertEqual([len(l) for l in lembar], [2, 2, 2, 1])
+
+    def test_nilai_lama_tiga_dibaca_dua(self):
+        self.assertEqual([len(l) for l in ekspor.bagi_lembar(self.f(7), 3)], [2, 2, 2, 1])
 
     def test_mulai_lembar_baru_memecah(self):
-        lembar = ekspor.bagi_lembar(self.f(7, baru={3, 6}), 3)
-        self.assertEqual([[x["id"] for x in l] for l in lembar], [[1, 2], [3, 4, 5], [6, 7]])
+        lembar = ekspor.bagi_lembar(self.f(7, baru={3, 6}), 2)
+        self.assertEqual([[x["id"] for x in l] for l in lembar], [[1, 2], [3, 4], [5], [6, 7]])
 
-    def test_tidak_pernah_lebih_dari_tiga(self):
-        for per in (1, 2, 3, 5, 0, None):
+    def test_tidak_pernah_lebih_dari_dua(self):
+        for per in (1, 2, 3, 5, 0, None, "x"):
             for l in ekspor.bagi_lembar(self.f(10), per):
-                self.assertLessEqual(len(l), 3)
+                self.assertLessEqual(len(l), 2)
         self.assertEqual(len(ekspor.bagi_lembar(self.f(4), 1)), 4)
 
-    def test_ukuran_foto_proporsional_dan_muat(self):
-        for px in ((4000, 1000), (1000, 4000), (1000, 1000)):
-            lebar, tinggi = ekspor.ukuran_foto(*px, kotak_tinggi_cm=8.5, isi_lebar_cm=15.2,
-                                               keterangan="Keterangan foto", sumber="Instagram @akun")
-            self.assertAlmostEqual(tinggi / lebar, px[1] / px[0], places=6)
-            self.assertLessEqual(lebar, 15.2)
-            self.assertLessEqual(tinggi, 8.5)
+    def test_keterangan_panjang_pindah_lembar(self):
+        """Foto tetap 15 x 10 cm: bila keterangan terlalu panjang untuk berbagi halaman, foto pindah lembar."""
+        daftar = self.f(3)
+        daftar[1]["keterangan"] = "keterangan sangat panjang " * 30
+        self.assertEqual([[x["id"] for x in l] for l in ekspor.bagi_lembar(daftar, 2)], [[1], [2], [3]])
+        daftar[1]["keterangan"] = "Keterangan pendek"
+        daftar[1]["sumber"] = "Prokopim"
+        self.assertEqual([len(l) for l in ekspor.bagi_lembar(daftar, 2)], [2, 1])
+
+    def test_potongan_isi_tengah(self):
+        self.assertEqual(ekspor.potongan_isi(1500, 1000), (0, 0, 0, 0))
+        self.assertEqual(ekspor.potongan_isi(3000, 1000), (25000, 0, 25000, 0))     # 3:1 -> sisakan 50% lebar
+        self.assertEqual(ekspor.potongan_isi(1000, 1500), (0, 27778, 0, 27778))    # tegak -> potong atas/bawah
+        self.assertEqual(ekspor.potongan_isi(0, 0), (0, 0, 0, 0))
 
 
 class UjiDokumen(unittest.TestCase):
@@ -185,8 +196,8 @@ class UjiDokumen(unittest.TestCase):
     def test_word_valid_f4_gaya_dan_media(self):
         foto = self.foto_siap(fl.tujuh_foto())
         tujuan = self.folder / "hasil.docx"
-        info = ekspor.buat_dokumen({"judul": "Judul Berita", "isi": fl.ISI_CONTOH, "foto_per_lembar": 3}, foto, tujuan)
-        self.assertEqual(info["lembar"], 3)
+        info = ekspor.buat_dokumen({"judul": "Judul Berita", "isi": fl.ISI_CONTOH, "foto_per_lembar": 2}, foto, tujuan)
+        self.assertEqual(info["lembar"], 4)
         doc = Document(str(tujuan))
         sect = doc.element.body.find(f"{W}sectPr")
         pgsz, pgmar = sect.find(f"{W}pgSz"), sect.find(f"{W}pgMar")
@@ -195,9 +206,15 @@ class UjiDokumen(unittest.TestCase):
         self.assertEqual(doc.paragraphs[0].style.name, "Title")
         self.assertEqual(doc.paragraphs[0].text, "Judul Berita")
         self.assertEqual(doc.paragraphs[1].text, "")   # satu "enter" antara judul dan isi
-        self.assertEqual([p.text for p in doc.paragraphs[2:5]], paragraf_berita(fl.ISI_CONTOH))
-        self.assertTrue(all(p.style.name == "Normal" for p in doc.paragraphs[1:5]))
-        self.assertEqual(len(doc.tables), 3)
+        self.assertEqual(doc.paragraphs[2].text, "Medan (\t\t\t)")   # seperti dokumen yang disetujui
+        self.assertEqual([p.text for p in doc.paragraphs[3:6]], paragraf_berita(fl.ISI_CONTOH))
+        self.assertTrue(all(p.style.name == "Normal" for p in doc.paragraphs[1:6]))
+        # Format penulisan: judul 20 pt, isi 14 pt (run dan tanda paragraf)
+        self.assertEqual(doc.paragraphs[0].runs[0].font.size, Pt(20))
+        for p in doc.paragraphs[3:6]:
+            self.assertEqual(p.runs[0].font.size, Pt(14))
+            self.assertEqual(p._p.find(f"{W}pPr/{W}rPr/{W}sz").get(f"{W}val"), "28")
+        self.assertEqual(len(doc.tables), 4)
         with zipfile.ZipFile(tujuan) as z:
             media = [n for n in z.namelist() if n.startswith("word/media/")]
         self.assertEqual(len(media), 7)
@@ -227,7 +244,7 @@ class UjiDokumen(unittest.TestCase):
     def test_dua_garis_potong_tanpa_mengubah_ukuran_kotak(self):
         """Kotak luar (garis lurus) tetap; di dalamnya garis potong putus-putus 0,4 cm dari tepi foto."""
         emu_cm, twip_cm = 360000, 567
-        for per in (1, 2, 3):
+        for per in (1, 2):
             foto = self.foto_siap(fl.tujuh_foto()[:per])
             tujuan = self.folder / f"garis-{per}.docx"
             ekspor.buat_dokumen({"judul": "J", "isi": "Isi", "foto_per_lembar": per}, foto, tujuan)
@@ -252,14 +269,20 @@ class UjiDokumen(unittest.TestCase):
                                     for m in tc_dalam.find(f"{W}tcPr/{W}tcMar")))
                 ext = tc_dalam.find(".//{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}extent")
                 lebar_cm, tinggi_cm = int(ext.get("cx")) / emu_cm, int(ext.get("cy")) / emu_cm
+                # foto SERAGAM 15 x 10 cm (aturan minimal 10 x 15 cm), dipotong agar penuh bila proporsi beda
+                self.assertAlmostEqual(lebar_cm, 15.0, places=2)
+                self.assertAlmostEqual(tinggi_cm, 10.0, places=2)
                 self.assertLessEqual(tinggi_cm + 2 * 0.4 + 2 * ekspor.MARGIN_SEL_CM, kotak_cm)
-                self.assertLessEqual(lebar_cm + 2 * 0.4 + 2 * ekspor.MARGIN_SEL_CM, 15.92)
+            # foto 1 (lanskap 4:3) & 2 (potret) dipotong atas/bawah lewat a:srcRect, berkas foto tidak diubah
+            rect = body.findall(".//{http://schemas.openxmlformats.org/drawingml/2006/main}srcRect")
+            self.assertEqual(len(rect), per)
+            self.assertTrue(all(r.get("t") and r.get("b") and not r.get("l") for r in rect))
 
     def test_tanpa_foto_hanya_berita(self):
         tujuan = self.folder / "berita.docx"
         info = ekspor.buat_dokumen({"judul": "J", "isi": "Satu\nDua"}, [], tujuan)
         doc = Document(str(tujuan))
-        self.assertEqual((info["lembar"], len(doc.tables), [p.text for p in doc.paragraphs]), (0, 0, ["J", "", "Satu", "Dua"]))
+        self.assertEqual((info["lembar"], len(doc.tables), [p.text for p in doc.paragraphs]), (0, 0, ["J", "", "Medan (\t\t\t)", "Satu", "Dua"]))
 
     def test_gambar_contoh_templat_tidak_ikut(self):
         # Templat dengan gambar contoh: gambar & relasinya harus dibuang
@@ -281,7 +304,7 @@ class UjiDokumen(unittest.TestCase):
         with zipfile.ZipFile(tujuan) as z:
             self.assertEqual([n for n in z.namelist() if n.startswith("word/media/")], [])
             self.assertNotIn(b"image", z.read("word/_rels/document.xml.rels"))
-        self.assertEqual([p.text for p in Document(str(tujuan)).paragraphs], ["Baru", "", "Isi"])
+        self.assertEqual([p.text for p in Document(str(tujuan)).paragraphs], ["Baru", "", "Medan (\t\t\t)", "Isi"])
 
 
 # ---------- Alur web ----------
@@ -374,14 +397,14 @@ class UjiWeb(unittest.TestCase):
         self.assertEqual({f[1] for f in foto if f[2]}, {"besar.jpg", "medsos.webp", "kamera.jpg"})
         self.assertTrue(all(re.fullmatch(r"[0-9a-f]{24}\.(jpg|png|gif)", f[0]) for f in foto))
         html = self.klien.get(f"/liputan/{lid}").get_data(as_text=True)
-        self.assertIn("Lembar 3", html)
+        self.assertIn("Lembar 4", html)
         r = self.ekspor(lid)
         self.assertEqual(r.status_code, 302)
         unduh = self.klien.get(f"/liputan/{lid}/unduh")
         self.addCleanup(unduh.close)
         self.assertIn("13 Oktober Wali - Zoom Meeting.docx", unduh.headers["Content-Disposition"])
         doc = Document(io.BytesIO(unduh.data))
-        self.assertEqual(len(doc.tables), 3)
+        self.assertEqual(len(doc.tables), 4)   # "3" (nilai lama) dibaca 2 foto per lembar
         log = [b[0] for b in self.db().execute("SELECT aksi FROM log_proses WHERE modul='arsip_liputan'")]
         self.assertEqual(log, ["Simpan kegiatan", "Unggah foto", "Ekspor Word"])
         self.assertIn("Arsip Lembur", self.klien.get("/log").get_data(as_text=True))

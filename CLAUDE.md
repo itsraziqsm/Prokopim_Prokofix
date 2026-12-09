@@ -62,21 +62,25 @@ package.json                   skrip build Tailwind
 app/__init__.py                create_app(): config, secret key di instance/, blueprint, halaman galat
 app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; field `induk` (None = tingkat atas). Modul yang
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
-                               anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Pemecah SPT, Arsip
-                               Lembur), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
+                               anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Pemecah SPT,
+                               Arsip Lembur), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
                                Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan (tema + #pintasan-cari + bagian #cari-berita + #daftar-tokoh), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
                                per kolom, tidak disimpan sebagian), POST /pengaturan/sumber-cari
                                (tambah; galat inline per field), POST /pengaturan/sumber-cari/<id> (aksi=simpan|aktif|nonaktif|
                                naik|turun|hapus; naik/turun → ?fokus=<aksi>-sumber-<id>), POST /pengaturan/tokoh (tambah),
-                               POST /pengaturan/tokoh/<id> (aksi=ubah [nama_<id>, perbarui_<id>=1 → kegiatan ikut diganti]|
-                               gabung [tujuan_<id>]|hapus [hanya dari daftar; kegiatan tetap])
+                               POST /pengaturan/tokoh/<id> (aksi=ubah [nama_<id>, sebutan_<id> = "Sebutan di SPT", perbarui_<id>=1
+                               → kegiatan ikut diganti]|gabung [tujuan_<id>; sebutan kosong mewarisi]|hapus [hanya dari daftar;
+                               kegiatan tetap]), POST /pengaturan/petugas (+ /<id> aksi=simpan|naik|turun|hapus; kolom
+                               berakhiran _pt_<id> / _pt_baru) → #daftar-petugas, POST /pengaturan/penandatangan (+ /<id>
+                               aksi=simpan|bawaan|hapus; kolom _ttd_<id> / _ttd_baru) → #penandatangan
 app/ringkasan.py               data Dashboard: angka liputan bulan ini/draf, SPT bulan ini, 5 liputan & 5 log terakhir
 app/auth.py                    blueprint "auth": /siapkan, /masuk, /keluar, /akun, CLI reset-sandi, penjaga login
 app/keamanan.py                CSRF (csrf_field)
-app/db.py                      koneksi SQLite per request + SKEMA (pengguna, log_proses, spt_batch, spt,
-                               liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh,
+app/db.py                      koneksi SQLite per request + SKEMA (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
+                               liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh
+                               [sebutan], spt_petugas, spt_penandatangan, spt_buat,
                                pengaturan [nama/nilai;
                                JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan()/simpan_pengaturan();
                                PRAGMA foreign_keys=ON di setiap koneksi
@@ -91,13 +95,53 @@ app/modul/pemecah_spt/         Fitur 1 — blueprint "pemecah_spt" di /spt:
                                  3) lastRenderedPageBreak; maks. KOP_MAKS elemen berisi di atas judul
   penamaan.py                    nama berkas dari nomor (sanitasi, duplikat → (1),(2) untuk SEMUA anggota)
   pdf.py                         konversi PDF (Word COM / LibreOffice), deteksi otomatis
-  layanan.py                     DB & berkas; daftar_spt(), ambil_spt(id) untuk modul lain (Arsip Lembur)
+  layanan.py                     DB & berkas; daftar_spt(), ambil_spt(id) untuk modul lain (Arsip Lembur). daftar_batch()/
+                                 ambil_batch() HANYA jenis 'pecah' (batch 'buat' milik Buat SPT tidak tampil/terhapus dari /spt)
   pekerja.py                     pemrosesan batch di thread latar + laporan progres ke DB
   routes.py                      /spt, /spt/analisis, /spt/pratinjau/<token>, /spt/proses, /spt/batch/<id>,
                                  /spt/batch/<id>/status (JSON progres), /spt/batch/<id>/zip,
                                  /spt/batch/<id>/buka, /spt/unduh/<spt_id>/<docx|pdf>,
                                  POST /spt/hapus (satu/banyak batch + berkas hasilnya)
 app/templates/pemecah_spt/     index (unggah + riwayat), pratinjau, batch (hasil)
+app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint "buat_spt" di /buat-spt; SPT & berkas HANYA milik
+                               pengguna yang membuat (seperti Pemecah SPT), tetapi ikut "SPT terkait" Arsip Lembur untuk semua.
+  templat.py                     buat_templat(contoh, tujuan): app/templat_docx/spt.docx dari SPT asli kantor (python -m
+                                 app.modul.buat_spt.templat contoh.docx). Paragraf 1 (kop: logo + kotak teks + garis melayang;
+                                 header Word kosong), sectPr 21x35 cm + margin, judul, kalimat, "Untuk 1-3", "Ditetapkan : di
+                                 Medan", garis & ruang ttd TETAP. Tabel = header (w:tblHeader + cantSplit) + SATU baris contoh
+                                 (cantSplit). Blok "Untuk" s.d. "NIP {ttd_nip}" keepNext+keepLines. Jabatan ttd rata kiri.
+                                 Metadata penulis contoh dikosongkan. Contoh asli TIDAK disimpan di repo (berisi nama/NIP).
+  dokumen.py                     pengisi murni (zipfile + lxml, entri lain disalin apa adanya): ganti_penanda() menangani
+                                 penanda terpecah run; "\n" -> w:br; paragraf berisi {ttd_nip}/{ttd_pangkat}/{nip} kosong
+                                 dibuang (spasi-setelah dipindah ke paragraf sebelumnya); baris {nama} digandakan per petugas
+                                 (tanpa baris pengisi kosong); GalatTemplat. Penanda: {nomor} {sebutan} {tahun}
+                                 {hari_tanggal} {jam} {kegiatan} {di_tempat} {tanggal_penetapan} {ttd_jabatan} {ttd_nama}
+                                 {ttd_pangkat} {ttd_nip} + baris {no} {nama} "NIP {nip}" {jabatan} {uraian}
+  teks.py                        hari_tanggal ("Minggu 6 Desember 2026"), jam_teks ("14.30 – 15.30 WIB"; tanpa selesai =
+                                 "14.30 WIB s.d. selesai" [ASUMSI]), di_tempat (" di X" / ""), nilai_penanda(), kalimat()
+  pengaturan.py                  spt_petugas (nama UNIK bentuk normal = tokoh.normal; jabatan wajib; selalu_ikut, aktif,
+                                 urutan) & spt_penandatangan (jabatan beberapa baris, bawaan satu; hapus bawaan -> yang
+                                 pertama jadi bawaan). Formulir SPT TIDAK PERNAH menambah/mengubah petugas
+  layanan.py                     tiap SPT = SATU spt_batch (jenis 'buat', folder instance/data/spt/<id>) + SATU baris spt
+                                 (cuplikan = kalimat + nama petugas, untuk Cari). spt_buat menyimpan isian + SALINAN JSON
+                                 penandatangan & petugas. simpan_dan_buat(): Word/PDF dibuat dulu di instance/tmp/buat_spt,
+                                 lalu berkas lama diganti (terkunci -> GalatBerkas, tidak ada yang berubah); buat ulang
+                                 memakai batch & spt.id YANG SAMA (tautan liputan.spt_id tetap). PDF gagal -> Word saja,
+                                 status "sebagian". nomor_terpakai(): peringatan (bukan penolakan) bila nama berkas sama
+                                 dengan SPT lain. hapus() lewat pemecah_spt.hapus_batch (liputan.spt_id -> NULL)
+  routes.py                      /buat-spt (riwayat + ?q=), /baru (?salin=<id> = Duplikat: nomor kosong, penetapan hari ini),
+                                 POST /proses, /<id> (isian + hasil), POST /<id>/proses (buat ulang), /<id>/unduh/<docx|pdf>,
+                                 GET /cek-nomor?nomor=&kecuali= (JSON), POST /hapus (spt=<id>, banyak). Baris petugas =
+                                 daftar paralel petugas_id/petugas_nama/petugas_jabatan/petugas_uraian; server mencocokkan
+                                 ulang (id bila nama masih sama, lalu bentuk normal petugas aktif), NIP SELALU dari daftar,
+                                 jabatan/uraian kosong diisi dari daftar; nama tak terdaftar = "sekali pakai" (nip kosong).
+                                 Tokoh wajib; sebutan = tokoh.sebutan_untuk(); tokoh_tambah seperti Arsip Lembur. Maks. 500 baris
+app/templates/buat_spt/        index (riwayat: centang + Hapus terpilih, Word/PDF, Duplikat), form (kiri: Surat [nomor +
+                               [data-cek-nomor], combobox_tokoh(sebutan=true), tanggal, jam], Petugas [data-editor-petugas:
+                               tabel table-fixed, baris makro baris_petugas + <template id="cetakan-petugas">; region
+                               xl:overflow-visible agar saran baris terakhir tidak terpotong], Penetapan; kanan: Keluaran +
+                               tombol Buat [form="form-spt"], Hasil [unduh, Buat kegiatan Lembur, Duplikat, Hapus])
+app/templates/komponen/tokoh.html  makro combobox_tokoh() — dipakai formulir Arsip Lembur & Buat SPT
 app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_liputan / /liputan) — blueprint "arsip_liputan" di /liputan (semua pengguna melihat seluruh arsip):
   teks.py                        paragraf_berita() (normalisasi saat ekspor; DB tetap apa adanya), nama_ekspor()
                                  "13 Oktober Wali - Zoom Meeting" (tokoh kosong: "13 Oktober - Zoom Meeting"),
@@ -144,11 +188,17 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  sisi maks. 1920 (turun s.d. 1200) sampai ≤ 800 KB; selain itu byte tidak disentuh
   ekspor.py                      Word dari app/templat_docx/berita.docx (isi & gambar contoh + relasinya dibuang,
                                  sectPr F4 11907x18711 margin 1440 dipertahankan; templat_sementara() bila berkas
-                                 belum ada). BERITA (Title, satu paragraf kosong, lalu Normal) lalu LEMBAR FOTO: tiap
-                                 lembar = tabel 1 kolom, kotak luar garis LURUS tipis (tinggi baris exact + cantSplit), jeda
-                                 0,6 cm, maks. 3 foto; garis POTONG putus-putus = tabel dalam 0,4 cm dari tepi foto
-                                 (ruangnya diambil dari ukuran foto, tinggi kotak luar tidak berubah);
-                                 bagi_lembar() menghormati "Mulai lembar baru". Lembar baru = "Page break before"
+                                 belum ada). FORMAT PENULISAN = dokumen berita yang disetujui kantor ("29 Oktober Wali -
+                                 Resepsi Audiensi.docx", tidak di-commit): judul Title 20 pt, satu paragraf kosong, baris
+                                 "Medan (<tab><tab><tab>)" (Normal, diisi manual), isi Normal 14 pt (ukuran di run + tanda
+                                 paragraf). Lalu LEMBAR FOTO: tiap lembar = tabel 1 kolom, kotak luar garis LURUS tipis
+                                 (tinggi baris exact + cantSplit), jeda 0,6 cm, maks. 2 foto (FOTO_PER_LEMBAR_MAKS; nilai
+                                 lama 3 dibaca 2); FOTO SERAGAM 15 x 10 cm (aturan kantor minimal 10 x 15 cm): proporsi beda
+                                 → dipotong tengah agar penuh lewat a:srcRect (potongan_isi; berkas foto tidak diubah, bisa
+                                 digeser di Word); kotak luar 16,5 cm (menjorok ±0,3 cm ke margin, rata tengah); garis POTONG
+                                 putus-putus = tabel dalam 0,4 cm dari tepi foto; bagi_lembar() menghormati "Mulai lembar
+                                 baru" DAN memindahkan foto ke lembar berikutnya bila keterangannya terlalu panjang untuk
+                                 berbagi halaman (tinggi_perlu_cm vs tinggi_kotak_cm). Lembar baru = "Page break before"
                                  di baris pertama tabel, JANGAN page break manual (di Word memicu halaman kosong);
                                  CADANGAN_CM 1,5 di bawah tabel; paragraf pemisah/penutup 1 pt
   kelengkapan.py                 daftar_kelengkapan(): butir URUT SESUAI FORMULIR — wajib (tanggal, nama kegiatan, judul,
@@ -173,7 +223,8 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  Pemicu: jadwalkan_hapus() timer daemon per salinan baru (ulang tiap 5 menit, maks. 12 jam), sapu()
                                  saat aplikasi dinyalakan & saat rute dipanggil. Yang dihapus WAJIB folder langsung di bawah akar
                                  (di_dalam_akar, tanpa symlink); yang sudah hilang diabaikan (aman untuk 2 proses mode debug)
-  routes.py                      /liputan (cari & filter, termasuk ?tokoh=), GET /liputan/zip?id=..&id=.. (banyak kegiatan sekaligus:
+  routes.py                      /liputan (cari & filter, termasuk ?tokoh=), /liputan/baru?tokoh=&tanggal=&kegiatan=&spt_id=
+                                 (isian awal dari Buat SPT; nilai tak valid diabaikan), GET /liputan/zip?id=..&id=.. (banyak kegiatan sekaligus:
                                  folder per kegiatan = nama Word [kembar → " (2)"] berisi Word terbaru + SPT/ lewat _isi_paket()
                                  yang sama dengan /paket; tanpa Word dilewati; maks. MAKS_ZIP 100; ZIP_STORED ke berkas
                                  sementara; catat "Unduh ZIP" tanpa lokasi), /liputan/baru, /liputan/<id> (+ /simpan, /ekspor,
@@ -269,7 +320,8 @@ app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, 
   sandi.py                       kunci.json (hash scrypt n=2**14 r=8 p=1 + salt; tulis atomik, izin 0600), cocok(),
                                  verifikasi() dengan pembatas 5x salah -> kunci 5 menit (percobaan.json, bertahan antar-restart)
   basisdata.py                   salin_snapshot() (sqlite3 backup API) + jalur absolut -> "{instance}/..." HANYA di salinan;
-                                 KOLOM_JALUR = log_proses.lokasi, spt_batch.folder, gabung_hasil.folder (cek ulang dengan grep
+                                 KOLOM_JALUR = log_proses.lokasi, spt_batch.folder, gabung_hasil.folder (Buat SPT memakai
+                                 spt_batch.folder, tanpa kolom jalur baru) (cek ulang dengan grep
                                  bila menambah kolom jalur!); TABEL_UTAMA + LABEL_TABEL (hitungan pratinjau; tabel baru
                                  ditambahkan di sini); ke_relatif/ke_absolut (Windows & POSIX); validasi_db();
                                  siapkan_untuk_pasang() (jalur absolut sesuai instance tujuan + putar ulang sesi_token)
@@ -298,7 +350,7 @@ app/cari/                      Fitur 6 — CARI global gaya Spotlight (halaman S
                                  judul_segmen,meta,ditemukan_di,segmen,url,ikon}]}]}, maks. 5/kelompok, no-store + nosniff),
                                  GET /cari?q=&modul=&hal= (20/kelompok, chip filter, no-store)
   Penyedia fitur: arsip_liputan/penyedia_cari.py (semua kegiatan, satu hasil per kegiatan, jangkar #f-isi/#f-tautan_sumber/
-  #bagian-foto), pemecah_spt/penyedia_cari.py (milik sendiri, #spt-<id>), data_podcast/materi/penyedia_cari.py (semua; materi/
+  #bagian-foto), pemecah_spt/penyedia_cari.py (milik sendiri, #spt-<id>; SPT buatan -> /buat-spt/<id>#hasil), data_podcast/materi/penyedia_cari.py (semua; materi/
   instansi/pertanyaan lewat UNION ALL, teks_polos, /baca#instansi-<id>|#pertanyaan-<id>), utilitas/gabung_dokumen/
   penyedia_cari.py (milik sendiri). Fitur baru: buat penyedia_cari() lalu tambahkan ke PENDAFTAR. ISI cadangan, kunci & data
   sandi TIDAK PERNAH dicari.
@@ -325,6 +377,7 @@ app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, te
                                "Unduh Word" sekunder. Buka Word MENGGANTIKAN "Unduh paket ZIP"; tombol paket ZIP + kalimat "ikut di
                                paket ZIP" hanya tampil bila Buka Word dimatikan [mode server]; rute /paket tetap ada)
 app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat README di folder itu)
+app/templat_docx/spt.docx      TEMPLAT SPT berpenanda (hasil templat.py; ikut Cadangan seperti templat lain)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, ui.html (makro), ikon.html (SVG)
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
@@ -366,6 +419,10 @@ tests/test_cari.py             uji Cari global (kueri & tanggal, LIKE literal, i
                                XSS sebagai teks, login & no-store, jumlah query tetap, fungsi murni app.js bagian 23 lewat node)
 tests/test_gabung_dokumen.py   uji Gabungkan PDF (rentang, nama, pypdf, alur web, batas, keamanan, kelompok Utilitas);
                                tests/fixture_pdf.py membuat PDF contoh (lebar halaman = "sidik" urutan, terkunci, rusak)
+tests/test_buat_spt.py         uji Buat SPT (teks, penanda terpecah run, NIP opsional, templat: tblHeader/cantSplit/keepNext/
+                               ukuran halaman/tanpa data contoh, render PDF 1/13/40 baris lewat LibreOffice [dilewati bila
+                               tidak ada], Pengaturan petugas & penandatangan & sebutan, alur web, hak akses, Cari, Cadangan
+                               baru & lama, pecahNamaTempel lewat node)
 tests/test_perkecil_berkas.py  uji Perkecil Berkas (tingkat & target, lantai, salinan asli, PDF bookmark/metadata, TTE & terenkripsi
                                dilewati, Word rels header/Content_Types, transparansi, alur web [thread di-mock serentak], batas,
                                penolakan per berkas, keamanan, pembersihan 24 jam, log tanpa lokasi, tanpa tabel/Cadangan);
@@ -496,9 +553,13 @@ tests/test_perkecil_berkas.py  uji Perkecil Berkas (tingkat & target, lantai, sa
   Enter melanjutkan daftar, Tab/Shift+Tab menjorok; teks disalin langsung ke kolom asli; pratinjau kanan bisa
   disembunyikan dan lebarnya diseret 20–50% — `--lebar-pratinjau`, localStorage "editor-pratinjau" &
   "editor-lebar-pratinjau"; di ponsel pratinjau di bawah),
-  `[data-combobox-tokoh]` (bagian 22: combobox ARIA aria-autocomplete="both" untuk Tokoh; fungsi murni normalTokoh/
+  `[data-combobox-tokoh]` (bagian 22: inti combobox = pabrik `pasangSaranTab(o)` [hooks daftar/keterangan/saatTerima/
+  saatInput/saatBlur], dipakai Tokoh dan kolom Nama petugas — JANGAN diduplikasi; combobox ARIA aria-autocomplete="both" untuk Tokoh; fungsi murni normalTokoh/
   saranTokoh/sisaInline/jarakEdit/tokohTerdaftar/tokohMirip di antara penanda <tokoh-murni>; Tab hanya dicegat bila ada
-  saran terlihat; nilai yang diisi combobox memicu event "input" agar chip Tokoh Cari berita ikut), `[data-alat-baca]` (mode baca: filter status, cari + sorot
+  saran terlihat; nilai yang diisi combobox memicu event "input" agar chip Tokoh Cari berita ikut), `[data-editor-petugas]` (bagian 24: editor tabel petugas Buat SPT — nomor otomatis, tambah/hapus/naik/turun,
+  Tab di sel terakhir baris terakhir = baris baru, tempel beberapa baris di kolom Nama = satu baris per nama
+  [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama) + `[data-cek-nomor]`
+  (peringatan nomor kembar, debounce 300 ms), `[data-alat-baca]` (mode baca: filter status, cari + sorot
   `<mark>`, ukuran huruf `localStorage["ukuran-baca"]`, cetak), `data-saring="#wadah"` +
   `data-saring-teks` + `data-saring-kosong` (saring daftar di sisi klien), `data-kelengkapan` + `data-cek=
   "isi:ID | pilih:NAMA | nilai:NAMA=NILAI"` (centang/silang panel diperbarui langsung dari isian formulir;

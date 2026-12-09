@@ -3,7 +3,7 @@
 Kumpulan tools kerja pribadi yang berjalan **lokal** di komputer sendiri (tanpa internet).
 Python + Flask + python-docx + Pillow + Jinja2, tampilan dengan **Tailwind CSS v4** (paket npm), JS biasa.
 
-> Status: **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Fitur 3 Podcast › Materi Podcast**, dan
+> Status: **Lembur › Buat SPT**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Fitur 3 Podcast › Materi Podcast**, dan
 > **Fitur 4 Utilitas › Gabungkan PDF & Perkecil Berkas** siap.
 
 ## Cadangan
@@ -45,7 +45,9 @@ Data contoh fiktif untuk mencoba: `flask --app run podcast contoh`.
 
 ## Arsip Lembur
 Menyimpan liputan kegiatan resmi (data kegiatan, isi berita, foto) lalu membuat satu Word F4:
-berita, kemudian lembar foto bergaris potong (1–3 foto per lembar) untuk dicetak dan digunting.
+berita (format penulisan sesuai dokumen yang disetujui: judul 20 pt, baris "Medan ( )", isi 14 pt),
+kemudian lembar foto bergaris potong (1–2 foto per lembar, tiap foto seragam 15 × 10 cm; foto yang
+proporsinya berbeda dipotong di tengah agar penuh) untuk dicetak dan digunting.
 1. **Arsip Lembur → Kegiatan baru**: isi tanggal, tokoh, kegiatan, judul, SPT terkait (opsional), isi berita.
 2. **Foto**: pilih, seret, atau tempel (Ctrl+V). Foto di atas 800 KB dikompres otomatis. Isi keterangan & sumber,
    atur urutan dengan Naik/Turun, centang "Mulai lembar baru" bila perlu.
@@ -74,6 +76,27 @@ Daftar awal diisi otomatis dari tokoh di arsip. Ubah nama (bisa sekaligus memper
 kembar, atau hapus dari daftar di **Pengaturan → Daftar tokoh**. Arsip bisa disaring per **Tokoh**.
 
 Templat Word: `app/templat_docx/berita.docx` (lihat README di folder itu).
+
+## Buat SPT
+Membuat Surat Perintah Tugas dari isian formulir dengan templat kantor (`app/templat_docx/spt.docx`).
+1. Sekali saja, di **Pengaturan**: isi **Daftar petugas** (nama, NIP opsional, jabatan, uraian tugas bawaan, "Selalu ikut")
+   dan **Penandatangan SPT** (jabatan beberapa baris, nama, pangkat/golongan, NIP; satu bawaan). Di **Daftar tokoh**,
+   isi **Sebutan di SPT** (mis. `Wakil Walikota Medan`); bila kosong, nama tokoh yang dipakai.
+2. **Buat SPT → SPT baru**: nomor surat, tokoh (saran Tab seperti di Arsip Lembur), tanggal kegiatan, jam mulai & selesai
+   (kosong = "s.d. selesai"), kegiatan, tempat (opsional), tabel petugas, tanggal penetapan (bawaan hari ini),
+   penandatangan, dan keluaran Word/PDF.
+   Hasil kalimat: `... Wakil Walikota Medan Tahun 2026, pada hari Minggu 6 Desember 2026, pukul 14.30 – 15.30 WIB dengan
+   kegiatan ... di ...`.
+3. **Tabel petugas**: petugas "Selalu ikut" sudah terisi dan bisa dihapus. Ketik nama → **Tab** memakai saran; jabatan &
+   uraian terisi (bisa diubah khusus SPT ini). Nama yang tidak terdaftar dicetak apa adanya (tanda "Sekali pakai");
+   daftar petugas hanya diubah di Pengaturan. Tab di sel terakhir menambah baris; menempel beberapa baris nama di
+   kolom Nama membuat satu baris per nama.
+4. Hasil: unduh Word/PDF, **Buat ulang** setelah mengubah isian, **Duplikat** (isian tersalin, nomor kosong), **Hapus**,
+   dan **Buat kegiatan Lembur dari SPT ini** (tokoh, tanggal, kegiatan, dan SPT terisi di Arsip Lembur). SPT buatan
+   langsung bisa dipilih di "SPT terkait" Arsip Lembur. Nomor yang sudah dipakai SPT lain diberi peringatan.
+
+Tabel panjang berlanjut ke halaman berikut: baris judul tabel diulang, baris tidak terpotong, dan blok
+"Untuk ... Ditetapkan ... tanda tangan" tidak terpisah halaman.
 
 ## Pemecah SPT
 Memecah satu `.docx` berisi banyak Surat Perintah Tugas menjadi satu berkas per SPT (Word, PDF, atau keduanya).
@@ -159,7 +182,7 @@ app/
   db.py                     # koneksi & skema SQLite (pengguna, log_proses)
   log_proses.py             # catat() riwayat proses & lokasi simpan, buka folder
   modules_registry.py       # DAFTAR MODUL — satu-satunya tempat menambah modul
-  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan (+ sumber Cari berita, Daftar tokoh)
+  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan (+ Cari berita, Daftar tokoh, petugas & penandatangan SPT)
   waktu.py                  # sapaan & tanggal Bahasa Indonesia
   templates/
     base.html               # kerangka: sidebar + konten (atau tanpa sidebar sebelum masuk)
@@ -170,12 +193,13 @@ app/
     src/input.css           # SUMBER CSS Tailwind (edit ini)
     css/app.css             # hasil build (jangan diedit)
     js/app.js               # tema, sidebar, notifikasi, konfirmasi, unggah foto, editor pertanyaan, mode baca
+app/modul/buat_spt/         # Buat SPT: templat (pembuat spt.docx), dokumen (pengisi Word), teks, pengaturan, layanan, routes
 app/modul/pemecah_spt/      # Fitur 1: pemecah, penamaan, pdf, layanan, routes
 app/modul/arsip_liputan/    # Fitur 2: teks, foto, ekspor, kelengkapan, cari_berita, tokoh, layanan, routes
 app/modul/data_podcast/     # Fitur 3 (induk Podcast): materi/ = Materi Podcast (pengurai, ekspor, layanan, routes)
 app/modul/utilitas/         # Fitur 4 (induk Utilitas): gabung_dokumen/ = Gabungkan PDF (penggabung, layanan, routes),
                             #   perkecil_berkas/ = Perkecil Berkas (pengecil, layanan, pekerja, routes)
-app/templat_docx/           # templat Word berita (berita.docx)
+app/templat_docx/           # templat Word berita (berita.docx) dan SPT (spt.docx)
 tests/                      # uji otomatis: python -m unittest -v
 ```
 

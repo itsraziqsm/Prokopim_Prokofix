@@ -158,14 +158,17 @@ def selesaikan_batch(batch_id, jumlah, status, catatan):
     db.commit()
 
 
+# Batch Pemecah SPT saja (jenis "pecah"); batch "buat" milik Buat SPT dikelola modulnya sendiri.
 def daftar_batch(pengguna_id, batas=10):
     return ambil_db().execute(
-        "SELECT * FROM spt_batch WHERE pengguna_id = ? ORDER BY id DESC LIMIT ?", (pengguna_id, batas)).fetchall()
+        "SELECT * FROM spt_batch WHERE pengguna_id = ? AND jenis = 'pecah' ORDER BY id DESC LIMIT ?",
+        (pengguna_id, batas)).fetchall()
 
 
 def ambil_batch(pengguna_id, batch_id):
     return ambil_db().execute(
-        "SELECT * FROM spt_batch WHERE id = ? AND pengguna_id = ?", (batch_id, pengguna_id)).fetchone()
+        "SELECT * FROM spt_batch WHERE id = ? AND pengguna_id = ? AND jenis = 'pecah'",
+        (batch_id, pengguna_id)).fetchone()
 
 
 def spt_dalam_batch(batch_id):

@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS liputan (
     judul            TEXT NOT NULL,
     isi              TEXT NOT NULL DEFAULT '',          -- disimpan apa adanya
     spt_id           INTEGER REFERENCES spt(id) ON DELETE SET NULL,
-    foto_per_lembar  INTEGER NOT NULL DEFAULT 2,        -- 1-3
+    foto_per_lembar  INTEGER NOT NULL DEFAULT 2,        -- 1-2 (nilai lama 3 dibaca 2)
     status           TEXT NOT NULL DEFAULT 'draf',      -- draf | final
     berkas_ekspor    TEXT,                              -- nama Word terakhir di folder ekspor/
     diekspor         TEXT,
@@ -160,6 +160,55 @@ CREATE TABLE IF NOT EXISTS tokoh (
     terakhir_dipakai  TEXT
 );
 
+-- Buat SPT: daftar petugas (diatur HANYA di Pengaturan; formulir SPT tidak menambah/mengubah petugas).
+-- Nama unik tanpa membedakan huruf besar/kecil; kode juga mencegah nama yang bentuk normalnya sama.
+CREATE TABLE IF NOT EXISTS spt_petugas (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    nama         TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    nip          TEXT NOT NULL DEFAULT '',        -- opsional; dicetak di bawah nama bila ada
+    jabatan      TEXT NOT NULL DEFAULT '',
+    uraian       TEXT NOT NULL DEFAULT '',        -- uraian tugas bawaan
+    selalu_ikut  INTEGER NOT NULL DEFAULT 0,      -- 1 = otomatis ada di SPT baru (boleh dihapus per SPT)
+    aktif        INTEGER NOT NULL DEFAULT 1,      -- 0 = tidak disarankan lagi
+    urutan       INTEGER NOT NULL DEFAULT 0
+);
+
+-- Buat SPT: penandatangan (boleh banyak, satu bawaan)
+CREATE TABLE IF NOT EXISTS spt_penandatangan (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    jabatan  TEXT NOT NULL,                       -- boleh beberapa baris
+    nama     TEXT NOT NULL,
+    pangkat  TEXT NOT NULL DEFAULT '',            -- pangkat/golongan, mis. "Pembina (IV/a)"
+    nip      TEXT NOT NULL DEFAULT '',
+    bawaan   INTEGER NOT NULL DEFAULT 0,
+    urutan   INTEGER NOT NULL DEFAULT 0
+);
+
+-- Buat SPT: isian SPT yang dibuat dari formulir (bisa diedit & dibuat ulang). Berkasnya tercatat sebagai
+-- SATU batch (spt_batch.jenis = 'buat') + SATU baris spt agar tampil di "SPT terkait" Arsip Lembur.
+-- penandatangan & petugas = SALINAN (JSON) saat dibuat: mengubah Pengaturan tidak mengubah SPT lama.
+CREATE TABLE IF NOT EXISTS spt_buat (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengguna_id        INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    batch_id           INTEGER REFERENCES spt_batch(id) ON DELETE SET NULL,
+    nomor              TEXT NOT NULL,
+    tokoh              TEXT NOT NULL DEFAULT '',
+    sebutan            TEXT NOT NULL DEFAULT '',     -- teks tokoh yang dicetak ("Wakil Walikota Medan")
+    tanggal            TEXT NOT NULL,                -- tanggal kegiatan YYYY-MM-DD
+    jam_mulai          TEXT NOT NULL,                -- HH:MM
+    jam_selesai        TEXT NOT NULL DEFAULT '',     -- kosong = "s.d. selesai"
+    kegiatan           TEXT NOT NULL,
+    tempat             TEXT NOT NULL DEFAULT '',
+    tanggal_penetapan  TEXT NOT NULL,
+    penandatangan_id   INTEGER REFERENCES spt_penandatangan(id) ON DELETE SET NULL,
+    penandatangan      TEXT NOT NULL DEFAULT '{}',   -- JSON {jabatan, nama, pangkat, nip}
+    petugas            TEXT NOT NULL DEFAULT '[]',   -- JSON [{petugas_id, nama, nip, jabatan, uraian}]
+    format_keluaran    TEXT NOT NULL DEFAULT 'word', -- word | pdf | keduanya
+    dibuat             TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah             TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_spt_buat_pengguna ON spt_buat (pengguna_id, id DESC);
+
 -- Pengaturan aplikasi sederhana (nama -> nilai), mis. akun Instagram Prokopim.
 -- (Jangan menamai kolom "kunci": uji Cadangan memastikan tak ada kunci/sandi cadangan di database.)
 CREATE TABLE IF NOT EXISTS pengaturan (
@@ -204,12 +253,16 @@ KOLOM_SUSULAN = {
         "progres": "INTEGER NOT NULL DEFAULT 0",
         "total_langkah": "INTEGER NOT NULL DEFAULT 0",
         "tahap": "TEXT",
+        "jenis": "TEXT NOT NULL DEFAULT 'pecah'",   # pecah = Pemecah SPT | buat = Buat SPT
     },
     "liputan": {
         "tautan_sumber": "TEXT NOT NULL DEFAULT ''",   # tautan berita asli, satu per baris (tidak masuk Word)
     },
     "sumber_cari": {
         "centang_bawaan": "INTEGER NOT NULL DEFAULT 0",   # 1 = chip sumber dicentang bawaan di formulir kegiatan
+    },
+    "tokoh": {
+        "sebutan": "TEXT NOT NULL DEFAULT ''",   # "Sebutan di SPT", mis. "Wakil Walikota Medan" (kosong = nama)
     },
 }
 

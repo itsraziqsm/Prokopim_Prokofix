@@ -21,12 +21,14 @@ KOLOM_JALUR = {"log_proses": ("lokasi",), "spt_batch": ("folder",), "gabung_hasi
 PENANDA = "{instance}"
 # Tabel yang hitungannya dicatat di manifest & ditampilkan di pratinjau pemulihan
 TABEL_UTAMA = ("pengguna", "log_proses", "spt_batch", "spt", "liputan", "liputan_foto", "materi_podcast",
-               "materi_instansi", "materi_pertanyaan", "gabung_hasil", "sumber_cari", "tokoh")
+               "materi_instansi", "materi_pertanyaan", "gabung_hasil", "sumber_cari", "tokoh", "spt_buat", "spt_petugas",
+               "spt_penandatangan")
 LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch": "batch SPT", "spt": "SPT",
                "liputan": "lembur", "liputan_foto": "foto lembur", "materi_podcast": "materi podcast",
                "materi_instansi": "instansi materi", "materi_pertanyaan": "pertanyaan materi",
                "gabung_hasil": "hasil gabung PDF", "sumber_cari": "sumber pencarian",
-               "tokoh": "tokoh terdaftar"}
+               "tokoh": "tokoh terdaftar", "spt_buat": "SPT buatan", "spt_petugas": "petugas SPT",
+               "spt_penandatangan": "penandatangan SPT"}
 _TABEL_SISTEM = {"sqlite_sequence", "sqlite_stat1", "sqlite_stat4"}
 
 

@@ -4,6 +4,14 @@ Templat: app/templat_docx/berita.docx (dari dokumen kantor "13 Oktober Wali - Zo
 Isi templat dihapus kecuali sectPr akhir (ukuran F4 & margin tetap), gambar contohnya dibuang beserta
 relasinya, lalu diisi ulang memakai gaya "Title" dan "Normal" milik templat.
 
+FORMAT PENULISAN (acuan: dokumen yang disetujui "29 Oktober Wali - Resepsi Audiensi.docx"; berisi berita asli,
+tidak di-commit): judul gaya Title 20 pt, satu paragraf kosong, baris "Medan (<tab><tab><tab>)" (gaya Normal,
+diisi manual), lalu isi berita gaya Normal 14 pt. Ukuran huruf ditulis di run agar sama dengan templat apa pun.
+
+FOTO: SERAGAM 15 x 10 cm (aturan kantor: minimal 10 x 15 cm). Foto yang proporsinya bukan 3:2 dipotong di
+tengah agar penuh (seperti object-fit: cover) lewat a:srcRect — berkas foto tidak diubah, potongan masih bisa
+digeser di Word (Format Gambar > Pangkas). Karena itu maks. 2 foto per lembar F4.
+
 >>> TEMPLAT SEMENTARA <<<
 Bila berkas templat belum ada di repo, templat_sementara() membuat dokumen dengan spesifikasi yang sama
 (F4 11907x18711 twip, margin 1440, Title Segoe UI 18 pt tebal rata tengah, Normal Calibri 16 pt warna
@@ -24,7 +32,10 @@ from .teks import paragraf_berita
 
 JALUR_TEMPLAT = Path(__file__).resolve().parents[2] / "templat_docx" / "berita.docx"
 
-FOTO_PER_LEMBAR_MAKS = 3
+FOTO_PER_LEMBAR_MAKS = 2      # 2 x foto 10 cm + garis & keterangan = batas halaman F4
+FOTO_LEBAR_CM, FOTO_TINGGI_CM = 15.0, 10.0   # ukuran foto seragam di Word (minimal 10 x 15 cm)
+UKURAN_JUDUL_PT, UKURAN_ISI_PT = 20, 14      # sesuai dokumen berita yang disetujui
+BARIS_TEMPAT = "Medan (\t\t\t)"           # baris tempat/sumber berita, diisi manual di Word
 JEDA_CM = 0.6               # baris kosong antar kotak (untuk gunting)
 CADANGAN_CM = 1.5           # ruang cadangan per halaman: Word menghitung tinggi tabel sedikit lebih besar
                             # daripada LibreOffice (garis tepi, pembulatan); tanpa cadangan cukup, paragraf
@@ -93,15 +104,63 @@ def buka_templat():
     return doc, sementara
 
 
+# ---------- Ukuran kotak ----------
+AREA_TINGGI_CM = (18711 - 2 * 1440) / 567     # F4 33 cm - margin atas & bawah = 27,92 cm
+_CM_PER_PT = 0.0353
+
+
+def _baris_teks(teks, lebar_cm, ukuran_pt):
+    """Perkiraan jumlah baris teks (rata-rata lebar huruf ~0,5 x ukuran font)."""
+    huruf_per_cm = 1 / (ukuran_pt * 0.5 * _CM_PER_PT)
+    return max(1, math.ceil(len(teks) / max(1, lebar_cm * huruf_per_cm)))
+
+
+def lebar_kotak_cm():
+    """Lebar kotak luar: foto + garis potong 0,4 cm + margin sel. Sedikit melebihi area teks F4 (15,92 cm),
+    tabel dirata-tengahkan sehingga menjorok ±0,3 cm ke margin kiri & kanan (masih jauh dari tepi kertas)."""
+    return FOTO_LEBAR_CM + 2 * JARAK_POTONG_DALAM_CM + 0.05 + 2 * MARGIN_SEL_CM + 0.2
+
+
+def ruang_teks_cm(keterangan, sumber):
+    """Tinggi perkiraan keterangan + sumber di bawah foto."""
+    lebar = lebar_kotak_cm() - 2 * MARGIN_SEL_CM - 0.2
+    ruang = 0.0
+    if keterangan:
+        ruang += _baris_teks(keterangan, lebar, UKURAN_KETERANGAN) * UKURAN_KETERANGAN * _CM_PER_PT * 1.25 + 0.15
+    if sumber:
+        ruang += _baris_teks(f"Sumber: {sumber}", lebar, UKURAN_SUMBER) * UKURAN_SUMBER * _CM_PER_PT * 1.25
+    return ruang
+
+
+def tinggi_perlu_cm(foto):
+    """Tinggi minimum kotak luar untuk satu foto 10 cm beserta garis potong, keterangan, dan sumber."""
+    return (FOTO_TINGGI_CM + 2 * JARAK_POTONG_DALAM_CM + 0.15 + 2 * MARGIN_SEL_CM + 0.3
+            + ruang_teks_cm((foto.get("keterangan") or "").strip(), (foto.get("sumber") or "").strip()))
+
+
+def tinggi_kotak_cm(n, area_tinggi_cm=AREA_TINGGI_CM):
+    """Tinggi tiap kotak bila satu lembar berisi n foto (kotak dibagi rata, sisa cadangan & jeda)."""
+    return (area_tinggi_cm - CADANGAN_CM - (n - 1) * JEDA_CM) / n
+
+
 # ---------- Pembagian lembar ----------
-def bagi_lembar(foto, per_lembar):
-    """Bagi foto (urut) per lembar: maks. `per_lembar` (1-3) foto; foto bertanda lembar_baru memulai lembar baru."""
-    per_lembar = min(max(int(per_lembar or 2), 1), FOTO_PER_LEMBAR_MAKS)
+def bagi_lembar(foto, per_lembar, area_tinggi_cm=AREA_TINGGI_CM):
+    """Bagi foto (urut) per lembar: maks. `per_lembar` (1-2) foto; foto bertanda lembar_baru memulai lembar baru;
+    foto yang keterangannya terlalu panjang untuk berbagi halaman (ukuran foto tetap 15 x 10 cm) pindah ke
+    lembar berikutnya."""
+    try:
+        per_lembar = int(per_lembar or 2)
+    except (TypeError, ValueError):
+        per_lembar = 2
+    per_lembar = min(max(per_lembar, 1), FOTO_PER_LEMBAR_MAKS)
     lembar, kini = [], []
     for f in foto:
-        if kini and (len(kini) >= per_lembar or f["lembar_baru"]):
-            lembar.append(kini)
-            kini = []
+        if kini:
+            calon = kini + [f]
+            muat = max(tinggi_perlu_cm(x) for x in calon) <= tinggi_kotak_cm(len(calon), area_tinggi_cm)
+            if len(kini) >= per_lembar or f["lembar_baru"] or not muat:
+                lembar.append(kini)
+                kini = []
         kini.append(f)
     if kini:
         lembar.append(kini)
@@ -178,56 +237,62 @@ def _paragraf_kecil(wadah):
 
 
 # ---------- Lembar foto ----------
-def _baris_teks(teks, lebar_cm, ukuran_pt):
-    """Perkiraan jumlah baris teks (rata-rata lebar huruf ~0,5 x ukuran font)."""
-    huruf_per_cm = 1 / (ukuran_pt * 0.5 * 0.0353)
-    return max(1, math.ceil(len(teks) / max(1, lebar_cm * huruf_per_cm)))
+def potongan_isi(lebar_px, tinggi_px, rasio=FOTO_LEBAR_CM / FOTO_TINGGI_CM):
+    """Potongan tengah (kiri, atas, kanan, bawah) dalam 1/1000 persen (satuan a:srcRect) agar foto berproporsi
+    `rasio` (lebar/tinggi) memenuhi bingkai tanpa gepeng. Proporsi sudah pas -> (0, 0, 0, 0)."""
+    if not lebar_px or not tinggi_px:
+        return 0, 0, 0, 0
+    r = lebar_px / tinggi_px
+    if r > rasio * 1.001:          # terlalu lebar: potong kiri & kanan
+        sisi = round((1 - rasio / r) / 2 * 100000)
+        return sisi, 0, sisi, 0
+    if r < rasio / 1.001:          # terlalu tinggi (mis. foto tegak): potong atas & bawah
+        sisi = round((1 - r / rasio) / 2 * 100000)
+        return 0, sisi, 0, sisi
+    return 0, 0, 0, 0
 
 
-def ukuran_foto(lebar_px, tinggi_px, kotak_tinggi_cm, isi_lebar_cm, keterangan, sumber):
-    """(lebar_cm, tinggi_cm) foto agar muat di kotak tanpa gepeng (proporsi tetap)."""
-    ruang_teks = 0.0
-    if keterangan:
-        ruang_teks += _baris_teks(keterangan, isi_lebar_cm, UKURAN_KETERANGAN) * UKURAN_KETERANGAN * 0.0353 * 1.25 + 0.15
-    if sumber:
-        ruang_teks += _baris_teks(f"Sumber: {sumber}", isi_lebar_cm, UKURAN_SUMBER) * UKURAN_SUMBER * 0.0353 * 1.25
-    # Ruang untuk garis potong dalam (0,4 cm tiap sisi + garis & paragraf 1 pt) diambil dari ukuran FOTO,
-    # bukan dari tinggi kotak, sehingga pembagian & tinggi kotak per lembar tidak berubah.
-    ruang_dalam = 2 * JARAK_POTONG_DALAM_CM + 0.15
-    tinggi_maks = kotak_tinggi_cm - 2 * MARGIN_SEL_CM - ruang_teks - 0.3 - ruang_dalam
-    rasio = tinggi_px / lebar_px
-    lebar = min(isi_lebar_cm - ruang_dalam, tinggi_maks / rasio)
-    return lebar, lebar * rasio
+def _pasang_potongan(run, potongan):
+    """Tambahkan <a:srcRect> ke gambar terakhir di run (urutan skema: a:blip, a:srcRect, a:stretch)."""
+    if not any(potongan):
+        return
+    blip_fill = run._r.findall(".//" + qn("pic:blipFill"))[-1]
+    rect = OxmlElement("a:srcRect")
+    for nama, nilai in zip(("l", "t", "r", "b"), potongan):
+        if nilai:
+            rect.set(nama, str(nilai))
+    blip_fill.find(qn("a:blip")).addnext(rect)
 
 
-def _tabel_lembar(doc, isi_lembar, area_lebar, area_tinggi_cm):
+def _tabel_lembar(doc, isi_lembar, area_tinggi_cm):
     n = len(isi_lembar)
-    kotak_cm = (area_tinggi_cm - CADANGAN_CM - (n - 1) * JEDA_CM) / n
-    isi_lebar_cm = Emu(area_lebar).cm - 2 * MARGIN_SEL_CM - 0.2
+    # Kotak dibagi rata, tetapi tidak pernah lebih pendek dari kebutuhan foto 10 cm (foto sendirian selalu muat)
+    kotak_cm = max(tinggi_kotak_cm(n, area_tinggi_cm), max(tinggi_perlu_cm(f) for f in isi_lembar))
+    lebar_tabel = Cm(lebar_kotak_cm())
 
     tabel = doc.add_table(rows=0, cols=1)
     tabel.alignment = WD_TABLE_ALIGNMENT.CENTER
     tabel.autofit = False
-    tabel.columns[0].width = area_lebar
+    tabel.columns[0].width = lebar_tabel
     for k, foto in enumerate(isi_lembar):
         if k:   # jeda antar kotak, tanpa garis
             jeda = tabel.add_row()
             _baris_tetap(jeda, JEDA_CM)
             sel = jeda.cells[0]
-            sel.width = area_lebar
+            sel.width = lebar_tabel
             _batas_sel(sel, None)
             _rapat(sel.paragraphs[0], 1).paragraph_format.line_spacing = Pt(1)
 
         baris = tabel.add_row()
         _baris_tetap(baris, kotak_cm)
         sel = baris.cells[0]
-        sel.width = area_lebar
+        sel.width = lebar_tabel
         sel.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
         _batas_sel(sel, GARIS_KOTAK)
         _margin_sel(sel, MARGIN_SEL_CM)
 
         keterangan, sumber = (foto.get("keterangan") or "").strip(), (foto.get("sumber") or "").strip()
-        lebar, tinggi = ukuran_foto(foto["lebar"], foto["tinggi"], kotak_cm, isi_lebar_cm, keterangan, sumber)
+        lebar, tinggi = FOTO_LEBAR_CM, FOTO_TINGGI_CM
         # Paragraf pertama sel (1 pt): tempat "Page break before" untuk kotak pertama di lembar.
         # Lembar selalu mulai di halaman baru lewat opsi ini, BUKAN page break manual di paragraf
         # terpisah (di Word, paragraf itu bisa terdorong ke halaman berikutnya → halaman kosong).
@@ -248,7 +313,9 @@ def _tabel_lembar(doc, isi_lembar, area_lebar, area_tinggi_cm):
         _batas_sel(sel_dalam, GARIS_POTONG)
         _margin_sel(sel_dalam, JARAK_POTONG_DALAM_CM)
         p_foto = _rapat(sel_dalam.paragraphs[0])
-        p_foto.add_run().add_picture(str(foto["jalur"]), width=Cm(lebar), height=Cm(tinggi))
+        run = p_foto.add_run()
+        run.add_picture(str(foto["jalur"]), width=Cm(lebar), height=Cm(tinggi))
+        _pasang_potongan(run, potongan_isi(foto["lebar"], foto["tinggi"]))
 
         p_sesudah = sel.paragraphs[-1]                 # paragraf setelah tabel dalam (wajib ada di Word)
         if keterangan:
@@ -264,24 +331,38 @@ def _tabel_lembar(doc, isi_lembar, area_lebar, area_tinggi_cm):
 
 
 # ---------- Dokumen ----------
+def _paragraf_berukuran(doc, teks, gaya, ukuran_pt):
+    """Paragraf bergaya `gaya` dengan ukuran huruf di run DAN tanda paragraf (seperti dokumen yang disetujui)."""
+    p = doc.add_paragraph(style=gaya)
+    p.add_run(teks).font.size = Pt(ukuran_pt)
+    rpr = OxmlElement("w:rPr")
+    for tag in ("w:sz", "w:szCs"):
+        el = OxmlElement(tag)
+        el.set(qn("w:val"), str(int(ukuran_pt * 2)))
+        rpr.append(el)
+    p._p.get_or_add_pPr().append(rpr)
+    return p
+
+
 def buat_dokumen(liputan, foto, tujuan):
     """Tulis Word ke `tujuan`. liputan: dict (judul, isi, foto_per_lembar); foto: list dict
     (jalur, lebar, tinggi, keterangan, sumber, lembar_baru) urut. Mengembalikan info ringkas."""
     doc, sementara = buka_templat()
     seksi = doc.sections[0]
-    area_lebar = seksi.page_width - seksi.left_margin - seksi.right_margin
     area_tinggi_cm = Emu(seksi.page_height - seksi.top_margin - seksi.bottom_margin).cm
 
-    doc.add_paragraph(liputan["judul"], style="Title")
+    _paragraf_berukuran(doc, liputan["judul"], "Title", UKURAN_JUDUL_PT)
     doc.add_paragraph("", style="Normal")   # satu baris kosong ("enter") antara judul dan isi
+    p_tempat = doc.add_paragraph(style="Normal")   # "Medan (\t\t\t)" seperti dokumen yang disetujui
+    p_tempat.add_run(BARIS_TEMPAT)
     for teks in paragraf_berita(liputan.get("isi", "")):
-        doc.add_paragraph(teks, style="Normal")
+        _paragraf_berukuran(doc, teks, "Normal", UKURAN_ISI_PT)
 
-    lembar = bagi_lembar(foto, liputan.get("foto_per_lembar", 2))
+    lembar = bagi_lembar(foto, liputan.get("foto_per_lembar", 2), area_tinggi_cm)
     for ke, isi_lembar in enumerate(lembar):
         if ke:
             _paragraf_kecil(doc)   # pemisah 1 pt agar dua tabel tidak menyatu (tanpa page break)
-        _tabel_lembar(doc, isi_lembar, area_lebar, area_tinggi_cm)
+        _tabel_lembar(doc, isi_lembar, area_tinggi_cm)
     if lembar:
         _paragraf_kecil(doc)   # Word mewajibkan paragraf setelah tabel terakhir
 

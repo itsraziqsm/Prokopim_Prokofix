@@ -10,6 +10,7 @@ from markupsafe import Markup, escape
 
 from . import log_proses
 from .modul.arsip_liputan import cari_berita, tokoh as daftar_tokoh
+from .modul.buat_spt import pengaturan as pengaturan_spt
 from .modules_registry import STATUS_LABEL, cari_modul, kelompok_alat
 from .ringkasan import perlu_cadangan, ringkasan
 from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
@@ -124,6 +125,8 @@ def _halaman_pengaturan(galat=None, isian=None, status_kode=200):
         penanda_sumber=cari_berita.penanda_sumber(),
         sumber=cari_berita.daftar_sumber(),
         tokoh=daftar_tokoh.data_untuk_pengaturan(),
+        petugas=pengaturan_spt.daftar_petugas(),
+        penandatangan=pengaturan_spt.daftar_penandatangan(),
         penanda=cari_berita.PENANDA,
         galat=galat or {},
         isian=isian or {},
@@ -205,16 +208,23 @@ def aksi_tokoh(tokoh_id):
         if aksi == "ubah":
             nama = request.form.get(f"nama_{tokoh_id}", "")[:300]
             perbarui = request.form.get(f"perbarui_{tokoh_id}") == "1"
+            # "Sebutan di SPT" ikut formulir yang sama; None bila kolomnya tidak dikirim (formulir lama)
+            sebutan = request.form.get(f"sebutan_{tokoh_id}")
+            sebutan = sebutan[:400] if sebutan is not None else None
             try:
-                n = daftar_tokoh.ubah_nama(tokoh_id, nama, perbarui)
+                n = daftar_tokoh.ubah_nama(tokoh_id, nama, perbarui, sebutan=sebutan)
             except daftar_tokoh.GalatTokoh as e:
                 flash(f"Nama “{entri['nama']}” belum diubah.", "galat")
                 return _halaman_pengaturan(galat={f"nama_{tokoh_id}": str(e), "tokoh": tokoh_id},
-                                           isian={f"nama_{tokoh_id}": nama, f"perbarui_{tokoh_id}": perbarui},
+                                           isian={f"nama_{tokoh_id}": nama, f"perbarui_{tokoh_id}": perbarui,
+                                                  f"sebutan_{tokoh_id}": sebutan or ""},
                                            status_kode=400)
             nama = daftar_tokoh.rapikan_nama(nama)
             log_proses.catat("arsip_liputan", "Ubah nama tokoh", detail=f"{entri['nama']} → {nama}; {n} kegiatan")
-            flash(f"Nama tokoh diubah menjadi “{nama}”" + (f"; {n} kegiatan diperbarui." if n else "."), "sukses")
+            if nama == entri["nama"] and not n:
+                flash(f"Tokoh “{nama}” disimpan.", "sukses")
+            else:
+                flash(f"Nama tokoh diubah menjadi “{nama}”" + (f"; {n} kegiatan diperbarui." if n else "."), "sukses")
         elif aksi == "gabung":
             tujuan = request.form.get(f"tujuan_{tokoh_id}", "")
             asal, ke, n = daftar_tokoh.gabungkan(tokoh_id, int(tujuan) if tujuan.isdigit() else 0)
@@ -229,6 +239,105 @@ def aksi_tokoh(tokoh_id):
     except daftar_tokoh.GalatTokoh as e:
         flash(str(e), "galat")
     return _ke_daftar_tokoh()
+
+
+# ---------- Pengaturan > Daftar petugas & Penandatangan (Buat SPT) ----------
+def _ke_bagian(jangkar, fokus=None):
+    return redirect(url_for(".pengaturan", **({"fokus": fokus} if fokus else {})) + "#" + jangkar)
+
+
+def _galat_berakhiran(galat, akhiran):
+    return {f"{k}{akhiran}": v for k, v in galat.items()}
+
+
+@bp.route("/pengaturan/petugas", methods=["POST"])
+def tambah_petugas():
+    data = pengaturan_spt.baca_petugas(request.form, "_pt_baru")
+    try:
+        pengaturan_spt.tambah_petugas(data)
+    except pengaturan_spt.GalatIsian as e:
+        flash("Petugas belum ditambahkan. Periksa isian yang ditandai.", "galat")
+        isian = {f"{k}_pt_baru": v for k, v in data.items()}
+        return _halaman_pengaturan(galat=_galat_berakhiran(e.galat, "_pt_baru"), isian=isian, status_kode=400)
+    log_proses.catat("buat_spt", "Tambah petugas", detail=data["nama"])
+    flash(f"“{data['nama']}” ditambahkan ke daftar petugas.", "sukses")
+    return _ke_bagian("daftar-petugas")
+
+
+@bp.route("/pengaturan/petugas/<int:petugas_id>", methods=["POST"])
+def aksi_petugas(petugas_id):
+    """aksi = simpan (kolom berakhiran _<id>) | naik | turun | hapus. SPT yang sudah dibuat tidak berubah."""
+    entri = pengaturan_spt.ambil_petugas(petugas_id)
+    if entri is None:
+        abort(404)
+    aksi = request.form.get("aksi", "")
+    if aksi == "simpan":
+        akhiran = f"_pt_{petugas_id}"
+        data = pengaturan_spt.baca_petugas(request.form, akhiran)
+        try:
+            pengaturan_spt.ubah_petugas(petugas_id, data)
+        except pengaturan_spt.GalatIsian as e:
+            flash(f"Petugas “{entri['nama']}” belum disimpan.", "galat")
+            isian = {f"{k}{akhiran}": v for k, v in data.items()}
+            return _halaman_pengaturan(galat={**_galat_berakhiran(e.galat, akhiran), "petugas": petugas_id},
+                                       isian=isian, status_kode=400)
+        log_proses.catat("buat_spt", "Ubah petugas", detail=data["nama"])
+        flash(f"Petugas “{data['nama']}” disimpan.", "sukses")
+    elif aksi in ("naik", "turun"):
+        pengaturan_spt.geser_petugas(petugas_id, -1 if aksi == "naik" else 1)
+        return _ke_bagian("daftar-petugas", f"{aksi}-petugas-{petugas_id}")
+    elif aksi == "hapus":
+        pengaturan_spt.hapus_petugas(petugas_id)
+        log_proses.catat("buat_spt", "Hapus petugas", detail=entri["nama"])
+        flash(f"“{entri['nama']}” dihapus dari daftar petugas. SPT yang sudah dibuat tidak berubah.", "sukses")
+    else:
+        abort(400)
+    return _ke_bagian("daftar-petugas")
+
+
+@bp.route("/pengaturan/penandatangan", methods=["POST"])
+def tambah_penandatangan():
+    data = pengaturan_spt.baca_penandatangan(request.form, "_ttd_baru")
+    try:
+        pengaturan_spt.tambah_penandatangan(data)
+    except pengaturan_spt.GalatIsian as e:
+        flash("Penandatangan belum ditambahkan. Periksa isian yang ditandai.", "galat")
+        isian = {f"{k}_ttd_baru": v for k, v in data.items()}
+        return _halaman_pengaturan(galat=_galat_berakhiran(e.galat, "_ttd_baru"), isian=isian, status_kode=400)
+    log_proses.catat("buat_spt", "Tambah penandatangan", detail=data["nama"])
+    flash(f"“{data['nama']}” ditambahkan sebagai penandatangan.", "sukses")
+    return _ke_bagian("penandatangan")
+
+
+@bp.route("/pengaturan/penandatangan/<int:ttd_id>", methods=["POST"])
+def aksi_penandatangan(ttd_id):
+    """aksi = simpan (kolom berakhiran _<id>) | bawaan | hapus."""
+    entri = pengaturan_spt.ambil_penandatangan(ttd_id)
+    if entri is None:
+        abort(404)
+    aksi = request.form.get("aksi", "")
+    if aksi == "simpan":
+        akhiran = f"_ttd_{ttd_id}"
+        data = pengaturan_spt.baca_penandatangan(request.form, akhiran)
+        try:
+            pengaturan_spt.ubah_penandatangan(ttd_id, data)
+        except pengaturan_spt.GalatIsian as e:
+            flash(f"Penandatangan “{entri['nama']}” belum disimpan.", "galat")
+            isian = {f"{k}{akhiran}": v for k, v in data.items()}
+            return _halaman_pengaturan(galat={**_galat_berakhiran(e.galat, akhiran), "ttd": ttd_id},
+                                       isian=isian, status_kode=400)
+        log_proses.catat("buat_spt", "Ubah penandatangan", detail=data["nama"])
+        flash(f"Penandatangan “{data['nama']}” disimpan.", "sukses")
+    elif aksi == "bawaan":
+        pengaturan_spt.jadikan_bawaan(ttd_id)
+        flash(f"“{entri['nama']}” menjadi penandatangan bawaan.", "sukses")
+    elif aksi == "hapus":
+        pengaturan_spt.hapus_penandatangan(ttd_id)
+        log_proses.catat("buat_spt", "Hapus penandatangan", detail=entri["nama"])
+        flash(f"“{entri['nama']}” dihapus dari daftar penandatangan. SPT yang sudah dibuat tidak berubah.", "sukses")
+    else:
+        abort(400)
+    return _ke_bagian("penandatangan")
 
 
 @bp.route("/pengaturan/sumber-cari", methods=["POST"])

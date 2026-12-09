@@ -9,3 +9,18 @@ Isi dan gambar contohnya dibuang otomatis saat ekspor.
 Selama `berita.docx` belum ada, aplikasi memakai **templat sementara** yang dibuat terprogram
 (`app/modul/arsip_liputan/ekspor.py`, fungsi `templat_sementara`) dengan spesifikasi yang sama,
 dan setiap ekspor tercatat di Log dengan keterangan "templat sementara".
+
+## spt.docx (Buat SPT)
+
+Templat SPT berpenanda, dibuat dari dokumen SPT asli kantor dengan:
+
+```bash
+python -m app.modul.buat_spt.templat "contoh SPT.docx"
+```
+
+Kop (logo, kotak teks, garis) di paragraf pertama, ukuran halaman 21 x 35 cm, dan margin diambil apa adanya dari
+contoh. Penanda yang diisi aplikasi: `{nomor}` `{sebutan}` `{tahun}` `{hari_tanggal}` `{jam}` `{kegiatan}` `{di_tempat}`
+`{tanggal_penetapan}` `{ttd_jabatan}` `{ttd_nama}` `{ttd_pangkat}` `{ttd_nip}`, dan satu baris tabel contoh
+`{no}` `{nama}` / `NIP {nip}` `{jabatan}` `{uraian}` yang digandakan per petugas. Templat boleh diedit di Word
+(penanda yang terpecah format tetap terbaca); paragraf berisi `{ttd_pangkat}`, `{ttd_nip}`, atau `{nip}` dibuang
+bila nilainya kosong.

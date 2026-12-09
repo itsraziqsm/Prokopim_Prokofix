@@ -2,6 +2,7 @@
 {% extends "base.html" %}
 {% from "komponen/ui.html" import breadcrumb, field, alert, lencana %}
 {% from "komponen/ikon.html" import ikon %}
+{% from "komponen/tokoh.html" import combobox_tokoh %}
 {% set judul_halaman = liputan.judul if liputan else "Kegiatan baru" %}
 {% block judul %}{{ judul_halaman }} · Arsip Lembur · {{ nama_aplikasi }}{% endblock %}
 
@@ -114,22 +115,7 @@
     <h2 id="judul-data">Data kegiatan</h2>
     <div class="grid gap-5 sm:grid-cols-3">
       {{ field("tanggal", "Tanggal", tipe="date", nilai=isian.tanggal or "", galat=galat.tanggal) }}
-      {# Tokoh = combobox dengan pelengkapan inline dari daftar tokoh terdaftar (app.js bagian 22). Tanpa JS: isian biasa.
-         tokoh_tambah diisi JS bila pengguna memilih "Tambah ke daftar"; diproses saat kegiatan disimpan. #}
-      <div data-combobox-tokoh data-tokoh="{{ daftar_tokoh|tojson|forceescape }}">
-        <label for="f-tokoh" class="label">Tokoh</label>
-        <div class="relative">
-          <input id="f-tokoh" name="tokoh" type="text" class="input" value="{{ isian.tokoh or '' }}" maxlength="120"
-                 placeholder="Mis. Wali" autocomplete="off" spellcheck="false">
-          <div class="input pointer-events-none absolute inset-0 flex items-center overflow-hidden border-transparent
-                      bg-transparent whitespace-pre" aria-hidden="true" data-bayang-tokoh hidden><span class="invisible"
-               data-bayang-ketik></span><span class="text-redup" data-bayang-sisa></span></div>
-          <ul id="saran-tokoh" role="listbox" aria-label="Saran tokoh" hidden data-saran-tokoh
-              class="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-garis-kuat bg-permukaan py-1 shadow-kartu"></ul>
-        </div>
-        <input type="hidden" name="tokoh_tambah" value="{{ isian._tokoh_tambah or '' }}" data-tokoh-tambah>
-        <div id="pesan-tokoh" class="mt-2 text-sm" aria-live="polite" data-pesan-tokoh hidden></div>
-      </div>
+      {{ combobox_tokoh(daftar_tokoh, isian.tokoh, isian._tokoh_tambah) }}
       {{ field("kegiatan", "Kegiatan", nilai=isian.kegiatan or "", wajib=false, placeholder="Mis. Zoom Meeting") }}
     </div>
     {{ field("judul", "Judul berita", nilai=isian.judul or "", galat=galat.judul) }}
@@ -138,7 +124,7 @@
       <fieldset>
         <legend class="label">Foto per lembar</legend>
         <div class="flex flex-wrap gap-2">
-          {% for n in range(1, per_lembar_maks + 1) %}{{ pilihan("foto_per_lembar", n, n|string ~ " foto", (isian.foto_per_lembar|int) == n) }}{% endfor %}
+          {% for n in range(1, per_lembar_maks + 1) %}{{ pilihan("foto_per_lembar", n, n|string ~ " foto", ([isian.foto_per_lembar|int(2), per_lembar_maks]|min) == n) }}{% endfor %}
         </div>
       </fieldset>
       <fieldset>
@@ -151,7 +137,7 @@
 
     <fieldset id="pilihan-spt" aria-describedby="p-spt{% if galat.spt_id %} g-spt{% endif %}">
       <legend class="label">SPT terkait</legend>
-      <p id="p-spt" class="petunjuk mb-2 mt-0">Dari hasil Pemecah SPT. SPT tidak dimasukkan ke Word{% if not boleh_buka_word %}, tetapi ikut di paket ZIP{% endif %}.</p>
+      <p id="p-spt" class="petunjuk mb-2 mt-0">Dari Buat SPT dan Pemecah SPT. SPT tidak dimasukkan ke Word{% if not boleh_buka_word %}, tetapi ikut di paket ZIP{% endif %}.</p>
       {% if galat.spt_id %}<p id="g-spt" class="galat-field mb-2">{{ galat.spt_id }}</p>{% endif %}
       <div class="flex flex-wrap gap-2">
         {{ pilihan("pakai_spt", "tidak", "Tanpa SPT", isian.pakai_spt != "ya") }}
@@ -183,7 +169,7 @@
           <p class="hidden px-3 py-3 text-sm text-redup" data-saring-kosong>Tidak ada SPT dengan nomor itu.</p>
         </div>
         {% else %}
-        <p class="text-sm text-redup">Belum ada SPT. Pecah berkas SPT lewat modul <a href="{{ url_for('pemecah_spt.index') }}">Pemecah SPT</a>.</p>
+        <p class="text-sm text-redup">Belum ada SPT. Buat lewat <a href="{{ url_for('buat_spt.index') }}">Buat SPT</a> atau pecah berkas lewat <a href="{{ url_for('pemecah_spt.index') }}">Pemecah SPT</a>.</p>
         {% endif %}
       </div>
     </fieldset>

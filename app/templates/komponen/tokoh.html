@@ -1,0 +1,22 @@
+{#- Isian Tokoh = combobox dengan pelengkapan inline dari daftar tokoh terdaftar (app.js bagian 22). Tanpa JS: isian biasa.
+    tokoh_tambah diisi JS bila pengguna memilih "Tambah ke daftar"; diproses saat formulir disimpan.
+    Dipakai formulir kegiatan Arsip Lembur dan formulir Buat SPT. sebutan=true: tampilkan "Ditulis di SPT: ..." -#}
+{% macro combobox_tokoh(daftar, nilai="", tambah="", galat=None, placeholder="Mis. Wali", saat_simpan=None, sebutan=false) -%}
+<div data-combobox-tokoh data-tokoh="{{ daftar|tojson|forceescape }}"{% if saat_simpan %} data-saat-simpan="{{ saat_simpan }}"{% endif %}>
+  <label for="f-tokoh" class="label">Tokoh</label>
+  <div class="relative">
+    <input id="f-tokoh" name="tokoh" type="text" class="input" value="{{ nilai or '' }}" maxlength="120"
+           placeholder="{{ placeholder }}" autocomplete="off" spellcheck="false"
+           {% if galat %}aria-invalid="true" aria-errormessage="g-tokoh"{% endif %}>
+    <div class="input pointer-events-none absolute inset-0 flex items-center overflow-hidden border-transparent
+                bg-transparent whitespace-pre" aria-hidden="true" data-bayang-tokoh hidden><span class="invisible"
+         data-bayang-ketik></span><span class="text-redup" data-bayang-sisa></span></div>
+    <ul id="saran-tokoh" role="listbox" aria-label="Saran tokoh" hidden data-saran-tokoh
+        class="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-garis-kuat bg-permukaan py-1 shadow-kartu"></ul>
+  </div>
+  <input type="hidden" name="tokoh_tambah" value="{{ tambah or '' }}" data-tokoh-tambah>
+  {% if galat %}<p id="g-tokoh" class="galat-field">{{ galat }}</p>{% endif %}
+  {% if sebutan %}<p class="petunjuk wrap-break-word" data-sebutan-tokoh hidden></p>{% endif %}
+  <div id="pesan-tokoh" class="mt-2 text-sm" aria-live="polite" data-pesan-tokoh hidden></div>
+</div>
+{%- endmacro %}

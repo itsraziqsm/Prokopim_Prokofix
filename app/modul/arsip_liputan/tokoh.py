@@ -11,6 +11,7 @@ import re
 
 from ...db import ambil_db
 
+SEBUTAN_MAKS = 200                   # "Sebutan di SPT" (Buat SPT), mis. "Wakil Walikota Medan"
 NAMA_MAKS = 120                      # sama dengan batas isian Tokoh di formulir kegiatan
 PENGATURAN_SUDAH_DIISI = "tokoh_awal"   # tanda di tabel pengaturan: daftar awal sudah diisi dari liputan.tokoh
 
@@ -107,9 +108,9 @@ def _cari_normal(db, nama):
     n = normal(nama)
     if not n:
         return None
-    for baris in db.execute("SELECT id, nama, jumlah_pakai, terakhir_dipakai FROM tokoh").fetchall():
+    for baris in db.execute("SELECT id, nama, jumlah_pakai, terakhir_dipakai, sebutan FROM tokoh").fetchall():
         if normal(baris[1]) == n:
-            return dict(zip(("id", "nama", "jumlah_pakai", "terakhir_dipakai"), baris))
+            return dict(zip(("id", "nama", "jumlah_pakai", "terakhir_dipakai", "sebutan"), baris))
     return None
 
 
@@ -122,6 +123,18 @@ def penulisan_terdaftar(nama):
     """Nama kegiatan yang akan disimpan: bila cocok dengan entri terdaftar, pakai penulisan terdaftar."""
     entri = cari_terdaftar(nama)
     return entri["nama"] if entri else rapikan_nama(nama)
+
+
+def sebutan_untuk(nama):
+    """Teks tokoh yang dicetak di SPT (Buat SPT): "Sebutan di SPT" entri terdaftar, atau nama itu sendiri."""
+    entri = cari_terdaftar(nama)
+    if entri and (entri.get("sebutan") or "").strip():
+        return rapikan_sebutan(entri["sebutan"])
+    return entri["nama"] if entri else rapikan_nama(nama)
+
+
+def rapikan_sebutan(teks):
+    return re.sub(r"\s+", " ", str(teks or "")).strip()[:SEBUTAN_MAKS]
 
 
 def catat_pakai(nama, tambah=False):
@@ -156,8 +169,8 @@ def daftar(urut="pakai"):
 
 
 def data_untuk_formulir():
-    """[{nama, jumlah}] urut saran terbaik, untuk combobox Tokoh (JSON di atribut data-)."""
-    return [{"nama": b["nama"], "jumlah": b["jumlah_pakai"]} for b in daftar()]
+    """[{nama, jumlah, sebutan}] urut saran terbaik, untuk combobox Tokoh (JSON di atribut data-)."""
+    return [{"nama": b["nama"], "jumlah": b["jumlah_pakai"], "sebutan": b["sebutan"]} for b in daftar()]
 
 
 def data_untuk_pengaturan():
@@ -176,10 +189,11 @@ def ambil(tokoh_id):
 
 
 # ---------- Ubah dari Pengaturan ----------
-def _id_kegiatan(db, nama):
+def _id_kegiatan(db, nama, kecuali_tulisan=None):
+    """Id kegiatan bertokoh `nama` (bentuk normal). kecuali_tulisan: lewati yang penulisannya sudah persis itu."""
     n = normal(nama)
     return [b[0] for b in db.execute("SELECT id, tokoh FROM liputan WHERE trim(tokoh) <> ''").fetchall()
-            if normal(b[1]) == n]
+            if normal(b[1]) == n and b[1] != kecuali_tulisan]
 
 
 def _ganti_di_kegiatan(db, ids, nama_baru):
@@ -206,9 +220,10 @@ def jumlah_kegiatan(nama):
     return len(_id_kegiatan(ambil_db(), nama))
 
 
-def ubah_nama(tokoh_id, nama_baru, perbarui_kegiatan):
+def ubah_nama(tokoh_id, nama_baru, perbarui_kegiatan, sebutan=None):
     """Ganti penulisan nama. perbarui_kegiatan=True: kegiatan bertokoh nama lama ikut diganti. Mengembalikan jumlah
-    kegiatan yang diganti. Nama yang sudah dipakai entri lain ditolak (gunakan Gabungkan)."""
+    kegiatan yang diganti. Nama yang sudah dipakai entri lain ditolak (gunakan Gabungkan).
+    sebutan (bila tidak None) = "Sebutan di SPT" baru (kosong = memakai nama)."""
     db = ambil_db()
     entri = ambil(tokoh_id)
     if entri is None:
@@ -219,8 +234,10 @@ def ubah_nama(tokoh_id, nama_baru, perbarui_kegiatan):
     lain = _cari_normal(db, nama_baru)
     if lain is not None and lain["id"] != tokoh_id:
         raise GalatTokoh(f"“{lain['nama']}” sudah ada di daftar. Gunakan Gabungkan untuk menyatukan keduanya.")
-    ids = _id_kegiatan(db, entri["nama"]) if perbarui_kegiatan else []
+    ids = _id_kegiatan(db, entri["nama"], kecuali_tulisan=nama_baru) if perbarui_kegiatan else []
     db.execute("UPDATE tokoh SET nama = ? WHERE id = ?", (nama_baru, tokoh_id))
+    if sebutan is not None:
+        db.execute("UPDATE tokoh SET sebutan = ? WHERE id = ?", (rapikan_sebutan(sebutan), tokoh_id))
     _ganti_di_kegiatan(db, ids, nama_baru)
     hitung_ulang(db)
     db.commit()
@@ -238,6 +255,8 @@ def gabungkan(asal_id, tujuan_id):
     db.execute("UPDATE tokoh SET terakhir_dipakai = MAX(COALESCE(terakhir_dipakai, ''), COALESCE(?, '')) WHERE id = ?",
                (asal["terakhir_dipakai"], tujuan_id))
     db.execute("UPDATE tokoh SET terakhir_dipakai = NULL WHERE id = ? AND terakhir_dipakai = ''", (tujuan_id,))
+    # Sebutan di SPT: tujuan tanpa sebutan mewarisi sebutan asal
+    db.execute("UPDATE tokoh SET sebutan = ? WHERE id = ? AND trim(sebutan) = ''", (asal["sebutan"], tujuan_id))
     db.execute("DELETE FROM tokoh WHERE id = ?", (asal_id,))
     hitung_ulang(db)
     db.commit()

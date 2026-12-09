@@ -41,6 +41,26 @@ MODUL = [
         "rencana": [],
     },
     {
+        "id": "buat_spt",
+        "nama": "Buat SPT",
+        "deskripsi": "Membuat Surat Perintah Tugas dari isian formulir, dengan daftar petugas dan penandatangan.",
+        "tujuan": (
+            "Mengisi nomor, tokoh, waktu, kegiatan, dan petugas, lalu membuat SPT dalam format Word dan/atau PDF "
+            "sesuai templat kantor. SPT yang dibuat bisa diedit ulang, diduplikat, dan dipilih di Arsip Lembur."
+        ),
+        "ikon": "dokumen-tulis",
+        "status": "siap",
+        "url": "/buat-spt",
+        "urutan": 1,
+        "induk": "berita",
+        "rencana": [
+            "Isian SPT dengan saran tokoh & petugas",
+            "Daftar petugas & penandatangan di Pengaturan",
+            "Keluaran Word dan/atau PDF dari templat kantor",
+            "Edit ulang, duplikat, dan buat kegiatan Lembur dari SPT",
+        ],
+    },
+    {
         "id": "pemecah_spt",
         "nama": "Pemecah SPT",
         "deskripsi": "Memecah satu file Word berisi banyak SPT menjadi satu file per SPT.",

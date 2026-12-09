@@ -97,7 +97,7 @@ def _baca_form():
         galat["tanggal"] = "Isi tanggal kegiatan."
     if not data["judul"]:
         galat["judul"] = "Isi judul berita."
-    data["foto_per_lembar"] = int(data["foto_per_lembar"]) if data["foto_per_lembar"] in ("1", "2", "3") else 2
+    data["foto_per_lembar"] = 1 if data["foto_per_lembar"] == "1" else 2   # maks. 2 (foto seragam 15 x 10 cm)
     if data["status"] not in layanan.STATUS:
         data["status"] = "draf"
     # "Tanpa SPT" / "Dengan SPT": bila pakai_spt tidak dikirim, ditebak dari ada-tidaknya spt_id
@@ -209,7 +209,22 @@ def index():
 # ---------- Kegiatan ----------
 @bp.route("/baru")
 def baru():
-    return _render_form()
+    """Kegiatan baru. Boleh diisi awal lewat alamat (tombol "Buat kegiatan Lembur dari SPT ini" di Buat SPT):
+    ?tokoh=&tanggal=YYYY-MM-DD&kegiatan=&spt_id= — nilai yang tidak valid diabaikan."""
+    a = request.args
+    if not any(k in a for k in ("tokoh", "tanggal", "kegiatan", "spt_id")):
+        return _render_form()
+    isian = {"tanggal": "", "foto_per_lembar": 2, "status": "draf",
+             "tokoh": daftar_tokoh.penulisan_terdaftar(a.get("tokoh", "")),
+             "kegiatan": a.get("kegiatan", "").strip()[:200]}
+    try:
+        isian["tanggal"] = date.fromisoformat(a.get("tanggal", "")).isoformat()
+    except ValueError:
+        pass
+    spt = a.get("spt_id", "")
+    if spt.isdigit() and layanan_spt.ambil_spt(int(spt), semua_pengguna=True) is not None:
+        isian.update(spt_id=int(spt), pakai_spt="ya")
+    return _render_form(isian=isian)
 
 
 @bp.route("/baru", methods=["POST"])

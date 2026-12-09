@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Buat SPT · {{ nama_aplikasi }}{% endblock %}
+
+{% block konten %}
+<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Buat SPT", None)]) }}</div>
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <h1>Buat SPT</h1>
+  <a href="{{ url_for('buat_spt.baru') }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>SPT baru</span></a>
+</div>
+
+<section aria-labelledby="judul-riwayat">
+  <div class="mb-4 flex flex-wrap items-end justify-between gap-4">
+    <h2 id="judul-riwayat">Riwayat</h2>
+    {% if riwayat or q %}
+    <form method="get" action="{{ url_for('buat_spt.index') }}" role="search" class="flex w-full max-w-sm gap-2">
+      <label for="f-q" class="sr-only">Cari nomor, kegiatan, tokoh, atau tempat</label>
+      <input id="f-q" name="q" type="search" class="input" value="{{ q }}" placeholder="Cari nomor atau kegiatan">
+      <button type="submit" class="tombol tombol-sekunder">{{ ikon("cari", "size-4") }}<span class="sr-only">Cari</span></button>
+    </form>
+    {% endif %}
+  </div>
+  {% if riwayat %}
+  <form method="post" action="{{ url_for('buat_spt.hapus') }}"
+        data-konfirmasi="Hapus {n} SPT terpilih beserta berkas Word/PDF-nya? Kegiatan Lembur yang memakainya menjadi tanpa SPT."
+        data-konfirmasi-judul="Hapus SPT" data-konfirmasi-tombol="Hapus">
+    {{ csrf_field() }}
+    <div class="panel overflow-hidden p-0!">
+      <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label="Riwayat SPT (geser untuk melihat semua kolom)">
+        <table class="w-full min-w-3xl border-collapse text-left text-sm">
+          <thead class="bg-permukaan-2 text-redup">
+            <tr>
+              <th scope="col" class="w-12 px-4 py-3">
+                <input type="checkbox" class="size-4 accent-aksen" data-pilih-semua aria-label="Pilih semua SPT">
+              </th>
+              <th scope="col" class="px-4 py-3 font-semibold">Nomor</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Kegiatan</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Tanggal</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Berkas</th>
+              <th scope="col" class="px-4 py-3"><span class="sr-only">Aksi</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-garis">
+            {% for s in riwayat %}
+            <tr class="align-top" id="spt-buat-{{ s.id }}">
+              <td class="px-4 py-3">
+                <input type="checkbox" name="spt" value="{{ s.id }}" class="size-4 accent-aksen" data-pilih-item aria-label="Pilih SPT {{ s.nomor }}">
+              </td>
+              <td class="px-4 py-3">
+                <a href="{{ url_for('buat_spt.detail', spt_buat_id=s.id) }}" class="font-medium wrap-break-word">{{ s.nomor|jalur }}</a>
+                {% if s.status_batch == "sebagian" %}<span class="lencana lencana-peringatan ml-1">Tanpa PDF</span>{% endif %}
+              </td>
+              <td class="px-4 py-3">
+                <span class="wrap-break-word">{{ s.kegiatan }}</span>
+                <span class="block text-redup">{{ s.tokoh }} · {{ s.petugas|length }} petugas</span>
+              </td>
+              <td class="whitespace-nowrap px-4 py-3 text-redup">{{ s.tanggal|tanggal_id }}</td>
+              <td class="whitespace-nowrap px-4 py-3">
+                {% if s.jalur_docx %}<a href="{{ url_for('buat_spt.unduh', spt_buat_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word SPT {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
+                {% if s.jalur_pdf %}<a href="{{ url_for('buat_spt.unduh', spt_buat_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF SPT {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
+              </td>
+              <td class="whitespace-nowrap px-4 py-3">
+                <a href="{{ url_for('buat_spt.baru', salin=s.id) }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Duplikat SPT {{ s.nomor }}">{{ ikon("salin", "size-4") }}<span>Duplikat</span></a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center gap-3">
+      <button type="submit" class="tombol tombol-sekunder" data-perlu-pilihan>{{ ikon("hapus", "size-4") }}<span>Hapus terpilih</span></button>
+      <p class="text-sm text-redup" aria-live="polite"><span data-jumlah-dipilih>0</span> dipilih</p>
+    </div>
+  </form>
+  {% elif q %}
+  <p class="text-redup">Tidak ada SPT yang cocok dengan “{{ q }}”.</p>
+  {% else %}
+  <p class="text-redup">Belum ada SPT yang dibuat.</p>
+  {% endif %}
+</section>
+{% endblock %}
