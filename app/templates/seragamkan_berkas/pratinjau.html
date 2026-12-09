@@ -1,0 +1,82 @@
+{#- Seragamkan Berkas — pratinjau: periksa hasil baca tiap Word lama sebelum dimasukkan ke Arsip Lembur.
+    SATU formulir; tiap berkas punya isian berakhiran _<id> (pilih, tanggal, tokoh, kegiatan, judul). -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import kembali, field, alert, lencana %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Periksa berkas · Seragamkan Berkas · {{ nama_aplikasi }}{% endblock %}
+
+{% block konten %}
+<div class="mb-6">{{ kembali("Seragamkan Berkas", url_for('seragamkan_berkas.index')) }}</div>
+<h1 class="mb-1">Periksa hasil baca</h1>
+<p class="mb-6 text-redup">{{ sesi.berkas|length }} berkas dibaca</p>
+
+<form method="post" action="{{ url_for('seragamkan_berkas.proses', token=token) }}" id="form-seragam" class="grid max-w-4xl gap-6">
+  {{ csrf_field() }}
+  <datalist id="daftar-tokoh">{% for t in pilihan_tokoh %}<option value="{{ t }}">{% endfor %}</datalist>
+
+  {% for b in sesi.berkas %}
+  {% set i = b.id %}
+  <section class="panel grid gap-5" aria-labelledby="judul-berkas-{{ i }}" id="berkas-{{ i }}">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <label class="flex min-w-0 cursor-pointer items-start gap-3">
+        <input type="checkbox" name="pilih_{{ i }}" value="1" class="mt-1 size-4 shrink-0 accent-aksen" {% if b.pilih %}checked{% endif %}>
+        <span class="min-w-0">
+          <span id="judul-berkas-{{ i }}" class="block font-semibold wrap-anywhere">{{ b.nama_asli }}</span>
+          <span class="block text-sm text-redup">{{ b.jumlah_paragraf }} paragraf · {{ b.foto|length }} foto</span>
+        </span>
+      </label>
+      {% if b.duplikat %}
+      <a href="{{ url_for('arsip_liputan.detail', liputan_id=b.duplikat.id) }}" class="no-underline">{{ lencana("peringatan", "Sudah ada di arsip") }}</a>
+      {% endif %}
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-3">
+      {{ field("tanggal_" ~ i, "Tanggal kegiatan", tipe="date", nilai=b.tanggal, galat=galat.get("tanggal_" ~ i), wajib=false) }}
+      <div>
+        <label for="f-tokoh_{{ i }}" class="label">Tokoh</label>
+        <input id="f-tokoh_{{ i }}" name="tokoh_{{ i }}" type="text" class="input" value="{{ b.tokoh }}" list="daftar-tokoh"
+               maxlength="100" autocomplete="off" placeholder="Wali" {% if not terdaftar[i] and b.tokoh %}aria-describedby="p-tokoh_{{ i }}"{% endif %}>
+        {% if not terdaftar[i] and b.tokoh %}<p id="p-tokoh_{{ i }}" class="petunjuk">Belum terdaftar; akan ditambahkan ke daftar tokoh.</p>{% endif %}
+      </div>
+      {{ field("kegiatan_" ~ i, "Nama kegiatan", nilai=b.kegiatan, galat=galat.get("kegiatan_" ~ i), wajib=false, placeholder="Zoom Meeting") }}
+    </div>
+    {{ field("judul_" ~ i, "Judul berita", nilai=b.judul, galat=galat.get("judul_" ~ i), wajib=false) }}
+
+    {% if b.peringatan %}
+    <div class="grid gap-2">{% for p in b.peringatan %}{{ alert(p, "peringatan") }}{% endfor %}</div>
+    {% endif %}
+
+    {% if b.foto %}
+    <ul role="list" class="flex flex-wrap gap-2" aria-label="Foto dari {{ b.nama_asli }}">
+      {% for f in b.foto %}
+      <li><img src="{{ url_for('seragamkan_berkas.foto', token=token, bid=i, n=loop.index0) }}" alt="Foto {{ loop.index }}{% if f.keterangan %}: {{ f.keterangan }}{% endif %}"
+               loading="lazy" width="120" height="80" class="h-20 w-30 rounded-md border border-garis bg-permukaan-2 object-cover"></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if b.isi %}
+    <details class="group rounded-lg border border-garis">
+      <summary class="cursor-pointer px-4 py-2.5 text-sm font-medium">Isi berita</summary>
+      <div class="grid gap-2 border-t border-garis px-4 py-3 text-sm">
+        {% for par in b.isi.split("\n") %}<p>{{ par }}</p>{% endfor %}
+      </div>
+    </details>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  <section class="panel flex flex-wrap items-end justify-between gap-4" aria-label="Masukkan ke arsip">
+    <fieldset>
+      <legend class="label">Status kegiatan</legend>
+      <div class="flex flex-wrap gap-4">
+        <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="status_kegiatan" value="final" class="size-4 accent-aksen" {% if sesi.status_kegiatan != "draf" %}checked{% endif %}>Final</label>
+        <label class="flex cursor-pointer items-center gap-2"><input type="radio" name="status_kegiatan" value="draf" class="size-4 accent-aksen" {% if sesi.status_kegiatan == "draf" %}checked{% endif %}>Draf</label>
+      </div>
+    </fieldset>
+    <button type="submit" class="tombol tombol-primer" data-tombol-progres="Memulai…">
+      {{ ikon("dokumen-rapi", "size-4") }}<span>Masukkan ke Arsip Lembur</span>
+    </button>
+  </section>
+</form>
+{% endblock %}

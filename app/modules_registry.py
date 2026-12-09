@@ -101,6 +101,25 @@ MODUL = [
         ],
     },
     {
+        "id": "seragamkan_berkas",
+        "nama": "Seragamkan Berkas",
+        "deskripsi": "Masukkan berita Lembur lama dari Word ke Arsip Lembur dengan format yang seragam.",
+        "tujuan": (
+            "Membaca berita Lembur lama yang dulu dibuat manual di Word (judul, isi, dan foto), memasukkannya ke "
+            "Arsip Lembur, lalu membuat ulang Word-nya dengan format kantor yang seragam."
+        ),
+        "ikon": "dokumen-rapi",
+        "status": "siap",
+        "url": "/seragamkan",
+        "urutan": 3,
+        "induk": "berita",
+        "rencana": [
+            "Unggah banyak Word lama sekaligus",
+            "Tanggal, tokoh, dan kegiatan ditebak dari nama berkas, bisa diperbaiki",
+            "Foto diambil urut dan dicetak seragam 14,25 x 9,5 cm",
+        ],
+    },
+    {
         "id": "data_podcast",
         "nama": "Podcast",   # id tetap "data_podcast" (blueprint & perintah CLI); yang tampil hanya nama
         "deskripsi": "Kumpulan alat persiapan podcast: materi pertanyaan dan jawaban per instansi.",

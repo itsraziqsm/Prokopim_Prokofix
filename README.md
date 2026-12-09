@@ -3,7 +3,7 @@
 Kumpulan tools kerja pribadi yang berjalan **lokal** di komputer sendiri (tanpa internet).
 Python + Flask + python-docx + Pillow + Jinja2, tampilan dengan **Tailwind CSS v4** (paket npm), JS biasa.
 
-> Status: **Lembur › Buat SPT**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Fitur 3 Podcast › Materi Podcast**, dan
+> Status: **Lembur › Buat SPT**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Lembur › Seragamkan Berkas**, **Fitur 3 Podcast › Materi Podcast**, dan
 > **Fitur 4 Utilitas › Gabungkan PDF & Perkecil Berkas** siap.
 
 ## Cadangan
@@ -79,6 +79,17 @@ Daftar awal diisi otomatis dari tokoh di arsip. Ubah nama (bisa sekaligus memper
 kembar, atau hapus dari daftar di **Pengaturan → Daftar tokoh**. Arsip bisa disaring per **Tokoh**.
 
 Templat Word: `app/templat_docx/berita.docx` (lihat README di folder itu).
+
+## Lembur › Seragamkan Berkas
+Untuk berita Lembur LAMA yang dulu dibuat manual di Word (sebelum ada aplikasi).
+1. **Alat → Lembur → Seragamkan Berkas**, pilih atau seret beberapa Word (.docx) sekaligus → **Baca berkas**.
+2. Periksa hasil baca per berkas: tanggal, tokoh, dan kegiatan ditebak dari nama berkas
+   (`18 Oktober Bu Wali - Penutupan MFCF.docx`), tahunnya dari tanggal di isi berita. Judul = baris pertama, isi =
+   paragraf sampai foto pertama, foto diambil urut; teks di bawah foto disimpan sebagai keterangan foto.
+   Berkas yang sudah ada di arsip ditandai dan tidak dicentang.
+3. **Masukkan ke Arsip Lembur** → tiap berkas jadi satu kegiatan, Word-nya dibuat ulang dengan format seragam
+   (judul 20 pt, `Medan (   )`, isi 14 pt, 3 foto 14,25 × 9,5 cm per lembar). Berkas asli tidak diubah.
+   Format `.doc` lama: buka di Word lalu **Simpan Sebagai** `.docx` dulu.
 
 ## Buat SPT
 Membuat Surat Perintah Tugas dari isian formulir dengan templat kantor (`app/templat_docx/spt.docx`).

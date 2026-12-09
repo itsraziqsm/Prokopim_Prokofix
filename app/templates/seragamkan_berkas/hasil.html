@@ -1,0 +1,68 @@
+{#- Seragamkan Berkas — progres selama dimasukkan (thread latar), lalu hasil per berkas. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import kembali, alert, progres, lencana %}
+{% from "komponen/ikon.html" import ikon %}
+{% set proses = sesi.status == "proses" %}
+{% set diproses = sesi.berkas|selectattr("hasil")|list %}
+{% block judul %}{{ "Memasukkan berkas" if proses else "Hasil" }} · Seragamkan Berkas · {{ nama_aplikasi }}{% endblock %}
+
+{% block konten %}
+<div class="mb-6">{{ kembali("Seragamkan Berkas", url_for('seragamkan_berkas.index')) }}</div>
+<h1 class="mb-1">{{ "Memasukkan ke Arsip Lembur" if proses else "Hasil seragamkan berkas" }}</h1>
+<p class="mb-6 text-redup">{{ sesi.total }} berkas dipilih</p>
+
+{% if proses %}
+<section class="panel max-w-2xl" aria-label="Progres">
+  {{ progres(url_for('seragamkan_berkas.status', token=token), sesi.progres or 0, sesi.total or 1, sesi.tahap, label="Progres seragamkan berkas") }}
+</section>
+{% else %}
+{% if sesi.status == "gagal" %}
+<div class="mb-6 max-w-3xl">{{ alert(sesi.tahap or "Proses gagal.", "galat") }}</div>
+{% endif %}
+<section class="panel mb-6 flex max-w-3xl flex-wrap items-center justify-between gap-4" aria-label="Ringkasan">
+  <dl class="flex flex-wrap gap-x-8 gap-y-2">
+    <div><dt class="text-sm text-redup">Masuk dengan Word</dt><dd class="text-lg font-semibold">{{ berhasil }}</dd></div>
+    {% if sebagian %}<div><dt class="text-sm text-redup">Masuk tanpa Word</dt><dd class="text-lg font-semibold">{{ sebagian }}</dd></div>{% endif %}
+    {% if gagal %}<div><dt class="text-sm text-redup">Gagal</dt><dd class="text-lg font-semibold">{{ gagal }}</dd></div>{% endif %}
+  </dl>
+  <div class="flex flex-wrap gap-3">
+    <a href="{{ url_for('arsip_liputan.index') }}" class="tombol tombol-sekunder">Buka Arsip Lembur</a>
+    <a href="{{ url_for('seragamkan_berkas.index') }}" class="tombol tombol-sekunder">{{ ikon("dokumen-rapi", "size-4") }}<span>Seragamkan lagi</span></a>
+  </div>
+</section>
+
+{% if diproses %}
+{% set gaya_status = {"berhasil": "siap", "sebagian": "peringatan", "gagal": "gagal"} %}
+{% set label_status = {"berhasil": "Masuk + Word", "sebagian": "Masuk, tanpa Word", "gagal": "Gagal"} %}
+<div class="relative overflow-x-auto rounded-xl border border-garis bg-permukaan" tabindex="0" role="region" aria-label="Hasil per berkas">
+  <table class="w-full text-sm">
+    <thead class="text-left text-redup">
+      <tr class="border-b border-garis">
+        <th scope="col" class="px-4 py-3 font-semibold">Berkas lama</th>
+        <th scope="col" class="px-4 py-3 font-semibold">Status</th>
+        <th scope="col" class="px-4 py-3 font-semibold">Hasil</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in diproses %}
+      {% set h = b.hasil %}
+      <tr class="border-b border-garis last:border-b-0 align-top">
+        <td class="min-w-56 px-4 py-3">
+          {% if h.liputan_id %}<a href="{{ url_for('arsip_liputan.detail', liputan_id=h.liputan_id) }}" class="font-medium">{{ b.judul }}</a>
+          {% else %}<span class="font-medium">{{ b.judul }}</span>{% endif %}
+          <span class="block text-redup wrap-anywhere">{{ b.nama_asli }}</span>
+        </td>
+        <td class="px-4 py-3 whitespace-nowrap">{{ lencana(gaya_status.get(h.status, "netral"), label_status.get(h.status, h.status)) }}</td>
+        <td class="min-w-48 px-4 py-3 wrap-anywhere">
+          {% if h.status == "berhasil" %}
+          <a href="{{ url_for('arsip_liputan.unduh', liputan_id=h.liputan_id) }}" class="inline-flex items-center gap-1.5">{{ ikon("unduh", "size-4") }}<span>{{ h.keterangan }}</span></a>
+          {% else %}<span class="text-redup">{{ h.keterangan }}</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

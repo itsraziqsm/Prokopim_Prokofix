@@ -63,7 +63,7 @@ app/__init__.py                create_app(): config, secret key di instance/, bl
 app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; field `induk` (None = tingkat atas). Modul yang
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Pemecah SPT,
-                               Arsip Lembur), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
+                               Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
                                Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan (tema + #pintasan-cari + bagian #cari-berita + #daftar-tokoh), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
@@ -240,6 +240,32 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  True); False di branch Deploy -> 404 & tombol tersembunyi; jalur hanya dari jalur_ekspor(); Log
                                  TANPA lokasi agar "lokasi terakhir" tidak berubah]), /liputan/<id>/foto (+ /<fid>, /simpan, /<fid>/simpan|
                                  geser|hapus), /liputan/spt/<spt_id>/<docx|pdf>
+app/modul/seragamkan_berkas/    Fitur "Seragamkan Berkas" (kelompok Lembur) — blueprint "seragamkan_berkas" di /seragamkan: Word berita
+                               Lembur LAMA (dibuat manual) -> kegiatan Arsip Lembur + Word format seragam. Sesi HANYA milik pengunggah.
+  pengurai.py                    logika murni (zipfile + lxml, parser TANPA entitas/DTD/jaringan): judul = paragraf berteks PERTAMA;
+                                 isi = paragraf berteks berikutnya SAMPAI foto pertama (baris "Medan (   )" kosong dilewati, teks
+                                 di kotak teks & delText diabaikan); foto = a:blip + v:imagedata di badan (termasuk tabel) urut
+                                 letak, target sama diambil sekali, maks. MAKS_FOTO 30; teks SETELAH foto = keterangan foto
+                                 sebelumnya. urai_nama(): "18 Oktober Bu Wali - Penutupan MFCF.docx" (garis bawah = spasi;
+                                 singkatan bulan; boleh berisi tahun) -> hari, bulan, tokoh, kegiatan; tanpa tanggal -> kegiatan =
+                                 nama berkas. Tahun: nama berkas -> tanggal yang sama di isi ("(18/10/2026)" / "18 Oktober 2026")
+                                 -> docProps created (peringatan) -> tahun berjalan (peringatan); tanggal di nama tidak ada ->
+                                 tanggal pertama di isi. .doc (OLE) ditolak dengan saran Simpan Sebagai .docx. GalatBerkas
+  layanan.py                     sesi instance/tmp/seragamkan_berkas/<token>/ (sesi.json [pratinjau|proses|selesai|gagal] +
+                                 foto/<b>-<n>.<ext>; Word lama TIDAK disimpan), maks. MAKS_BERKAS 30, 50 MB/berkas, 200 MB/unggah,
+                                 penolakan per berkas; gambar tak didukung (EMF/WMF) dilewati + peringatan. jalur_foto() hanya nama
+                                 berpola di foto/. > 24 jam dihapus; "proses" tertinggal saat aplikasi dinyalakan -> gagal
+  impor.py                       cari_duplikat() (judul sama ATAU tanggal + kegiatan sama -> lencana "Sudah ada di arsip", tidak
+                                 dicentang bawaan); thread latar: layanan Arsip Lembur yang SAMA dengan formulir (simpan, tambah_foto
+                                 [olah_foto], perbarui_foto keterangan, tokoh.catat_pakai(tambah=True), ekspor bila wajib lengkap)
+                                 -> berhasil | sebagian (masuk tanpa Word) | gagal; foto_per_lembar 3, status Final/Draf dari pratinjau;
+                                 foto sementara dihapus setelahnya; catat("Seragamkan berkas") TANPA lokasi. Tanpa tabel DB baru
+  routes.py                      /seragamkan, POST /unggah, /<token> (pratinjau ATAU progres/hasil), POST /<token>/proses (isian
+                                 berakhiran _<id>: pilih, tanggal, tokoh, kegiatan, judul; galat inline; status != pratinjau ->
+                                 dialihkan, tidak memproses dua kali), /<token>/status (JSON no-store), /<token>/foto/<b>/<n>
+                                 (pratinjau JPEG kecil di memori). Batas kiriman unggah di create_app (batas_khusus)
+app/templates/seragamkan_berkas/ index (zona seret), pratinjau (kartu per berkas + datalist tokoh + foto kecil + isi di <details>),
+                               hasil (makro progres lalu tabel per berkas + unduh Word)
 app/modul/data_podcast/        Fitur 3 — INDUK "Podcast" (id data_podcast) = judul kelompok di halaman Alat (#data-podcast); blueprint
                                "data_podcast" hanya mengalihkan /podcast ke /alat#data-podcast, cli_group "podcast"
                                (flask --app run podcast contoh = materi contoh FIKTIF), SEMUA_BLUEPRINT didaftarkan di create_app.
@@ -405,6 +431,8 @@ instance/tmp/buka_word/<id>-<token>/          salinan read-only "Buka Word" (dih
 instance/tmp/gabung_dokumen/<token>/           sesi penyusunan Gabungkan PDF (PDF sumber bernama acak + sesi.json), > 24 jam dihapus
 instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu berkas, nama tersanitasi dari pengguna)
 instance/tmp/perkecil_berkas/<token>/          sesi Perkecil Berkas (sesi.json, sumber/, hasil/), > 24 jam dihapus; tidak dicadangkan
+instance/tmp/seragamkan_berkas/<token>/        sesi Seragamkan Berkas (sesi.json, foto/), > 24 jam dihapus; tidak dicadangkan
+instance/tmp/buat_ulang_lembur/<token>.json    status "Buat ulang Word terpilih" Arsip Lembur, > 24 jam dihapus
 instance/cadangan/kunci.json                   hash scrypt kata sandi cadangan (DI LUAR database; tidak ikut cadangan)
 instance/cadangan/percobaan.json               pembatas percobaan sandi cadangan
 instance/cadangan/audit.log                    catatan audit cadangan (append-only; tidak tertimpa saat pemulihan)
@@ -436,6 +464,9 @@ tests/test_perkecil_berkas.py  uji Perkecil Berkas (tingkat & target, lantai, sa
                                dilewati, Word rels header/Content_Types, transparansi, alur web [thread di-mock serentak], batas,
                                penolakan per berkas, keamanan, pembersihan 24 jam, log tanpa lokasi, tanpa tabel/Cadangan);
                                tests/fixture_perkecil.py membangun foto, PDF scan/teks/terenkripsi/bertanda tangan, docx bergambar
+tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto/keterangan, foto di tabel & kembar, tahun, XXE,
+                               alur web [thread serentak], duplikat, validasi pratinjau, keamanan & milik pengguna, batas,
+                               pembersihan); tests/fixture_seragamkan.py membangun Word lama bergaya manual
 ```
 
 ## Pola & konvensi penting
