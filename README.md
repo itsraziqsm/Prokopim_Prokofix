@@ -46,7 +46,7 @@ Data contoh fiktif untuk mencoba: `flask --app run podcast contoh`.
 ## Arsip Lembur
 Menyimpan liputan kegiatan resmi (data kegiatan, isi berita, foto) lalu membuat satu Word F4:
 berita (format penulisan sesuai dokumen yang disetujui: judul 20 pt, baris "Medan ( )", isi 14 pt),
-kemudian lembar foto (1–3 foto per halaman, tiap foto seragam 15 × 10 cm, rapat atas-bawah dengan garis
+kemudian lembar foto (1–3 foto per halaman, tiap foto seragam 14,25 × 9,5 cm, rapat atas-bawah dengan garis
 potong putus-putus di tepinya; foto yang proporsinya berbeda dipotong di tengah agar penuh; keterangan & sumber
 foto tidak dicetak) untuk dicetak dan digunting.
 1. **Arsip Lembur → Kegiatan baru**: isi tanggal, tokoh, kegiatan, judul, SPT terkait (opsional), isi berita.

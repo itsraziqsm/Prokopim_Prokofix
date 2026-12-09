@@ -187,13 +187,13 @@ class UjiDokumen(unittest.TestCase):
         info = ekspor.buat_dokumen({"judul": "Judul Berita", "isi": fl.ISI_CONTOH, "foto_per_lembar": 3}, foto, tujuan)
         self.assertEqual(info["lembar"], 3)
         doc = Document(str(tujuan))
-        # Bagian berita: F4, margin 1440; bagian foto: F4, margin atas/bawah 1 cm
+        # Bagian berita: F4, margin 1440; bagian foto: F4, margin atas/bawah 1,5 cm
         self.assertEqual(len(doc.sections), 2)
         for seksi in doc.sections:
             self.assertEqual((seksi.page_width.twips, seksi.page_height.twips), (11907, 18711))
             self.assertEqual((seksi.left_margin.twips, seksi.right_margin.twips), (1440, 1440))
         self.assertEqual((doc.sections[0].top_margin.twips, doc.sections[0].bottom_margin.twips), (1440, 1440))
-        self.assertEqual((doc.sections[1].top_margin.twips, doc.sections[1].bottom_margin.twips), (567, 567))
+        self.assertEqual((doc.sections[1].top_margin.twips, doc.sections[1].bottom_margin.twips), (850, 850))
         self.assertEqual(doc.paragraphs[0].style.name, "Title")
         self.assertEqual(doc.paragraphs[0].text, "Judul Berita")
         self.assertEqual(doc.paragraphs[1].text, "")   # satu "enter" antara judul dan isi
@@ -227,13 +227,13 @@ class UjiDokumen(unittest.TestCase):
         self.assertEqual(len(tabel), 2)
         pbb = [t.find(f"{W}tr/{W}tc/{W}p/{W}pPr/{W}pageBreakBefore") is not None for t in tabel]
         self.assertEqual(pbb, [False, True])
-        # Tinggi tabel per halaman muat di area bagian foto (33 - 2 x 1 cm) dengan sisa untuk paragraf penutup
+        # Tinggi tabel per halaman muat di area bagian foto (33 - 2 x 1,5 cm) dengan sisa untuk paragraf penutup
         for t in tabel:
             tinggi = sum(int(h.get(f"{W}val")) for h in t.iter(f"{W}trHeight")) / 567
-            self.assertLessEqual(tinggi, 31.0 - 0.5)
+            self.assertLessEqual(tinggi, 30.0 - 1.0)
 
     def test_foto_seragam_garis_potong_di_tepi(self):
-        """Foto 15 x 10 cm berimpit atas-bawah; hanya garis potong putus-putus di tepi foto (tanpa kotak lurus,
+        """Foto 14,25 x 9,5 cm berimpit atas-bawah; hanya garis potong putus-putus di tepi foto (tanpa kotak lurus,
         tanpa jarak sel), foto berproporsi beda dipotong tengah lewat a:srcRect."""
         emu_cm, twip_cm = 360000, 567
         foto = self.foto_siap(fl.tujuh_foto()[:3])
@@ -246,7 +246,7 @@ class UjiDokumen(unittest.TestCase):
         self.assertEqual(len(baris), 3)
         for tr in baris:
             tinggi = int(tr.find(f"{W}trPr/{W}trHeight").get(f"{W}val")) / twip_cm
-            self.assertAlmostEqual(tinggi, 10.1, delta=0.01)
+            self.assertAlmostEqual(tinggi, 9.6, delta=0.01)
             sel = tr.find(f"{W}tc")
             self.assertIsNone(sel.find(f"{W}tbl"), "tanpa tabel dalam")
             self.assertTrue(all(b.get(f"{W}val") == "dashed" for b in sel.find(f"{W}tcPr/{W}tcBorders")))
@@ -254,8 +254,8 @@ class UjiDokumen(unittest.TestCase):
             inline = sel.find(".//{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}inline")
             self.assertEqual([inline.get(k) for k in ("distT", "distB", "distL", "distR")], ["0"] * 4)
             ext = inline.find("{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}extent")
-            self.assertAlmostEqual(int(ext.get("cx")) / emu_cm, 15.0, places=2)
-            self.assertAlmostEqual(int(ext.get("cy")) / emu_cm, 10.0, places=2)
+            self.assertAlmostEqual(int(ext.get("cx")) / emu_cm, 14.25, places=2)
+            self.assertAlmostEqual(int(ext.get("cy")) / emu_cm, 9.5, places=2)
         self.assertFalse(any(b.get(f"{W}val") == "single" for b in body.iter(f"{W}top")))
         # foto 1 (lanskap 4:3) & 2 (potret) dipotong atas/bawah; berkas foto tidak diubah
         rect = body.findall(".//{http://schemas.openxmlformats.org/drawingml/2006/main}srcRect")

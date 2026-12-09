@@ -192,9 +192,9 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  Resepsi Audiensi.docx", tidak di-commit): judul Title 20 pt, satu paragraf kosong, baris
                                  "Medan (<tab><tab><tab>)" (Normal, diisi manual), isi Normal 14 pt (ukuran di run + tanda
                                  paragraf). Lalu LEMBAR FOTO di SECTION Word sendiri (halaman baru, margin atas/bawah
-                                 MARGIN_FOTO_CM 1 cm, kiri/kanan sama): maks. 3 foto per lembar (FOTO_PER_LEMBAR_MAKS;
-                                 kegiatan baru bawaan 3); FOTO SERAGAM 15 x 10 cm (aturan kantor minimal 10 x 15 cm) disusun
-                                 RAPAT atas-bawah dalam tabel 1 kolom (baris exact 10,1 cm = foto + LONGGAR_CM 1 mm untuk
+                                 MARGIN_FOTO_CM 1,5 cm, kiri/kanan sama): maks. 3 foto per lembar (FOTO_PER_LEMBAR_MAKS;
+                                 kegiatan baru bawaan 3); FOTO SERAGAM 14,25 x 9,5 cm (rasio 3:2) disusun
+                                 RAPAT atas-bawah dalam tabel 1 kolom (baris exact 9,6 cm = foto + LONGGAR_CM 1 mm untuk
                                  tebal garis; cantSplit; tcMar & tblCellMar 0; wp:inline dist* = 0 — tanpanya LibreOffice
                                  menggeser foto ±0,3 cm); hanya GARIS POTONG putus-putus di tepi foto (garis antar foto
                                  dipakai bersama), TANPA kotak garis lurus dan TANPA keterangan/sumber (tetap tersimpan di
