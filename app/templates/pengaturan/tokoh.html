@@ -1,22 +1,27 @@
 {% extends "pengaturan/_sub.html" %}
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/ui.html" import field, lencana %}
+{% from "pengaturan/_daftar.html" import kepala_daftar %}
 
 {% block keterangan %}<p class="text-redup">Saran untuk isian Tokoh di Arsip Lembur dan Buat SPT. Sebutan di SPT dipakai di kalimat SPT; bila kosong, nama tokoh yang dipakai.</p>{% endblock %}
 
 {% block isi_sub %}
-<section id="daftar-tokoh" class="panel grid max-w-4xl gap-6" aria-label="Daftar tokoh">
-
-  {% if tokoh %}
-  <div class="grid gap-3">
-    {% if tokoh|length > 8 %}
-    <div class="max-w-sm">
-      <label for="f-saring-tokoh" class="sr-only">Saring tokoh</label>
-      <input id="f-saring-tokoh" type="search" class="input" placeholder="Cari tokoh" data-saring="#wadah-tokoh">
+<section class="panel max-w-4xl" aria-labelledby="judul-tambah-tokoh">
+  <form method="post" action="{{ url_for('utama.tambah_tokoh') }}" class="grid gap-3 sm:grid-cols-3">
+    {{ csrf_field() }}
+    <h2 id="judul-tambah-tokoh" class="text-lg sm:col-span-3">Tambah tokoh</h2>
+    <div class="sm:col-span-2">
+      {{ field("tokoh_baru", "Nama", nilai=isian.tokoh_baru or "", galat=galat.tokoh_baru, autocomplete="off", placeholder="Mis. Wakil Wali") }}
     </div>
-    {% endif %}
-    <div id="wadah-tokoh">
-      <ul role="list" class="divide-y divide-garis border-y border-garis">
+    <div class="self-end"><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah tokoh</span></button></div>
+  </form>
+</section>
+
+<section id="daftar-tokoh" class="panel mt-6 grid max-w-4xl gap-4" aria-labelledby="judul-tokoh">
+  {{ kepala_daftar("tokoh", "Tokoh terdaftar", tokoh|length, "Cari tokoh") }}
+  {% if tokoh|length %}
+  <div id="wadah-tokoh">
+    <ul role="list" class="divide-y divide-garis border-y border-garis">
         {% for t in tokoh %}
         {% set kn, kp, kt, ks = "nama_" ~ t.id, "perbarui_" ~ t.id, "tujuan_" ~ t.id, "sebutan_" ~ t.id %}
         <li class="py-3" data-saring-teks="{{ t.nama }}">
@@ -78,20 +83,10 @@
         </li>
         {% endfor %}
       </ul>
-      <p class="hidden py-3 text-sm text-redup" data-saring-kosong>Tidak ada tokoh dengan nama itu.</p>
-    </div>
+    <p class="hidden py-3 text-sm text-redup" data-saring-kosong>Tidak ada tokoh dengan nama itu.</p>
   </div>
   {% else %}
-  <p class="text-sm text-redup">Belum ada tokoh terdaftar. Tokoh ditambahkan dari formulir kegiatan atau di bawah ini.</p>
+  <p class="text-sm text-redup">Belum ada tokoh terdaftar. Tokoh juga ditambahkan dari formulir kegiatan.</p>
   {% endif %}
-
-  <form method="post" action="{{ url_for('utama.tambah_tokoh') }}" class="grid gap-3 sm:grid-cols-3">
-    {{ csrf_field() }}
-    <h2 class="text-lg sm:col-span-3">Tambah tokoh</h2>
-    <div class="sm:col-span-2">
-      {{ field("tokoh_baru", "Nama", nilai=isian.tokoh_baru or "", galat=galat.tokoh_baru, autocomplete="off", placeholder="Mis. Wakil Wali") }}
-    </div>
-    <div class="self-end"><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah tokoh</span></button></div>
-  </form>
 </section>
 {% endblock %}

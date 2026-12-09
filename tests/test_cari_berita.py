@@ -238,6 +238,21 @@ class UjiPengaturan(DasarWeb):
         self.assertNotIn("data-pilihan-tema", teks)                               # isi pindah ke sub-halaman
         self.assertIn("5 sumber aktif", teks)
 
+    def test_daftar_di_panel_sendiri_di_bawah_formulir(self):
+        self.post("/pengaturan/tokoh", tokoh_baru="Wali")
+        self.post("/pengaturan/petugas", nama_pt_baru="Budi", jabatan_pt_baru="Staf")
+        self.post("/pengaturan/penandatangan", jabatan_ttd_baru="Kabag", nama_ttd_baru="Ani")
+        for url, aksi_tambah, wadah in (("/pengaturan/cari-berita", "/pengaturan/sumber-cari", "wadah-sumber"),
+                                        ("/pengaturan/tokoh", '/pengaturan/tokoh"', "wadah-tokoh"),
+                                        ("/pengaturan/petugas", '/pengaturan/petugas"', "wadah-petugas"),
+                                        ("/pengaturan/penandatangan", '/pengaturan/penandatangan"', "wadah-penandatangan")):
+            teks = self.klien.get(url).get_data(as_text=True)
+            i_form, i_saring = teks.index(f'action="{aksi_tambah}'.rstrip('"')), teks.index(f'data-saring="#{wadah}"')
+            self.assertLess(i_form, i_saring, url)                               # formulir dulu, daftar di bawahnya
+            self.assertIn(f'id="{wadah}"', teks)
+            self.assertGreater(teks.count('class="panel'), 1, url)               # panel terpisah
+            self.assertIn("data-saring-teks=", teks)
+
     def test_galat_tampil_di_sub_halaman(self):
         r = self.post("/pengaturan/sumber-cari", nama_baru="", templat_baru="https://a.id/?q={kata_kunci}")
         self.assertEqual(r.status_code, 400)

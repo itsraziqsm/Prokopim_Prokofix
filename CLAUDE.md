@@ -68,7 +68,9 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; fie
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan (HANYA kartu navigasi + jumlah ringkas) dan sub-halaman GET /pengaturan/tampilan (tema +
                                #pintasan-cari), /cari-berita, /tokoh, /petugas, /penandatangan (SUB_PENGATURAN + _halaman_sub(bagian);
-                               breadcrumb Pengaturan › sub; pengaturan berdaftar BARU = sub-halaman baru + kartu, bukan bagian di
+                               breadcrumb Pengaturan › sub; tiap sub-halaman berdaftar = panel formulir isian di ATAS lalu PANEL
+                               DAFTAR terpisah di bawahnya dengan kolom cari (makro kepala_daftar di pengaturan/_daftar.html,
+                               data-saring + data-saring-teks); pengaturan berdaftar BARU = sub-halaman baru + kartu, bukan bagian di
                                halaman depan; aksi POST & galat 400 kembali ke sub-halamannya lewat _ke()), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
                                per kolom, tidak disimpan sebagian), POST /pengaturan/sumber-cari
                                (tambah; galat inline per field), POST /pengaturan/sumber-cari/<id> (aksi=simpan|aktif|nonaktif|
@@ -419,7 +421,7 @@ app/templat_docx/spt.docx      TEMPLAT SPT berpenanda (hasil templat.py; ikut Ca
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, ui.html (makro), ikon.html (SVG)
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
-app/templates/                 dashboard (ringkasan), alat (kartu modul), log, modul_dev, pengaturan/ (index = kartu; _sub.html kerangka; tampilan, cari_berita, tokoh, petugas,
+app/templates/                 dashboard (ringkasan), alat (kartu modul), log, modul_dev, pengaturan/ (index = kartu; _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
 app/static/src/input.css       SUMBER CSS (edit ini)
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)

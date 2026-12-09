@@ -1,6 +1,7 @@
 {% extends "pengaturan/_sub.html" %}
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/ui.html" import field, lencana %}
+{% from "pengaturan/_daftar.html" import kepala_daftar %}
 {% macro centang_bawaan(nama, nyala) -%}
 <label class="inline-flex items-center gap-2.5 text-sm">
   <input type="checkbox" name="{{ nama }}" value="1" class="size-4 accent-aksen" {% if nyala %}checked{% endif %}>
@@ -11,9 +12,9 @@
 {% block keterangan %}<p class="text-redup">Sumber pencarian untuk tombol "Cari berita" di formulir kegiatan Arsip Lembur.</p>{% endblock %}
 
 {% block isi_sub %}
-<section id="cari-berita" class="panel grid max-w-4xl gap-6" aria-label="Cari berita">
-
+<section id="cari-berita" class="panel max-w-4xl" aria-labelledby="judul-akun">
   <form method="post" action="{{ url_for('utama.simpan_pengaturan_cari') }}" class="grid gap-4">
+    <h2 id="judul-akun" class="text-lg">Akun &amp; kata penanda</h2>
     {{ csrf_field() }}
     <div class="grid gap-4 sm:grid-cols-2">
       {{ field("akun_ig", "Akun Instagram Prokopim", nilai=isian.akun_ig if "akun_ig" in isian else akun_ig,
@@ -24,14 +25,31 @@
     </div>
     <div><button type="submit" class="tombol tombol-sekunder">Simpan pengaturan</button></div>
   </form>
+</section>
 
-  <div>
-    <h2 class="mb-1 text-lg">Sumber pencarian</h2>
-    {% if sumber %}
+<section class="panel mt-6 max-w-4xl" aria-labelledby="judul-tambah-sumber">
+  <form method="post" action="{{ url_for('utama.tambah_sumber_cari') }}" class="grid gap-3 sm:grid-cols-3">
+    {{ csrf_field() }}
+    <h2 id="judul-tambah-sumber" class="text-lg sm:col-span-3">Tambah sumber</h2>
+    {{ field("nama_baru", "Nama", nilai=isian.nama_baru or "", galat=galat.nama_baru, placeholder="Mis. Media lokal") }}
+    <div class="sm:col-span-2">
+      {{ field("templat_baru", "Templat URL", nilai=isian.templat_baru or "", galat=galat.templat_baru,
+               placeholder="Mis. https://www.google.com/search?q=site%3Acontoh.com+{kata_kunci}+{tanggal_dmy}",
+               petunjuk="Penanda: {" ~ penanda|join("} {") ~ "}. Pisahkan kata dengan +.") }}
+    </div>
+    <div class="sm:col-span-3">{{ centang_bawaan("centang_baru", isian.centang_baru) }}</div>
+    <div><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah sumber</span></button></div>
+  </form>
+</section>
+
+<section id="daftar-sumber" class="panel mt-6 grid max-w-4xl gap-4" aria-labelledby="judul-sumber">
+  {{ kepala_daftar("sumber", "Sumber pencarian", sumber|length, "Cari sumber") }}
+  {% if sumber|length %}
+  <div id="wadah-sumber">
     <ol role="list" class="divide-y divide-garis border-y border-garis">
       {% for s in sumber %}
       {% set kn, kt = "nama_" ~ s.id, "templat_" ~ s.id %}
-      <li class="py-4">
+      <li class="py-4" data-saring-teks="{{ s.nama }} {{ s.templat }}">
         <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
           <div class="min-w-0 flex-1 basis-64">
             <p class="flex flex-wrap items-center gap-2 font-semibold">
@@ -70,22 +88,10 @@
       </li>
       {% endfor %}
     </ol>
-    {% else %}
-    <p class="text-sm text-redup">Belum ada sumber pencarian.</p>
-    {% endif %}
+    <p class="hidden py-3 text-sm text-redup" data-saring-kosong>Tidak ada sumber yang cocok.</p>
   </div>
-
-  <form method="post" action="{{ url_for('utama.tambah_sumber_cari') }}" class="grid gap-3 sm:grid-cols-3">
-    {{ csrf_field() }}
-    <h2 class="text-lg sm:col-span-3">Tambah sumber</h2>
-    {{ field("nama_baru", "Nama", nilai=isian.nama_baru or "", galat=galat.nama_baru, placeholder="Mis. Media lokal") }}
-    <div class="sm:col-span-2">
-      {{ field("templat_baru", "Templat URL", nilai=isian.templat_baru or "", galat=galat.templat_baru,
-               placeholder="Mis. https://www.google.com/search?q=site%3Acontoh.com+{kata_kunci}+{tanggal_dmy}",
-               petunjuk="Penanda: {" ~ penanda|join("} {") ~ "}. Pisahkan kata dengan +.") }}
-    </div>
-    <div class="sm:col-span-3">{{ centang_bawaan("centang_baru", isian.centang_baru) }}</div>
-    <div><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah sumber</span></button></div>
-  </form>
+  {% else %}
+  <p class="text-sm text-redup">Belum ada sumber pencarian.</p>
+  {% endif %}
 </section>
 {% endblock %}

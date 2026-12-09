@@ -1,6 +1,7 @@
 {% extends "pengaturan/_sub.html" %}
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/ui.html" import field, lencana %}
+{% from "pengaturan/_daftar.html" import kepala_daftar %}
 {% macro isian_ttd(akhiran, t) -%}
 {% set kj, kn, kp, ki = "jabatan" ~ akhiran, "nama" ~ akhiran, "pangkat" ~ akhiran, "nip" ~ akhiran %}
 {% set ada = kn in isian %}
@@ -19,12 +20,22 @@
 {% block keterangan %}<p class="text-redup">Penandatangan bawaan terpilih otomatis di SPT baru dan bisa diganti per SPT.</p>{% endblock %}
 
 {% block isi_sub %}
-<section id="penandatangan" class="panel grid max-w-4xl gap-6" aria-label="Penandatangan SPT">
+<section class="panel max-w-4xl" aria-labelledby="judul-tambah-ttd">
+  <form method="post" action="{{ url_for('utama.tambah_penandatangan') }}" class="grid gap-3 sm:grid-cols-2">
+    {{ csrf_field() }}
+    <h2 id="judul-tambah-ttd" class="text-lg sm:col-span-2">Tambah penandatangan</h2>
+    {{ isian_ttd("_ttd_baru", None) }}
+    <div class="self-end"><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah penandatangan</span></button></div>
+  </form>
+</section>
 
-  {% if penandatangan %}
-  <ul role="list" class="divide-y divide-garis border-y border-garis">
+<section id="daftar-penandatangan" class="panel mt-6 grid max-w-4xl gap-4" aria-labelledby="judul-penandatangan">
+  {{ kepala_daftar("penandatangan", "Penandatangan terdaftar", penandatangan|length, "Cari nama atau jabatan") }}
+  {% if penandatangan|length %}
+  <div id="wadah-penandatangan">
+    <ul role="list" class="divide-y divide-garis border-y border-garis">
     {% for t in penandatangan %}
-    <li class="py-3">
+    <li class="py-3" data-saring-teks="{{ t.nama }} {{ t.jabatan }} {{ t.nip or '' }}">
       <div class="flex flex-wrap items-start gap-x-4 gap-y-1">
         <div class="min-w-0 flex-1 basis-56">
           <p class="flex flex-wrap items-center gap-2 font-semibold">
@@ -55,15 +66,10 @@
     </li>
     {% endfor %}
   </ul>
+    <p class="hidden py-3 text-sm text-redup" data-saring-kosong>Tidak ada penandatangan yang cocok.</p>
+  </div>
   {% else %}
   <p class="text-sm text-redup">Belum ada penandatangan. Tambahkan minimal satu agar SPT bisa dibuat.</p>
   {% endif %}
-
-  <form method="post" action="{{ url_for('utama.tambah_penandatangan') }}" class="grid gap-3 sm:grid-cols-2">
-    {{ csrf_field() }}
-    <h2 class="text-lg sm:col-span-2">Tambah penandatangan</h2>
-    {{ isian_ttd("_ttd_baru", None) }}
-    <div class="self-end"><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah penandatangan</span></button></div>
-  </form>
 </section>
 {% endblock %}
