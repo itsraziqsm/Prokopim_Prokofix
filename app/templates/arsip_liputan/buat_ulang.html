@@ -1,0 +1,56 @@
+{#- Buat ulang Word massal: bilah progres selama berjalan (thread latar), lalu hasil per kegiatan. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import kembali, alert, progres, lencana %}
+{% from "komponen/ikon.html" import ikon %}
+{% set proses = data.status == "proses" %}
+{% block judul %}{{ "Membuat ulang Word" if proses else "Hasil buat ulang Word" }} · Arsip Lembur · {{ nama_aplikasi }}{% endblock %}
+
+{% block konten %}
+<div class="mb-6">{{ kembali("Arsip Lembur", url_for('arsip_liputan.index')) }}</div>
+<h1 class="mb-1">{{ "Membuat ulang Word" if proses else "Hasil buat ulang Word" }}</h1>
+<p class="mb-6 text-redup">{{ data.hasil|length }} kegiatan dipilih</p>
+
+{% if proses %}
+<section class="panel max-w-2xl" aria-label="Progres buat ulang Word">
+  {{ progres(url_for('arsip_liputan.buat_ulang_status', token=token), data.progres or 0, data.total or data.hasil|length, data.tahap, label="Progres buat ulang Word") }}
+</section>
+{% else %}
+{% if data.status == "gagal" %}
+<div class="mb-6 max-w-3xl">{{ alert(data.tahap or "Proses gagal.", "galat") }}</div>
+{% endif %}
+<section class="panel mb-6 flex max-w-3xl flex-wrap items-center justify-between gap-4" aria-label="Ringkasan">
+  <dl class="flex flex-wrap gap-x-8 gap-y-2">
+    <div><dt class="text-sm text-redup">Berhasil</dt><dd class="text-lg font-semibold">{{ berhasil }}</dd></div>
+    {% if dilewati %}<div><dt class="text-sm text-redup">Dilewati</dt><dd class="text-lg font-semibold">{{ dilewati }}</dd></div>{% endif %}
+    {% if gagal %}<div><dt class="text-sm text-redup">Gagal</dt><dd class="text-lg font-semibold">{{ gagal }}</dd></div>{% endif %}
+  </dl>
+  <a href="{{ url_for('arsip_liputan.index') }}" class="tombol tombol-sekunder">Kembali ke arsip</a>
+</section>
+
+{% set gaya_status = {"berhasil": "siap", "dilewati": "netral", "gagal": "gagal", "menunggu": "netral"} %}
+{% set label_status = {"berhasil": "Dibuat ulang", "dilewati": "Dilewati", "gagal": "Gagal", "menunggu": "Tidak diproses"} %}
+<div class="relative overflow-x-auto rounded-xl border border-garis bg-permukaan" tabindex="0" role="region" aria-label="Hasil per kegiatan">
+  <table class="w-full text-sm">
+    <thead class="text-left text-redup">
+      <tr class="border-b border-garis">
+        <th scope="col" class="px-4 py-3 font-semibold">Kegiatan</th>
+        <th scope="col" class="px-4 py-3 font-semibold">Status</th>
+        <th scope="col" class="px-4 py-3 font-semibold">Keterangan</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for b in data.hasil %}
+      <tr class="border-b border-garis last:border-b-0 align-top">
+        <td class="min-w-56 px-4 py-3">
+          {% if b.judul %}<a href="{{ url_for('arsip_liputan.detail', liputan_id=b.id) }}" class="font-medium">{{ b.judul }}</a>
+          {% else %}<span class="text-redup">Kegiatan #{{ b.id }}</span>{% endif %}
+        </td>
+        <td class="px-4 py-3 whitespace-nowrap">{{ lencana(gaya_status.get(b.status, "netral"), label_status.get(b.status, b.status)) }}</td>
+        <td class="min-w-48 px-4 py-3 text-redup wrap-anywhere">{{ b.keterangan }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

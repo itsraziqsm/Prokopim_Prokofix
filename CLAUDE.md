@@ -213,6 +213,11 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  otomatis saat aplikasi dinyalakan; folder bulan/tahun kosong dibersihkan),
                                  cari(..., tokoh=) → (daftar, total, jumlah_per_bulan) (filter tokoh dengan bentuk normal
                                  di SQL), jalur_aman()
+  buat_ulang.py                  "Buat ulang Word terpilih" (massal): thread latar, progres di instance/tmp/buat_ulang_lembur/
+                                 <token>.json (tulis atomik; TANPA tabel DB → Cadangan tidak terdampak; > 24 jam dihapus; "proses"
+                                 tanpa perubahan > 10 menit = gagal). Per kegiatan: sudah dihapus / wajib kurang → dilewati,
+                                 layanan.ekspor() → dibuat ulang, PermissionError (Word lama terbuka) → gagal; satu gagal tidak
+                                 menghentikan yang lain. catat("Buat ulang Word massal") TANPA lokasi; pesan_selesai() = notifikasi
   buka_word.py                   "Buka Word" (tanpa Flask): SALINAN sementara Word ekspor di instance/tmp/buka_word/<id>-<6 heksa>/
                                  <nama asli>.docx, read-only (Word membuka Read-Only, Ctrl+S = Simpan Sebagai); berkas asli TIDAK
                                  PERNAH dibuka. siapkan_salinan() memakai ulang salinan yang mtime-nya >= Word asli (copy2; umur =
@@ -225,10 +230,12 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  saat aplikasi dinyalakan & saat rute dipanggil. Yang dihapus WAJIB folder langsung di bawah akar
                                  (di_dalam_akar, tanpa symlink); yang sudah hilang diabaikan (aman untuk 2 proses mode debug)
   routes.py                      /liputan (cari & filter, termasuk ?tokoh=), /liputan/baru?tokoh=&tanggal=&kegiatan=&spt_id=
-                                 (isian awal dari Buat SPT; nilai tak valid diabaikan), GET /liputan/zip?id=..&id=.. (banyak kegiatan sekaligus:
+                                 (isian awal dari Buat SPT; nilai tak valid diabaikan), GET|POST /liputan/zip?id=..&id=.. (banyak kegiatan sekaligus:
                                  folder per kegiatan = nama Word [kembar → " (2)"] berisi Word terbaru + SPT/ lewat _isi_paket()
                                  yang sama dengan /paket; tanpa Word dilewati; maks. MAKS_ZIP 100; ZIP_STORED ke berkas
-                                 sementara; catat "Unduh ZIP" tanpa lokasi), /liputan/baru, /liputan/<id> (+ /simpan, /ekspor,
+                                 sementara; catat "Unduh ZIP" tanpa lokasi), POST /liputan/buat-ulang (id=.., maks. MAKS_KEGIATAN
+                                 100 → buat_ulang.mulai → /liputan/buat-ulang/<token> [progres lalu tabel hasil] + /status
+                                 JSON no-store; token milik pengguna lain → 404), /liputan/baru, /liputan/<id> (+ /simpan, /ekspor,
                                  /unduh, /paket, /hapus, POST /buka-word [hanya bila current_app.config.get("IZINKAN_BUKA_FOLDER",
                                  True); False di branch Deploy -> 404 & tombol tersembunyi; jalur hanya dari jalur_ekspor(); Log
                                  TANPA lokasi agar "lokasi terakhir" tidak berubah]), /liputan/<id>/foto (+ /<fid>, /simpan, /<fid>/simpan|
@@ -359,8 +366,9 @@ app/templates/cari/            index (halaman hasil lengkap; formulir data-tanpa
 app/templates/data_podcast/    materi/ index, baru, detail (tabel instansi + naik/turun, Word, judul, duplikat,
                                hapus), instansi (editor pertanyaan + pratinjau + "Tandai selesai"), baca (mode baca)
 app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, terbaru di atas, satu tabel per bulan; filter
-                               Tokoh = select dari daftar tokoh; SATU form GET #form-zip membungkus semua tabel: kolom centang
-                               name="id" [disabled bila berkas_ekspor kosong], "Pilih semua di halaman ini", "Unduh terpilih (ZIP)"), form (isian Tokoh = [data-combobox-tokoh] dengan
+                               Tokoh = select dari daftar tokoh; SATU form POST #form-zip (csrf) membungkus semua tabel: kolom centang
+                               name="id" [disabled bila berkas_ekspor kosong], "Pilih semua di halaman ini", "Unduh terpilih (ZIP)", "Buat ulang Word terpilih" [formaction
+                               /liputan/buat-ulang, data-tombol-progres]), form (isian Tokoh = [data-combobox-tokoh] dengan
                                data-tokoh JSON urut saran terbaik, bayangan [data-bayang-tokoh], listbox #saran-tokoh, hidden
                                tokoh_tambah, [data-pesan-tokoh]; tanpa JS = isian teks biasa)
                                (tanggal kegiatan baru kosong; SPT terkait: radio pakai_spt Tanpa/Dengan — daftar &

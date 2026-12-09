@@ -673,6 +673,123 @@ class UjiWeb(unittest.TestCase):
         db.commit()
         self.assertIn("Ada perubahan setelah Word", self.klien.get(f"/liputan/{lid}").get_data(as_text=True))
 
+    # ---------- Buat ulang Word massal ----------
+    def _thread_serentak(self):
+        """Jalankan thread buat ulang langsung (serentak) agar uji tidak bergantung waktu."""
+        class Serentak:
+            def __init__(self, target, args, **_):
+                self.target, self.args = target, args
+
+            def start(self):
+                self.target(*self.args)
+        return mock.patch("app.modul.arsip_liputan.buat_ulang.threading.Thread", Serentak)
+
+    def test_buat_ulang_massal_tombol_di_arsip(self):
+        _, lid = self.buat()
+        self.ekspor(lid)
+        html = self.klien.get("/liputan").get_data(as_text=True)
+        form = re.search(r'<form method="post" action="/liputan/zip" id="form-zip">.*?</form>', html, re.S).group(0)
+        self.assertIn('name="csrf_token"', form)
+        self.assertRegex(form, r'formaction="/liputan/buat-ulang"\s+data-perlu-pilihan data-tombol-progres=')
+        self.assertIn("Buat ulang Word terpilih", form)
+        # Unduh ZIP tetap jalan lewat POST (formulir yang sama)
+        r = self.klien.post("/liputan/zip", data={"csrf_token": self.token("/liputan"), "id": [str(lid)]})
+        self.addCleanup(r.close)
+        self.assertEqual((r.status_code, r.mimetype), (200, "application/zip"))
+
+    def test_buat_ulang_massal_alur(self):
+        _, a = self.buat(kegiatan="Rapat", judul="Rapat Pleno")
+        _, b = self.buat(kegiatan="Apel", judul="Apel Pagi")
+        _, c = self.buat(kegiatan="Upacara", judul="Upacara Bendera")
+        for lid in (a, b, c):
+            self.ekspor(lid)
+        db = self.db()
+        db.execute("UPDATE liputan SET diekspor = '2000-01-01 00:00:00', kegiatan = 'Rapat Paripurna' WHERE id = ?", (a,))
+        db.execute("DELETE FROM liputan_foto WHERE liputan_id = ?", (c,))     # c jadi belum lengkap -> dilewati
+        db.commit()
+        with self._thread_serentak():
+            r = self.klien.post("/liputan/buat-ulang", data={
+                "csrf_token": self.token("/liputan"), "id": [str(a), str(b), str(c), "999", str(a), "x"]})
+        self.assertEqual(r.status_code, 302)
+        token = r.location.rsplit("/", 1)[1]
+        status = self.klien.get(f"/liputan/buat-ulang/{token}/status")
+        self.assertEqual(status.headers["Cache-Control"], "no-store")
+        j = status.get_json()
+        self.assertEqual((j["selesai"], j["progres"], j["total"], j["persen"]), (True, 4, 4, 100))
+        self.assertEqual((j["pesan"], j["jenis"]), ("2 Word dibuat ulang, 2 dilewati.", "info"))
+        # Word a dibuat ulang dengan nama baru (kegiatan berubah), waktu ekspor diperbarui
+        baris = db.execute("SELECT berkas_ekspor, diekspor FROM liputan WHERE id = ?", (a,)).fetchone()
+        self.assertEqual(baris[0], "13 Oktober Wali - Rapat Paripurna.docx")
+        self.assertNotEqual(baris[1], "2000-01-01 00:00:00")
+        self.assertTrue((self.folder_kegiatan(a) / "ekspor" / baris[0]).is_file())
+        html = self.klien.get(r.location).get_data(as_text=True)
+        self.assertIn("Hasil buat ulang Word", html)
+        self.assertNotIn("data-pantau-progres", html)
+        for teks in ("Rapat Pleno", "Apel Pagi", "Upacara Bendera", "Kegiatan #999", "Kegiatan sudah dihapus.",
+                     "Belum lengkap: foto dokumentasi.", "Dibuat ulang", "Dilewati"):
+            self.assertIn(teks, html)
+        log = db.execute("SELECT status, detail, lokasi FROM log_proses WHERE aksi = 'Buat ulang Word massal'").fetchone()
+        self.assertEqual(log, ("sukses", "2 dari 4 kegiatan, 2 dilewati", None))
+
+    def test_buat_ulang_massal_progres_dan_gagal(self):
+        from app.modul.arsip_liputan import buat_ulang
+        _, a = self.buat()
+        self.ekspor(a)
+        # Selama berjalan: halaman menampilkan bilah progres (thread tidak dijalankan)
+        with mock.patch("app.modul.arsip_liputan.buat_ulang.threading.Thread"):
+            r = self.klien.post("/liputan/buat-ulang", data={"csrf_token": self.token("/liputan"), "id": [str(a)]})
+        html = self.klien.get(r.location).get_data(as_text=True)
+        self.assertIn("Membuat ulang Word", html)
+        self.assertIn(f'data-pantau-progres="{r.location}/status"', html)
+        self.assertFalse(self.klien.get(r.location + "/status").get_json()["selesai"])
+        # Pekerjaan macet (aplikasi ditutup di tengah jalan) -> dianggap gagal, tidak menunggu selamanya
+        token = r.location.rsplit("/", 1)[1]
+        jalur = self.folder / "instance" / "tmp" / "buat_ulang_lembur" / f"{token}.json"
+        lama = jalur.stat().st_mtime - buat_ulang.MACET_DETIK - 5
+        import os
+        os.utime(jalur, (lama, lama))
+        j = self.klien.get(r.location + "/status").get_json()
+        self.assertEqual((j["selesai"], j["jenis"]), (True, "galat"))
+        # Word yang gagal dibuat (mis. sedang dibuka) tidak menghentikan kegiatan lain
+        _, b = self.buat(kegiatan="Apel")
+        self.ekspor(b)
+        asli = buat_ulang.layanan.ekspor
+        def ekspor_sebagian(liputan):
+            if liputan["id"] == a:
+                raise PermissionError("terkunci")
+            return asli(liputan)
+        with self._thread_serentak(), mock.patch.object(buat_ulang.layanan, "ekspor", ekspor_sebagian):
+            r = self.klien.post("/liputan/buat-ulang", data={"csrf_token": self.token("/liputan"), "id": [str(a), str(b)]})
+        j = self.klien.get(r.location + "/status").get_json()
+        self.assertEqual((j["pesan"], j["jenis"]), ("1 Word dibuat ulang, 1 gagal.", "info"))
+        self.assertIn("Word lama sedang dibuka", self.klien.get(r.location).get_data(as_text=True))
+
+    def test_buat_ulang_massal_batas_dan_hak_akses(self):
+        from app.modul.arsip_liputan import buat_ulang
+        r = self.klien.post("/liputan/buat-ulang", data={"csrf_token": self.token("/liputan/baru")})
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("Pilih dulu kegiatan", self.klien.get("/liputan").get_data(as_text=True))
+        r = self.klien.post("/liputan/buat-ulang", data={
+            "csrf_token": self.token("/liputan/baru"), "id": [str(i) for i in range(1, buat_ulang.MAKS_KEGIATAN + 2)]})
+        self.assertIn(f"paling banyak {buat_ulang.MAKS_KEGIATAN}", self.klien.get("/liputan").get_data(as_text=True))
+        self.assertEqual(self.klien.post("/liputan/buat-ulang", data={"id": ["1"]}).status_code, 400)   # tanpa CSRF
+        _, a = self.buat()
+        with self._thread_serentak():
+            r = self.klien.post("/liputan/buat-ulang", data={"csrf_token": self.token("/liputan"), "id": [str(a)]})
+        # Token tak dikenal / jalur aneh -> 404
+        for token in ("tidakada1234567890", "..%2F..%2Fsecret_key", "a"):
+            self.assertEqual(self.klien.get(f"/liputan/buat-ulang/{token}").status_code, 404)
+        # Pengguna lain tidak bisa melihat pekerjaan ini; tanpa login dialihkan ke halaman masuk
+        db = self.db()
+        db.execute("INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token) "
+                   "VALUES ('Ani', 'ani', (SELECT sandi_hash FROM pengguna WHERE id = 1), 'x')")
+        db.commit()
+        lain = self.app.test_client()
+        lain.post("/masuk", data={"csrf_token": self.token("/masuk", lain), "nama_pengguna": "ani", "sandi": "rahasia123"})
+        self.assertEqual(lain.get(r.location).status_code, 404)
+        self.assertEqual(lain.get(r.location + "/status").status_code, 404)
+        self.assertEqual(self.app.test_client().get(r.location).status_code, 302)
+
 
 if __name__ == "__main__":
     unittest.main()

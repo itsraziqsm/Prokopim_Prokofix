@@ -53,13 +53,17 @@
 
 {% if daftar %}
 {# Arsip disusun per bulan kegiatan (terbaru di atas). Jumlah = semua kegiatan bulan itu yang cocok dengan saringan.
-   Centang beberapa kegiatan -> satu ZIP (GET /liputan/zip?id=..); kegiatan tanpa Word tidak bisa dicentang. #}
-<form method="get" action="{{ url_for('arsip_liputan.unduh_zip') }}" id="form-zip">
+   Centang beberapa kegiatan -> satu ZIP (POST /liputan/zip) atau Buat ulang Word (POST /liputan/buat-ulang, proses di
+   latar dengan progres); kegiatan tanpa Word tidak bisa dicentang. #}
+<form method="post" action="{{ url_for('arsip_liputan.unduh_zip') }}" id="form-zip">
+{{ csrf_field() }}
 <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
   <label class="inline-flex items-center gap-2 text-sm">
     <input type="checkbox" class="size-4 accent-aksen" data-pilih-semua><span>Pilih semua di halaman ini</span>
   </label>
   <button type="submit" class="tombol tombol-sekunder" data-perlu-pilihan>{{ ikon("unduh", "size-4") }}<span>Unduh terpilih (ZIP)</span></button>
+  <button type="submit" class="tombol tombol-sekunder" formaction="{{ url_for('arsip_liputan.buat_ulang_massal') }}"
+          data-perlu-pilihan data-tombol-progres="Menyiapkan…">{{ ikon("dokumen-pecah", "size-4") }}<span>Buat ulang Word terpilih</span></button>
   <p class="text-sm text-redup" aria-live="polite"><span data-jumlah-dipilih>0</span> dipilih</p>
 </div>
 <div class="grid grid-cols-1 gap-8">

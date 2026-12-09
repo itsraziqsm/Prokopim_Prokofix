@@ -216,14 +216,14 @@
   if (induk) {
     var anak = Array.prototype.filter.call(document.querySelectorAll("[data-pilih-item]"), function (c) { return !c.disabled; });
     var jumlahEl = document.querySelector("[data-jumlah-dipilih]");
-    var tombolProses = document.querySelector("[data-perlu-pilihan]");
+    var tombolProses = document.querySelectorAll("[data-perlu-pilihan]");   // bisa lebih dari satu (mis. ZIP + Buat ulang)
     var perbarui = function () {
       var n = anak.filter(function (c) { return c.checked; }).length;
       induk.checked = anak.length > 0 && n === anak.length;
       induk.indeterminate = n > 0 && n < anak.length;
       induk.disabled = anak.length === 0;
       if (jumlahEl) jumlahEl.textContent = n;
-      if (tombolProses) tombolProses.disabled = n === 0;
+      Array.prototype.forEach.call(tombolProses, function (t) { t.disabled = n === 0; });
     };
     induk.addEventListener("change", function () {
       anak.forEach(function (c) { c.checked = induk.checked; });

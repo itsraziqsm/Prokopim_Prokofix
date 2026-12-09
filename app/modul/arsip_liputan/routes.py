@@ -6,12 +6,13 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
+from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file,
+                   url_for)
 
 from ... import log_proses
 from ...waktu import BULAN, tanggal_tanpa_hari
 from ..pemecah_spt import layanan as layanan_spt
-from . import buka_word as salinan_word, cari_berita, layanan, tokoh as daftar_tokoh
+from . import buat_ulang, buka_word as salinan_word, cari_berita, layanan, tokoh as daftar_tokoh
 from .ekspor import FOTO_PER_LEMBAR_MAKS, bagi_lembar
 from .kelengkapan import daftar_kelengkapan, wajib_belum
 from .teks import TAUTAN_MAKS, daftar_tautan, rapikan_tautan
@@ -371,14 +372,21 @@ def _isi_paket(arsip, liputan, word, folder=""):
                 arsip.write(jalur, arcname=f"{folder}SPT/{jalur.name}")
 
 
-@bp.route("/zip")
-def unduh_zip():
-    """Beberapa kegiatan sekaligus (centang di halaman arsip): satu folder per kegiatan berisi Word terbaru + SPT.
-    Hanya id dari database; kegiatan tanpa Word dilewati. ZIP ditulis ke berkas sementara (bisa besar karena foto)."""
+def _id_terpilih():
+    """Id kegiatan yang dicentang (GET atau POST), unik dan berurutan; selain angka diabaikan."""
     ids = []
-    for nilai in request.args.getlist("id"):
+    for nilai in request.values.getlist("id"):
         if nilai.isdigit() and int(nilai) not in ids:
             ids.append(int(nilai))
+    return ids
+
+
+@bp.route("/zip", methods=["GET", "POST"])
+def unduh_zip():
+    """Beberapa kegiatan sekaligus (centang di halaman arsip): satu folder per kegiatan berisi Word terbaru + SPT.
+    Hanya id dari database; kegiatan tanpa Word dilewati. ZIP ditulis ke berkas sementara (bisa besar karena foto).
+    Formulir arsip mengirim POST (satu formulir dengan tombol Buat ulang yang wajib bertoken CSRF); GET tetap bisa."""
+    ids = _id_terpilih()
     if len(ids) > MAKS_ZIP:
         flash(f"Pilih paling banyak {MAKS_ZIP} kegiatan sekaligus.", "galat")
         return redirect(url_for(".index"))
@@ -410,6 +418,51 @@ def unduh_zip():
                      + (f", {dilewati} dilewati (belum ada Word)" if dilewati else ""))
     return send_file(penyangga, as_attachment=True, mimetype="application/zip",
                      download_name=f"Arsip Lembur {tanggal_tanpa_hari()}.zip")
+
+
+# ---------- Buat ulang Word massal ----------
+@bp.route("/buat-ulang", methods=["POST"])
+def buat_ulang_massal():
+    """Mulai membuat ulang Word kegiatan yang dicentang di thread latar, lalu buka halaman progres."""
+    ids = _id_terpilih()
+    if not ids:
+        flash("Pilih dulu kegiatan yang Word-nya akan dibuat ulang.", "galat")
+        return redirect(url_for(".index"))
+    if len(ids) > buat_ulang.MAKS_KEGIATAN:
+        flash(f"Pilih paling banyak {buat_ulang.MAKS_KEGIATAN} kegiatan sekaligus.", "galat")
+        return redirect(url_for(".index"))
+    token = buat_ulang.mulai(current_app._get_current_object(), ids, g.pengguna["id"])
+    return redirect(url_for(".buat_ulang_hasil", token=token))
+
+
+def _pekerjaan_atau_404(token):
+    data = buat_ulang.baca(current_app.instance_path, token, g.pengguna["id"])
+    if data is None:
+        abort(404)
+    return data
+
+
+@bp.route("/buat-ulang/<token>")
+def buat_ulang_hasil(token):
+    data = _pekerjaan_atau_404(token)
+    berhasil, dilewati, gagal = buat_ulang.hitung(data)
+    return render_template("arsip_liputan/buat_ulang.html", token=token, data=data,
+                           berhasil=berhasil, dilewati=dilewati, gagal=gagal)
+
+
+@bp.route("/buat-ulang/<token>/status")
+def buat_ulang_status(token):
+    """Progres dalam JSON; ditanyakan halaman progres tiap detik (makro progres di ui.html)."""
+    data = _pekerjaan_atau_404(token)
+    total = max(data.get("total") or len(data["hasil"]), 1)
+    jawaban = {"status": data["status"], "selesai": data["status"] != "proses", "progres": data.get("progres", 0),
+               "total": total, "persen": min(100, round(data.get("progres", 0) * 100 / total)),
+               "tahap": data.get("tahap") or ""}
+    if jawaban["selesai"]:
+        jawaban["pesan"], jawaban["jenis"] = buat_ulang.pesan_selesai(data)
+    respons = jsonify(jawaban)
+    respons.headers["Cache-Control"] = "no-store"
+    return respons
 
 
 @bp.route("/<int:liputan_id>/hapus", methods=["POST"])

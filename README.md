@@ -56,6 +56,8 @@ foto tidak dicetak) untuk dicetak dan digunting.
 4. **Unduh banyak sekaligus**: di daftar Arsip Lembur centang beberapa kegiatan (atau "Pilih semua di halaman ini"),
    klik **Unduh terpilih (ZIP)** → `Arsip Lembur <tanggal>.zip` berisi satu folder per kegiatan (Word terbaru + SPT).
    Kegiatan yang belum punya Word tidak bisa dicentang.
+   **Buat ulang Word terpilih** membuat ulang Word kegiatan yang dicentang (mis. setelah format berubah) dengan bilah
+   progres; kegiatan yang belum lengkap dilewati, Word yang sedang terbuka di Word gagal (tutup lalu ulangi).
 
 **Cari berita** (kartu di antara Data kegiatan dan Isi berita): satu klik membuka beberapa tab (maks. 6) dengan kata kunci
 pendek dari tokoh + kegiatan, ditambah tanggal dan kata penanda sumber, mis. `wakil wali raker pan 29/11/2026 prokopim`
