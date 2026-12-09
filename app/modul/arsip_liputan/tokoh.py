@@ -10,6 +10,7 @@ Logika yang sama (normal, mirip) ada di app.js bagian 22 untuk saran di browser.
 import re
 
 from ...db import ambil_db
+from ...nama import nama_rapi
 
 SEBUTAN_MAKS = 200                   # "Sebutan di SPT" (Buat SPT), mis. "Wakil Walikota Medan"
 NAMA_MAKS = 120                      # sama dengan batas isian Tokoh di formulir kegiatan
@@ -21,8 +22,8 @@ class GalatTokoh(ValueError):
 
 
 def rapikan_nama(teks):
-    """Spasi ganda/tepi dirapikan, maks. NAMA_MAKS karakter."""
-    return re.sub(r"\s+", " ", str(teks or "")).strip()[:NAMA_MAKS]
+    """Spasi ganda/tepi dirapikan, maks. NAMA_MAKS karakter; HURUF BESAR SEMUA -> Kapital Di Awal (app/nama.py)."""
+    return nama_rapi(re.sub(r"\s+", " ", str(teks or "")).strip()[:NAMA_MAKS])
 
 
 def normal(teks):
@@ -94,6 +95,24 @@ def isi_awal(db=None):
     return True
 
 
+def rapikan_tersimpan(db=None):
+    """Data lama yang tersimpan HURUF BESAR SEMUA (daftar tokoh, sebutan, liputan.tokoh) ditulis ulang dengan
+    rapikan_nama(). Idempoten & murah (dijalankan setiap aplikasi dinyalakan; juga merapikan cadangan lama yang
+    dipulihkan). Kegiatan yang tokohnya berubah ditandai diubah (nama berkas Word memuat tokoh). Mengembalikan
+    jumlah kegiatan yang diperbarui."""
+    db = db or ambil_db()
+    for tid, nama, sebutan in db.execute("SELECT id, nama, sebutan FROM tokoh").fetchall():
+        baru, sebutan_baru = rapikan_nama(nama), rapikan_sebutan(sebutan) if sebutan else sebutan
+        if baru and (baru, sebutan_baru) != (nama, sebutan):
+            db.execute("UPDATE tokoh SET nama = ?, sebutan = ? WHERE id = ?", (baru, sebutan_baru, tid))
+    ubah = [(rapikan_nama(t), i) for i, t in db.execute("SELECT id, tokoh FROM liputan WHERE trim(tokoh) <> ''")
+            if rapikan_nama(t) != t and rapikan_nama(t) != re.sub(r"\s+", " ", t).strip()]
+    for baru, i in ubah:
+        _ganti_di_kegiatan(db, [i], baru)
+    db.commit()
+    return len(ubah)
+
+
 def hitung_ulang(db=None):
     """jumlah_pakai semua entri = jumlah kegiatan yang tokohnya cocok (bentuk normal). Tidak commit."""
     db = db or ambil_db()
@@ -134,7 +153,7 @@ def sebutan_untuk(nama):
 
 
 def rapikan_sebutan(teks):
-    return re.sub(r"\s+", " ", str(teks or "")).strip()[:SEBUTAN_MAKS]
+    return nama_rapi(re.sub(r"\s+", " ", str(teks or "")).strip()[:SEBUTAN_MAKS])
 
 
 def catat_pakai(nama, tambah=False):

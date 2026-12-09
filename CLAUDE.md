@@ -91,6 +91,8 @@ app/db.py                      koneksi SQLite per request + SKEMA (pengguna, log
                                PRAGMA foreign_keys=ON di setiap koneksi
 app/log_proses.py              catat(), per_halaman(), lokasi_terakhir(), buka_di_penjelajah()
 app/waktu.py                   sapaan, tanggal_indonesia, waktu_singkat
+app/nama.py                    nama_rapi(): penjaga nama HURUF BESAR SEMUA -> Kapital Di Awal (GELAR, SINGKATAN, KATA_KECIL);
+                               dipakai Buat SPT (petugas, penandatangan) & Arsip Lembur (tokoh, sebutan)
 app/modul/pemecah_spt/         Fitur 1 — blueprint "pemecah_spt" di /spt:
   pemecah.py                     logika murni tanpa Flask: validasi .docx, deteksi judul, nomor, pecah_satu().
                                  Rentang SPT dimulai di AWAL HALAMAN judulnya agar kop yang diketik di badan
@@ -124,9 +126,9 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  {ttd_pangkat} {ttd_nip} + baris {no} {nama} "NIP {nip}" {jabatan} {uraian}
   teks.py                        hari_tanggal ("Minggu 6 Desember 2026"), jam_teks ("14.30 – 15.30 WIB"; tanpa selesai =
                                  "14.30 WIB s.d. selesai" [ASUMSI]), di_tempat (" di X" / ""), nilai_penanda(), kalimat()
-                                 nama_rapi(): PENJAGA NAMA — nama yang diketik SELURUHNYA huruf besar (atau kecil) dibakukan
+                                 nama_rapi() (dari app/nama.py, BERSAMA Arsip Lembur): PENJAGA NAMA — nama yang diketik SELURUHNYA huruf besar (atau kecil) dibakukan
                                  jadi Kapital Di Awal + gelar baku (GELAR: "S.KOM" -> "S.Kom", "SE" -> "S.E."; gelar depan
-                                 hanya bila bertitik; bin/binti/br. kecil); nama campuran dianggap sengaja, tidak diubah.
+                                 hanya bila bertitik; bin/binti/br. kecil; SINGKATAN [DPRD, TNI, PKK, ...] tetap kapital); nama campuran dianggap sengaja, tidak diubah.
                                  Dipasang di 3 titik: baca_petugas/baca_penandatangan (simpan), nama sekali pakai di
                                  formulir, dan layanan._buat_berkas + nilai_penanda (penjaga data lama saat Word dibuat).
                                  Jabatan/uraian TIDAK diubah
@@ -184,7 +186,9 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  alamat pengaturan pop-up
   tokoh.py                       "Tokoh terdaftar": tabel tokoh (nama UNIK COLLATE NOCASE, jumlah_pakai, terakhir_dipakai) =
                                  daftar SARAN; liputan.tokoh TETAP teks (bukan relasi). Cocok = BENTUK NORMAL normal() (huruf
-                                 kecil, tanpa spasi/titik). isi_awal() dari nilai berbeda liputan.tokoh SEKALI (tanda
+                                 kecil, tanpa spasi/titik). rapikan_nama()/rapikan_sebutan() memakai app/nama.nama_rapi (HURUF BESAR
+                                 SEMUA -> Kapital Di Awal); rapikan_tersimpan() saat aplikasi dinyalakan merapikan data lama
+                                 (tokoh, sebutan, liputan.tokoh [diubah diperbarui]); idempoten. isi_awal() dari nilai berbeda liputan.tokoh SEKALI (tanda
                                  "tokoh_awal"; varian normal digabung, penulisan tersering menang; entri yang dihapus tidak
                                  muncul lagi; cadangan lama tanpa tabel → diisi ulang). Saat simpan kegiatan: isian yang cocok
                                  disimpan dengan penulisan terdaftar (penulisan_terdaftar), field tersembunyi tokoh_tambah

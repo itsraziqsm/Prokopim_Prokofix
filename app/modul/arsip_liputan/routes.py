@@ -31,6 +31,7 @@ def _rapikan_folder_lama(keadaan):
         layanan.rapikan_folder_lama()
         cari_berita.isi_awal()
         daftar_tokoh.isi_awal()
+        daftar_tokoh.rapikan_tersimpan()     # tokoh lama HURUF BESAR SEMUA -> Kapital Di Awal
     # Salinan "Buka Word" sisa sesi sebelumnya: hapus yang sudah > 5 menit, sisanya dijadwalkan dicoba lagi
     akar = salinan_word.folder_akar(keadaan.app.instance_path)
     for folder in salinan_word.sapu(akar):

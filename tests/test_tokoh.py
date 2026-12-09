@@ -43,6 +43,15 @@ class UjiMurni(unittest.TestCase):
         self.assertIsNone(tk.mirip("Wa", daftar))                                       # terlalu pendek
 
 
+class UjiKapital(unittest.TestCase):
+    def test_huruf_besar_semua_dirapikan(self):
+        for masuk, keluar in (("WAKIL WALI", "Wakil Wali"), ("KETUA DPRD KOTA MEDAN", "Ketua DPRD Kota Medan"),
+                              ("PJ. SEKDA", "Pj. Sekda"), ("ketua tp pkk", "Ketua TP PKK"), ("DPRD", "DPRD"),
+                              ("Kapolres", "Kapolres"), ("Wali dan DPRD", "Wali dan DPRD")):
+            self.assertEqual(tk.rapikan_nama(masuk), keluar, masuk)
+        self.assertEqual(tk.rapikan_sebutan("WAKIL WALIKOTA MEDAN"), "Wakil Walikota Medan")
+
+
 # ====================== Web ======================
 class DasarTokoh(DasarWeb):
     def tokoh(self):
@@ -143,6 +152,28 @@ class UjiSimpanKegiatan(DasarTokoh):
         self.assertIn('name="tokoh_tambah"', teks)
         self.assertRegex(teks, r'role="listbox"[^>]*hidden')                  # saran tersembunyi tanpa JS
         self.assertIn("data-wadah-tokoh", teks)                               # chip Tokoh Cari berita tetap ada
+
+
+class UjiKapitalWeb(DasarTokoh):
+    def test_simpan_kegiatan_dan_pengaturan(self):
+        lid = self.kegiatan_baru(tokoh="WAKIL WALI", tokoh_tambah="WAKIL WALI")
+        self.assertEqual(self.sql("SELECT tokoh FROM liputan WHERE id = ?", lid), [("Wakil Wali",)])
+        self.assertIn(("Wakil Wali", 1), self.tokoh())
+        self.post("/pengaturan/tokoh", tokoh_baru="KETUA DPRD")
+        self.assertIn(("Ketua DPRD", 0), self.tokoh())
+
+    def test_data_lama_dirapikan_saat_dinyalakan(self):
+        self.sql("INSERT INTO tokoh (nama, sebutan) VALUES ('SEKDA', 'SEKRETARIS DAERAH KOTA MEDAN'), ('Wali', '')")
+        for t in ("SEKDA", "Wali", "Bu WALI"):
+            self.sql("INSERT INTO liputan (pengguna_id, tanggal, tokoh, judul, diubah) "
+                     "VALUES (1, '2026-10-13', ?, 'J', '2026-01-01 00:00:00')", t)
+        with self.app.app_context():
+            self.assertEqual(tk.rapikan_tersimpan(), 1)
+            self.assertEqual(tk.rapikan_tersimpan(), 0)                                  # idempoten
+        self.assertEqual(self.sql("SELECT nama, sebutan FROM tokoh ORDER BY id"),
+                         [("Sekda", "Sekretaris Daerah Kota Medan"), ("Wali", "")])
+        self.assertEqual(self.sql("SELECT tokoh, diubah > '2026-01-02' FROM liputan ORDER BY id"),
+                         [("Sekda", 1), ("Wali", 0), ("Bu WALI", 0)])                   # campuran tidak diubah
 
 
 class UjiPengaturanTokoh(DasarTokoh):
