@@ -83,7 +83,7 @@ def _baca_form():
         "judul": f.get("judul", "").strip()[:300],
         "isi": f.get("isi", "")[:200_000],
         "spt_id": None,
-        "foto_per_lembar": f.get("foto_per_lembar", "2"),
+        "foto_per_lembar": f.get("foto_per_lembar", "3"),
         "status": f.get("status", "draf"),
     }
     # Tautan sumber berita: dirapikan (hanya http/https, tanpa duplikat, maks. TAUTAN_MAKS); yang dibuang diberitahukan
@@ -97,7 +97,7 @@ def _baca_form():
         galat["tanggal"] = "Isi tanggal kegiatan."
     if not data["judul"]:
         galat["judul"] = "Isi judul berita."
-    data["foto_per_lembar"] = 1 if data["foto_per_lembar"] == "1" else 2   # maks. 2 (foto seragam 15 x 10 cm)
+    data["foto_per_lembar"] = int(data["foto_per_lembar"]) if data["foto_per_lembar"] in ("1", "2", "3") else 3
     if data["status"] not in layanan.STATUS:
         data["status"] = "draf"
     # "Tanpa SPT" / "Dengan SPT": bila pakai_spt tidak dikirim, ditebak dari ada-tidaknya spt_id
@@ -140,7 +140,7 @@ def _render_form(liputan=None, isian=None, galat=None, status_kode=200):
     perlu_ekspor_ulang = bool(liputan and liputan["diekspor"] and liputan["diubah"] > liputan["diekspor"])
     ada_ekspor = bool(liputan and layanan.jalur_ekspor(liputan))
     # Kegiatan baru: tanggal sengaja kosong agar diisi sesuai tanggal kegiatan, bukan tanggal input
-    isian = dict(isian or (dict(liputan) if liputan else {"tanggal": "", "foto_per_lembar": 2, "status": "draf"}))
+    isian = dict(isian or (dict(liputan) if liputan else {"tanggal": "", "foto_per_lembar": 3, "status": "draf"}))
     isian.setdefault("pakai_spt", "ya" if isian.get("spt_id") else "tidak")
     daftar_cek = daftar_kelengkapan(isian, foto, ada_ekspor, perlu_ekspor_ulang)
     sumber_cari, akun_ig = cari_berita.data_untuk_formulir()
@@ -214,7 +214,7 @@ def baru():
     a = request.args
     if not any(k in a for k in ("tokoh", "tanggal", "kegiatan", "spt_id")):
         return _render_form()
-    isian = {"tanggal": "", "foto_per_lembar": 2, "status": "draf",
+    isian = {"tanggal": "", "foto_per_lembar": 3, "status": "draf",
              "tokoh": daftar_tokoh.penulisan_terdaftar(a.get("tokoh", "")),
              "kegiatan": a.get("kegiatan", "").strip()[:200]}
     try:

@@ -73,7 +73,7 @@ CREATE TABLE IF NOT EXISTS liputan (
     judul            TEXT NOT NULL,
     isi              TEXT NOT NULL DEFAULT '',          -- disimpan apa adanya
     spt_id           INTEGER REFERENCES spt(id) ON DELETE SET NULL,
-    foto_per_lembar  INTEGER NOT NULL DEFAULT 2,        -- 1-2 (nilai lama 3 dibaca 2)
+    foto_per_lembar  INTEGER NOT NULL DEFAULT 2,        -- 1-3 (kegiatan baru: 3)
     status           TEXT NOT NULL DEFAULT 'draf',      -- draf | final
     berkas_ekspor    TEXT,                              -- nama Word terakhir di folder ekspor/
     diekspor         TEXT,

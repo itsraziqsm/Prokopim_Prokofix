@@ -191,16 +191,18 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  belum ada). FORMAT PENULISAN = dokumen berita yang disetujui kantor ("29 Oktober Wali -
                                  Resepsi Audiensi.docx", tidak di-commit): judul Title 20 pt, satu paragraf kosong, baris
                                  "Medan (<tab><tab><tab>)" (Normal, diisi manual), isi Normal 14 pt (ukuran di run + tanda
-                                 paragraf). Lalu LEMBAR FOTO: tiap lembar = tabel 1 kolom, kotak luar garis LURUS tipis
-                                 (tinggi baris exact + cantSplit), jeda 0,6 cm, maks. 2 foto (FOTO_PER_LEMBAR_MAKS; nilai
-                                 lama 3 dibaca 2); FOTO SERAGAM 15 x 10 cm (aturan kantor minimal 10 x 15 cm): proporsi beda
-                                 → dipotong tengah agar penuh lewat a:srcRect (potongan_isi; berkas foto tidak diubah, bisa
-                                 digeser di Word); kotak luar 16,5 cm (menjorok ±0,3 cm ke margin, rata tengah); garis POTONG
-                                 putus-putus = tabel dalam 0,4 cm dari tepi foto; bagi_lembar() menghormati "Mulai lembar
-                                 baru" DAN memindahkan foto ke lembar berikutnya bila keterangannya terlalu panjang untuk
-                                 berbagi halaman (tinggi_perlu_cm vs tinggi_kotak_cm). Lembar baru = "Page break before"
-                                 di baris pertama tabel, JANGAN page break manual (di Word memicu halaman kosong);
-                                 CADANGAN_CM 1,5 di bawah tabel; paragraf pemisah/penutup 1 pt
+                                 paragraf). Lalu LEMBAR FOTO di SECTION Word sendiri (halaman baru, margin atas/bawah
+                                 MARGIN_FOTO_CM 1 cm, kiri/kanan sama): maks. 3 foto per lembar (FOTO_PER_LEMBAR_MAKS;
+                                 kegiatan baru bawaan 3); FOTO SERAGAM 15 x 10 cm (aturan kantor minimal 10 x 15 cm) disusun
+                                 RAPAT atas-bawah dalam tabel 1 kolom (baris exact 10,1 cm = foto + LONGGAR_CM 1 mm untuk
+                                 tebal garis; cantSplit; tcMar & tblCellMar 0; wp:inline dist* = 0 — tanpanya LibreOffice
+                                 menggeser foto ±0,3 cm); hanya GARIS POTONG putus-putus di tepi foto (garis antar foto
+                                 dipakai bersama), TANPA kotak garis lurus dan TANPA keterangan/sumber (tetap tersimpan di
+                                 aplikasi). Proporsi beda → dipotong tengah agar penuh lewat a:srcRect (potongan_isi; berkas
+                                 foto tidak diubah, bisa digeser di Word). bagi_lembar() menghormati "Mulai lembar baru".
+                                 Lembar pertama mulai lewat section break; lembar berikutnya = "Page break before" di baris
+                                 pertama tabel, JANGAN page break manual (di Word memicu halaman kosong);
+                                 paragraf pemisah/penutup 1 pt
   kelengkapan.py                 daftar_kelengkapan(): butir URUT SESUAI FORMULIR — wajib (tanggal, nama kegiatan, judul,
                                  isi, foto) & pelengkap (status final, SPT, tautan sumber berita, keterangan foto, sumber foto,
                                  Word terbaru);
