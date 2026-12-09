@@ -134,7 +134,7 @@
            data-petugas="{{ petugas_terdaftar|tojson|forceescape }}">
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <h2 id="judul-petugas">Petugas</h2>
-      <a href="{{ url_for('utama.pengaturan') }}#daftar-petugas" class="text-sm">Kelola petugas</a>
+      <a href="{{ url_for('utama.pengaturan_petugas') }}" class="text-sm">Kelola petugas</a>
     </div>
     {% if galat.petugas %}<p id="g-petugas" class="galat-field mt-0">{{ galat.petugas }}</p>{% endif %}
     {# xl: tanpa gulir agar daftar saran baris terakhir tidak terpotong (tabel muat di lebar itu) #}
@@ -177,7 +177,7 @@
           {% endfor %}
         </select>
         {% else %}
-        <p class="text-sm text-redup">Belum ada penandatangan. <a href="{{ url_for('utama.pengaturan') }}#penandatangan">Tambah di Pengaturan</a>.</p>
+        <p class="text-sm text-redup">Belum ada penandatangan. <a href="{{ url_for('utama.pengaturan_penandatangan') }}">Tambah di Pengaturan</a>.</p>
         {% endif %}
         {% if galat.penandatangan_id %}<p id="g-penandatangan_id" class="galat-field">{{ galat.penandatangan_id }}</p>{% endif %}
       </div>

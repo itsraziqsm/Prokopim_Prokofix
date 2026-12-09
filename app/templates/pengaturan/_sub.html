@@ -1,0 +1,11 @@
+{#- Kerangka sub-halaman Pengaturan: breadcrumb "Pengaturan › <judul_sub>" + judul. Isi di blok isi_sub. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% block judul %}{{ judul_sub }} · Pengaturan · {{ nama_aplikasi }}{% endblock %}
+
+{% block konten %}
+<div class="mb-6">{{ breadcrumb([("Pengaturan", url_for('utama.pengaturan')), (judul_sub, None)]) }}</div>
+<h1 class="mb-2">{{ judul_sub }}</h1>
+{% block keterangan %}{% endblock %}
+<div class="mt-6">{% block isi_sub %}{% endblock %}</div>
+{% endblock %}

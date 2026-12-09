@@ -125,7 +125,7 @@ class DasarWeb(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    def token(self, url="/pengaturan"):
+    def token(self, url="/pengaturan/cari-berita"):
         teks = self.klien.get(url).get_data(as_text=True)
         return re.search(r'name="csrf_token" value="([^"]+)"', teks).group(1)
 
@@ -223,8 +223,30 @@ class UjiSeed(DasarWeb):
 
 
 class UjiPengaturan(DasarWeb):
-    def test_halaman(self):
+    def test_depan_hanya_kartu_navigasi(self):
         teks = self.klien.get("/pengaturan").get_data(as_text=True)
+        for url in ("/pengaturan/tampilan", "/pengaturan/cari-berita", "/pengaturan/tokoh", "/pengaturan/petugas",
+                    "/pengaturan/penandatangan"):
+            self.assertIn(f'href="{url}"', teks)
+            sub = self.klien.get(url)
+            self.assertEqual(sub.status_code, 200, url)
+            sub = sub.get_data(as_text=True)
+            self.assertIn('aria-label="Breadcrumb"', sub)
+            self.assertIn('href="/pengaturan"', sub)
+            self.assertIn('href="/pengaturan" title="Pengaturan" aria-current="page"', sub)   # sidebar tetap aktif
+        self.assertNotIn('method="post"', teks)                                   # depan: navigasi saja
+        self.assertNotIn("data-pilihan-tema", teks)                               # isi pindah ke sub-halaman
+        self.assertIn("5 sumber aktif", teks)
+
+    def test_galat_tampil_di_sub_halaman(self):
+        r = self.post("/pengaturan/sumber-cari", nama_baru="", templat_baru="https://a.id/?q={kata_kunci}")
+        self.assertEqual(r.status_code, 400)
+        teks = r.get_data(as_text=True)
+        self.assertIn('id="cari-berita"', teks)
+        self.assertNotIn('id="daftar-tokoh"', teks)
+
+    def test_halaman(self):
+        teks = self.klien.get("/pengaturan/cari-berita").get_data(as_text=True)
         self.assertIn('id="cari-berita"', teks)
         for nama, *_ in cb.SUMBER_AWAL:
             self.assertIn(html.escape(nama), teks)
@@ -237,7 +259,7 @@ class UjiPengaturan(DasarWeb):
                          [("prokopimmedan",)])
         self.assertEqual(self.sql("SELECT nilai FROM pengaturan WHERE nama = ?", cb.PENGATURAN_PENANDA),
                          [("prokopim medan",)])
-        teks = self.klien.get("/pengaturan").get_data(as_text=True)
+        teks = self.klien.get("/pengaturan/cari-berita").get_data(as_text=True)
         self.assertIn('value="prokopimmedan"', teks)
         self.assertIn('value="prokopim medan"', teks)
         r = self.post("/pengaturan/cari-berita", akun_ig="bukan akun!", penanda_sumber="baru")
@@ -257,7 +279,7 @@ class UjiPengaturan(DasarWeb):
         r = self.post("/pengaturan/sumber-cari", nama_baru="  Media   Lokal ",
                       templat_baru="https://berita.contoh.id/cari?q={kata_kunci}")
         self.assertEqual(r.status_code, 302)
-        self.assertTrue(r.location.endswith("#cari-berita"))
+        self.assertTrue(r.location.endswith("/pengaturan/cari-berita"))
         baru = self.sumber()[-1]
         self.assertEqual((baru["nama"], baru["urutan"], baru["aktif"], baru["centang_bawaan"]), ("Media Lokal", 6, 1, 0))
         sid = baru["id"]
@@ -267,7 +289,7 @@ class UjiPengaturan(DasarWeb):
             f"centang_{sid}": "1"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.sumber()[-1]["centang_bawaan"], 1)
-        self.assertIn("Dicentang bawaan", self.klien.get("/pengaturan").get_data(as_text=True))
+        self.assertIn("Dicentang bawaan", self.klien.get("/pengaturan/cari-berita").get_data(as_text=True))
         self.assertEqual(self.sumber()[-1]["templat"], "https://daerah.id/?s={kata_kunci}&d={tanggal_iso}")
 
         self.post(f"/pengaturan/sumber-cari/{sid}", aksi="nonaktif")

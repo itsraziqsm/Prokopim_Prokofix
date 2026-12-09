@@ -61,7 +61,7 @@
     {# Bagian bawah, dipisah garis #}
     <ul role="list" class="mt-auto grid gap-1 border-t border-garis pt-2 md:mt-0 md:pt-3">
       {{ item_nav("Cadangan", url_for('cadangan.index'), "cadangan", request.blueprint == "cadangan") }}
-      {{ item_nav("Pengaturan", url_for('utama.pengaturan'), "pengaturan", request.endpoint == "utama.pengaturan") }}
+      {{ item_nav("Pengaturan", url_for('utama.pengaturan'), "pengaturan", request.path == url_for('utama.pengaturan') or request.path.startswith(url_for('utama.pengaturan') ~ '/')) }}
       {{ item_nav("Akun", url_for('auth.akun'), "pengguna", request.endpoint == "auth.akun", g.pengguna.nama_lengkap) }}
     </ul>
   </nav>

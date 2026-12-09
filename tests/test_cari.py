@@ -313,7 +313,7 @@ class UjiTemplat(DasarCari):
         teks = self.klien.get(f"/podcast/materi/{mid}/baca").get_data(as_text=True)
         self.assertRegex(teks, r'id="pertanyaan-\d+"')
         self.assertRegex(teks, r'id="instansi-\d+"')
-        self.assertIn("data-saklar-ctrl-f", self.klien.get("/pengaturan").get_data(as_text=True))
+        self.assertIn("data-saklar-ctrl-f", self.klien.get("/pengaturan/tampilan").get_data(as_text=True))
 
     def test_css_latar_sorot(self):
         css = (AKAR / "app/static/src/input.css").read_text("utf-8")

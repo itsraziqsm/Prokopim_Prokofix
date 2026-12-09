@@ -9,6 +9,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from markupsafe import Markup, escape
 
 from . import log_proses
+from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, tokoh as daftar_tokoh
 from .modul.buat_spt import pengaturan as pengaturan_spt
 from .modules_registry import STATUS_LABEL, cari_modul, kelompok_alat
@@ -117,20 +118,69 @@ def modul(modul_id):
     return render_template("modul_dev.html", modul=data, status_label=STATUS_LABEL)
 
 
-def _halaman_pengaturan(galat=None, isian=None, status_kode=200):
-    """Pengaturan: tema (disimpan di browser oleh app.js) + Cari berita (akun Instagram & sumber, di database)."""
+# ---------- Pengaturan: halaman depan = kartu navigasi; tiap pengaturan berdaftar punya sub-halaman ----------
+def _data_cari_berita():
+    return {"akun_ig": cari_berita.akun_ig(), "penanda_sumber": cari_berita.penanda_sumber(),
+            "sumber": cari_berita.daftar_sumber(), "penanda": cari_berita.PENANDA}
+
+
+# bagian -> (judul, templat, fungsi data). Judul dipakai breadcrumb & <title>.
+SUB_PENGATURAN = {
+    "tampilan": ("Tampilan", "pengaturan/tampilan.html", dict),
+    "cari_berita": ("Cari berita", "pengaturan/cari_berita.html", _data_cari_berita),
+    "tokoh": ("Daftar tokoh", "pengaturan/tokoh.html", lambda: {"tokoh": daftar_tokoh.data_untuk_pengaturan()}),
+    "petugas": ("Daftar petugas", "pengaturan/petugas.html", lambda: {"petugas": pengaturan_spt.daftar_petugas()}),
+    "penandatangan": ("Penandatangan SPT", "pengaturan/penandatangan.html",
+                      lambda: {"penandatangan": pengaturan_spt.daftar_penandatangan()}),
+}
+
+
+def _halaman_sub(bagian, galat=None, isian=None, status_kode=200):
+    """Render satu sub-halaman Pengaturan (juga dipakai ulang saat isian ditolak: galat inline, status 400)."""
+    judul, templat, data = SUB_PENGATURAN[bagian]
+    return render_template(templat, judul_sub=judul, galat=galat or {}, isian=isian or {}, **data()), status_kode
+
+
+def _ke(endpoint, fokus=None):
+    """Alihkan kembali ke sub-halaman; fokus = id tombol yang difokuskan lagi (naik/turun)."""
+    return redirect(url_for(endpoint, **({"fokus": fokus} if fokus else {})))
+
+
+@bp.route("/pengaturan")
+def pengaturan():
+    db = ambil_db()
+    hitung = lambda sql: db.execute(sql).fetchone()[0]
     return render_template(
-        "pengaturan.html",
-        akun_ig=cari_berita.akun_ig(),
-        penanda_sumber=cari_berita.penanda_sumber(),
-        sumber=cari_berita.daftar_sumber(),
-        tokoh=daftar_tokoh.data_untuk_pengaturan(),
-        petugas=pengaturan_spt.daftar_petugas(),
-        penandatangan=pengaturan_spt.daftar_penandatangan(),
-        penanda=cari_berita.PENANDA,
-        galat=galat or {},
-        isian=isian or {},
-    ), status_kode
+        "pengaturan/index.html",
+        jumlah={"sumber": hitung("SELECT COUNT(*) FROM sumber_cari WHERE aktif = 1"),
+                "tokoh": hitung("SELECT COUNT(*) FROM tokoh"),
+                "petugas": hitung("SELECT COUNT(*) FROM spt_petugas WHERE aktif = 1"),
+                "penandatangan": hitung("SELECT COUNT(*) FROM spt_penandatangan")})
+
+
+@bp.route("/pengaturan/tampilan")
+def pengaturan_tampilan():
+    return _halaman_sub("tampilan")
+
+
+@bp.route("/pengaturan/cari-berita")
+def pengaturan_cari_berita():
+    return _halaman_sub("cari_berita")
+
+
+@bp.route("/pengaturan/tokoh")
+def pengaturan_tokoh():
+    return _halaman_sub("tokoh")
+
+
+@bp.route("/pengaturan/petugas")
+def pengaturan_petugas():
+    return _halaman_sub("petugas")
+
+
+@bp.route("/pengaturan/penandatangan")
+def pengaturan_penandatangan():
+    return _halaman_sub("penandatangan")
 
 
 def _galat_sumber(nama, templat, kunci_nama, kunci_templat):
@@ -146,12 +196,7 @@ def _galat_sumber(nama, templat, kunci_nama, kunci_templat):
 
 
 def _ke_cari_berita(fokus=None):
-    return redirect(url_for(".pengaturan", **({"fokus": fokus} if fokus else {})) + "#cari-berita")
-
-
-@bp.route("/pengaturan")
-def pengaturan():
-    return _halaman_pengaturan()
+    return _ke(".pengaturan_cari_berita", fokus)
 
 
 @bp.route("/pengaturan/cari-berita", methods=["POST"])
@@ -169,7 +214,7 @@ def simpan_pengaturan_cari():
             galat[kunci] = str(e)
     if galat:
         flash("Pengaturan Cari berita belum disimpan. Periksa isian yang ditandai.", "galat")
-        return _halaman_pengaturan(galat=galat, isian=isian, status_kode=400)
+        return _halaman_sub("cari_berita", galat=galat, isian=isian, status_kode=400)
     cari_berita.simpan_akun_ig(hasil["akun_ig"])
     cari_berita.simpan_penanda_sumber(hasil["penanda_sumber"])
     log_proses.catat("arsip_liputan", "Ubah pengaturan Cari berita",
@@ -181,7 +226,7 @@ def simpan_pengaturan_cari():
 
 # ---------- Pengaturan > Daftar tokoh (saran isian Tokoh di Arsip Lembur) ----------
 def _ke_daftar_tokoh():
-    return redirect(url_for(".pengaturan") + "#daftar-tokoh")
+    return _ke(".pengaturan_tokoh")
 
 
 @bp.route("/pengaturan/tokoh", methods=["POST"])
@@ -191,7 +236,7 @@ def tambah_tokoh():
         nama = daftar_tokoh.tambah(nama)
     except daftar_tokoh.GalatTokoh as e:
         flash("Tokoh belum ditambahkan.", "galat")
-        return _halaman_pengaturan(galat={"tokoh_baru": str(e)}, isian={"tokoh_baru": nama}, status_kode=400)
+        return _halaman_sub("tokoh", galat={"tokoh_baru": str(e)}, isian={"tokoh_baru": nama}, status_kode=400)
     log_proses.catat("arsip_liputan", "Tambah tokoh", detail=nama)
     flash(f"“{nama}” ditambahkan ke daftar tokoh.", "sukses")
     return _ke_daftar_tokoh()
@@ -215,10 +260,10 @@ def aksi_tokoh(tokoh_id):
                 n = daftar_tokoh.ubah_nama(tokoh_id, nama, perbarui, sebutan=sebutan)
             except daftar_tokoh.GalatTokoh as e:
                 flash(f"Nama “{entri['nama']}” belum diubah.", "galat")
-                return _halaman_pengaturan(galat={f"nama_{tokoh_id}": str(e), "tokoh": tokoh_id},
-                                           isian={f"nama_{tokoh_id}": nama, f"perbarui_{tokoh_id}": perbarui,
-                                                  f"sebutan_{tokoh_id}": sebutan or ""},
-                                           status_kode=400)
+                return _halaman_sub("tokoh", galat={f"nama_{tokoh_id}": str(e), "tokoh": tokoh_id},
+                                    isian={f"nama_{tokoh_id}": nama, f"perbarui_{tokoh_id}": perbarui,
+                                           f"sebutan_{tokoh_id}": sebutan or ""},
+                                    status_kode=400)
             nama = daftar_tokoh.rapikan_nama(nama)
             log_proses.catat("arsip_liputan", "Ubah nama tokoh", detail=f"{entri['nama']} → {nama}; {n} kegiatan")
             if nama == entri["nama"] and not n:
@@ -242,10 +287,6 @@ def aksi_tokoh(tokoh_id):
 
 
 # ---------- Pengaturan > Daftar petugas & Penandatangan (Buat SPT) ----------
-def _ke_bagian(jangkar, fokus=None):
-    return redirect(url_for(".pengaturan", **({"fokus": fokus} if fokus else {})) + "#" + jangkar)
-
-
 def _galat_berakhiran(galat, akhiran):
     return {f"{k}{akhiran}": v for k, v in galat.items()}
 
@@ -258,10 +299,10 @@ def tambah_petugas():
     except pengaturan_spt.GalatIsian as e:
         flash("Petugas belum ditambahkan. Periksa isian yang ditandai.", "galat")
         isian = {f"{k}_pt_baru": v for k, v in data.items()}
-        return _halaman_pengaturan(galat=_galat_berakhiran(e.galat, "_pt_baru"), isian=isian, status_kode=400)
+        return _halaman_sub("petugas", galat=_galat_berakhiran(e.galat, "_pt_baru"), isian=isian, status_kode=400)
     log_proses.catat("buat_spt", "Tambah petugas", detail=data["nama"])
     flash(f"“{data['nama']}” ditambahkan ke daftar petugas.", "sukses")
-    return _ke_bagian("daftar-petugas")
+    return _ke(".pengaturan_petugas")
 
 
 @bp.route("/pengaturan/petugas/<int:petugas_id>", methods=["POST"])
@@ -279,20 +320,20 @@ def aksi_petugas(petugas_id):
         except pengaturan_spt.GalatIsian as e:
             flash(f"Petugas “{entri['nama']}” belum disimpan.", "galat")
             isian = {f"{k}{akhiran}": v for k, v in data.items()}
-            return _halaman_pengaturan(galat={**_galat_berakhiran(e.galat, akhiran), "petugas": petugas_id},
-                                       isian=isian, status_kode=400)
+            return _halaman_sub("petugas", galat={**_galat_berakhiran(e.galat, akhiran), "petugas": petugas_id},
+                                isian=isian, status_kode=400)
         log_proses.catat("buat_spt", "Ubah petugas", detail=data["nama"])
         flash(f"Petugas “{data['nama']}” disimpan.", "sukses")
     elif aksi in ("naik", "turun"):
         pengaturan_spt.geser_petugas(petugas_id, -1 if aksi == "naik" else 1)
-        return _ke_bagian("daftar-petugas", f"{aksi}-petugas-{petugas_id}")
+        return _ke(".pengaturan_petugas", f"{aksi}-petugas-{petugas_id}")
     elif aksi == "hapus":
         pengaturan_spt.hapus_petugas(petugas_id)
         log_proses.catat("buat_spt", "Hapus petugas", detail=entri["nama"])
         flash(f"“{entri['nama']}” dihapus dari daftar petugas. SPT yang sudah dibuat tidak berubah.", "sukses")
     else:
         abort(400)
-    return _ke_bagian("daftar-petugas")
+    return _ke(".pengaturan_petugas")
 
 
 @bp.route("/pengaturan/penandatangan", methods=["POST"])
@@ -303,10 +344,10 @@ def tambah_penandatangan():
     except pengaturan_spt.GalatIsian as e:
         flash("Penandatangan belum ditambahkan. Periksa isian yang ditandai.", "galat")
         isian = {f"{k}_ttd_baru": v for k, v in data.items()}
-        return _halaman_pengaturan(galat=_galat_berakhiran(e.galat, "_ttd_baru"), isian=isian, status_kode=400)
+        return _halaman_sub("penandatangan", galat=_galat_berakhiran(e.galat, "_ttd_baru"), isian=isian, status_kode=400)
     log_proses.catat("buat_spt", "Tambah penandatangan", detail=data["nama"])
     flash(f"“{data['nama']}” ditambahkan sebagai penandatangan.", "sukses")
-    return _ke_bagian("penandatangan")
+    return _ke(".pengaturan_penandatangan")
 
 
 @bp.route("/pengaturan/penandatangan/<int:ttd_id>", methods=["POST"])
@@ -324,8 +365,8 @@ def aksi_penandatangan(ttd_id):
         except pengaturan_spt.GalatIsian as e:
             flash(f"Penandatangan “{entri['nama']}” belum disimpan.", "galat")
             isian = {f"{k}{akhiran}": v for k, v in data.items()}
-            return _halaman_pengaturan(galat={**_galat_berakhiran(e.galat, akhiran), "ttd": ttd_id},
-                                       isian=isian, status_kode=400)
+            return _halaman_sub("penandatangan", galat={**_galat_berakhiran(e.galat, akhiran), "ttd": ttd_id},
+                                isian=isian, status_kode=400)
         log_proses.catat("buat_spt", "Ubah penandatangan", detail=data["nama"])
         flash(f"Penandatangan “{data['nama']}” disimpan.", "sukses")
     elif aksi == "bawaan":
@@ -337,7 +378,7 @@ def aksi_penandatangan(ttd_id):
         flash(f"“{entri['nama']}” dihapus dari daftar penandatangan. SPT yang sudah dibuat tidak berubah.", "sukses")
     else:
         abort(400)
-    return _ke_bagian("penandatangan")
+    return _ke(".pengaturan_penandatangan")
 
 
 @bp.route("/pengaturan/sumber-cari", methods=["POST"])
@@ -353,7 +394,7 @@ def tambah_sumber_cari():
     if galat:
         flash("Sumber belum ditambahkan. Periksa isian yang ditandai.", "galat")
         isian = {"nama_baru": nama, "templat_baru": templat, "centang_baru": centang}
-        return _halaman_pengaturan(galat=galat, isian=isian, status_kode=400)
+        return _halaman_sub("cari_berita", galat=galat, isian=isian, status_kode=400)
     log_proses.catat("arsip_liputan", "Tambah sumber pencarian", detail=" ".join(nama.split())[:80])
     flash("Sumber pencarian ditambahkan.", "sukses")
     return _ke_cari_berita()
@@ -373,10 +414,10 @@ def aksi_sumber_cari(sumber_id):
         galat = _galat_sumber(nama, templat, f"nama_{sumber_id}", f"templat_{sumber_id}")
         if galat:
             flash(f"Perubahan sumber \"{sumber['nama']}\" belum disimpan.", "galat")
-            return _halaman_pengaturan(galat={**galat, "baris": sumber_id},
-                                       isian={f"nama_{sumber_id}": nama, f"templat_{sumber_id}": templat,
-                                              f"centang_{sumber_id}": centang},
-                                       status_kode=400)
+            return _halaman_sub("cari_berita", galat={**galat, "baris": sumber_id},
+                                isian={f"nama_{sumber_id}": nama, f"templat_{sumber_id}": templat,
+                                       f"centang_{sumber_id}": centang},
+                                status_kode=400)
         cari_berita.ubah_sumber(sumber_id, nama, templat, centang)
         log_proses.catat("arsip_liputan", "Ubah sumber pencarian", detail=" ".join(nama.split())[:80])
         flash("Sumber pencarian disimpan.", "sukses")

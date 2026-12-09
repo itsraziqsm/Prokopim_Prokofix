@@ -1,0 +1,97 @@
+{% extends "pengaturan/_sub.html" %}
+{% from "komponen/ikon.html" import ikon %}
+{% from "komponen/ui.html" import field, lencana %}
+
+{% block keterangan %}<p class="text-redup">Saran untuk isian Tokoh di Arsip Lembur dan Buat SPT. Sebutan di SPT dipakai di kalimat SPT; bila kosong, nama tokoh yang dipakai.</p>{% endblock %}
+
+{% block isi_sub %}
+<section id="daftar-tokoh" class="panel grid max-w-4xl gap-6" aria-label="Daftar tokoh">
+
+  {% if tokoh %}
+  <div class="grid gap-3">
+    {% if tokoh|length > 8 %}
+    <div class="max-w-sm">
+      <label for="f-saring-tokoh" class="sr-only">Saring tokoh</label>
+      <input id="f-saring-tokoh" type="search" class="input" placeholder="Cari tokoh" data-saring="#wadah-tokoh">
+    </div>
+    {% endif %}
+    <div id="wadah-tokoh">
+      <ul role="list" class="divide-y divide-garis border-y border-garis">
+        {% for t in tokoh %}
+        {% set kn, kp, kt, ks = "nama_" ~ t.id, "perbarui_" ~ t.id, "tujuan_" ~ t.id, "sebutan_" ~ t.id %}
+        <li class="py-3" data-saring-teks="{{ t.nama }}">
+          <div class="flex flex-wrap items-start gap-x-4 gap-y-1">
+            <div class="min-w-0 flex-1 basis-56">
+              <p class="font-semibold wrap-break-word">{{ t.nama }}</p>
+              <p class="text-sm text-redup">
+                {% if t.jumlah_pakai %}<a href="{{ url_for('arsip_liputan.index', tokoh=t.nama) }}"
+                   class="underline underline-offset-4 hover:text-teks">{{ t.jumlah_pakai }} kegiatan</a>{% else %}Belum dipakai{% endif %}
+                {%- if t.terakhir_dipakai %} · terakhir {{ t.terakhir_dipakai|waktu_singkat }}{% endif %}
+              </p>
+              {% if t.sebutan %}<p class="text-sm text-redup wrap-break-word">Di SPT: {{ t.sebutan }}</p>{% endif %}
+              {% if t.kembar %}<p class="text-sm text-dev-teks">Mirip “{{ t.kembar_nama }}”</p>{% endif %}
+            </div>
+            <form method="post" action="{{ url_for('utama.aksi_tokoh', tokoh_id=t.id) }}">
+              {{ csrf_field() }}
+              <button type="submit" name="aksi" value="hapus" class="tombol tombol-teks min-h-9 px-2 text-bahaya-teks"
+                      aria-label="Hapus {{ t.nama }} dari daftar" title="Hapus dari daftar"
+                      data-konfirmasi="Hapus &quot;{{ t.nama }}&quot; dari daftar tokoh? Kegiatan yang memakainya tidak berubah."
+                      data-konfirmasi-judul="Hapus tokoh" data-konfirmasi-tombol="Hapus">{{ ikon("hapus", "size-4") }}</button>
+            </form>
+          </div>
+          <details class="mt-1" {% if galat.tokoh == t.id %}open{% endif %}>
+            <summary class="w-fit cursor-pointer text-sm font-medium text-aksen">Ubah{% if tokoh|length > 1 %} / gabungkan{% endif %}</summary>
+            <div class="mt-3 grid gap-4 sm:grid-cols-2">
+              <form method="post" action="{{ url_for('utama.aksi_tokoh', tokoh_id=t.id) }}" class="grid content-start gap-3">
+                {{ csrf_field() }}
+                {{ field(kn, "Nama", nilai=isian[kn] if kn in isian else t.nama, galat=galat[kn], autocomplete="off") }}
+                {{ field(ks, "Sebutan di SPT", nilai=isian[ks] if ks in isian else t.sebutan, autocomplete="off", placeholder="Mis. Wakil Walikota Medan") }}
+                {% if t.jumlah_pakai %}
+                <label class="inline-flex items-center gap-2.5 text-sm">
+                  <input type="checkbox" name="{{ kp }}" value="1" class="size-4 accent-aksen"
+                         {% if (isian[kp] if kn in isian else true) %}checked{% endif %}>
+                  Perbarui juga {{ t.jumlah_pakai }} kegiatan yang memakai nama ini
+                </label>
+                {% endif %}
+                <div><button type="submit" name="aksi" value="ubah" class="tombol tombol-sekunder">Simpan</button></div>
+              </form>
+              {% if tokoh|length > 1 %}
+              <form method="post" action="{{ url_for('utama.aksi_tokoh', tokoh_id=t.id) }}" class="grid content-start gap-3">
+                {{ csrf_field() }}
+                <div>
+                  <label for="f-{{ kt }}" class="label">Gabungkan ke</label>
+                  <select id="f-{{ kt }}" name="{{ kt }}" class="input">
+                    {% for lain in tokoh if lain.id != t.id %}
+                    <option value="{{ lain.id }}" {% if lain.id == t.kembar %}selected{% endif %}>{{ lain.nama }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div>
+                  <button type="submit" name="aksi" value="gabung" class="tombol tombol-sekunder"
+                          data-konfirmasi="&quot;{{ t.nama }}&quot; dihapus dari daftar{% if t.jumlah_pakai %} dan {{ t.jumlah_pakai }} kegiatannya memakai nama tujuan{% endif %}. Lanjutkan?"
+                          data-konfirmasi-judul="Gabungkan tokoh" data-konfirmasi-tombol="Gabungkan">Gabungkan</button>
+                </div>
+              </form>
+              {% endif %}
+            </div>
+          </details>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="hidden py-3 text-sm text-redup" data-saring-kosong>Tidak ada tokoh dengan nama itu.</p>
+    </div>
+  </div>
+  {% else %}
+  <p class="text-sm text-redup">Belum ada tokoh terdaftar. Tokoh ditambahkan dari formulir kegiatan atau di bawah ini.</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('utama.tambah_tokoh') }}" class="grid gap-3 sm:grid-cols-3">
+    {{ csrf_field() }}
+    <h2 class="text-lg sm:col-span-3">Tambah tokoh</h2>
+    <div class="sm:col-span-2">
+      {{ field("tokoh_baru", "Nama", nilai=isian.tokoh_baru or "", galat=galat.tokoh_baru, autocomplete="off", placeholder="Mis. Wakil Wali") }}
+    </div>
+    <div class="self-end"><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah tokoh</span></button></div>
+  </form>
+</section>
+{% endblock %}

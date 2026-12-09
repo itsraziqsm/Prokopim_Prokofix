@@ -266,7 +266,7 @@ class UjiPengaturanSpt(DasarSpt):
         self.post(f"/pengaturan/tokoh/{tid}", aksi="ubah", **{f"nama_{tid}": "Wakil Wali",
                   f"sebutan_{tid}": "Wakil Walikota  Medan"})
         self.assertEqual(self.sql("SELECT nama, sebutan FROM tokoh"), [("Wakil Wali", "Wakil Walikota Medan")])
-        self.assertIn("Di SPT: Wakil Walikota Medan", self.klien.get("/pengaturan").get_data(as_text=True))
+        self.assertIn("Di SPT: Wakil Walikota Medan", self.klien.get("/pengaturan/tokoh").get_data(as_text=True))
 
 
 class UjiAlurSpt(DasarSpt):

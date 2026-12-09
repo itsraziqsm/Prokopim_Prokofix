@@ -206,10 +206,10 @@
         </div>
         {% if sumber_bisa|length < sumber_cari|length %}
         <p class="petunjuk mt-0">Sumber yang memakai akun Instagram Prokopim belum bisa dipakai karena akunnya belum diisi.
-          <a href="{{ url_for('utama.pengaturan') }}#cari-berita">Isi di Pengaturan</a></p>
+          <a href="{{ url_for('utama.pengaturan_cari_berita') }}">Isi di Pengaturan</a></p>
         {% endif %}
         {% else %}
-        <p class="text-sm text-redup">Belum ada sumber pencarian aktif. <a href="{{ url_for('utama.pengaturan') }}#cari-berita">Atur di Pengaturan</a></p>
+        <p class="text-sm text-redup">Belum ada sumber pencarian aktif. <a href="{{ url_for('utama.pengaturan_cari_berita') }}">Atur di Pengaturan</a></p>
         {% endif %}
         <div class="grid justify-items-start gap-2">
           <button type="button" class="tombol tombol-sekunder" data-tombol-cari aria-describedby="syarat-cari">

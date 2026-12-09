@@ -1,0 +1,80 @@
+{% extends "pengaturan/_sub.html" %}
+{% from "komponen/ikon.html" import ikon %}
+{% from "komponen/ui.html" import field, lencana %}
+{% macro isian_petugas(akhiran, p) -%}
+{% set k = namespace(nama="nama" ~ akhiran, nip="nip" ~ akhiran, jab="jabatan" ~ akhiran, ur="uraian" ~ akhiran,
+                     ikut="selalu_ikut" ~ akhiran, non="nonaktif" ~ akhiran) %}
+{% set ada = k.nama in isian %}
+{{ field(k.nama, "Nama", nilai=isian[k.nama] if ada else (p.nama if p else ""), galat=galat[k.nama], autocomplete="off", placeholder="Mis. Bambang Hermawan") }}
+{{ field(k.nip, "NIP (opsional)", nilai=isian[k.nip] if ada else (p.nip if p else ""), wajib=false, autocomplete="off") }}
+{{ field(k.jab, "Jabatan", nilai=isian[k.jab] if ada else (p.jabatan if p else ""), galat=galat[k.jab], autocomplete="off", placeholder="Mis. Staff Bagian Prokopim") }}
+{{ field(k.ur, "Uraian tugas bawaan (opsional)", nilai=isian[k.ur] if ada else (p.uraian if p else ""), wajib=false, autocomplete="off", placeholder="Mis. Dokumentasi foto") }}
+<div class="flex flex-wrap gap-x-6 gap-y-2 sm:col-span-2">
+  <label class="inline-flex items-center gap-2.5 text-sm">
+    <input type="checkbox" name="{{ k.ikut }}" value="1" class="size-4 accent-aksen"
+           {% if (isian[k.ikut] if ada else (p and p.selalu_ikut)) %}checked{% endif %}>
+    Selalu ikut di SPT baru
+  </label>
+  {% if p %}
+  <label class="inline-flex items-center gap-2.5 text-sm">
+    <input type="checkbox" name="{{ k.non }}" value="1" class="size-4 accent-aksen"
+           {% if ((not isian["aktif" ~ akhiran]) if ada else (not p.aktif)) %}checked{% endif %}>
+    Nonaktif (tidak disarankan)
+  </label>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+
+{% block keterangan %}<p class="text-redup">Saran kolom Nama di tabel petugas Buat SPT. Memilih petugas mengisi jabatan dan uraian tugasnya; NIP dicetak di bawah nama bila ada.</p>{% endblock %}
+
+{% block isi_sub %}
+<section id="daftar-petugas" class="panel grid max-w-4xl gap-6" aria-label="Daftar petugas">
+
+  {% if petugas %}
+  <ul role="list" class="divide-y divide-garis border-y border-garis">
+    {% for p in petugas %}
+    <li class="py-3">
+      <div class="flex flex-wrap items-start gap-x-4 gap-y-1">
+        <div class="min-w-0 flex-1 basis-56">
+          <p class="flex flex-wrap items-center gap-2 font-semibold">
+            <span class="wrap-break-word">{{ p.nama }}</span>
+            {% if not p.aktif %}{{ lencana("netral", "Nonaktif") }}{% elif p.selalu_ikut %}{{ lencana("siap", "Selalu ikut") }}{% endif %}
+          </p>
+          <p class="text-sm text-redup wrap-break-word">{{ p.jabatan }}{% if p.uraian %} · {{ p.uraian }}{% endif %}{% if p.nip %} · NIP {{ p.nip }}{% endif %}</p>
+        </div>
+        <form method="post" action="{{ url_for('utama.aksi_petugas', petugas_id=p.id) }}" class="flex flex-wrap gap-1">
+          {{ csrf_field() }}
+          <button type="submit" name="aksi" value="naik" id="naik-petugas-{{ p.id }}" class="tombol tombol-teks min-h-9 px-2"
+                  {% if loop.first %}disabled{% endif %} aria-label="Naikkan {{ p.nama }}" title="Naikkan">{{ ikon("naik", "size-4") }}</button>
+          <button type="submit" name="aksi" value="turun" id="turun-petugas-{{ p.id }}" class="tombol tombol-teks min-h-9 px-2"
+                  {% if loop.last %}disabled{% endif %} aria-label="Turunkan {{ p.nama }}" title="Turunkan">{{ ikon("turun", "size-4") }}</button>
+          <button type="submit" name="aksi" value="hapus" class="tombol tombol-teks min-h-9 px-2 text-bahaya-teks"
+                  aria-label="Hapus {{ p.nama }} dari daftar" title="Hapus dari daftar"
+                  data-konfirmasi="Hapus &quot;{{ p.nama }}&quot; dari daftar petugas? SPT yang sudah dibuat tidak berubah."
+                  data-konfirmasi-judul="Hapus petugas" data-konfirmasi-tombol="Hapus">{{ ikon("hapus", "size-4") }}</button>
+        </form>
+      </div>
+      <details class="mt-1" {% if galat.petugas == p.id %}open{% endif %}>
+        <summary class="w-fit cursor-pointer text-sm font-medium text-aksen">Ubah</summary>
+        <form method="post" action="{{ url_for('utama.aksi_petugas', petugas_id=p.id) }}" class="mt-3 grid gap-3 sm:grid-cols-2">
+          {{ csrf_field() }}
+          {{ isian_petugas("_pt_" ~ p.id, p) }}
+          <div><button type="submit" name="aksi" value="simpan" class="tombol tombol-sekunder">Simpan</button></div>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-sm text-redup">Belum ada petugas terdaftar.</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('utama.tambah_petugas') }}" class="grid gap-3 sm:grid-cols-2">
+    {{ csrf_field() }}
+    <h2 class="text-lg sm:col-span-2">Tambah petugas</h2>
+    {{ isian_petugas("_pt_baru", None) }}
+    <div><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah petugas</span></button></div>
+  </form>
+</section>
+{% endblock %}

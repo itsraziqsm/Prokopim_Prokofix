@@ -196,11 +196,11 @@ app/
   db.py                     # koneksi & skema SQLite (pengguna, log_proses)
   log_proses.py             # catat() riwayat proses & lokasi simpan, buka folder
   modules_registry.py       # DAFTAR MODUL — satu-satunya tempat menambah modul
-  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan (+ Cari berita, Daftar tokoh, petugas & penandatangan SPT)
+  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan (kartu) + sub-halaman Tampilan, Cari berita, Daftar tokoh, Daftar petugas, Penandatangan SPT
   waktu.py                  # sapaan & tanggal Bahasa Indonesia
   templates/
     base.html               # kerangka: sidebar + konten (atau tanpa sidebar sebelum masuk)
-    dashboard.html, alat.html, log.html, modul_dev.html, pengaturan.html, galat.html
+    dashboard.html, alat.html, log.html, modul_dev.html, galat.html, pengaturan/ (index + sub-halaman)
     auth/                   # masuk, siapkan, akun
     komponen/               # sidebar, ui (makro), ikon SVG
   static/

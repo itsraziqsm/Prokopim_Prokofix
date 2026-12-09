@@ -66,15 +66,18 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; fie
                                Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
                                Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
-                               /pengaturan (tema + #pintasan-cari + bagian #cari-berita + #daftar-tokoh), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
+                               /pengaturan (HANYA kartu navigasi + jumlah ringkas) dan sub-halaman GET /pengaturan/tampilan (tema +
+                               #pintasan-cari), /cari-berita, /tokoh, /petugas, /penandatangan (SUB_PENGATURAN + _halaman_sub(bagian);
+                               breadcrumb Pengaturan › sub; pengaturan berdaftar BARU = sub-halaman baru + kartu, bukan bagian di
+                               halaman depan; aksi POST & galat 400 kembali ke sub-halamannya lewat _ke()), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
                                per kolom, tidak disimpan sebagian), POST /pengaturan/sumber-cari
                                (tambah; galat inline per field), POST /pengaturan/sumber-cari/<id> (aksi=simpan|aktif|nonaktif|
                                naik|turun|hapus; naik/turun → ?fokus=<aksi>-sumber-<id>), POST /pengaturan/tokoh (tambah),
                                POST /pengaturan/tokoh/<id> (aksi=ubah [nama_<id>, sebutan_<id> = "Sebutan di SPT", perbarui_<id>=1
                                → kegiatan ikut diganti]|gabung [tujuan_<id>; sebutan kosong mewarisi]|hapus [hanya dari daftar;
                                kegiatan tetap]), POST /pengaturan/petugas (+ /<id> aksi=simpan|naik|turun|hapus; kolom
-                               berakhiran _pt_<id> / _pt_baru) → #daftar-petugas, POST /pengaturan/penandatangan (+ /<id>
-                               aksi=simpan|bawaan|hapus; kolom _ttd_<id> / _ttd_baru) → #penandatangan
+                               berakhiran _pt_<id> / _pt_baru) → /pengaturan/petugas, POST /pengaturan/penandatangan (+ /<id>
+                               aksi=simpan|bawaan|hapus; kolom _ttd_<id> / _ttd_baru) → /pengaturan/penandatangan
 app/ringkasan.py               data Dashboard: angka liputan bulan ini/draf, SPT bulan ini, 5 liputan & 5 log terakhir
 app/auth.py                    blueprint "auth": /siapkan, /masuk, /keluar, /akun, CLI reset-sandi, penjaga login
 app/keamanan.py                CSRF (csrf_field)
@@ -416,7 +419,8 @@ app/templat_docx/spt.docx      TEMPLAT SPT berpenanda (hasil templat.py; ikut Ca
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, ui.html (makro), ikon.html (SVG)
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
-app/templates/                 dashboard (ringkasan), alat (kartu modul), log, modul_dev, pengaturan (tema + sumber Cari berita & akun IG), galat
+app/templates/                 dashboard (ringkasan), alat (kartu modul), log, modul_dev, pengaturan/ (index = kartu; _sub.html kerangka; tampilan, cari_berita, tokoh, petugas,
+                               penandatangan), galat
 app/static/src/input.css       SUMBER CSS (edit ini)
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)
 app/static/img/                logo.png (logo Prokopim polos, latar transparan; sidebar & halaman masuk), logo-teks.png

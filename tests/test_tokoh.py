@@ -157,7 +157,7 @@ class UjiPengaturanTokoh(DasarTokoh):
 
     def test_halaman(self):
         self.siapkan()
-        teks = self.klien.get("/pengaturan").get_data(as_text=True)
+        teks = self.klien.get("/pengaturan/tokoh").get_data(as_text=True)
         self.assertIn('id="daftar-tokoh"', teks)
         self.assertIn("Mirip “Wali”", teks)                                   # Walii kemungkinan kembar
         self.assertIn("/liputan?tokoh=Walii", teks)

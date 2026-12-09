@@ -1,0 +1,35 @@
+{% extends "pengaturan/_sub.html" %}
+{% from "komponen/ikon.html" import ikon %}
+{% from "komponen/ui.html" import field, lencana %}
+{% macro opsi_tema(nilai, label, nama_ikon) -%}
+<label class="flex cursor-pointer items-center gap-3 rounded-lg border border-garis bg-permukaan px-4 py-3 transition-colors
+              hover:border-garis-kuat has-checked:border-aksen has-checked:bg-aksen-lembut
+              has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-aksen">
+  <input type="radio" name="tema" value="{{ nilai }}" class="size-4 shrink-0 accent-aksen focus-visible:outline-none">
+  {{ ikon(nama_ikon) }}<span class="font-semibold">{{ label }}</span>
+</label>
+{%- endmacro %}
+
+{% block isi_sub %}
+<section class="panel max-w-2xl" aria-labelledby="judul-tampilan">
+  <fieldset>
+    <legend id="judul-tampilan" class="mb-3 text-xl font-semibold">Tema</legend>
+    <div class="grid gap-3 sm:grid-cols-3" data-pilihan-tema>
+      {{ opsi_tema("light", "Terang", "matahari") }}
+      {{ opsi_tema("dark", "Gelap", "bulan") }}
+      {{ opsi_tema("sistem", "Ikuti sistem", "monitor") }}
+    </div>
+  </fieldset>
+</section>
+
+{# ===== Pintasan Cari global (disimpan di browser: localStorage["cari-ctrl-f"], app.js bagian 23) ===== #}
+<section id="pintasan-cari" class="panel mt-6 max-w-2xl" aria-labelledby="judul-pintasan-cari">
+  <h2 id="judul-pintasan-cari" class="mb-3 text-xl">Pencarian</h2>
+  <label class="flex cursor-pointer items-start gap-3">
+    <input type="checkbox" class="mt-1 size-4 shrink-0 accent-aksen" checked data-saklar-ctrl-f>
+    <span><span class="font-semibold">Ambil alih Ctrl+F</span>
+      <span class="block text-sm text-redup">Ctrl+F membuka Cari di semua fitur. Bila dimatikan, Ctrl+F memakai pencarian
+        bawaan browser; Ctrl+K dan / tetap membuka Cari.</span></span>
+  </label>
+</section>
+{% endblock %}
