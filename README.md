@@ -59,9 +59,9 @@ foto tidak dicetak) untuk dicetak dan digunting.
    **Buat ulang Word terpilih** membuat ulang Word kegiatan yang dicentang (mis. setelah format berubah) dengan bilah
    progres; kegiatan yang belum lengkap dilewati, Word yang sedang terbuka di Word gagal (tutup lalu ulangi).
 
-**Isi berita** (kartu editor, tetap teks polos: satu baris = satu paragraf): ikon **Salin**, **Potong**, dan **Perbesar**
-di kanan atas. Salin/Potong memakai teks yang dipilih, atau seluruh isi bila tidak ada yang dipilih. Potong hanya
-menghapus setelah teks masuk clipboard; batalkan lewat tombol **Batalkan** atau Ctrl+Z. **Perbesar** membuka isi layar
+**Isi berita** (kartu editor, tetap teks polos: satu baris = satu paragraf): ikon **Salin**, **Potong**, **Hapus**
+(merah), dan **Perbesar** di kanan atas. Salin/Potong/Hapus memakai teks yang dipilih, atau seluruh isi bila tidak ada yang dipilih. Potong hanya
+menghapus setelah teks masuk clipboard; Hapus tanpa menyalin. Keduanya bisa dibatalkan lewat tombol **Batalkan** atau Ctrl+Z. **Perbesar** membuka isi layar
 penuh (Esc/Tutup untuk kembali).
 
 **Simpan otomatis** (bawaan mati; nyalakan di **Pengaturan → Arsip Lembur**, berlaku untuk semua pengguna): perubahan

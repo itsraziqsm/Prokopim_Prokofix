@@ -434,7 +434,7 @@ app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, te
                                (panel Word: Buat/Buat ulang Word, lalu "Buka Word" [primer; sekunder bila perlu ekspor ulang] +
                                "Unduh Word" sekunder. Buka Word MENGGANTIKAN "Unduh paket ZIP"; tombol paket ZIP + kalimat "ikut di
                                paket ZIP" hanya tampil bila Buka Word dimatikan [mode server]; rute /paket tetap ada)
-                               (Isi berita = <dialog open id="kartu-isi" data-editor-isi> kartu editor: Salin, Potong, Perbesar
+                               (Isi berita = <dialog open id="kartu-isi" data-editor-isi> kartu editor: Salin, Potong, Hapus [ikon merah], Perbesar
                                [showModal pada dialog YANG SAMA; textarea name="isi" tidak dipindah/diklon], CSS .kartu-isi
                                :modal/.hanya-kecil/.hanya-besar di input.css; form-kegiatan data-jaga-perubahan +
                                data-simpan-otomatis="<url>" bila pengaturan aktif & kegiatan sudah ada; [data-indikator-simpan]
@@ -628,7 +628,7 @@ tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto
   saran terlihat; nilai yang diisi combobox memicu event "input" agar chip Tokoh Cari berita ikut), `[data-editor-petugas]` (bagian 24: editor tabel petugas Buat SPT — nomor otomatis, tambah/hapus/naik/turun,
   Tab di sel terakhir baris terakhir = baris baru, tempel beberapa baris di kolom Nama = satu baris per nama
   [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama) + `[data-cek-nomor]`
-  (peringatan nomor kembar, debounce 300 ms), `[data-editor-isi]` + `form[data-simpan-otomatis]` (bagian 25: Salin/Potong pada seleksi atau
+  (peringatan nomor kembar, debounce 300 ms), `[data-editor-isi]` + `form[data-simpan-otomatis]` (bagian 25: Salin/Potong/Hapus pada seleksi atau
   seluruh isi lewat salinTeks() [Promise; Clipboard API lalu execCommand("copy")], Potong = execCommand("cut") sinkron di
   dalam klik (sekali klik; cadangan: salin lalu hapus HANYA setelah salin berhasil lewat execCommand("delete")) agar Ctrl+Z
   tetap jalan + "Batalkan"; simpan otomatis debounce 1 detik,

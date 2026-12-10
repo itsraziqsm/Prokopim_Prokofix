@@ -2331,7 +2331,7 @@
     if (isian.value.trim() && !wadah.dataset.kecuali) periksa();
   });
   /* ---------- 25. Arsip Lembur: editor Isi berita (Salin, Potong, Perbesar) + Simpan otomatis ----------
-     a) [data-editor-isi] = <dialog open> berisi textarea name="isi" (teks polos). Salin/Potong bekerja pada teks
+     a) [data-editor-isi] = <dialog open> berisi textarea name="isi" (teks polos). Salin/Potong/Hapus bekerja pada teks
         terpilih, atau seluruh isi bila tidak ada seleksi. Potong = execCommand("cut") langsung di dalam klik; bila
         ditolak, salin lewat Clipboard API lalu hapus (HANYA setelah salin berhasil) lewat execCommand("delete") agar Ctrl+Z bawaan tetap bisa membatalkan; "Batalkan" menyisipkan kembali teksnya.
         Perbesar = showModal() pada dialog yang SAMA (textarea tidak dipindah/diklon), Esc/Tutup mengembalikan.
@@ -2414,6 +2414,14 @@
         hapusRentang(r[0], r[1]);
         tampilPesan("Dipotong.", true);
       });
+    });
+    // Hapus: tanpa menyalin; bisa dikembalikan lewat "Batalkan" atau Ctrl+Z
+    editorIsi.querySelector("[data-isi-hapus]").addEventListener("click", function () {
+      var r = rentang(), teks = areaIsi.value.slice(r[0], r[1]);
+      if (!teks) { tampilPesan("Isi berita masih kosong."); return; }
+      potongan = { teks: teks, posisi: r[0] };
+      hapusRentang(r[0], r[1]);
+      tampilPesan("Dihapus.", true);
     });
     tombolBatal.addEventListener("click", function () {
       if (!potongan) return;
