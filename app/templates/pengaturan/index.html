@@ -30,6 +30,9 @@
 <section class="mt-10" aria-labelledby="kelompok-lembur">
   <h2 id="kelompok-lembur" class="mb-4">Lembur</h2>
   <ul role="list" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    {{ kartu("Arsip Lembur", url_for('utama.pengaturan_arsip_lembur'), "dokumen-tulis",
+             "Perilaku formulir kegiatan, mis. simpan otomatis.",
+             "Simpan otomatis aktif" if simpan_otomatis else "Simpan otomatis mati") }}
     {{ kartu("Cari berita", url_for('utama.pengaturan_cari_berita'), "cari",
              "Sumber pencarian, akun Instagram, dan kata penanda untuk formulir kegiatan.",
              jumlah.sumber ~ " sumber aktif" if jumlah.sumber else "Belum ada sumber aktif") }}

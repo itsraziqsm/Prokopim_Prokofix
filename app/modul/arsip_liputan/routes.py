@@ -3,7 +3,7 @@ import io
 import math
 import tempfile
 import zipfile
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file,
@@ -170,6 +170,8 @@ def _render_form(liputan=None, isian=None, galat=None, status_kode=200):
         perlu_ekspor_ulang=perlu_ekspor_ulang,
         ada_ekspor=ada_ekspor,
         boleh_buka_word=_boleh_buka_word(),
+        # Simpan otomatis hanya untuk kegiatan yang sudah tersimpan (halaman "Baru" perlu satu kali Simpan kegiatan)
+        simpan_otomatis=bool(liputan) and layanan.simpan_otomatis_aktif(),
     ), status_kode
 
 
@@ -274,6 +276,36 @@ def simpan(liputan_id):
         return respons
     flash("Perubahan disimpan.", "sukses")
     return redirect(url_for(".detail", liputan_id=liputan_id))
+
+
+# Sebab singkat untuk indikator "Belum tersimpan: <sebab>" (kunci galat _baca_form)
+SEBAB_GALAT = {"judul": "judul kosong", "tanggal": "tanggal salah", "spt_id": "SPT belum dipilih"}
+
+
+@bp.route("/<int:liputan_id>/simpan-otomatis", methods=["POST"])
+def simpan_otomatis(liputan_id):
+    """Simpan otomatis (app.js bagian 25): validasi & penyimpanan SAMA dengan simpan (_baca_form + layanan.simpan),
+    tetapi menjawab JSON: tanpa redirect, tanpa flash, tanpa log tiap kali, dan TANPA _catat_tokoh (tokoh yang masih
+    setengah diketik tidak didaftarkan/dihitung; itu tetap hanya saat Simpan manual). Hanya bila pengaturan aktif."""
+    liputan = _liputan_atau_404(liputan_id)
+
+    def jawab(ok, sebab="", kode=200, **lain):
+        respons = jsonify(ok=ok, sebab=sebab, **lain)
+        respons.status_code = kode
+        respons.headers["Cache-Control"] = "no-store"
+        return respons
+
+    if not layanan.simpan_otomatis_aktif():
+        return jawab(False, "simpan otomatis tidak aktif", 409)
+    data, galat = _baca_form()
+    if galat:
+        return jawab(False, ", ".join(SEBAB_GALAT.get(k, v) for k, v in galat.items()), 422)
+    try:
+        layanan.simpan(liputan["id"], data, None)
+    except OSError:
+        # Tanggal pindah bulan tetapi folder tidak bisa dipindah (Word/foto kegiatan ini sedang dibuka)
+        return jawab(False, "folder terkunci", 409)
+    return jawab(True, waktu=datetime.now().strftime("%H.%M"))
 
 
 @bp.route("/<int:liputan_id>/ekspor", methods=["POST"])

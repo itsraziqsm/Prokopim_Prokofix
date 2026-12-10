@@ -1,0 +1,21 @@
+{% extends "pengaturan/_sub.html" %}
+
+{% block keterangan %}<p class="text-redup">Perilaku formulir kegiatan Arsip Lembur. Berlaku untuk semua pengguna.</p>{% endblock %}
+
+{% block isi_sub %}
+<section class="panel max-w-2xl" aria-labelledby="judul-simpan-otomatis">
+  <form method="post" action="{{ url_for('utama.simpan_pengaturan_arsip_lembur') }}" class="grid gap-4">
+    {{ csrf_field() }}
+    <h2 id="judul-simpan-otomatis" class="text-lg">Simpan otomatis</h2>
+    <label class="flex cursor-pointer items-start gap-3">
+      <input type="checkbox" name="simpan_otomatis" value="1" role="switch" class="mt-1 size-4 shrink-0 accent-aksen"
+             {% if simpan_otomatis %}checked{% endif %}>
+      <span><span class="font-semibold">Simpan otomatis</span>
+        <span class="block text-sm text-redup">Perubahan di formulir kegiatan yang sudah tersimpan disimpan sendiri
+          1 detik setelah berhenti mengetik. Kegiatan baru tetap perlu disimpan sekali dengan "Simpan kegiatan".
+          Foto dan keterangan foto tidak ikut.</span></span>
+    </label>
+    <div><button type="submit" class="tombol tombol-sekunder">Simpan pengaturan</button></div>
+  </form>
+</section>
+{% endblock %}

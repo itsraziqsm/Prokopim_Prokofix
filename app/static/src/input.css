@@ -240,6 +240,21 @@
   .cari-muat::after { animation: none; left: 0; width: 100%; opacity: .5; }
 }
 
+/* ---------- Editor Isi berita Arsip Lembur (app.js bagian 25) ----------
+   <dialog open class="kartu-isi panel ..."> tampil sebagai kartu biasa di dalam formulir. "Perbesar" = showModal():
+   kartu yang SAMA jadi layar penuh (textarea tidak dipindah/diklon sehingga tetap ikut formulir & riwayat Ctrl+Z). */
+.kartu-isi:not(:modal) {
+  position: static; width: auto; height: auto; max-width: none; max-height: none; margin: 0 0 1rem; color: var(--teks);
+}
+.kartu-isi:modal {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0;
+  border: 0; border-radius: 0; color: var(--teks); grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: 1rem max(1rem, calc((100% - 56rem) / 2));
+}
+.kartu-isi::backdrop { background: var(--tirai); }
+.kartu-isi:modal #f-isi { min-height: 0; height: 100%; resize: none; font-size: 1.25rem; line-height: 2.25rem; }
+.kartu-isi:modal .hanya-kecil, .kartu-isi:not(:modal) .hanya-besar, .kartu-isi:not(:modal) .indikator-besar { display: none; }
+
 /* ---------- Materi Podcast ---------- */
 /* Isi jawaban hasil pengurai.html(): paragraf, judul kecil, daftar (bersarang), tabel */
 .isi-jawaban > * + * { margin-top: .6em; }

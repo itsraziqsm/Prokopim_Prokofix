@@ -497,6 +497,23 @@ class UjiCadangan(DasarCadangan):
         create_app({"TESTING": True, "FOLDER_TEMPLAT": str(templat_b)}, instance_path=str(tujuan))
         self.assertEqual(len(self.baca(tujuan, "SELECT * FROM sumber_cari")), 6)
 
+    def test_simpan_otomatis_lembur_ikut_dipulihkan(self):
+        """Pengaturan > Arsip Lembur "Simpan otomatis" (tabel pengaturan) ikut cadangan & pemulihan."""
+        from app.modul.arsip_liputan import layanan as lembur
+        with self.app.app_context():
+            lembur.atur_simpan_otomatis(True)
+        self.siapkan_sandi()
+        hasil = self.buat_cadangan()
+        tujuan, templat_b, _, _ = self.instance_lain()
+        sql = f"SELECT nilai FROM pengaturan WHERE nama = '{lembur.PENGATURAN_SIMPAN_OTOMATIS}'"
+        self.assertEqual(self.baca(tujuan, sql), [])                                    # instance B: bawaan mati
+        pulihkan.pulihkan(jalur_zip=hasil["jalur"], instance=tujuan, folder_templat=templat_b, sandi=SANDI,
+                          konfirmasi=lambda: "PULIHKAN", tampil=lambda b: None)
+        self.assertEqual(self.baca(tujuan, sql), [("1",)])
+        app_b = create_app({"TESTING": True, "FOLDER_TEMPLAT": str(templat_b)}, instance_path=str(tujuan))
+        with app_b.app_context():
+            self.assertTrue(lembur.simpan_otomatis_aktif())
+
     def test_cadangan_lama_tanpa_tabel_baru(self):
         """Cadangan dari versi sebelum Cari Berita: lolos validasi, dipulihkan, lalu tabel/kolom/data awal dibuat."""
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d, d:

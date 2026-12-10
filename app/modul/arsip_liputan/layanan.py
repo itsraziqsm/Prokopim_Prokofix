@@ -6,7 +6,7 @@ from pathlib import Path
 
 from flask import current_app
 
-from ...db import ambil_db
+from ...db import ambil_db, ambil_pengaturan, simpan_pengaturan
 from . import ekspor as ekspor_word
 from .foto import olah_foto
 from .teks import nama_ekspor
@@ -16,6 +16,16 @@ from ...waktu import BULAN
 FOTO_MAKS = 40
 STATUS = {"draf": "Draf", "final": "Final"}
 PER_HALAMAN = 20
+# Pengaturan > Arsip Lembur: "Simpan otomatis" formulir kegiatan. GLOBAL (tabel pengaturan, ikut Cadangan), bawaan MATI.
+PENGATURAN_SIMPAN_OTOMATIS = "lembur_simpan_otomatis"
+
+
+def simpan_otomatis_aktif():
+    return ambil_pengaturan(PENGATURAN_SIMPAN_OTOMATIS, "0") == "1"
+
+
+def atur_simpan_otomatis(aktif):
+    simpan_pengaturan(PENGATURAN_SIMPAN_OTOMATIS, "1" if aktif else "0")
 
 
 # ---------- Folder ----------

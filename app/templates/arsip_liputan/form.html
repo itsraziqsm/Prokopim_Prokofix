@@ -106,7 +106,8 @@
 </aside>
 
 <div class="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
-<form id="form-kegiatan" method="post" novalidate
+<form id="form-kegiatan" method="post" novalidate data-jaga-perubahan
+      {% if simpan_otomatis %}data-simpan-otomatis="{{ url_for('arsip_liputan.simpan_otomatis', liputan_id=liputan.id) }}"{% endif %}
       action="{{ url_for('arsip_liputan.simpan', liputan_id=liputan.id) if liputan else url_for('arsip_liputan.buat') }}">
   {{ csrf_field() }}
 
@@ -252,12 +253,27 @@
     </div>
   </section>
 
-  {# ===== 3. Isi berita ===== #}
-  <section class="panel mb-4 grid gap-3" aria-labelledby="judul-isi">
-    <h2 id="judul-isi"><label for="f-isi">Isi berita</label></h2>
-    <textarea id="f-isi" name="isi" rows="14" class="input min-h-64 leading-relaxed" aria-describedby="p-isi">{{ isian.isi or "" }}</textarea>
+  {# ===== 3. Isi berita: kartu editor (app.js bagian 25). <dialog open> = kartu biasa di dalam formulir; "Perbesar"
+     membukanya sebagai modal layar penuh dengan textarea YANG SAMA (tetap ikut form-kegiatan, riwayat Ctrl+Z utuh).
+     Teks tetap polos: satu baris = satu paragraf. ===== #}
+  <dialog open id="kartu-isi" class="panel kartu-isi mb-4 grid gap-3" role="group" aria-labelledby="judul-isi" data-editor-isi>
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <h2 id="judul-isi"><label for="f-isi">Isi berita</label></h2>
+      <div class="flex flex-wrap items-center justify-end gap-1">
+        <p class="flex items-center gap-1 text-sm text-redup" role="status" aria-live="polite">
+          <span data-isi-pesan></span>
+          <button type="button" class="tombol tombol-teks min-h-9 px-2" data-isi-batalkan hidden>Batalkan</button>
+        </p>
+        {% if simpan_otomatis %}<span class="indikator-besar text-sm text-redup" data-indikator-simpan>Simpan otomatis aktif</span>{% endif %}
+        <button type="button" class="tombol tombol-teks min-h-9 px-2" data-isi-salin aria-label="Salin isi berita" title="Salin (teks terpilih, atau seluruh isi)">{{ ikon("salin", "size-5") }}</button>
+        <button type="button" class="tombol tombol-teks min-h-9 px-2" data-isi-gunting aria-label="Potong isi berita" title="Potong (teks terpilih, atau seluruh isi)">{{ ikon("gunting", "size-5") }}</button>
+        <button type="button" class="tombol tombol-teks min-h-9 px-2 hanya-kecil" data-isi-perbesar aria-label="Perbesar isi berita" title="Perbesar">{{ ikon("perluas", "size-5") }}</button>
+        <button type="button" class="tombol tombol-sekunder min-h-9 hanya-besar" data-isi-tutup>{{ ikon("perkecil", "size-4") }}<span>Tutup</span></button>
+      </div>
+    </div>
+    <textarea id="f-isi" name="isi" rows="14" class="input min-h-64 text-lg/8" aria-describedby="p-isi">{{ isian.isi or "" }}</textarea>
     <p id="p-isi" class="petunjuk mt-0">Tempel dari web/medsos atau ketik langsung. Setiap baris menjadi satu paragraf; spasi berlebih dirapikan saat Word dibuat.</p>
-    <div class="mt-2">
+    <div class="mt-2 hanya-kecil">
       <label for="f-tautan_sumber" class="label">Tautan sumber berita (satu per baris)</label>
       <textarea id="f-tautan_sumber" name="tautan_sumber" rows="3" class="input text-sm" spellcheck="false"
                 placeholder="Mis. https://www.instagram.com/p/...">{{ isian.tautan_sumber or "" }}</textarea>
@@ -272,10 +288,11 @@
       </ul>
       {% endif %}
     </div>
-  </section>
+  </dialog>
 
   <div class="mb-10 flex flex-wrap gap-3">
     <button type="submit" class="tombol tombol-primer">{{ "Simpan" if liputan else "Simpan kegiatan" }}</button>
+    {% if simpan_otomatis %}<span class="self-center text-sm text-redup" data-indikator-simpan role="status" aria-live="polite">Simpan otomatis aktif</span>{% endif %}
     {% if not liputan %}<a href="{{ url_for('arsip_liputan.index') }}" class="tombol tombol-teks">Batal</a>{% endif %}
   </div>
 </form>

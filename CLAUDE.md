@@ -67,7 +67,8 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; fie
                                Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan (HANYA kartu navigasi + jumlah ringkas) dan sub-halaman GET /pengaturan/tampilan (tema +
-                               #pintasan-cari), /cari-berita, /tokoh, /petugas, /penandatangan (SUB_PENGATURAN + _halaman_sub(bagian);
+                               #pintasan-cari), /arsip-lembur (toggle Simpan otomatis; POST simpan_pengaturan_arsip_lembur), /cari-berita,
+                               /tokoh, /petugas, /penandatangan (SUB_PENGATURAN + _halaman_sub(bagian);
                                breadcrumb Pengaturan › sub; tiap sub-halaman berdaftar = panel formulir isian di ATAS lalu PANEL
                                DAFTAR terpisah di bawahnya dengan kolom cari (makro kepala_daftar di pengaturan/_daftar.html,
                                data-saring + data-saring-teks); pengaturan berdaftar BARU = sub-halaman baru + kartu, bukan bagian di
@@ -227,7 +228,8 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  dipindah SEBELUM DB diubah, gagal → simpan ditolak; folder versi lama <id>/ dipindah
                                  otomatis saat aplikasi dinyalakan; folder bulan/tahun kosong dibersihkan),
                                  cari(..., tokoh=) → (daftar, total, jumlah_per_bulan) (filter tokoh dengan bentuk normal
-                                 di SQL), jalur_aman()
+                                 di SQL), jalur_aman(). PENGATURAN_SIMPAN_OTOMATIS "lembur_simpan_otomatis" (tabel pengaturan
+                                 = GLOBAL, ikut Cadangan; bawaan MATI): simpan_otomatis_aktif()/atur_simpan_otomatis()
   buat_ulang.py                  "Buat ulang Word terpilih" (massal): thread latar, progres di instance/tmp/buat_ulang_lembur/
                                  <token>.json (tulis atomik; TANPA tabel DB → Cadangan tidak terdampak; > 24 jam dihapus; "proses"
                                  tanpa perubahan > 10 menit = gagal). Per kegiatan: sudah dihapus / wajib kurang → dilewati,
@@ -254,7 +256,11 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  /unduh, /paket, /hapus, POST /buka-word [hanya bila current_app.config.get("IZINKAN_BUKA_FOLDER",
                                  True); False di branch Deploy -> 404 & tombol tersembunyi; jalur hanya dari jalur_ekspor(); Log
                                  TANPA lokasi agar "lokasi terakhir" tidak berubah]), /liputan/<id>/foto (+ /<fid>, /simpan, /<fid>/simpan|
-                                 geser|hapus), /liputan/spt/<spt_id>/<docx|pdf>
+                                 geser|hapus), /liputan/spt/<spt_id>/<docx|pdf>,
+                                 POST /liputan/<id>/simpan-otomatis (JSON {ok, sebab, waktu "HH.MM"}, no-store): _baca_form +
+                                 layanan.simpan SAMA dengan simpan, TANPA redirect/flash/log_proses/_catat_tokoh; pengaturan mati
+                                 -> 409; galat validasi -> 422 sebab singkat (SEBAB_GALAT: "judul kosong", "tanggal salah",
+                                 "SPT belum dipilih"); OSError pindah folder -> 409 "folder terkunci"
 app/modul/seragamkan_berkas/    Fitur "Seragamkan Berkas" (kelompok Lembur) — blueprint "seragamkan_berkas" di /seragamkan: Word berita
                                Lembur LAMA (dibuat manual) -> kegiatan Arsip Lembur + Word format seragam. Sesi HANYA milik pengunggah.
   pengurai.py                    logika murni (zipfile + lxml, parser TANPA entitas/DTD/jaringan): judul = paragraf berteks PERTAMA;
@@ -426,6 +432,11 @@ app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, te
                                (panel Word: Buat/Buat ulang Word, lalu "Buka Word" [primer; sekunder bila perlu ekspor ulang] +
                                "Unduh Word" sekunder. Buka Word MENGGANTIKAN "Unduh paket ZIP"; tombol paket ZIP + kalimat "ikut di
                                paket ZIP" hanya tampil bila Buka Word dimatikan [mode server]; rute /paket tetap ada)
+                               (Isi berita = <dialog open id="kartu-isi" data-editor-isi> kartu editor: Salin, Potong, Perbesar
+                               [showModal pada dialog YANG SAMA; textarea name="isi" tidak dipindah/diklon], CSS .kartu-isi
+                               :modal/.hanya-kecil/.hanya-besar di input.css; form-kegiatan data-jaga-perubahan +
+                               data-simpan-otomatis="<url>" bila pengaturan aktif & kegiatan sudah ada; [data-indikator-simpan]
+                               di samping Simpan dan di kepala kartu saat layar penuh)
 app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat README di folder itu)
 app/templat_docx/spt.docx      TEMPLAT SPT berpenanda (hasil templat.py; ikut Cadangan seperti templat lain)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
@@ -464,7 +475,7 @@ tests/test_tokoh.py            uji Tokoh terdaftar (normal/mirip, data awal idem
 tests/test_buka_word.py        uji Buka Word (salinan read-only & isi sama, asli tak berubah, pakai ulang, maks. 5, sapuan
                                melewati yang terkunci [os.rename -> PermissionError], validasi jalur, timer, pembuka per OS,
                                rute & tombol dengan IZINKAN_BUKA_FOLDER True/False; pembuka & timer di-mock)
-tests/test_arsip_liputan.py    uji Arsip Lembur (modul arsip_liputan); tests/fixture_liputan.py membuat foto contoh (tujuh_foto())
+tests/test_arsip_liputan.py    uji Arsip Lembur (modul arsip_liputan; UjiSimpanOtomatis: bawaan mati, tanpa flash/log/catat tokoh, galat, folder terkunci); tests/fixture_liputan.py membuat foto contoh (tujuh_foto())
 tests/test_materi_podcast.py   uji Materi Podcast (pengurai + XSS, status, CRUD, N+1, ekspor Word, keamanan, CLI)
 tests/test_cadangan.py         uji Cadangan (sandi & pembatas, gerbang, pembuatan, SERANGAN pada pemulihan, pemulihan
                                end-to-end ke instance lain, rollback, terminal, Dashboard)
@@ -615,7 +626,13 @@ tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto
   saran terlihat; nilai yang diisi combobox memicu event "input" agar chip Tokoh Cari berita ikut), `[data-editor-petugas]` (bagian 24: editor tabel petugas Buat SPT — nomor otomatis, tambah/hapus/naik/turun,
   Tab di sel terakhir baris terakhir = baris baru, tempel beberapa baris di kolom Nama = satu baris per nama
   [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama) + `[data-cek-nomor]`
-  (peringatan nomor kembar, debounce 300 ms), `[data-alat-baca]` (mode baca: filter status, cari + sorot
+  (peringatan nomor kembar, debounce 300 ms), `[data-editor-isi]` + `form[data-simpan-otomatis]` (bagian 25: Salin/Potong pada seleksi atau
+  seluruh isi lewat salinTeks() [Promise; Clipboard API lalu execCommand("copy")], Potong menghapus HANYA setelah
+  salin berhasil lewat execCommand("delete") agar Ctrl+Z tetap jalan + "Batalkan"; simpan otomatis debounce 1 detik,
+  satu fetch pada satu waktu, perubahan saat menyimpan = satu simpan lagi; kiriman form-kegiatan menunggu fetch yang
+  berjalan [capture di document + requestSubmit(submitter)], form lain di halaman menyimpan dulu perubahan tertunda;
+  berhasil & tanpa perubahan baru -> event "tersimpan" ke penjaga data-jaga-perubahan [bagian 16; isian tanpa name
+  diabaikan]), `[data-alat-baca]` (mode baca: filter status, cari + sorot
   `<mark>`, ukuran huruf `localStorage["ukuran-baca"]`, cetak), `data-saring="#wadah"` +
   `data-saring-teks` + `data-saring-kosong` (saring daftar di sisi klien), `data-kelengkapan` + `data-cek=
   "isi:ID | pilih:NAMA | nilai:NAMA=NILAI"` (centang/silang panel diperbarui langsung dari isian formulir;

@@ -59,6 +59,17 @@ foto tidak dicetak) untuk dicetak dan digunting.
    **Buat ulang Word terpilih** membuat ulang Word kegiatan yang dicentang (mis. setelah format berubah) dengan bilah
    progres; kegiatan yang belum lengkap dilewati, Word yang sedang terbuka di Word gagal (tutup lalu ulangi).
 
+**Isi berita** (kartu editor, tetap teks polos: satu baris = satu paragraf): ikon **Salin**, **Potong**, dan **Perbesar**
+di kanan atas. Salin/Potong memakai teks yang dipilih, atau seluruh isi bila tidak ada yang dipilih. Potong hanya
+menghapus setelah teks masuk clipboard; batalkan lewat tombol **Batalkan** atau Ctrl+Z. **Perbesar** membuka isi layar
+penuh (Esc/Tutup untuk kembali).
+
+**Simpan otomatis** (bawaan mati; nyalakan di **Pengaturan → Arsip Lembur**, berlaku untuk semua pengguna): perubahan
+di formulir kegiatan yang sudah tersimpan disimpan sendiri 1 detik setelah berhenti mengetik. Indikator di samping
+tombol Simpan: "Menyimpan…", "Tersimpan otomatis 14.05", atau "Belum tersimpan: judul kosong / tanggal salah / folder
+terkunci". Kegiatan baru tetap perlu satu kali **Simpan kegiatan**; foto & keterangan foto tidak ikut. Tokoh baru hanya
+didaftarkan saat Simpan manual.
+
 **Cari berita** (kartu di antara Data kegiatan dan Isi berita): satu klik membuka beberapa tab (maks. 6) dengan kata kunci
 pendek dari tokoh + kegiatan, ditambah tanggal dan kata penanda sumber, mis. `wakil wali raker pan 29/11/2026 prokopim`
 (judul berita sengaja tidak dipakai). Chip **Tokoh** mengeluarkan tokoh dari kata kunci; kata bisa ditambah sendiri.
@@ -196,7 +207,7 @@ app/
   db.py                     # koneksi & skema SQLite (pengguna, log_proses)
   log_proses.py             # catat() riwayat proses & lokasi simpan, buka folder
   modules_registry.py       # DAFTAR MODUL — satu-satunya tempat menambah modul
-  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan (kartu) + sub-halaman Tampilan, Cari berita, Daftar tokoh, Daftar petugas, Penandatangan SPT
+  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan (kartu) + sub-halaman Tampilan, Arsip Lembur, Cari berita, Daftar tokoh, Daftar petugas, Penandatangan SPT
   waktu.py                  # sapaan & tanggal Bahasa Indonesia
   templates/
     base.html               # kerangka: sidebar + konten (atau tanpa sidebar sebelum masuk)

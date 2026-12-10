@@ -5,9 +5,9 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
-from unittest import mock
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from docx import Document
 from docx.shared import Pt
@@ -299,7 +299,7 @@ class UjiDokumen(unittest.TestCase):
 
 
 # ---------- Alur web ----------
-class UjiWeb(unittest.TestCase):
+class DasarWebLembur(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
         self.app = create_app({"TESTING": True}, instance_path=str(self.folder / "instance"))
@@ -355,6 +355,8 @@ class UjiWeb(unittest.TestCase):
             self.unggah(lid, [("a.png", fl.foto(300, 200, "PNG"))])
         return self.klien.post(f"/liputan/{lid}/ekspor", data={"csrf_token": self.token(f"/liputan/{lid}")})
 
+
+class UjiWeb(DasarWebLembur):
     def test_word_ditolak_bila_wajib_belum_lengkap(self):
         _, lid = self.buat(kegiatan="")
         html = self.klien.get(f"/liputan/{lid}").get_data(as_text=True)
@@ -789,6 +791,132 @@ class UjiWeb(unittest.TestCase):
         self.assertEqual(lain.get(r.location).status_code, 404)
         self.assertEqual(lain.get(r.location + "/status").status_code, 404)
         self.assertEqual(self.app.test_client().get(r.location).status_code, 302)
+
+
+class UjiSimpanOtomatis(DasarWebLembur):
+    """Pengaturan > Arsip Lembur "Simpan otomatis" + rute JSON /liputan/<id>/simpan-otomatis."""
+
+    def aktifkan(self, nyala=True):
+        r = self.klien.post("/pengaturan/arsip-lembur", data={
+            "csrf_token": self.token("/pengaturan/arsip-lembur"), **({"simpan_otomatis": "1"} if nyala else {})})
+        self.assertEqual(r.status_code, 302)
+
+    def kirim(self, lid, **ubah):
+        data = {"csrf_token": self.token(f"/liputan/{lid}"), "tanggal": "2026-10-13", "tokoh": "Wali",
+                "kegiatan": "Zoom Meeting", "judul": "Wali Kota Ikuti Zoom Meeting", "isi": "Isi baru",
+                "foto_per_lembar": "3", "status": "draf", "pakai_spt": "tidak"}
+        data.update(ubah)
+        return self.klien.post(f"/liputan/{lid}/simpan-otomatis", data=data)
+
+    def baris(self, sql, *param):
+        return self.db().execute(sql, param).fetchall()
+
+    def test_mati_secara_bawaan(self):
+        _, lid = self.buat()
+        self.assertEqual(self.baris("SELECT nilai FROM pengaturan WHERE nama = 'lembur_simpan_otomatis'"), [])
+        html = self.klien.get(f"/liputan/{lid}").get_data(as_text=True)
+        self.assertNotIn("data-simpan-otomatis", html)
+        self.assertNotIn("data-indikator-simpan", html)
+        r = self.kirim(lid, isi="Tidak boleh tersimpan")
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.get_json(), {"ok": False, "sebab": "simpan otomatis tidak aktif"})
+        self.assertEqual(self.baris("SELECT isi FROM liputan"), [(fl.ISI_CONTOH,)])
+        teks = self.klien.get("/pengaturan").get_data(as_text=True)
+        self.assertIn('href="/pengaturan/arsip-lembur"', teks)
+        self.assertIn("Simpan otomatis mati", teks)
+        self.assertNotRegex(self.klien.get("/pengaturan/arsip-lembur").get_data(as_text=True),
+                            r'name="simpan_otomatis"[^>]*checked')
+
+    def test_pengaturan_global_dan_formulir(self):
+        _, lid = self.buat()
+        self.aktifkan()
+        self.assertEqual(self.baris("SELECT nilai FROM pengaturan WHERE nama = 'lembur_simpan_otomatis'"), [("1",)])
+        self.assertRegex(self.klien.get("/pengaturan/arsip-lembur").get_data(as_text=True),
+                         r'name="simpan_otomatis"[^>]*checked')
+        self.assertIn("Simpan otomatis aktif", self.klien.get("/pengaturan").get_data(as_text=True))
+        html = self.klien.get(f"/liputan/{lid}").get_data(as_text=True)
+        self.assertIn(f'data-simpan-otomatis="/liputan/{lid}/simpan-otomatis"', html)
+        self.assertIn("data-indikator-simpan", html)
+        # Halaman "Baru" tidak memakai simpan otomatis
+        self.assertNotIn("data-simpan-otomatis", self.klien.get("/liputan/baru").get_data(as_text=True))
+        # Pengguna lain melihat pengaturan yang sama (global)
+        with self.app.app_context():
+            from app.modul.arsip_liputan import layanan
+            self.assertTrue(layanan.simpan_otomatis_aktif())
+        self.aktifkan(False)
+        self.assertEqual(self.baris("SELECT nilai FROM pengaturan WHERE nama = 'lembur_simpan_otomatis'"), [("0",)])
+        self.assertNotIn("data-simpan-otomatis", self.klien.get(f"/liputan/{lid}").get_data(as_text=True))
+
+    def test_simpan_tanpa_flash_log_dan_tokoh(self):
+        _, lid = self.buat()
+        self.aktifkan()
+        self.klien.get(f"/liputan/{lid}")                         # kosongkan flash dari langkah sebelumnya
+        log_awal = self.baris("SELECT COUNT(*) FROM log_proses")[0][0]
+        tokoh_awal = self.baris("SELECT nama, jumlah_pakai, terakhir_dipakai FROM tokoh ORDER BY nama")
+        r = self.kirim(lid, tokoh="Kepala Dinas Baru", tokoh_tambah="Kepala Dinas Baru", kegiatan="Rapat",
+                       judul="Judul Otomatis", isi="")                # isi kosong boleh
+        self.assertEqual(r.status_code, 200)
+        hasil = r.get_json()
+        self.assertTrue(hasil["ok"])
+        self.assertRegex(hasil["waktu"], r"^\d{2}\.\d{2}$")
+        self.assertEqual(r.headers["Cache-Control"], "no-store")
+        self.assertEqual(self.baris("SELECT tokoh, kegiatan, judul, isi FROM liputan"),
+                         [("Kepala Dinas Baru", "Rapat", "Judul Otomatis", "")])
+        self.assertEqual(self.baris("SELECT COUNT(*) FROM log_proses")[0][0], log_awal)          # tanpa log
+        self.assertEqual(self.baris("SELECT nama, jumlah_pakai, terakhir_dipakai FROM tokoh ORDER BY nama"),
+                         tokoh_awal)                                                          # tanpa catat tokoh
+        with self.klien.session_transaction() as sesi:
+            self.assertNotIn("_flashes", sesi)                                                # tanpa flash
+        # Simpan manual tetap mendaftarkan tokoh baru
+        self.klien.post(f"/liputan/{lid}/simpan", data={
+            "csrf_token": self.token(f"/liputan/{lid}"), "tanggal": "2026-10-13", "tokoh": "Kepala Dinas Baru",
+            "tokoh_tambah": "Kepala Dinas Baru", "kegiatan": "Rapat", "judul": "Judul Otomatis", "isi": "",
+            "foto_per_lembar": "3", "status": "draf", "pakai_spt": "tidak"})
+        self.assertIn(("Kepala Dinas Baru",), self.baris("SELECT nama FROM tokoh"))
+
+    def test_galat_validasi_tidak_menyimpan(self):
+        _, lid = self.buat()
+        self.aktifkan()
+        r = self.kirim(lid, judul="  ", tanggal="13-10-2026", isi="Jangan tersimpan")
+        self.assertEqual(r.status_code, 422)
+        self.assertFalse(r.get_json()["ok"])
+        self.assertEqual(r.get_json()["sebab"], "tanggal salah, judul kosong")
+        r = self.kirim(lid, pakai_spt="ya", spt_id="")
+        self.assertEqual(r.get_json()["sebab"], "SPT belum dipilih")
+        self.assertEqual(self.baris("SELECT judul, isi FROM liputan"), [("Wali Kota Ikuti Zoom Meeting", fl.ISI_CONTOH)])
+        self.assertEqual(self.klien.post("/liputan/999/simpan-otomatis",
+                                         data={"csrf_token": self.token(f"/liputan/{lid}")}).status_code, 404)
+
+    def test_folder_terkunci(self):
+        _, lid = self.buat()
+        self.aktifkan()
+        from app.modul.arsip_liputan import layanan
+        with mock.patch.object(layanan, "pindahkan_folder", side_effect=PermissionError("terkunci")):
+            r = self.kirim(lid, tanggal="2026-11-02", isi="Pindah bulan")
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.get_json(), {"ok": False, "sebab": "folder terkunci"})
+        self.assertEqual(self.baris("SELECT tanggal, isi FROM liputan"), [("2026-10-13", fl.ISI_CONTOH)])
+
+    def test_tanpa_csrf_ditolak(self):
+        _, lid = self.buat()
+        self.aktifkan()
+        r = self.klien.post(f"/liputan/{lid}/simpan-otomatis", data={"judul": "X", "tanggal": "2026-10-13"})
+        self.assertNotEqual(r.status_code, 200)
+        self.assertEqual(self.baris("SELECT judul FROM liputan"), [("Wali Kota Ikuti Zoom Meeting",)])
+
+    def test_editor_isi(self):
+        _, lid = self.buat()
+        html = self.klien.get(f"/liputan/{lid}").get_data(as_text=True)
+        # Satu textarea name="isi" (tetap teks polos) di dalam kartu editor, tombol ikon berlabel
+        self.assertEqual(html.count('name="isi"'), 1)
+        self.assertRegex(html, r'<dialog open id="kartu-isi"[^>]*data-editor-isi')
+        for atribut, label in (("data-isi-salin", "Salin isi berita"), ("data-isi-gunting", "Potong isi berita"),
+                               ("data-isi-perbesar", "Perbesar isi berita")):
+            self.assertRegex(html, f'{atribut} aria-label="{label}"')
+        self.assertLess(html.index("data-isi-salin"), html.index("data-isi-gunting"))
+        self.assertLess(html.index("data-isi-gunting"), html.index("data-isi-perbesar"))
+        # Formulir kegiatan dijaga dari perubahan yang belum tersimpan
+        self.assertRegex(html, r'<form id="form-kegiatan"[^>]*data-jaga-perubahan')
 
 
 if __name__ == "__main__":

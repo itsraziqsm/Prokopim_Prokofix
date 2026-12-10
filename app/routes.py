@@ -10,7 +10,7 @@ from markupsafe import Markup, escape
 
 from . import log_proses
 from .db import ambil_db
-from .modul.arsip_liputan import cari_berita, tokoh as daftar_tokoh
+from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import pengaturan as pengaturan_spt
 from .modules_registry import STATUS_LABEL, cari_modul, kelompok_alat
 from .ringkasan import perlu_cadangan, ringkasan
@@ -127,6 +127,8 @@ def _data_cari_berita():
 # bagian -> (judul, templat, fungsi data). Judul dipakai breadcrumb & <title>.
 SUB_PENGATURAN = {
     "tampilan": ("Tampilan", "pengaturan/tampilan.html", dict),
+    "arsip_lembur": ("Arsip Lembur", "pengaturan/arsip_lembur.html",
+                     lambda: {"simpan_otomatis": layanan_lembur.simpan_otomatis_aktif()}),
     "cari_berita": ("Cari berita", "pengaturan/cari_berita.html", _data_cari_berita),
     "tokoh": ("Daftar tokoh", "pengaturan/tokoh.html", lambda: {"tokoh": daftar_tokoh.data_untuk_pengaturan()}),
     "petugas": ("Daftar petugas", "pengaturan/petugas.html", lambda: {"petugas": pengaturan_spt.daftar_petugas()}),
@@ -155,12 +157,29 @@ def pengaturan():
         jumlah={"sumber": hitung("SELECT COUNT(*) FROM sumber_cari WHERE aktif = 1"),
                 "tokoh": hitung("SELECT COUNT(*) FROM tokoh"),
                 "petugas": hitung("SELECT COUNT(*) FROM spt_petugas WHERE aktif = 1"),
-                "penandatangan": hitung("SELECT COUNT(*) FROM spt_penandatangan")})
+                "penandatangan": hitung("SELECT COUNT(*) FROM spt_penandatangan")},
+        simpan_otomatis=layanan_lembur.simpan_otomatis_aktif())
 
 
 @bp.route("/pengaturan/tampilan")
 def pengaturan_tampilan():
     return _halaman_sub("tampilan")
+
+
+@bp.route("/pengaturan/arsip-lembur")
+def pengaturan_arsip_lembur():
+    return _halaman_sub("arsip_lembur")
+
+
+@bp.route("/pengaturan/arsip-lembur", methods=["POST"])
+def simpan_pengaturan_arsip_lembur():
+    """Toggle "Simpan otomatis" formulir kegiatan (global, bawaan mati)."""
+    aktif = request.form.get("simpan_otomatis") == "1"
+    layanan_lembur.atur_simpan_otomatis(aktif)
+    log_proses.catat("arsip_liputan", "Ubah pengaturan Arsip Lembur",
+                     detail="Simpan otomatis " + ("aktif" if aktif else "mati"))
+    flash("Simpan otomatis " + ("diaktifkan." if aktif else "dimatikan."), "sukses")
+    return _ke(".pengaturan_arsip_lembur")
 
 
 @bp.route("/pengaturan/cari-berita")
