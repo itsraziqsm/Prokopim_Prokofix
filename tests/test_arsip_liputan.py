@@ -847,6 +847,26 @@ class UjiSimpanOtomatis(DasarWebLembur):
         self.assertEqual(self.baris("SELECT nilai FROM pengaturan WHERE nama = 'lembur_simpan_otomatis'"), [("0",)])
         self.assertNotIn("data-simpan-otomatis", self.klien.get(f"/liputan/{lid}").get_data(as_text=True))
 
+    def test_simpan_tanpa_perubahan_tidak_memicu_buat_ulang_word(self):
+        _, lid = self.buat()
+        self.aktifkan()
+        isian = {"isi": fl.ISI_CONTOH, "spt_id": ""}
+        self.klien.post(f"/liputan/{lid}/ekspor", data={
+            "csrf_token": self.token(f"/liputan/{lid}"), "tanggal": "2026-10-13", "tokoh": "Wali",
+            "kegiatan": "Zoom Meeting", "judul": "Wali Kota Ikuti Zoom Meeting", "foto_per_lembar": "3",
+            "status": "draf", "pakai_spt": "tidak", **isian})
+        # Mundurkan waktu agar perubahan "diubah" pasti terlihat walau dalam detik yang sama
+        db = self.db()
+        db.execute("UPDATE liputan SET diubah = '2026-01-01 00:00:00', diekspor = '2026-01-01 00:00:00'")
+        db.commit()
+        self.assertTrue(self.kirim(lid, **isian).get_json()["ok"])
+        self.assertEqual(self.baris("SELECT diubah FROM liputan"), [("2026-01-01 00:00:00",)])
+        self.assertNotIn("Buat ulang agar Word", self.klien.get(f"/liputan/{lid}").get_data(as_text=True))
+        # Perubahan nyata tetap memajukan "diubah" -> peringatan buat ulang Word
+        self.assertTrue(self.kirim(lid, isi="Isi diganti").get_json()["ok"])
+        self.assertNotEqual(self.baris("SELECT diubah FROM liputan"), [("2026-01-01 00:00:00",)])
+        self.assertIn("Buat ulang agar Word", self.klien.get(f"/liputan/{lid}").get_data(as_text=True))
+
     def test_simpan_tanpa_flash_log_dan_tokoh(self):
         _, lid = self.buat()
         self.aktifkan()

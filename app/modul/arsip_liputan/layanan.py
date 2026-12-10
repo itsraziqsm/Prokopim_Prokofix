@@ -169,8 +169,13 @@ def simpan(liputan_id, data, pengguna_id):
         # Tanggal pindah bulan -> folder berkas ikut pindah. Bila gagal (berkas sedang dibuka),
         # OSError dilempar SEBELUM database diubah sehingga data & berkas tetap sejalan.
         pindahkan_folder(folder_liputan(liputan_id), folder_untuk(liputan_id, data["tanggal"]))
+        # "diubah" hanya maju bila ada nilai yang benar-benar berbeda (ekspresi SQLite membaca nilai LAMA baris).
+        # Simpan tanpa perubahan (mis. simpan otomatis setelah ketikan dikembalikan) tidak memicu
+        # peringatan "Buat ulang Word".
+        sama = " AND ".join(f"{k} IS ?" for k in kolom)
         db.execute(f"UPDATE liputan SET {', '.join(k + ' = ?' for k in kolom)}, "
-                   "diubah = datetime('now', 'localtime') WHERE id = ?", nilai + [liputan_id])
+                   f"diubah = CASE WHEN {sama} THEN diubah ELSE datetime('now', 'localtime') END "
+                   "WHERE id = ?", nilai + nilai + [liputan_id])
     db.commit()
     return liputan_id
 

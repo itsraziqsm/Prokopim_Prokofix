@@ -229,7 +229,9 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  otomatis saat aplikasi dinyalakan; folder bulan/tahun kosong dibersihkan),
                                  cari(..., tokoh=) → (daftar, total, jumlah_per_bulan) (filter tokoh dengan bentuk normal
                                  di SQL), jalur_aman(). PENGATURAN_SIMPAN_OTOMATIS "lembur_simpan_otomatis" (tabel pengaturan
-                                 = GLOBAL, ikut Cadangan; bawaan MATI): simpan_otomatis_aktif()/atur_simpan_otomatis()
+                                 = GLOBAL, ikut Cadangan; bawaan MATI): simpan_otomatis_aktif()/atur_simpan_otomatis().
+                                 simpan() memajukan liputan.diubah HANYA bila ada nilai yang berbeda (simpan tanpa perubahan tidak
+                                 memicu peringatan "Buat ulang Word")
   buat_ulang.py                  "Buat ulang Word terpilih" (massal): thread latar, progres di instance/tmp/buat_ulang_lembur/
                                  <token>.json (tulis atomik; TANPA tabel DB → Cadangan tidak terdampak; > 24 jam dihapus; "proses"
                                  tanpa perubahan > 10 menit = gagal). Per kegiatan: sudah dihapus / wajib kurang → dilewati,
@@ -576,8 +578,8 @@ tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto
 - **Cari global** (app.js bagian 23; `<dialog id="dialog-cari">` di base.html, hanya bila login): dibuka Ctrl+F/Cmd+F
   (bisa dimatikan di Pengaturan → "Ambil alih Ctrl+F", `localStorage["cari-ctrl-f"]` = "mati"; bawaan aktif), Ctrl+K, atau
   `/` di luar isian, atau tombol sidebar `[data-buka-cari]` (tautan /cari tanpa JS). TIDAK mengambil alih saat
-  isComposing, saat panel sudah terbuka (Ctrl+F kedua = cari bawaan browser; Ctrl+K memfokuskan isian), saat dialog modal
-  lain terbuka, atau fokus di dalam `[data-tanpa-cari-global]`. Seleksi satu baris ≤ 100 karakter jadi isian awal.
+  isComposing, saat panel sudah terbuka (Ctrl+F kedua = cari bawaan browser; Ctrl+K memfokuskan isian), saat dialog MODAL
+  lain terbuka (adaModal(): `<dialog open>` non-modal seperti kartu Isi berita TIDAK dihitung), atau fokus di dalam `[data-tanpa-cari-global]`. Seleksi satu baris ≤ 100 karakter jadi isian awal.
   Debounce 200 ms + AbortController + nomor urut (respons basi diabaikan); cuplikan dibangun dengan textContent/<mark>,
   TANPA innerHTML. Enter = hasil aktif, Shift+Enter = /cari. Fungsi murni di antara penanda <cari-global-murni> (diuji node).
 - **Sorotan `?cari=`**: tautan hasil membawa `?cari=<kueri>` (+ jangkar). Halaman tujuan menyorot kata di dalam
@@ -627,8 +629,9 @@ tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto
   Tab di sel terakhir baris terakhir = baris baru, tempel beberapa baris di kolom Nama = satu baris per nama
   [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama) + `[data-cek-nomor]`
   (peringatan nomor kembar, debounce 300 ms), `[data-editor-isi]` + `form[data-simpan-otomatis]` (bagian 25: Salin/Potong pada seleksi atau
-  seluruh isi lewat salinTeks() [Promise; Clipboard API lalu execCommand("copy")], Potong menghapus HANYA setelah
-  salin berhasil lewat execCommand("delete") agar Ctrl+Z tetap jalan + "Batalkan"; simpan otomatis debounce 1 detik,
+  seluruh isi lewat salinTeks() [Promise; Clipboard API lalu execCommand("copy")], Potong = execCommand("cut") sinkron di
+  dalam klik (sekali klik; cadangan: salin lalu hapus HANYA setelah salin berhasil lewat execCommand("delete")) agar Ctrl+Z
+  tetap jalan + "Batalkan"; simpan otomatis debounce 1 detik,
   satu fetch pada satu waktu, perubahan saat menyimpan = satu simpan lagi; kiriman form-kegiatan menunggu fetch yang
   berjalan [capture di document + requestSubmit(submitter)], form lain di halaman menyimpan dulu perubahan tertunda;
   berhasil & tanpa perubahan baru -> event "tersimpan" ke penjaga data-jaga-perubahan [bagian 16; isian tanpa name

@@ -1126,6 +1126,14 @@
   }
   /* </cari-global-murni> */
 
+  // Dialog MODAL yang terbuka (selain `kecuali`). <dialog open> non-modal (mis. kartu Isi berita Arsip Lembur)
+  // tidak dihitung: ia hanya kartu biasa di halaman.
+  var adaModal = function (kecuali) {
+    return Array.prototype.some.call(document.querySelectorAll("dialog[open]"), function (d) {
+      if (d === kecuali) return false;
+      try { return d.matches(":modal"); } catch (e) { return d.getAttribute("role") !== "group"; }
+    });
+  };
   var KUNCI_CTRL_F = "cari-ctrl-f";
   var ctrlFAktif = function () {
     try { return localStorage.getItem(KUNCI_CTRL_F) !== "mati"; } catch (e) { return true; }
@@ -1389,7 +1397,7 @@
       var hasil = pemicuCari({
         key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey, shift: e.shiftKey, komposisi: e.isComposing,
         diIsian: diIsianCari(e.target), panelTerbuka: dialogCari.open,
-        modalLain: !!document.querySelector("dialog[open]:not(#dialog-cari)"),
+        modalLain: adaModal(dialogCari),
         tanpaCari: !!(e.target && e.target.closest && e.target.closest("[data-tanpa-cari-global]")),
         ctrlFAktif: ctrlFAktif()
       });
@@ -1465,7 +1473,7 @@
     // Setelah load: agar tidak ditimpa guliran bawaan browser ke #jangkar
     if (document.readyState === "complete") mulaiSorot(); else window.addEventListener("load", mulaiSorot);
     document.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape" || !sorotanTujuan.length || document.querySelector("dialog[open]")) return;
+      if (e.key !== "Escape" || !sorotanTujuan.length || adaModal()) return;
       sorotanTujuan.forEach(function (m) {
         var induk = m.parentNode;
         if (!induk) return;
@@ -2324,8 +2332,8 @@
   });
   /* ---------- 25. Arsip Lembur: editor Isi berita (Salin, Potong, Perbesar) + Simpan otomatis ----------
      a) [data-editor-isi] = <dialog open> berisi textarea name="isi" (teks polos). Salin/Potong bekerja pada teks
-        terpilih, atau seluruh isi bila tidak ada seleksi. Potong menghapus HANYA setelah salin berhasil, lewat
-        execCommand("delete") agar Ctrl+Z bawaan tetap bisa membatalkan; "Batalkan" menyisipkan kembali teksnya.
+        terpilih, atau seluruh isi bila tidak ada seleksi. Potong = execCommand("cut") langsung di dalam klik; bila
+        ditolak, salin lewat Clipboard API lalu hapus (HANYA setelah salin berhasil) lewat execCommand("delete") agar Ctrl+Z bawaan tetap bisa membatalkan; "Batalkan" menyisipkan kembali teksnya.
         Perbesar = showModal() pada dialog yang SAMA (textarea tidak dipindah/diklon), Esc/Tutup mengembalikan.
      b) <form data-simpan-otomatis="url">: perubahan disimpan 1 detik setelah perubahan terakhir lewat fetch (rute
         JSON simpan-otomatis). Satu permintaan pada satu waktu; perubahan selama menyimpan memicu satu simpan lagi.
@@ -2385,6 +2393,19 @@
       var r = rentang(), teks = areaIsi.value.slice(r[0], r[1]);
       if (!teks) { tampilPesan("Isi berita masih kosong."); return; }
       var nilaiAwal = areaIsi.value;
+      // Utama: "cut" bawaan browser, langsung di dalam klik (salin + hapus dalam satu langkah, masuk riwayat Ctrl+Z).
+      // Browser hanya menghapus bila penyalinan berhasil. Tanpa jeda async, sekali klik selalu cukup.
+      areaIsi.focus();
+      areaIsi.setSelectionRange(r[0], r[1]);
+      var terpotong = false;
+      try { terpotong = document.execCommand("cut"); } catch (e) { terpotong = false; }
+      if (terpotong && areaIsi.value === nilaiAwal.slice(0, r[0]) + nilaiAwal.slice(r[1])) {
+        potongan = { teks: teks, posisi: r[0] };
+        tampilPesan("Dipotong.", true);
+        return;
+      }
+      if (areaIsi.value !== nilaiAwal) { tampilPesan("Gagal memotong. Gunakan Ctrl+X."); return; }
+      // Cadangan: salin lewat Clipboard API, lalu hapus
       salinTeks(teks, wadahSalin()).then(function (ok) {
         // Teks hanya dihapus bila sudah ada di clipboard, dan isinya belum berubah sejak tombol diklik
         if (!ok) { tampilPesan("Gagal menyalin; teks tidak dipotong."); return; }
