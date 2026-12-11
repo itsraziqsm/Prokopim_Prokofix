@@ -108,7 +108,10 @@ app/modul/pemecah_spt/         Fitur 1 — blueprint "pemecah_spt" di /spt:
   pekerja.py                     pemrosesan batch di thread latar + laporan progres ke DB
   routes.py                      /spt, /spt/analisis, /spt/pratinjau/<token>, /spt/proses, /spt/batch/<id>,
                                  /spt/batch/<id>/status (JSON progres), /spt/batch/<id>/zip,
-                                 /spt/batch/<id>/buka, /spt/unduh/<spt_id>/<docx|pdf>,
+                                 /spt/batch/<id>/buka, /spt/unduh/<spt_id>/<docx|pdf>, POST /spt/buka-word/<spt_id>
+                                 ("Buka Word" per SPT di halaman hasil: arsip_liputan/buka_word.py dengan jenis="spt" →
+                                 folder salinan "spt<id>-<heksa>" di akar yang sama; hanya batch 'pecah' milik sendiri;
+                                 IZINKAN_BUKA_FOLDER False → 404 & tombol tersembunyi; Log tanpa lokasi),
                                  POST /spt/hapus (satu/banyak batch + berkas hasilnya)
 app/templates/pemecah_spt/     index (unggah + riwayat), pratinjau, batch (hasil)
 app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint "buat_spt" di /buat-spt; SPT & berkas HANYA milik
@@ -232,13 +235,13 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  = GLOBAL, ikut Cadangan; bawaan MATI): simpan_otomatis_aktif()/atur_simpan_otomatis().
                                  simpan() memajukan liputan.diubah HANYA bila ada nilai yang berbeda (simpan tanpa perubahan tidak
                                  memicu peringatan "Buat ulang Word")
-  buat_ulang.py                  "Buat ulang Word terpilih" (massal): thread latar, progres di instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
-instance/tmp/buat_ulang_lembur/
+  buat_ulang.py                  "Buat ulang Word terpilih" (massal): thread latar, progres di instance/tmp/buat_ulang_lembur/
                                  <token>.json (tulis atomik; TANPA tabel DB → Cadangan tidak terdampak; > 24 jam dihapus; "proses"
                                  tanpa perubahan > 10 menit = gagal). Per kegiatan: sudah dihapus / wajib kurang → dilewati,
                                  layanan.ekspor() → dibuat ulang, PermissionError (Word lama terbuka) → gagal; satu gagal tidak
                                  menghentikan yang lain. catat("Buat ulang Word massal") TANPA lokasi; pesan_selesai() = notifikasi
-  buka_word.py                   "Buka Word" (tanpa Flask): SALINAN sementara Word ekspor di instance/tmp/buka_word/<id>-<6 heksa>/
+  buka_word.py                   "Buka Word" (tanpa Flask; dipakai juga Pemecah SPT): SALINAN sementara Word di
+                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT; JENIS_SAH)
                                  <nama asli>.docx, read-only (Word membuka Read-Only, Ctrl+S = Simpan Sebagai); berkas asli TIDAK
                                  PERNAH dibuka. siapkan_salinan() memakai ulang salinan yang mtime-nya >= Word asli (copy2; umur =
                                  mtime FOLDER, disentuh saat dipakai ulang), maks. MAKS_SALINAN 5 per kegiatan (tertua dihapus).
@@ -382,9 +385,10 @@ app/modul/protokol/            INDUK "Protokol" (id protokol) = judul kelompok d
                                  instance/data/boarding_pass/<id>/ (folder dihitung dari id → TANPA kolom jalur/KOLOM_JALUR).
     templat.py                     buat_templat(contoh, tujuan): app/templat_docx/boarding_pass.docx dari surat asli kantor
                                    (python -m app.modul.protokol.boarding_pass.templat contoh.docx). Yang diisi HANYA {nomor},
-                                   {tanggal_surat}, {kepada} (tujuan surat) dan baris tabel {no} {nama_pejabat}
+                                   {tanggal_surat}, {kepada} (tujuan surat), {maskapai} (kalimat
+                                   "menggunakan Maskapai {maskapai}, dengan rincian"; ganti_maskapai() lintas run) dan baris tabel {no} {nama_pejabat}
                                    {tanggal_terbang} {rute} {kelas} {tiket} (header tblHeader + cantSplit); sisanya (kop,
-                                   perihal, kalimat, "Maskapai Garuda Indonesia", penandatangan) TETAP templat. Blok tanda tangan
+                                   perihal, kalimat, penandatangan) TETAP templat. Blok tanda tangan
                                    ("a.n." s.d. NIP) dibungkus tabel 1 sel tanpa garis dengan baris cantSplit — keepNext
                                    diabaikan LibreOffice sehingga NIP bisa tertinggal sendirian di halaman 2. GalatContoh
     dokumen.py                     pengisi murni (memakai ganti_penanda dari buat_spt/dokumen.py); baris tabel digandakan per
@@ -395,10 +399,11 @@ app/modul/protokol/            INDUK "Protokol" (id protokol) = judul kelompok d
     routes.py                      /protokol/boarding-pass (riwayat + ?q=), /baru (?salin=<id> = Duplikat: nomor kosong, tanggal
                                    hari ini), POST /proses, /<id>, POST /<id>/proses, /<id>/unduh/<docx|pdf>, POST /hapus (surat=<id>).
                                    Kolom paralel pj_nama/pj_tanggal/pj_rute/pj_kelas/pj_tiket (nama lewat nama_rapi), maks. 100
-                                   baris; tujuan bawaan "General Manager PT. Garuda Indonesia" (datalist dari surat sebelumnya)
+                                   baris; tujuan bawaan "General Manager PT. Garuda Indonesia", maskapai bawaan "Garuda Indonesia"
+                                   (kolom boarding_pass.maskapai, juga di KOLOM_SUSULAN; datalist lewat layanan.terpakai())
     penyedia_cari.py               Cari global (milik sendiri; nomor, tujuan, isi tabel, tanggal surat) → /<id>#hasil
 app/templates/protokol/boarding_pass/ index (riwayat: centang + Hapus terpilih, Word/PDF, Duplikat), form (kiri: Surat [nomor,
-                               tanggal, tujuan], Penerbangan [data-editor-penerbangan]; kanan: Keluaran [toggle Ukuran kertas
+                               tanggal, tujuan, maskapai], Penerbangan [data-editor-penerbangan]; kanan: Keluaran [toggle Ukuran kertas
                                F4/A4 + Format, form="form-bp"] + tombol Buat, Hasil)
 app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, bukan modul registry): blueprint "cadangan" di
                                /cadangan + cli_group "cadangan"; didaftarkan di create_app. Logika murni dipakai web & terminal:
@@ -490,6 +495,7 @@ instance/tmp/gabung_dokumen/<token>/           sesi penyusunan Gabungkan PDF (PD
 instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu berkas, nama tersanitasi dari pengguna)
 instance/tmp/perkecil_berkas/<token>/          sesi Perkecil Berkas (sesi.json, sumber/, hasil/), > 24 jam dihapus; tidak dicadangkan
 instance/tmp/seragamkan_berkas/<token>/        sesi Seragamkan Berkas (sesi.json, foto/), > 24 jam dihapus; tidak dicadangkan
+instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
 instance/tmp/buat_ulang_lembur/<token>.json    status "Buat ulang Word terpilih" Arsip Lembur, > 24 jam dihapus
 instance/cadangan/kunci.json                   hash scrypt kata sandi cadangan (DI LUAR database; tidak ikut cadangan)
 instance/cadangan/percobaan.json               pembatas percobaan sandi cadangan

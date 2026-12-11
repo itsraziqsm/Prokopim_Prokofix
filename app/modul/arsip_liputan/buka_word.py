@@ -2,7 +2,8 @@
 
 Berkas asli di folder ekspor/ tidak pernah dibuka langsung, jadi tidak terkunci oleh Word dan tidak tertimpa.
 
-Susunan:  instance/tmp/buka_word/<liputan_id>-<6 heksa>/<nama berkas asli>.docx   (read-only)
+Susunan:  instance/tmp/buka_word/<jenis><id>-<6 heksa>/<nama berkas asli>.docx   (read-only)
+  - jenis = "" untuk kegiatan Arsip Lembur, "spt" untuk SPT Pemecah SPT (satu akar & satu sapuan untuk semua).
   - Token pendek karena batas jalur Windows 260 karakter.
   - Read-only agar Word membukanya "Read-Only" dan Ctrl+S memunculkan Simpan Sebagai.
   - Umur salinan = waktu ubah FOLDER-nya (diperbarui saat salinan dipakai ulang). Waktu ubah berkas salinan sama
@@ -85,11 +86,21 @@ def buka_berkas(jalur):
 
 
 # ---------- Salinan ----------
-def _salinan_kegiatan(akar, liputan_id):
-    """Folder salinan milik satu kegiatan, terlama dulu."""
+JENIS_SAH = ("", "spt")
+
+
+def _awalan(jenis, id_):
+    """Awalan nama folder salinan: "<jenis><id>-" (id selalu bilangan bulat, jenis dari daftar tetap)."""
+    if jenis not in JENIS_SAH:
+        raise ValueError("jenis salinan tidak dikenal")
+    return f"{jenis}{int(id_)}-"
+
+
+def _salinan_kegiatan(akar, liputan_id, jenis=""):
+    """Folder salinan milik satu kegiatan (atau satu SPT bila jenis="spt"), terlama dulu."""
     if not akar.is_dir():
         return []
-    awalan = f"{int(liputan_id)}-"
+    awalan = _awalan(jenis, liputan_id)
     hasil = []
     for folder in akar.iterdir():
         try:
@@ -100,13 +111,13 @@ def _salinan_kegiatan(akar, liputan_id):
     return [f for _, f in sorted(hasil)]
 
 
-def siapkan_salinan(akar, liputan_id, asli):
+def siapkan_salinan(akar, liputan_id, asli, jenis=""):
     """Kembalikan (jalur salinan, dipakai_ulang). Salinan yang masih ada dipakai ulang bila waktu ubahnya tidak lebih
     lama dari Word asli; selain itu dibuat salinan baru (read-only). Maks. MAKS_SALINAN per kegiatan."""
     akar = Path(akar)
     asli = Path(asli)
     waktu_asli = asli.stat().st_mtime
-    for folder in reversed(_salinan_kegiatan(akar, liputan_id)):       # terbaru dulu
+    for folder in reversed(_salinan_kegiatan(akar, liputan_id, jenis)):       # terbaru dulu
         salinan = folder / asli.name
         try:
             if salinan.is_file() and salinan.stat().st_mtime >= waktu_asli:
@@ -115,12 +126,12 @@ def siapkan_salinan(akar, liputan_id, asli):
         except OSError:
             continue
     # Batasi jumlah: hapus yang tertua (yang masih terbuka dilewati)
-    lama = _salinan_kegiatan(akar, liputan_id)
+    lama = _salinan_kegiatan(akar, liputan_id, jenis)
     while len(lama) >= MAKS_SALINAN and lama:
         hapus_salinan(lama.pop(0), akar)
     akar.mkdir(parents=True, exist_ok=True)
     while True:
-        folder = akar / f"{int(liputan_id)}-{secrets.token_hex(3)}"
+        folder = akar / f"{_awalan(jenis, liputan_id)}{secrets.token_hex(3)}"
         try:
             folder.mkdir()
             break

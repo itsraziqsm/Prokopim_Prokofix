@@ -11,7 +11,7 @@ from .layanan import tanggal_teks
 
 
 def _cari(kueri, pengguna_id, batas, mulai=0):
-    teks = "(b.nomor || ' ' || b.kepada || ' ' || b.penerbangan)"
+    teks = "(b.nomor || ' ' || b.kepada || ' ' || b.maskapai || ' ' || b.penerbangan)"
     syarat, p_syarat = modul_kueri.syarat_sql(kueri, teks, ["b.tanggal_surat"])
     skor, p_skor = modul_kueri.skor_sql(kueri, "b.nomor")
     sql = f"""SELECT b.*, {skor} AS skor, COUNT(*) OVER () AS total_cocok FROM boarding_pass b

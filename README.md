@@ -18,7 +18,7 @@ ZIP cadangan berisi data rahasia; simpan di tempat aman. Lupa sandi cadangan: `f
 ## Protokol › Penggantian Boarding Pass
 Surat "Mohon Surat Pernyataan/Pengganti Boardingpass" dari templat kantor (`app/templat_docx/boarding_pass.docx`).
 1. **Alat → (kelompok Protokol) Penggantian Boarding Pass → Surat baru**.
-2. Isi nomor, tanggal, tujuan surat, dan baris penerbangan (nama pejabat, tanggal, rute/flight, kelas, nomor tiket).
+2. Isi nomor, tanggal, tujuan surat, maskapai, dan baris penerbangan (nama pejabat, tanggal, rute/flight, kelas, nomor tiket).
 3. Pilih ukuran kertas **F4/A4** dan format (Word, PDF, atau keduanya), klik **Buat surat** → **Unduh**.
    Riwayat surat bisa dicari, diduplikat, dibuat ulang, dan dihapus.
 
@@ -134,7 +134,8 @@ Tabel panjang berlanjut ke halaman berikut: baris judul tabel diulang, baris tid
 Memecah satu `.docx` berisi banyak Surat Perintah Tugas menjadi satu berkas per SPT (Word, PDF, atau keduanya).
 1. Buka **Pemecah SPT** di dashboard, pilih berkas dan keluaran, klik **Analisis berkas**.
 2. Periksa **pratinjau** (nomor kembar / tidak terbaca ditandai), hapus centang SPT yang tidak perlu, klik **Proses**.
-3. Unduh per berkas atau **ZIP**, atau **Buka folder** (`instance/data/spt/<id>/`).
+3. Unduh per berkas atau **ZIP**, **Buka Word** (salinan sementara read-only; simpan hasil edit lewat Simpan Sebagai),
+   atau **Buka folder** (`instance/data/spt/<id>/`).
 
 Judul tiap SPT harus paragraf tersendiri "SURAT PERINTAH TUGAS" yang **tebal dan bergaris bawah**.
 Nama berkas diambil dari baris "Nomor :"; nomor kembar diberi `(1)`, `(2)`, ...

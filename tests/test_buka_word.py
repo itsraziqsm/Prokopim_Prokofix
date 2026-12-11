@@ -368,5 +368,107 @@ class UjiBenderaMati(UjiRuteBukaWord):
     test_sapuan_saat_rute_dipanggil = None
 
 
+
+class UjiBukaWordSpt(unittest.TestCase):
+    """Buka Word di halaman hasil Pemecah SPT: salinan "spt<id>-..." di akar yang sama, asli tidak disentuh."""
+    from tests import test_pemecah_spt as _tps
+    token = _tps.UjiAlurWeb.token
+    unggah = _tps.UjiAlurWeb.unggah
+    proses = _tps.UjiAlurWeb.proses
+    tunggu_selesai = _tps.UjiAlurWeb.tunggu_selesai
+    db = _tps.UjiAlurWeb.db
+
+    def setUp(self, **config):
+        from tests import fixture_spt as fx
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(DasarBerkas.bersihkan, self)
+        self.app = create_app({"TESTING": True, **config}, instance_path=str(self.folder / "instance"))
+        self.klien = self.app.test_client()
+        self.klien.post("/siapkan", data={"csrf_token": self.token("/siapkan"), "nama_lengkap": "Budi Santoso",
+                                          "nama_pengguna": "budi", "sandi": "rahasia123", "konfirmasi": "rahasia123"})
+        self.sumber = fx.batch_contoh(self.folder / "batch.docx")
+        self.akar = self.folder / "instance" / "tmp" / "buka_word"
+        self.pembuka = mock.patch.object(bw, "buka_berkas").start()
+        self.timer = mock.patch.object(bw, "jadwalkan_hapus").start()
+        self.addCleanup(mock.patch.stopall)
+        r = self.proses(self.unggah().location, [1, 2])
+        self.batch_url = r.location
+        self.spt_id = self.db().execute("SELECT id FROM spt ORDER BY urutan LIMIT 1").fetchone()[0]
+
+    def buka(self, spt_id):
+        return self.klien.post(f"/spt/buka-word/{spt_id}", data={"csrf_token": self.token(self.batch_url)})
+
+    def test_buka_salinan_bukan_asli(self):
+        html = self.klien.get(self.batch_url).get_data(as_text=True)
+        self.assertIn(f'action="/spt/buka-word/{self.spt_id}"', html)
+        folder, nama = self.db().execute("SELECT b.folder, s.nama_docx FROM spt s JOIN spt_batch b ON b.id = s.batch_id "
+                                         "WHERE s.id = ?", (self.spt_id,)).fetchone()
+        asli = Path(folder) / nama
+        sebelum = sidik(asli)
+        r = self.buka(self.spt_id)
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.location.endswith(f"#spt-{self.spt_id}"))
+        dibuka = Path(self.pembuka.call_args.args[0])
+        self.assertEqual(dibuka.parent.parent, self.akar)
+        self.assertTrue(dibuka.parent.name.startswith(f"spt{self.spt_id}-"))
+        self.assertEqual(dibuka.name, nama)
+        self.assertTrue(baca_saja(dibuka))
+        self.assertEqual(sidik(dibuka), sebelum)
+        self.assertEqual(sidik(asli), sebelum)
+        self.assertEqual(self.db().execute("SELECT status, lokasi FROM log_proses WHERE aksi='Buka Word'").fetchone(),
+                         ("sukses", None))
+        self.buka(self.spt_id)                     # dipakai ulang
+        self.assertEqual(self.timer.call_count, 1)
+        self.assertEqual(len(list(self.akar.iterdir())), 1)
+
+    def test_salinan_spt_dan_kegiatan_tidak_tercampur(self):
+        asli = self.folder / "a.docx"
+        asli.write_bytes(b"PK isi")
+        s1, _ = bw.siapkan_salinan(self.akar, 1, asli)
+        s2, ulang = bw.siapkan_salinan(self.akar, 1, asli, jenis="spt")
+        self.assertFalse(ulang)
+        self.assertNotEqual(s1.parent, s2.parent)
+        self.assertEqual(bw.siapkan_salinan(self.akar, 1, asli)[0], s1)
+        with self.assertRaises(ValueError):
+            bw.siapkan_salinan(self.akar, 1, asli, jenis="../x")
+
+    def test_milik_pengguna_lain_csrf_dan_tidak_ada(self):
+        self.assertEqual(self.klien.post("/spt/buka-word/999", data={"csrf_token": self.token(self.batch_url)}).status_code, 404)
+        self.assertNotEqual(self.klien.post(f"/spt/buka-word/{self.spt_id}").status_code, 302)
+        self.assertEqual(self.klien.get(f"/spt/buka-word/{self.spt_id}").status_code, 405)
+        db = self.db()
+        db.execute("INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token) VALUES ('Lain', 'lain', 'x', 'y')")
+        db.execute("UPDATE spt_batch SET pengguna_id = (SELECT id FROM pengguna WHERE nama_pengguna = 'lain')")
+        db.commit()
+        self.assertEqual(self.klien.post(f"/spt/buka-word/{self.spt_id}", data={"csrf_token": self.token("/spt")}).status_code, 404)
+        self.pembuka.assert_not_called()
+
+    def test_berkas_hilang_dan_galat_ramah(self):
+        self.pembuka.side_effect = bw.TidakAdaAplikasi()
+        self.buka(self.spt_id)
+        self.assertIn("Tidak ada aplikasi untuk membuka berkas Word", self.klien.get(self.batch_url).get_data(as_text=True))
+        self.pembuka.side_effect = None
+        self.pembuka.reset_mock()
+        folder, nama = self.db().execute("SELECT b.folder, s.nama_docx FROM spt s JOIN spt_batch b ON b.id = s.batch_id "
+                                         "WHERE s.id = ?", (self.spt_id,)).fetchone()
+        os.remove(Path(folder) / nama)
+        self.buka(self.spt_id)
+        self.pembuka.assert_not_called()
+        self.assertIn("Berkas Word tidak ditemukan.", self.klien.get(self.batch_url).get_data(as_text=True))
+
+
+class UjiBukaWordSptMati(UjiBukaWordSpt):
+    def setUp(self):
+        super().setUp(IZINKAN_BUKA_FOLDER=False)
+
+    def test_buka_salinan_bukan_asli(self):
+        self.assertNotIn("buka-word", self.klien.get(self.batch_url).get_data(as_text=True))
+        self.assertEqual(self.buka(self.spt_id).status_code, 404)
+        self.pembuka.assert_not_called()
+
+    test_berkas_hilang_dan_galat_ramah = None
+    test_milik_pengguna_lain_csrf_dan_tidak_ada = None
+
+
 if __name__ == "__main__":
     unittest.main()

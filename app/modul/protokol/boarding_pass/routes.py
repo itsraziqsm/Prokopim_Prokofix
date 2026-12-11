@@ -1,5 +1,5 @@
 """Halaman web Penggantian Boarding Pass (alamat diawali /protokol/boarding-pass). Surat & berkasnya HANYA milik
-pengguna yang membuatnya. Yang diisi pengguna: nomor, tanggal surat, tujuan surat, tabel penerbangan, ukuran kertas
+pengguna yang membuatnya. Yang diisi pengguna: nomor, tanggal surat, tujuan surat, maskapai, tabel penerbangan, ukuran kertas
 (A4/F4), dan format keluaran; isi surat lainnya mengikuti templat kantor."""
 import re
 from datetime import date
@@ -16,6 +16,7 @@ bp = Blueprint("boarding_pass", __name__, url_prefix="/protokol/boarding-pass")
 ID_MODUL = "boarding_pass"
 MAKS_BARIS = 100
 TUJUAN_BAWAAN = "General Manager PT. Garuda Indonesia"
+MASKAPAI_BAWAAN = "Garuda Indonesia"
 KOLOM_BARIS = ("pj_nama", "pj_tanggal", "pj_rute", "pj_kelas", "pj_tiket")
 
 
@@ -55,6 +56,7 @@ def _baca_form():
         "nomor": _rapikan(f.get("nomor", ""), 150),
         "tanggal_surat": f.get("tanggal_surat", "").strip()[:10],
         "kepada": _rapikan(f.get("kepada", ""), 200),
+        "maskapai": _rapikan(f.get("maskapai", ""), 100),
         "ukuran": f.get("ukuran", "f4"),
         "format_keluaran": f.get("format", "word"),
     }
@@ -66,6 +68,8 @@ def _baca_form():
         galat["tanggal_surat"] = "Isi tanggal surat."
     if not isian["kepada"]:
         galat["kepada"] = "Isi tujuan surat."
+    if not isian["maskapai"]:
+        galat["maskapai"] = "Isi nama maskapai."
     if isian["ukuran"] not in layanan.UKURAN_LABEL:
         isian["ukuran"] = "f4"
     if isian["format_keluaran"] not in layanan.FORMAT_LABEL:
@@ -78,19 +82,23 @@ def _baca_form():
 
 
 def _isian_baru():
-    return {"nomor": "", "tanggal_surat": date.today().isoformat(), "kepada": TUJUAN_BAWAAN, "ukuran": "f4",
+    return {"nomor": "", "tanggal_surat": date.today().isoformat(), "kepada": TUJUAN_BAWAAN, "maskapai": MASKAPAI_BAWAAN,
+            "ukuran": "f4",
             "format_keluaran": "word", "penerbangan": [{"kelas": "Y"}]}
 
 
 def _render_form(rekaman=None, isian=None, galat=None, galat_baris=None, status_kode=200):
     isian = dict(isian or rekaman or _isian_baru())
-    saran = layanan.tujuan_terpakai(g.pengguna["id"])
+    saran = layanan.terpakai(g.pengguna["id"], "kepada")
     if TUJUAN_BAWAAN not in saran:
         saran.append(TUJUAN_BAWAAN)
+    saran_maskapai = layanan.terpakai(g.pengguna["id"], "maskapai")
+    if MASKAPAI_BAWAAN not in saran_maskapai:
+        saran_maskapai.append(MASKAPAI_BAWAAN)
     return render_template(
         "protokol/boarding_pass/form.html",
         rekaman=rekaman, isian=isian, galat=galat or {}, galat_baris=galat_baris or {},
-        saran_tujuan=saran, format_label=layanan.FORMAT_LABEL, ukuran_label=layanan.UKURAN_LABEL,
+        saran_tujuan=saran, saran_maskapai=saran_maskapai, format_label=layanan.FORMAT_LABEL, ukuran_label=layanan.UKURAN_LABEL,
         pengonversi=pdf.pengonversi_tersedia(), ada_templat=layanan.jalur_templat().is_file(),
     ), status_kode
 

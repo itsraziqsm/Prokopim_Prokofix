@@ -72,7 +72,8 @@ def nama_berkas(nomor):
 
 
 def nilai_penanda(isian):
-    return {"nomor": isian["nomor"], "tanggal_surat": tanggal_teks(isian["tanggal_surat"]), "kepada": isian["kepada"]}
+    return {"nomor": isian["nomor"], "tanggal_surat": tanggal_teks(isian["tanggal_surat"]), "kepada": isian["kepada"],
+            "maskapai": isian["maskapai"]}
 
 
 def baris_tabel(isian):
@@ -106,10 +107,12 @@ def ambil(surat_id, pengguna_id):
     return _ke_dict(baris) if baris else None
 
 
-def tujuan_terpakai(pengguna_id, batas=20):
-    """Tujuan surat yang pernah dipakai pengguna (saran isian), tersering dulu."""
+def terpakai(pengguna_id, kolom, batas=20):
+    """Nilai kolom "kepada" (tujuan surat) atau "maskapai" yang pernah dipakai pengguna (saran isian), tersering dulu."""
+    if kolom not in ("kepada", "maskapai"):        # nama kolom dari daftar tetap, bukan dari input
+        raise ValueError(kolom)
     return [b[0] for b in ambil_db().execute(
-        "SELECT kepada FROM boarding_pass WHERE pengguna_id = ? GROUP BY kepada ORDER BY COUNT(*) DESC, MAX(id) DESC "
+        f"SELECT {kolom} FROM boarding_pass WHERE pengguna_id = ? GROUP BY {kolom} ORDER BY COUNT(*) DESC, MAX(id) DESC "
         "LIMIT ?", (pengguna_id, batas))]
 
 
@@ -171,18 +174,18 @@ def simpan_dan_buat(surat_id, isian, pengguna_id):
     folder_baru = None
     try:
         nama_docx, nama_pdf, status, catatan = _buat_berkas(isian, kerja)
-        nilai = (isian["nomor"], isian["tanggal_surat"], isian["kepada"],
+        nilai = (isian["nomor"], isian["tanggal_surat"], isian["kepada"], isian["maskapai"],
                  json.dumps(isian["penerbangan"], ensure_ascii=False), isian["ukuran"], isian["format_keluaran"],
                  nama_docx, nama_pdf, status, catatan)
         if surat_id is None:
             surat_id = db.execute(
-                "INSERT INTO boarding_pass (nomor, tanggal_surat, kepada, penerbangan, ukuran, format_keluaran, "
-                "nama_docx, nama_pdf, status, catatan, pengguna_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO boarding_pass (nomor, tanggal_surat, kepada, maskapai, penerbangan, ukuran, format_keluaran, "
+                "nama_docx, nama_pdf, status, catatan, pengguna_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (*nilai, pengguna_id)).lastrowid
             folder_baru = folder = folder_surat(surat_id)
         else:
             folder = folder_surat(surat_id)
-            db.execute("UPDATE boarding_pass SET nomor = ?, tanggal_surat = ?, kepada = ?, penerbangan = ?, ukuran = ?, "
+            db.execute("UPDATE boarding_pass SET nomor = ?, tanggal_surat = ?, kepada = ?, maskapai = ?, penerbangan = ?, ukuran = ?, "
                        "format_keluaran = ?, nama_docx = ?, nama_pdf = ?, status = ?, catatan = ?, "
                        "diubah = datetime('now', 'localtime') WHERE id = ? AND pengguna_id = ?",
                        (*nilai, surat_id, pengguna_id))

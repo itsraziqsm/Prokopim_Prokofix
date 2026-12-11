@@ -34,7 +34,8 @@ aplikasi) dengan:
 python -m app.modul.protokol.boarding_pass.templat "Surat_Pengganti_Boarding_Pass_F4.docx"
 ```
 
-Yang diisi aplikasi: `{nomor}`, `{tanggal_surat}`, `{kepada}` (tujuan surat), dan satu baris tabel `{no}`
+Yang diisi aplikasi: `{nomor}`, `{tanggal_surat}`, `{kepada}` (tujuan surat), `{maskapai}` (di kalimat
+"menggunakan Maskapai {maskapai}, dengan rincian"), dan satu baris tabel `{no}`
 `{nama_pejabat}` `{tanggal_terbang}` `{rute}` `{kelas}` `{tiket}` yang digandakan per penerbangan. Kop, perihal, kalimat,
 dan penandatangan tetap seperti contoh; ubah langsung di templat bila pejabatnya berganti (blok tanda tangan berada di
 tabel tanpa garis agar tidak terpisah antarhalaman).

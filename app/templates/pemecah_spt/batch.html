@@ -45,7 +45,7 @@
         <tr>
           <th scope="col" class="px-4 py-3 font-semibold">No.</th>
           <th scope="col" class="px-4 py-3 font-semibold">Nomor SPT</th>
-          <th scope="col" class="px-4 py-3 font-semibold">Unduh</th>
+          <th scope="col" class="px-4 py-3 font-semibold">Berkas</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-garis">
@@ -63,6 +63,14 @@
               {% if spt.nama_docx %}
               <a href="{{ url_for('pemecah_spt.unduh', spt_id=spt.id, jenis='docx') }}" class="tombol tombol-sekunder min-h-9 px-3"
                  title="{{ spt.nama_docx }}">{{ ikon("unduh", "size-4") }}<span>Word</span><span class="sr-only">: {{ spt.nama_docx }}</span></a>
+              {% if spt_boleh_buka_word() %}
+              {# Membuka SALINAN read-only di instance/tmp/buka_word dengan aplikasi bawaan .docx di komputer ini #}
+              <form method="post" action="{{ url_for('pemecah_spt.buka_word', spt_id=spt.id) }}" data-kirim-sekali data-teks-proses="Membuka…">
+                {{ csrf_field() }}
+                <button type="submit" class="tombol tombol-sekunder min-h-9 px-3" title="Buka salinan {{ spt.nama_docx }} di Word">
+                  {{ ikon("tautan-luar", "size-4") }}<span>Buka Word</span><span class="sr-only">: {{ spt.nama_docx }}</span></button>
+              </form>
+              {% endif %}
               {% endif %}
               {% if spt.nama_pdf %}
               <a href="{{ url_for('pemecah_spt.unduh', spt_id=spt.id, jenis='pdf') }}" class="tombol tombol-sekunder min-h-9 px-3"

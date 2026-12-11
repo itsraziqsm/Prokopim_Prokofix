@@ -13,6 +13,7 @@ from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, r
                    send_file, url_for)
 
 from ... import log_proses
+from ..arsip_liputan import buka_word as salinan_word
 from . import layanan, pdf, pekerja
 from .pemecah import GalatBerkas, HasilAnalisis, analisis, rapikan, validasi_berkas
 from .penamaan import beri_nama
@@ -157,6 +158,54 @@ def unduh(spt_id, jenis):
     if jalur is None:   # tidak tercatat, di luar folder data, atau sudah terhapus
         abort(404)
     return send_file(jalur, as_attachment=True, download_name=jalur.name)
+
+
+def _boleh_buka_word():
+    """Bendera yang SAMA dengan Arsip Lembur: False di branch Deploy (server tidak boleh membuka berkas di komputernya)."""
+    return bool(current_app.config.get("IZINKAN_BUKA_FOLDER", True))
+
+
+@bp.app_context_processor
+def _konteks_buka_word():
+    return {"spt_boleh_buka_word": _boleh_buka_word}
+
+
+@bp.route("/buka-word/<int:spt_id>", methods=["POST"])
+def buka_word(spt_id):
+    """Buka SALINAN sementara Word SPT (read-only) di aplikasi bawaan .docx; berkas asli tidak pernah dibuka.
+    Memakai modul Buka Word Arsip Lembur (akar & sapuan yang sama, folder salinan "spt<id>-<heksa>").
+    Jalur hanya dari rekaman DB (ambil_spt -> jalur_berkas_aman), tidak pernah dari input."""
+    if not _boleh_buka_word():
+        abort(404)
+    data = layanan.ambil_spt(spt_id, g.pengguna["id"])
+    if data is None or not data["nama_docx"]:
+        abort(404)
+    _batch_milik_pengguna(data["batch_id"])            # hanya batch Pemecah SPT (SPT buatan punya halaman sendiri)
+    tujuan = url_for(".batch", batch_id=data["batch_id"]) + f"#spt-{spt_id}"
+    akar = salinan_word.folder_akar(current_app.instance_path)
+    salinan_word.sapu(akar)
+    asli = data["jalur_docx"]
+    if asli is None:
+        log_proses.catat(ID_MODUL, "Buka Word", status="gagal", detail=f"{data['nama_docx']}: berkas tidak ditemukan")
+        flash("Berkas Word tidak ditemukan. Mungkin sudah dipindah atau dihapus.", "galat")
+        return redirect(tujuan)
+    try:
+        salinan, dipakai_ulang = salinan_word.siapkan_salinan(akar, spt_id, asli, jenis="spt")
+        if not dipakai_ulang:
+            salinan_word.jadwalkan_hapus(salinan.parent, akar)
+        salinan_word.buka_berkas(salinan)
+    except salinan_word.TidakAdaAplikasi:
+        log_proses.catat(ID_MODUL, "Buka Word", status="gagal", detail=f"{asli.name}: tidak ada aplikasi untuk .docx")
+        flash("Tidak ada aplikasi untuk membuka berkas Word di komputer ini. Pakai tombol unduh Word.", "galat")
+        return redirect(tujuan)
+    except (salinan_word.GagalMembuka, OSError) as e:
+        log_proses.catat(ID_MODUL, "Buka Word", status="gagal", detail=f"{asli.name}: {e}")
+        flash("Word gagal dibuka. Coba lagi, atau pakai tombol unduh Word.", "galat")
+        return redirect(tujuan)
+    # Tanpa lokasi: salinan sementara tidak boleh menjadi "lokasi terakhir" di Log
+    log_proses.catat(ID_MODUL, "Buka Word", detail=asli.name)
+    flash("Salinan dibuka. Ini salinan sementara; simpan hasil edit lewat Simpan Sebagai.", "sukses")
+    return redirect(tujuan)
 
 
 @bp.route("/batch/<int:batch_id>/zip")

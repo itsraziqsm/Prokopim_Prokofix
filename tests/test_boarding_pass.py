@@ -25,7 +25,8 @@ from tests.test_cari_berita import AKAR, DasarWeb
 
 TEMPLAT = AKAR / "app/templat_docx/boarding_pass.docx"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-NILAI = {"nomor": "900/1172", "tanggal_surat": "25 Agustus 2025", "kepada": "General Manager PT. Lion Air"}
+NILAI = {"nomor": "900/1172", "tanggal_surat": "25 Agustus 2025", "kepada": "General Manager PT. Lion Air",
+         "maskapai": "Lion Air"}
 
 
 def baris(n):
@@ -45,10 +46,10 @@ def w(tag):
 class UjiTemplat(unittest.TestCase):
     def test_penanda_dan_contoh_tidak_tersisa(self):
         teks = "\n".join(dokumen.teks_dokumen(TEMPLAT))
-        for penanda in ("Medan, {tanggal_surat}", "Nomor\t: {nomor}", "{kepada}", "{no}", "{nama_pejabat}",
+        for penanda in ("Medan, {tanggal_surat}", "Nomor\t: {nomor}", "{kepada}", "Maskapai {maskapai}, dengan rincian", "{no}", "{nama_pejabat}",
                         "{tanggal_terbang}", "{rute}", "{kelas}", "{tiket}"):
             self.assertIn(penanda, teks)
-        for contoh in ("900/1172", "25 Agustus 2025", "M Fitrah", "126 2142259056", "08 Agustus", "General Manager"):
+        for contoh in ("900/1172", "25 Agustus 2025", "M Fitrah", "126 2142259056", "08 Agustus", "General Manager", "Garuda"):
             self.assertNotIn(contoh, teks)
         # Bagian templat tetap
         for tetap in ("Mohon Surat Pernyataan/Pengganti Boardingpass", "Kepada Yth:", "a.n. Sekretaris Daerah",
@@ -86,6 +87,7 @@ class UjiDokumen(unittest.TestCase):
             self.assertIn("Medan, 25 Agustus 2025", teks)
             self.assertIn("Nomor\t: 900/1172", teks)
             self.assertIn("General Manager PT. Lion Air", teks)
+            self.assertTrue(any("menggunakan Maskapai Lion Air, dengan rincian" in t for t in teks))
             i = teks.index("1.")
             self.assertEqual(teks[i:i + 6], ["1.", "Pejabat 1", "08 Agustus 2025", "CGK-UPG / GA 640", "Y",
                                              "126 2142259001"])
@@ -128,7 +130,7 @@ class UjiTataLetakPdf(unittest.TestCase):
 class DasarBp(DasarWeb):
     def data(self, **ubah):
         d = {"nomor": "900/1172", "tanggal_surat": "2025-08-25", "kepada": "General Manager PT. Garuda Indonesia",
-             "ukuran": "f4", "format": "word",
+             "maskapai": "Garuda Indonesia", "ukuran": "f4", "format": "word",
              "pj_nama": ["M FITRAH JOSA RITONGA", "Budi"], "pj_tanggal": ["2025-08-08", "2025-08-09"],
              "pj_rute": ["CGK-UPG / GA 640", "UPG-CGK / GA 641"], "pj_kelas": ["Y", "Y"],
              "pj_tiket": ["126 2142259056", "126 2142259057"]}
@@ -161,6 +163,7 @@ class UjiAlurBp(DasarBp):
         teks = self.klien.get("/protokol/boarding-pass/baru").get_data(as_text=True)
         self.assertIn(f'value="{date.today().isoformat()}"', teks)
         self.assertIn('value="General Manager PT. Garuda Indonesia"', teks)
+        self.assertRegex(teks, r'name="maskapai"[^>]*value="Garuda Indonesia"')
         self.assertRegex(teks, r'name="ukuran" value="f4"[^>]*checked')
         self.assertIn('name="ukuran" value="a4"', teks)
         self.assertIn("data-editor-penerbangan", teks)
@@ -173,6 +176,7 @@ class UjiAlurBp(DasarBp):
         teks = dokumen.teks_dokumen(folder / "Boarding Pass 900-1172.docx")
         self.assertIn("Medan, 25 Agustus 2025", teks)
         self.assertIn("Nomor\t: 900/1172", teks)
+        self.assertTrue(any("menggunakan Maskapai Garuda Indonesia, dengan rincian" in t for t in teks))
         i = teks.index("1.")
         self.assertEqual(teks[i:i + 6], ["1.", "M Fitrah Josa Ritonga", "08 Agustus 2025", "CGK-UPG / GA 640", "Y",
                                          "126 2142259056"])           # nama HURUF BESAR SEMUA dirapikan
@@ -196,10 +200,10 @@ class UjiAlurBp(DasarBp):
                          r'name="ukuran" value="a4"[^>]*checked')
 
     def test_validasi(self):
-        r = self.kirim(nomor="", kepada="", tanggal_surat="x")
+        r = self.kirim(nomor="", kepada="", maskapai=" ", tanggal_surat="x")
         self.assertEqual(r.status_code, 400)
         teks = r.get_data(as_text=True)
-        for pesan in ("Isi nomor surat.", "Isi tanggal surat.", "Isi tujuan surat."):
+        for pesan in ("Isi nomor surat.", "Isi tanggal surat.", "Isi tujuan surat.", "Isi nama maskapai."):
             self.assertIn(pesan, teks)
         r = self.kirim(pj_nama=["", "Budi"], pj_tanggal=["2025-08-08", ""])
         self.assertEqual(r.status_code, 400)
@@ -215,13 +219,18 @@ class UjiAlurBp(DasarBp):
     def test_buat_ulang_duplikat_hapus(self):
         sid = self.buat()
         r = self.kirim(url=f"/protokol/boarding-pass/{sid}/proses", nomor="900/2000", pj_nama=["Citra"],
-                       pj_tanggal=["2025-09-01"], pj_rute=["KNO-CGK"], pj_kelas=["C"], pj_tiket=["1"])
+                       pj_tanggal=["2025-09-01"], pj_rute=["KNO-CGK"], pj_kelas=["C"], pj_tiket=["1"],
+                       maskapai="Lion Air")
         self.assertEqual(r.status_code, 302)
+        self.assertTrue(any("Maskapai Lion Air," in t for t in dokumen.teks_dokumen(
+            self.folder_surat(sid) / "Boarding Pass 900-2000.docx")))
         self.assertEqual(self.sql("SELECT COUNT(*), MAX(nomor) FROM boarding_pass")[0], (1, "900/2000"))
         self.assertEqual([f.name for f in self.folder_surat(sid).iterdir()], ["Boarding Pass 900-2000.docx"])
         teks = self.klien.get(f"/protokol/boarding-pass/baru?salin={sid}").get_data(as_text=True)
         self.assertIn('value="Citra"', teks)
         self.assertRegex(teks, r'name="nomor"[^>]*value=""')
+        self.assertRegex(teks, r'name="maskapai"[^>]*value="Lion Air"')
+        self.assertIn('<option value="Lion Air">', teks)
         r = self.klien.post("/protokol/boarding-pass/hapus",
                             data={"csrf_token": self.token("/protokol/boarding-pass"), "surat": str(sid)})
         self.assertEqual(r.status_code, 302)

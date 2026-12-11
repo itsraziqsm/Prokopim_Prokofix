@@ -217,6 +217,7 @@ CREATE TABLE IF NOT EXISTS boarding_pass (
     nomor            TEXT NOT NULL,
     tanggal_surat    TEXT NOT NULL,                -- YYYY-MM-DD
     kepada           TEXT NOT NULL,                -- tujuan surat, mis. "General Manager PT. Garuda Indonesia"
+    maskapai         TEXT NOT NULL DEFAULT 'Garuda Indonesia',  -- "... menggunakan Maskapai <maskapai>, ..."
     penerbangan      TEXT NOT NULL DEFAULT '[]',   -- JSON [{nama, tanggal, rute, kelas, tiket}]
     ukuran           TEXT NOT NULL DEFAULT 'f4',   -- f4 | a4
     format_keluaran  TEXT NOT NULL DEFAULT 'word', -- word | pdf | keduanya
@@ -280,6 +281,9 @@ KOLOM_SUSULAN = {
     },
     "sumber_cari": {
         "centang_bawaan": "INTEGER NOT NULL DEFAULT 0",   # 1 = chip sumber dicentang bawaan di formulir kegiatan
+    },
+    "boarding_pass": {
+        "maskapai": "TEXT NOT NULL DEFAULT 'Garuda Indonesia'",   # nama maskapai di kalimat pembuka surat
     },
     "tokoh": {
         "sebutan": "TEXT NOT NULL DEFAULT ''",   # "Sebutan di SPT", mis. "Wakil Walikota Medan" (kosong = nama)

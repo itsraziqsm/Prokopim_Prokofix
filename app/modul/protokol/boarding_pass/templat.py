@@ -7,6 +7,7 @@ ukuran kertas diatur saat surat dibuat, lihat dokumen.UKURAN). Semua isi contoh 
   "Medan, 25 Agustus 2025"  -> "Medan, {tanggal_surat}"
   "Nomor<tab>: 900/1172"     -> "Nomor<tab>: {nomor}"
   baris setelah "Kepada Yth:" -> "{kepada}" (tujuan surat, mis. "General Manager PT. Garuda Indonesia")
+  "... menggunakan Maskapai Garuda Indonesia, dengan rincian ..." -> "Maskapai {maskapai}, dengan rincian"
   baris data tabel           -> SATU baris {no} {nama_pejabat} {tanggal_terbang} {rute} {kelas} {tiket}
                                 (cantSplit; baris judul diberi tblHeader agar berulang di halaman berikut)
   blok tanda tangan         -> tabel 1 sel tanpa garis, baris cantSplit (tidak terpecah ke dua halaman)
@@ -86,10 +87,45 @@ def _satukan_tanda_tangan(body):
                                  'w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>'))
 
 
+POLA_MASKAPAI = re.compile(r"Maskapai\s+(.+?)(?=,\s*dengan rincian)")
+
+
+def ganti_maskapai(p):
+    """Nama maskapai di kalimat pembuka -> "{maskapai}". Teks bisa terpecah di beberapa run: penanda ditaruh di run
+    tempat nama maskapai dimulai, sisa hurufnya dibuang dari run berikutnya (format run pertama dipakai).
+    Mengembalikan True bila diganti."""
+    daftar_t = list(p.iter(w("t")))
+    teks = "".join(t.text or "" for t in daftar_t)
+    cocok = POLA_MASKAPAI.search(teks)
+    if not cocok or cocok.group(1) == "{maskapai}":
+        return False
+    awal, akhir = cocok.span(1)
+    posisi = 0
+    for t in daftar_t:
+        isi = t.text or ""
+        a, b = posisi, posisi + len(isi)
+        posisi = b
+        if b <= awal or a >= akhir:
+            continue
+        kiri = isi[:max(awal - a, 0)]
+        kanan = isi[max(akhir - a, 0):] if akhir < b else ""
+        t.text = kiri + ("{maskapai}" if a <= awal < b else "") + kanan
+        t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+    return True
+
+
+def pasang_maskapai(xml: bytes) -> bytes:
+    """Ganti nama maskapai di document.xml templat yang SUDAH ada (dipakai sekali saat {maskapai} ditambahkan)."""
+    akar = etree.fromstring(xml)
+    if not any(ganti_maskapai(p) for p in akar.iter(w("p"))):
+        raise GalatContoh("Kalimat \"Maskapai ..., dengan rincian\" tidak ditemukan.")
+    return etree.tostring(akar, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+
 def _isi_document(xml: bytes) -> bytes:
     akar = etree.fromstring(xml)
     body = akar.find(w("body"))
-    tanggal = nomor = tabel = kepada = False
+    tanggal = nomor = tabel = kepada = maskapai = False
     sebelumnya = ""
     for el in body:
         if el.tag == w("p"):
@@ -100,6 +136,8 @@ def _isi_document(xml: bytes) -> bytes:
             elif not tanggal and re.match(r"^\s*Medan,\s*\d", teks):
                 _set_teks_paragraf(el, "Medan, {tanggal_surat}")
                 tanggal = True
+            elif not maskapai and ganti_maskapai(el):
+                maskapai = True
             elif not nomor and re.match(r"^\s*Nomor\s*\t", teks):
                 runs = [r for r in el.iter(w("r")) if r.find(w("t")) is not None]
                 runs[-1].find(w("t")).text = "{nomor}"
@@ -124,9 +162,9 @@ def _isi_document(xml: bytes) -> bytes:
                 el.remove(tr)
             tabel = True
     _satukan_tanda_tangan(body)
-    if not (tanggal and nomor and tabel and kepada):
+    if not (tanggal and nomor and tabel and kepada and maskapai):
         raise GalatContoh("Contoh surat harus memuat baris \"Medan, <tanggal>\", \"Nomor<tab>: ...\", tujuan di bawah "
-                          "\"Kepada Yth:\", dan tabel \"Nama Pejabat\".")
+                          "\"Kepada Yth:\", kalimat \"Maskapai ..., dengan rincian\", dan tabel \"Nama Pejabat\".")
     return etree.tostring(akar, xml_declaration=True, encoding="UTF-8", standalone=True)
 
 

@@ -112,6 +112,7 @@
       {{ field("nomor", "Nomor surat", nilai=isian.nomor or "", galat=galat.nomor, autocomplete="off", placeholder="Mis. 900/1172") }}
       {{ field("tanggal_surat", "Tanggal surat", tipe="date", nilai=isian.tanggal_surat or "", galat=galat.tanggal_surat) }}
     </div>
+    <div class="grid gap-5 sm:grid-cols-2">
     <div>
       <label for="f-kepada" class="label">Tujuan surat</label>
       <input id="f-kepada" name="kepada" type="text" class="input" value="{{ isian.kepada or '' }}" maxlength="200"
@@ -119,6 +120,15 @@
              {% if galat.kepada %}aria-invalid="true" aria-describedby="g-kepada"{% endif %}>
       <datalist id="saran-tujuan">{% for t in saran_tujuan %}<option value="{{ t }}"></option>{% endfor %}</datalist>
       {% if galat.kepada %}<p id="g-kepada" class="galat-field">{{ galat.kepada }}</p>{% endif %}
+    </div>
+    <div>
+      <label for="f-maskapai" class="label">Maskapai</label>
+      <input id="f-maskapai" name="maskapai" type="text" class="input" value="{{ isian.maskapai or '' }}" maxlength="100"
+             list="saran-maskapai" autocomplete="off" placeholder="Mis. Garuda Indonesia" required
+             {% if galat.maskapai %}aria-invalid="true" aria-describedby="g-maskapai"{% endif %}>
+      <datalist id="saran-maskapai">{% for t in saran_maskapai %}<option value="{{ t }}"></option>{% endfor %}</datalist>
+      {% if galat.maskapai %}<p id="g-maskapai" class="galat-field">{{ galat.maskapai }}</p>{% endif %}
+    </div>
     </div>
   </section>
 
