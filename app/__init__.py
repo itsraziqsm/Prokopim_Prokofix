@@ -47,7 +47,7 @@ def create_app(konfigurasi=None, instance_path=None):
 
     from . import auth, cadangan, routes
     from .cari import routes as cari_routes
-    from .modul import arsip_liputan, buat_spt, data_podcast, pemecah_spt, seragamkan_berkas, utilitas
+    from .modul import arsip_liputan, buat_spt, data_podcast, pemecah_spt, protokol, seragamkan_berkas, utilitas
 
     # Batas unggahan khusus per rute. Harus dipasang SEBELUM penjaga login (yang membaca formulir untuk
     # cek CSRF), karena batas ukuran berlaku saat formulir pertama kali dibaca.
@@ -72,7 +72,7 @@ def create_app(konfigurasi=None, instance_path=None):
     app.register_blueprint(arsip_liputan.bp)
     app.register_blueprint(buat_spt.bp)
     app.register_blueprint(seragamkan_berkas.bp)
-    for bp in data_podcast.SEMUA_BLUEPRINT + utilitas.SEMUA_BLUEPRINT:   # induk + fitur anaknya
+    for bp in data_podcast.SEMUA_BLUEPRINT + protokol.SEMUA_BLUEPRINT + utilitas.SEMUA_BLUEPRINT:   # induk + fitur anaknya
         app.register_blueprint(bp)
 
     # Tersedia otomatis di SEMUA template Jinja

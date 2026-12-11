@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Penggantian Boarding Pass · {{ nama_aplikasi }}{% endblock %}
+
+{% block konten %}
+<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Penggantian Boarding Pass", None)]) }}</div>
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <h1>Penggantian Boarding Pass</h1>
+  <a href="{{ url_for('boarding_pass.baru') }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Surat baru</span></a>
+</div>
+
+<section aria-labelledby="judul-riwayat">
+  <div class="mb-4 flex flex-wrap items-end justify-between gap-4">
+    <h2 id="judul-riwayat">Riwayat</h2>
+    {% if riwayat or q %}
+    <form method="get" action="{{ url_for('boarding_pass.index') }}" role="search" class="flex w-full max-w-sm gap-2">
+      <label for="f-q" class="sr-only">Cari nomor, tujuan, nama pejabat, atau nomor tiket</label>
+      <input id="f-q" name="q" type="search" class="input" value="{{ q }}" placeholder="Cari nomor, nama, atau tiket">
+      <button type="submit" class="tombol tombol-sekunder">{{ ikon("cari", "size-4") }}<span class="sr-only">Cari</span></button>
+    </form>
+    {% endif %}
+  </div>
+  {% if riwayat %}
+  <form method="post" action="{{ url_for('boarding_pass.hapus') }}"
+        data-konfirmasi="Hapus {n} surat terpilih beserta berkas Word/PDF-nya?"
+        data-konfirmasi-judul="Hapus surat" data-konfirmasi-tombol="Hapus">
+    {{ csrf_field() }}
+    <div class="panel overflow-hidden p-0!">
+      <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label="Riwayat surat (geser untuk melihat semua kolom)">
+        <table class="w-full min-w-3xl border-collapse text-left text-sm">
+          <thead class="bg-permukaan-2 text-redup">
+            <tr>
+              <th scope="col" class="w-12 px-4 py-3">
+                <input type="checkbox" class="size-4 accent-aksen" data-pilih-semua aria-label="Pilih semua surat">
+              </th>
+              <th scope="col" class="px-4 py-3 font-semibold">Nomor</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Pejabat</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Tanggal surat</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Berkas</th>
+              <th scope="col" class="px-4 py-3"><span class="sr-only">Aksi</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-garis">
+            {% for s in riwayat %}
+            <tr class="align-top" id="boarding-pass-{{ s.id }}">
+              <td class="px-4 py-3">
+                <input type="checkbox" name="surat" value="{{ s.id }}" class="size-4 accent-aksen" data-pilih-item aria-label="Pilih surat {{ s.nomor }}">
+              </td>
+              <td class="px-4 py-3">
+                <a href="{{ url_for('boarding_pass.detail', surat_id=s.id) }}" class="font-medium wrap-break-word">{{ s.nomor|jalur }}</a>
+                {% if s.status == "sebagian" %}<span class="lencana lencana-peringatan ml-1">Tanpa PDF</span>{% endif %}
+                <span class="block text-redup wrap-break-word">{{ s.kepada }}</span>
+              </td>
+              <td class="px-4 py-3">
+                <span class="wrap-break-word">{{ s.penerbangan|map(attribute="nama")|join(", ") }}</span>
+              </td>
+              <td class="whitespace-nowrap px-4 py-3 text-redup">{{ s.tanggal_surat|tanggal_id }} · {{ ukuran_label[s.ukuran] }}</td>
+              <td class="whitespace-nowrap px-4 py-3">
+                {% if s.jalur_docx %}<a href="{{ url_for('boarding_pass.unduh', surat_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word surat {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
+                {% if s.jalur_pdf %}<a href="{{ url_for('boarding_pass.unduh', surat_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF surat {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
+              </td>
+              <td class="whitespace-nowrap px-4 py-3">
+                <a href="{{ url_for('boarding_pass.baru', salin=s.id) }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Duplikat surat {{ s.nomor }}">{{ ikon("salin", "size-4") }}<span>Duplikat</span></a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center gap-3">
+      <button type="submit" class="tombol tombol-sekunder" data-perlu-pilihan>{{ ikon("hapus", "size-4") }}<span>Hapus terpilih</span></button>
+      <p class="text-sm text-redup" aria-live="polite"><span data-jumlah-dipilih>0</span> dipilih</p>
+    </div>
+  </form>
+  {% elif q %}
+  <p class="text-redup">Tidak ada surat yang cocok dengan “{{ q }}”.</p>
+  {% else %}
+  <p class="text-redup">Belum ada surat yang dibuat.</p>
+  {% endif %}
+</section>
+{% endblock %}

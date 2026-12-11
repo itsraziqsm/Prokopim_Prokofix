@@ -24,3 +24,17 @@ contoh. Penanda yang diisi aplikasi: `{nomor}` `{sebutan}` `{tahun}` `{hari_tang
 `{no}` `{nama}` / `NIP {nip}` `{jabatan}` `{uraian}` yang digandakan per petugas. Templat boleh diedit di Word
 (penanda yang terpecah format tetap terbaca); paragraf berisi `{ttd_pangkat}`, `{ttd_nip}`, atau `{nip}` dibuang
 bila nilainya kosong.
+
+## boarding_pass.docx (Protokol › Penggantian Boarding Pass)
+
+Templat surat pengganti boarding pass, dibuat dari surat asli kantor (versi F4 atau A4; ukuran kertas dipilih di
+aplikasi) dengan:
+
+```bash
+python -m app.modul.protokol.boarding_pass.templat "Surat_Pengganti_Boarding_Pass_F4.docx"
+```
+
+Yang diisi aplikasi: `{nomor}`, `{tanggal_surat}`, `{kepada}` (tujuan surat), dan satu baris tabel `{no}`
+`{nama_pejabat}` `{tanggal_terbang}` `{rute}` `{kelas}` `{tiket}` yang digandakan per penerbangan. Kop, perihal, kalimat,
+dan penandatangan tetap seperti contoh; ubah langsung di templat bila pejabatnya berganti (blok tanda tangan berada di
+tabel tanpa garis agar tidak terpisah antarhalaman).

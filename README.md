@@ -3,8 +3,8 @@
 Kumpulan tools kerja pribadi yang berjalan **lokal** di komputer sendiri (tanpa internet).
 Python + Flask + python-docx + Pillow + Jinja2, tampilan dengan **Tailwind CSS v4** (paket npm), JS biasa.
 
-> Status: **Lembur › Buat SPT**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Lembur › Seragamkan Berkas**, **Fitur 3 Podcast › Materi Podcast**, dan
-> **Fitur 4 Utilitas › Gabungkan PDF & Perkecil Berkas** siap.
+> Status: **Lembur › Buat SPT**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Lembur › Seragamkan Berkas**, **Fitur 3 Podcast › Materi Podcast**,
+> **Protokol › Penggantian Boarding Pass**, dan **Fitur 4 Utilitas › Gabungkan PDF & Perkecil Berkas** siap.
 
 ## Cadangan
 Menu **Cadangan** di sidebar (dilindungi kata sandi cadangan tersendiri): buat cadangan "Semua data dan hasil" atau
@@ -14,6 +14,13 @@ flask --app run cadangan periksa instance/cadangan/berkas/<berkas>.zip
 flask --app run cadangan pulihkan instance/cadangan/berkas/<berkas>.zip
 ```
 ZIP cadangan berisi data rahasia; simpan di tempat aman. Lupa sandi cadangan: `flask --app run cadangan reset-sandi`.
+
+## Protokol › Penggantian Boarding Pass
+Surat "Mohon Surat Pernyataan/Pengganti Boardingpass" dari templat kantor (`app/templat_docx/boarding_pass.docx`).
+1. **Alat → (kelompok Protokol) Penggantian Boarding Pass → Surat baru**.
+2. Isi nomor, tanggal, tujuan surat, dan baris penerbangan (nama pejabat, tanggal, rute/flight, kelas, nomor tiket).
+3. Pilih ukuran kertas **F4/A4** dan format (Word, PDF, atau keduanya), klik **Buat surat** → **Unduh**.
+   Riwayat surat bisa dicari, diduplikat, dibuat ulang, dan dihapus.
 
 ## Utilitas › Gabungkan PDF
 Menggabungkan beberapa PDF menjadi satu, dengan urutan dan rentang halaman per file.
@@ -222,9 +229,10 @@ app/modul/buat_spt/         # Buat SPT: templat (pembuat spt.docx), dokumen (pen
 app/modul/pemecah_spt/      # Fitur 1: pemecah, penamaan, pdf, layanan, routes
 app/modul/arsip_liputan/    # Fitur 2: teks, foto, ekspor, kelengkapan, cari_berita, tokoh, layanan, routes
 app/modul/data_podcast/     # Fitur 3 (induk Podcast): materi/ = Materi Podcast (pengurai, ekspor, layanan, routes)
+app/modul/protokol/         # induk Protokol: boarding_pass/ = Penggantian Boarding Pass (templat, dokumen, layanan, routes)
 app/modul/utilitas/         # Fitur 4 (induk Utilitas): gabung_dokumen/ = Gabungkan PDF (penggabung, layanan, routes),
                             #   perkecil_berkas/ = Perkecil Berkas (pengecil, layanan, pekerja, routes)
-app/templat_docx/           # templat Word berita (berita.docx) dan SPT (spt.docx)
+app/templat_docx/           # templat Word berita (berita.docx), SPT (spt.docx), boarding_pass.docx
 tests/                      # uji otomatis: python -m unittest -v
 ```
 

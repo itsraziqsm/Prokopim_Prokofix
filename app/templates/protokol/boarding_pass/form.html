@@ -1,0 +1,162 @@
+{#- Formulir surat baru / surat tersimpan (edit ulang). Kiri: isian; kanan: kertas, keluaran, tombol Buat, hasil. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb, field, alert %}
+{% from "komponen/ikon.html" import ikon %}
+{% set judul_halaman = ("Surat " ~ rekaman.nomor) if rekaman else "Surat baru" %}
+{% block judul %}{{ judul_halaman }} · Penggantian Boarding Pass · {{ nama_aplikasi }}{% endblock %}
+
+{% macro pilihan(nama, nilai, label, terpilih) -%}
+<label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-garis bg-permukaan px-3 py-2 transition-colors
+              hover:border-garis-kuat has-checked:border-aksen has-checked:bg-aksen-lembut
+              has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-aksen">
+  <input type="radio" name="{{ nama }}" value="{{ nilai }}" form="form-bp" class="size-4 accent-aksen focus-visible:outline-none" {% if terpilih %}checked{% endif %}>
+  <span class="font-medium">{{ label }}</span>
+</label>
+{%- endmacro %}
+
+{#- Satu baris tabel penerbangan; dipakai untuk baris dari server dan <template> baris baru (app.js bagian 26). -#}
+{% macro baris_penerbangan(b, no, galat=None) -%}
+<tr class="align-top" data-baris-penerbangan>
+  <td class="px-2 py-2.5 text-center tabular-nums text-redup" data-nomor-baris>{{ no }}</td>
+  <td class="px-2 py-2">
+    <input name="pj_nama" type="text" class="input" value="{{ b.nama or '' }}" maxlength="120" autocomplete="off"
+           aria-label="Nama pejabat {{ no }}" placeholder="Mis. M Fitrah Josa Ritonga" {% if galat %}aria-invalid="true"{% endif %}>
+    {% if galat %}<p class="galat-field">{{ galat }}</p>{% endif %}
+  </td>
+  <td class="px-2 py-2">
+    <input name="pj_tanggal" type="date" class="input" value="{{ b.tanggal or '' }}" aria-label="Tanggal penerbangan {{ no }}">
+  </td>
+  <td class="px-2 py-2">
+    <input name="pj_rute" type="text" class="input" value="{{ b.rute or '' }}" maxlength="60" autocomplete="off"
+           aria-label="Rute dan nomor penerbangan {{ no }}" placeholder="CGK-UPG / GA 640">
+  </td>
+  <td class="px-2 py-2">
+    <input name="pj_kelas" type="text" class="input" value="{{ b.kelas or '' }}" maxlength="20" autocomplete="off"
+           aria-label="Kelas {{ no }}">
+  </td>
+  <td class="px-2 py-2">
+    <input name="pj_tiket" type="text" class="input" value="{{ b.tiket or '' }}" maxlength="40" autocomplete="off"
+           inputmode="numeric" aria-label="Nomor tiket {{ no }}" placeholder="126 2142259056">
+  </td>
+  <td class="px-1 py-2">
+    <button type="button" class="tombol tombol-teks min-h-10 px-1.5 text-bahaya-teks" hidden data-hapus-penerbangan
+            aria-label="Hapus baris {{ no }}" title="Hapus baris">{{ ikon("hapus", "size-4") }}</button>
+  </td>
+</tr>
+{%- endmacro %}
+
+{% block konten %}
+<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Penggantian Boarding Pass", url_for('boarding_pass.index')), (judul_halaman, None)]) }}</div>
+<h1 class="mb-6 wrap-break-word">{{ judul_halaman }}</h1>
+
+<div class="grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
+{# Panel kanan ditulis lebih dulu agar di ponsel tombol & hasil tampil di atas formulir #}
+<aside id="hasil" aria-label="Kertas, keluaran, dan hasil surat"
+       class="grid content-start gap-5 lg:sticky lg:top-0 lg:col-start-3 lg:row-start-1 lg:-mt-6 lg:max-h-dvh lg:overflow-y-auto lg:py-6">
+  <section class="panel grid gap-4 p-5!" aria-labelledby="judul-keluaran">
+    <h2 id="judul-keluaran" class="text-lg">Keluaran</h2>
+    <fieldset>
+      <legend class="label">Ukuran kertas</legend>
+      <div class="grid grid-cols-2 gap-2">
+        {% for nilai, label in ukuran_label.items() %}{{ pilihan("ukuran", nilai, label, isian.ukuran == nilai) }}{% endfor %}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend class="label">Format</legend>
+      <div class="grid gap-2">
+        {% for nilai, label in format_label.items() %}{{ pilihan("format", nilai, label, isian.format_keluaran == nilai) }}{% endfor %}
+      </div>
+      {% if not pengonversi %}
+      <div class="mt-3">{{ alert("Microsoft Word dan LibreOffice tidak ditemukan, jadi PDF belum bisa dibuat. Bila memilih PDF, hasilnya tetap berupa Word.", "peringatan") }}</div>
+      {% endif %}
+    </fieldset>
+    {% if not ada_templat %}{{ alert("Templat app/templat_docx/boarding_pass.docx tidak ditemukan. Lihat README di folder itu.", "galat") }}{% endif %}
+    <button type="submit" form="form-bp" class="tombol tombol-primer w-full"
+            data-tombol-progres="{{ 'Membuat ulang surat…' if rekaman else 'Membuat surat…' }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ "Buat ulang surat" if rekaman else "Buat surat" }}</span></button>
+  </section>
+
+  {% if rekaman %}
+  <section class="panel grid gap-3 p-5!" aria-labelledby="judul-hasil">
+    <h2 id="judul-hasil" class="text-lg">Hasil</h2>
+    <p class="text-sm text-redup">Dibuat {{ rekaman.diubah|waktu_singkat }} · {{ ukuran_label[rekaman.ukuran] }}</p>
+    {% if rekaman.status == "sebagian" and rekaman.catatan %}{{ alert(rekaman.catatan, "peringatan") }}{% endif %}
+    {% if rekaman.jalur_docx %}
+    <a href="{{ url_for('boarding_pass.unduh', surat_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    {% endif %}
+    {% if rekaman.jalur_pdf %}
+    <a href="{{ url_for('boarding_pass.unduh', surat_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF</span></a>
+    {% endif %}
+    {% if not rekaman.jalur_docx and not rekaman.jalur_pdf %}<p class="text-sm text-redup">Berkas tidak ditemukan. Buat ulang surat.</p>{% endif %}
+    <div class="grid gap-1 border-t border-garis pt-3">
+      <a href="{{ url_for('boarding_pass.baru', salin=rekaman.id) }}" class="tombol tombol-teks justify-start">{{ ikon("salin", "size-4") }}<span>Duplikat</span></a>
+      <form method="post" action="{{ url_for('boarding_pass.hapus') }}"
+            data-konfirmasi="Hapus surat {{ rekaman.nomor }} beserta berkas Word/PDF-nya?"
+            data-konfirmasi-judul="Hapus surat" data-konfirmasi-tombol="Hapus">
+        {{ csrf_field() }}
+        <input type="hidden" name="surat" value="{{ rekaman.id }}">
+        <button type="submit" class="tombol tombol-teks w-full justify-start text-bahaya-teks">{{ ikon("hapus", "size-4") }}<span>Hapus</span></button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+</aside>
+
+<div class="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+<form id="form-bp" method="post" novalidate data-jaga-perubahan
+      action="{{ url_for('boarding_pass.proses_ulang', surat_id=rekaman.id) if rekaman else url_for('boarding_pass.proses_baru') }}">
+  {{ csrf_field() }}
+
+  <section class="panel mb-8 grid gap-5" aria-labelledby="judul-surat">
+    <h2 id="judul-surat">Surat</h2>
+    <div class="grid gap-5 sm:grid-cols-2">
+      {{ field("nomor", "Nomor surat", nilai=isian.nomor or "", galat=galat.nomor, autocomplete="off", placeholder="Mis. 900/1172") }}
+      {{ field("tanggal_surat", "Tanggal surat", tipe="date", nilai=isian.tanggal_surat or "", galat=galat.tanggal_surat) }}
+    </div>
+    <div>
+      <label for="f-kepada" class="label">Tujuan surat</label>
+      <input id="f-kepada" name="kepada" type="text" class="input" value="{{ isian.kepada or '' }}" maxlength="200"
+             list="saran-tujuan" autocomplete="off" placeholder="Mis. General Manager PT. Garuda Indonesia" required
+             {% if galat.kepada %}aria-invalid="true" aria-describedby="g-kepada"{% endif %}>
+      <datalist id="saran-tujuan">{% for t in saran_tujuan %}<option value="{{ t }}"></option>{% endfor %}</datalist>
+      {% if galat.kepada %}<p id="g-kepada" class="galat-field">{{ galat.kepada }}</p>{% endif %}
+    </div>
+  </section>
+
+  <section class="panel mb-8 grid gap-4" aria-labelledby="judul-penerbangan" data-editor-penerbangan>
+    <h2 id="judul-penerbangan">Penerbangan</h2>
+    {% if galat.penerbangan %}<p class="galat-field mt-0">{{ galat.penerbangan }}</p>{% endif %}
+    <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label="Tabel penerbangan (geser untuk melihat semua kolom)">
+      <table class="w-full min-w-3xl table-fixed border-collapse text-left text-sm">
+        <thead class="bg-permukaan-2 text-redup">
+          <tr>
+            <th scope="col" class="w-10 px-2 py-2.5 text-center font-semibold">No</th>
+            <th scope="col" class="w-1/4 px-2 py-2.5 font-semibold">Nama pejabat</th>
+            <th scope="col" class="w-40 px-2 py-2.5 font-semibold">Tanggal</th>
+            <th scope="col" class="px-2 py-2.5 font-semibold">Rute / Flight</th>
+            <th scope="col" class="w-20 px-2 py-2.5 font-semibold">Kelas</th>
+            <th scope="col" class="px-2 py-2.5 font-semibold">Nomor tiket</th>
+            <th scope="col" class="w-12 px-1 py-2.5"><span class="sr-only">Aksi</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-garis" data-daftar-penerbangan>
+          {% for b in isian.penerbangan %}{{ baris_penerbangan(b, loop.index, galat_baris[loop.index0]) }}
+          {% else %}{{ baris_penerbangan({"kelas": "Y"}, 1) }}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div hidden data-tambah-wadah>
+      <button type="button" class="tombol tombol-sekunder" data-tambah-penerbangan>{{ ikon("plus", "size-4") }}<span>Tambah baris</span></button>
+    </div>
+    <p class="sr-only" aria-live="polite" data-pengumuman-penerbangan></p>
+    <template id="cetakan-penerbangan">{{ baris_penerbangan({"kelas": "Y"}, 0) }}</template>
+  </section>
+
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <button type="submit" class="tombol tombol-primer"
+            data-tombol-progres="{{ 'Membuat ulang surat…' if rekaman else 'Membuat surat…' }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ "Buat ulang surat" if rekaman else "Buat surat" }}</span></button>
+    <p class="text-sm text-redup" data-tanda-berubah hidden>Ada perubahan yang belum dibuat menjadi surat.</p>
+  </div>
+</form>
+</div>
+</div>
+{% endblock %}

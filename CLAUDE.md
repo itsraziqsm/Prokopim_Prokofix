@@ -63,8 +63,8 @@ app/__init__.py                create_app(): config, secret key di instance/, bl
 app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; field `induk` (None = tingkat atas). Modul yang
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Pemecah SPT,
-                               Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), dan "Utilitas" (id utilitas:
-                               Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
+                               Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), "Protokol" (id protokol:
+                               Penggantian Boarding Pass), dan "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan (HANYA kartu navigasi + jumlah ringkas) dan sub-halaman GET /pengaturan/tampilan (tema +
                                #pintasan-cari), /arsip-lembur (toggle Simpan otomatis; POST simpan_pengaturan_arsip_lembur), /cari-berita,
@@ -232,7 +232,8 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  = GLOBAL, ikut Cadangan; bawaan MATI): simpan_otomatis_aktif()/atur_simpan_otomatis().
                                  simpan() memajukan liputan.diubah HANYA bila ada nilai yang berbeda (simpan tanpa perubahan tidak
                                  memicu peringatan "Buat ulang Word")
-  buat_ulang.py                  "Buat ulang Word terpilih" (massal): thread latar, progres di instance/tmp/buat_ulang_lembur/
+  buat_ulang.py                  "Buat ulang Word terpilih" (massal): thread latar, progres di instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
+instance/tmp/buat_ulang_lembur/
                                  <token>.json (tulis atomik; TANPA tabel DB → Cadangan tidak terdampak; > 24 jam dihapus; "proses"
                                  tanpa perubahan > 10 menit = gagal). Per kegiatan: sudah dihapus / wajib kurang → dilewati,
                                  layanan.ekspor() → dibuat ulang, PermissionError (Word lama terbuka) → gagal; satu gagal tidak
@@ -372,6 +373,33 @@ app/templates/utilitas/gabung/ index (zona seret [data-seret-berkas] + riwayat d
 app/templates/utilitas/perkecil/ index (zona seret + radio mode; bagian Tingkat/Target ditukar TANPA JS lewat
                                group-has-[#m-target:checked]; galat target inline), hasil (makro progres selama "proses"; ringkasan
                                asli → hasil + hemat, Unduh semua (ZIP), Perkecil lagi; tabel per berkas dengan lencana status)
+app/modul/protokol/            INDUK "Protokol" (id protokol) = judul kelompok di halaman Alat (#protokol); blueprint "protokol"
+                               hanya mengalihkan /protokol ke /alat#protokol; SEMUA_BLUEPRINT didaftarkan di create_app.
+  boarding_pass/                 Fitur anak "Penggantian Boarding Pass" (id boarding_pass) — blueprint "boarding_pass" di
+                                 /protokol/boarding-pass: surat "Mohon Surat Pernyataan/Pengganti Boardingpass". Surat & berkas
+                                 HANYA milik pembuatnya. Tabel boarding_pass (penerbangan = JSON daftar baris, ukuran f4|a4,
+                                 format_keluaran, nama_docx/nama_pdf, status berhasil|sebagian); berkas di
+                                 instance/data/boarding_pass/<id>/ (folder dihitung dari id → TANPA kolom jalur/KOLOM_JALUR).
+    templat.py                     buat_templat(contoh, tujuan): app/templat_docx/boarding_pass.docx dari surat asli kantor
+                                   (python -m app.modul.protokol.boarding_pass.templat contoh.docx). Yang diisi HANYA {nomor},
+                                   {tanggal_surat}, {kepada} (tujuan surat) dan baris tabel {no} {nama_pejabat}
+                                   {tanggal_terbang} {rute} {kelas} {tiket} (header tblHeader + cantSplit); sisanya (kop,
+                                   perihal, kalimat, "Maskapai Garuda Indonesia", penandatangan) TETAP templat. Blok tanda tangan
+                                   ("a.n." s.d. NIP) dibungkus tabel 1 sel tanpa garis dengan baris cantSplit — keepNext
+                                   diabaikan LibreOffice sehingga NIP bisa tertinggal sendirian di halaman 2. GalatContoh
+    dokumen.py                     pengisi murni (memakai ganti_penanda dari buat_spt/dokumen.py); baris tabel digandakan per
+                                   penerbangan; UKURAN f4 11906x18709 / a4 11906x16838 dipasang ke pgSz saat mengisi (SATU templat)
+    layanan.py                     tanggal_teks ("25 Agustus 2025"; tabel dua digit "08 Agustus 2025"), simpan_dan_buat(): Word/PDF
+                                   dibuat dulu lalu isi folder diganti (terkunci → GalatBerkas, tidak ada yang berubah); PDF lewat
+                                   pemecah_spt/pdf.py, gagal → Word saja + "sebagian"; hapus() berkas dulu baru rekaman
+    routes.py                      /protokol/boarding-pass (riwayat + ?q=), /baru (?salin=<id> = Duplikat: nomor kosong, tanggal
+                                   hari ini), POST /proses, /<id>, POST /<id>/proses, /<id>/unduh/<docx|pdf>, POST /hapus (surat=<id>).
+                                   Kolom paralel pj_nama/pj_tanggal/pj_rute/pj_kelas/pj_tiket (nama lewat nama_rapi), maks. 100
+                                   baris; tujuan bawaan "General Manager PT. Garuda Indonesia" (datalist dari surat sebelumnya)
+    penyedia_cari.py               Cari global (milik sendiri; nomor, tujuan, isi tabel, tanggal surat) → /<id>#hasil
+app/templates/protokol/boarding_pass/ index (riwayat: centang + Hapus terpilih, Word/PDF, Duplikat), form (kiri: Surat [nomor,
+                               tanggal, tujuan], Penerbangan [data-editor-penerbangan]; kanan: Keluaran [toggle Ukuran kertas
+                               F4/A4 + Format, form="form-bp"] + tombol Buat, Hasil)
 app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, bukan modul registry): blueprint "cadangan" di
                                /cadangan + cli_group "cadangan"; didaftarkan di create_app. Logika murni dipakai web & terminal:
   sandi.py                       kunci.json (hash scrypt n=2**14 r=8 p=1 + salt; tulis atomik, izin 0600), cocok(),
@@ -409,7 +437,7 @@ app/cari/                      Fitur 6 — CARI global gaya Spotlight (halaman S
   Penyedia fitur: arsip_liputan/penyedia_cari.py (semua kegiatan, satu hasil per kegiatan, jangkar #f-isi/#f-tautan_sumber/
   #bagian-foto), pemecah_spt/penyedia_cari.py (milik sendiri, #spt-<id>; SPT buatan -> /buat-spt/<id>#hasil), data_podcast/materi/penyedia_cari.py (semua; materi/
   instansi/pertanyaan lewat UNION ALL, teks_polos, /baca#instansi-<id>|#pertanyaan-<id>), utilitas/gabung_dokumen/
-  penyedia_cari.py (milik sendiri). Fitur baru: buat penyedia_cari() lalu tambahkan ke PENDAFTAR. ISI cadangan, kunci & data
+  penyedia_cari.py (milik sendiri), protokol/boarding_pass/penyedia_cari.py (milik sendiri). Fitur baru: buat penyedia_cari() lalu tambahkan ke PENDAFTAR. ISI cadangan, kunci & data
   sandi TIDAK PERNAH dicari.
 app/templates/cari/            index (halaman hasil lengkap; formulir data-tanpa-cari-global, hasil data-tanpa-sorot)
 app/templates/data_podcast/    materi/ index, baru, detail (tabel instansi + naik/turun, Word, judul, duplikat,
@@ -441,6 +469,7 @@ app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, te
                                di samping Simpan dan di kepala kartu saat layar penuh)
 app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat README di folder itu)
 app/templat_docx/spt.docx      TEMPLAT SPT berpenanda (hasil templat.py; ikut Cadangan seperti templat lain)
+app/templat_docx/boarding_pass.docx  TEMPLAT surat pengganti boarding pass (hasil protokol/boarding_pass/templat.py)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, ui.html (makro), ikon.html (SVG)
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
@@ -496,6 +525,9 @@ tests/test_perkecil_berkas.py  uji Perkecil Berkas (tingkat & target, lantai, sa
 tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto/keterangan, foto di tabel & kembar, tahun, XXE,
                                alur web [thread serentak], duplikat, validasi pratinjau, keamanan & milik pengguna, batas,
                                pembersihan); tests/fixture_seragamkan.py membangun Word lama bergaya manual
+tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari contoh, pengisi & ukuran F4/A4, tata letak PDF lewat
+                               LibreOffice [blok tanda tangan utuh; dilewati bila tidak ada], alur web, validasi, duplikat,
+                               hapus, milik pengguna, Cari, Cadangan)
 ```
 
 ## Pola & konvensi penting
@@ -628,7 +660,9 @@ tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto
   saran terlihat; nilai yang diisi combobox memicu event "input" agar chip Tokoh Cari berita ikut), `[data-editor-petugas]` (bagian 24: editor tabel petugas Buat SPT — nomor otomatis, tambah/hapus/naik/turun,
   Tab di sel terakhir baris terakhir = baris baru, tempel beberapa baris di kolom Nama = satu baris per nama
   [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama) + `[data-cek-nomor]`
-  (peringatan nomor kembar, debounce 300 ms), `[data-editor-isi]` + `form[data-simpan-otomatis]` (bagian 25: Salin/Potong/Hapus pada seleksi atau
+  (peringatan nomor kembar, debounce 300 ms), `[data-editor-penerbangan]` (bagian 26: tambah/hapus baris
+  tabel Boarding Pass dari `<template id="cetakan-penerbangan">`, nomor & aria-label diperbarui, baris terakhir dikosongkan
+  bukan dihapus, event "ubah-daftar"), `[data-editor-isi]` + `form[data-simpan-otomatis]` (bagian 25: Salin/Potong/Hapus pada seleksi atau
   seluruh isi lewat salinTeks() [Promise; Clipboard API lalu execCommand("copy")], Potong = execCommand("cut") sinkron di
   dalam klik (sekali klik; cadangan: salin lalu hapus HANYA setelah salin berhasil lewat execCommand("delete")) agar Ctrl+Z
   tetap jalan + "Batalkan"; simpan otomatis debounce 1 detik,

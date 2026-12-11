@@ -209,6 +209,26 @@ CREATE TABLE IF NOT EXISTS spt_buat (
 );
 CREATE INDEX IF NOT EXISTS idx_spt_buat_pengguna ON spt_buat (pengguna_id, id DESC);
 
+-- Protokol > Penggantian Boarding Pass: surat permohonan ke maskapai. Berkas di instance/data/boarding_pass/<id>/
+-- (folder dihitung dari id, tanpa kolom jalur). Hanya milik pengguna yang membuat.
+CREATE TABLE IF NOT EXISTS boarding_pass (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengguna_id      INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    nomor            TEXT NOT NULL,
+    tanggal_surat    TEXT NOT NULL,                -- YYYY-MM-DD
+    kepada           TEXT NOT NULL,                -- tujuan surat, mis. "General Manager PT. Garuda Indonesia"
+    penerbangan      TEXT NOT NULL DEFAULT '[]',   -- JSON [{nama, tanggal, rute, kelas, tiket}]
+    ukuran           TEXT NOT NULL DEFAULT 'f4',   -- f4 | a4
+    format_keluaran  TEXT NOT NULL DEFAULT 'word', -- word | pdf | keduanya
+    nama_docx        TEXT,
+    nama_pdf         TEXT,
+    status           TEXT NOT NULL DEFAULT 'sukses', -- sukses | sebagian (PDF gagal, Word saja)
+    catatan          TEXT,
+    dibuat           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah           TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_boarding_pass_pengguna ON boarding_pass (pengguna_id, id DESC);
+
 -- Pengaturan aplikasi sederhana (nama -> nilai), mis. akun Instagram Prokopim.
 -- (Jangan menamai kolom "kunci": uji Cadangan memastikan tak ada kunci/sandi cadangan di database.)
 CREATE TABLE IF NOT EXISTS pengaturan (

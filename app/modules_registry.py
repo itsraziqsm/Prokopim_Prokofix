@@ -163,7 +163,7 @@ MODUL = [
         "ikon": "gabung",
         "status": "siap",
         "url": "/utilitas",
-        "urutan": 3,
+        "urutan": 4,
         "induk": None,
         "rencana": [],
     },
@@ -199,6 +199,38 @@ MODUL = [
             "Tingkat Ringan/Sedang/Kuat atau target ukuran per berkas",
             "PDF bertanda tangan elektronik tidak diubah",
             "Hasil sementara 24 jam, unduh per berkas atau ZIP",
+        ],
+    },
+    {
+        # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /protokol dialihkan ke /alat#protokol
+        "id": "protokol",
+        "nama": "Protokol",
+        "deskripsi": "Alat untuk urusan keprotokolan.",
+        "tujuan": "Kelompok alat untuk urusan keprotokolan pimpinan.",
+        "ikon": "bendera",
+        "status": "siap",
+        "url": "/protokol",
+        "urutan": 3,
+        "induk": None,
+        "rencana": [],
+    },
+    {
+        "id": "boarding_pass",
+        "nama": "Penggantian Boarding Pass",
+        "deskripsi": "Surat permohonan pengganti boarding pass yang hilang ke maskapai.",
+        "tujuan": (
+            "Membuat surat permohonan surat pernyataan/pengganti boarding pass ke maskapai dari templat kantor: "
+            "cukup isi nomor, tanggal, tujuan surat, dan tabel penerbangan, lalu pilih kertas A4 atau F4."
+        ),
+        "ikon": "pesawat",
+        "status": "siap",
+        "url": "/protokol/boarding-pass",
+        "urutan": 1,
+        "induk": "protokol",
+        "rencana": [
+            "Isian nomor, tanggal, tujuan, dan tabel penerbangan",
+            "Kertas A4 atau F4; keluaran Word dan/atau PDF",
+            "Riwayat surat: edit ulang, duplikat, hapus",
         ],
     },
 ]
