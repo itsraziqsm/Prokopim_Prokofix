@@ -109,6 +109,7 @@
 
 <div class="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
 <form id="form-spt" method="post" novalidate data-jaga-perubahan
+      {% if rekaman %}data-cetak-url="{{ url_for('buat_spt.cetak_spt', spt_buat_id=rekaman.id) }}"{% endif %}
       action="{{ url_for('buat_spt.proses_ulang', spt_buat_id=rekaman.id) if rekaman else url_for('buat_spt.proses_baru') }}">
   {{ csrf_field() }}
 

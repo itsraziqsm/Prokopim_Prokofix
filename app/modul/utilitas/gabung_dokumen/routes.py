@@ -1,7 +1,7 @@
 """Halaman web Gabungkan PDF (alamat diawali /utilitas/gabung). Sesi & hasil hanya milik pengguna yang masuk."""
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 
-from .... import log_proses
+from .... import cetak, log_proses
 from . import layanan
 
 bp = Blueprint("gabung_dokumen", __name__, url_prefix="/utilitas/gabung")
@@ -169,6 +169,15 @@ def unduh(hasil_id):
     if jalur is None:
         abort(404)
     return send_file(jalur, as_attachment=True, download_name=jalur.name, mimetype="application/pdf")
+
+
+@bp.route("/hasil/<int:hasil_id>/cetak", methods=["POST"])
+def cetak_hasil(hasil_id):
+    """Ctrl+P (app.js bagian 29): PDF hasil langsung ke pratinjau cetak (salinan sementara, tampil inline)."""
+    jalur = layanan.jalur_hasil_aman(_hasil_atau_404(hasil_id))
+    if jalur is None:
+        return cetak.jawab(False, "Berkas PDF tidak ditemukan.", 404)
+    return cetak.jawab_pdf(jalur, g.pengguna["id"])
 
 
 @bp.route("/hapus", methods=["POST"])

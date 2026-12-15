@@ -5,10 +5,10 @@ Blueprint = kumpulan route yang dikelompokkan, lalu didaftarkan di create_app().
 import math
 from datetime import datetime
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
 from markupsafe import Markup, escape
 
-from . import alat_pengguna, berkas as berkas_hasil, log_proses
+from . import alat_pengguna, berkas as berkas_hasil, cetak, log_proses
 from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import pengaturan as pengaturan_spt
@@ -134,6 +134,17 @@ def pohon_arsip():
         abort(404)
     simpul, lebih = hasil
     respons = current_app.make_response(render_template("komponen/pohon.html", simpul=simpul, lebih=lebih))
+    respons.headers["Cache-Control"] = "no-store"
+    return respons
+
+
+@bp.route("/cetak/<token>")
+def cetak_pdf(token):
+    """PDF sementara untuk Ctrl+P (app/cetak.py), ditampilkan INLINE agar bisa dicetak dari iframe. Hanya pemiliknya."""
+    jalur = cetak.jalur_pdf(token, g.pengguna["id"])
+    if jalur is None:
+        abort(404)
+    respons = send_file(jalur, mimetype="application/pdf", download_name="cetak.pdf")
     respons.headers["Cache-Control"] = "no-store"
     return respons
 

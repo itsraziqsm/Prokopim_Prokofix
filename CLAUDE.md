@@ -97,6 +97,14 @@ app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUM
                                daftar(bulan="YYYY-MM", POLA_BULAN) = saring waktu dibuat. Pohon Direktori: akar_pohon() (satu
                                folder per ALAT_BERKAS), anak_pohon(uid, kunci) dengan POLA_SIMPUL "alat[:YYYY]" -> tahun lalu
                                folder bulan bertautan (_url_bulan); TANPA berkas di pohon
+app/cetak.py                   CETAK LANGSUNG Ctrl+P: siapkan(sumber .docx|.pdf, uid) -> PDF SEMENTARA instance/tmp/cetak/<token>/
+                               cetak.pdf (docx lewat pemecah_spt/pdf.py = Word/LibreOffice; tata letak sama dengan Word) +
+                               pemilik.json; jalur_pdf(token, uid) hanya pemilik (POLA_TOKEN); sapu() > UMUR_DETIK 1 jam; jawab()/
+                               jawab_pdf() = JSON {ok, pesan, url} no-store. Tanpa tabel DB (Cadangan tidak terdampak). Rute cetak
+                               per alat (POST, isian formulir ikut, MEMBUAT ULANG Word dulu): /liputan/<id>/cetak (simpan seperti
+                               simpan-otomatis + wajib lengkap + ekspor), /buat-spt/<id>/cetak & /protokol/boarding-pass/<id>/cetak
+                               (simpan_dan_buat; PDF hasil dipakai bila ada), /utilitas/gabung/hasil/<id>/cetak (PDF hasil);
+                               GET /cetak/<token> (utama.cetak_pdf, INLINE). Pemecah SPT tidak memakai Ctrl+P
 app/alat_pengguna.py           alat DISEMATKAN (tabel alat_sematan) & TERAKHIR DIPAKAI (alat_kunjungan, satu baris per pengguna+alat):
                                bisa_disematkan() = kartu registry (bukan judul kelompok); catat_kunjungan() = after_request: GET +
                                200 + text/html pada blueprint yang id-nya kartu modul; MAKS_PRATINJAU 5
@@ -514,6 +522,7 @@ instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu ber
 instance/tmp/perkecil_berkas/<token>/          sesi Perkecil Berkas (sesi.json, sumber/, hasil/), > 24 jam dihapus; tidak dicadangkan
 instance/tmp/seragamkan_berkas/<token>/        sesi Seragamkan Berkas (sesi.json, foto/), > 24 jam dihapus; tidak dicadangkan
 instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
+instance/tmp/cetak/<token>/                    PDF sementara Ctrl+P (cetak.pdf + pemilik.json), > 1 jam dihapus
 instance/tmp/buat_ulang_lembur/<token>.json    status "Buat ulang Word terpilih" Arsip Lembur, > 24 jam dihapus
 instance/cadangan/kunci.json                   hash scrypt kata sandi cadangan (DI LUAR database; tidak ikut cadangan)
 instance/cadangan/percobaan.json               pembatas percobaan sandi cadangan
@@ -552,6 +561,9 @@ tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto
 tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari contoh, pengisi & ukuran F4/A4, tata letak PDF lewat
                                LibreOffice [blok tanda tangan utuh; dilewati bila tidak ada], alur web, validasi, duplikat,
                                hapus, milik pengguna, Cari, Cadangan)
+tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
+                               galat isian 422, tanpa pengonversi 409 + folder dibersihkan, PDF inline no-store, token milik
+                               sendiri/kedaluwarsa/tak sah, saklar; konversi PDF di-mock)
 tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas milik/terlihat, cari, pohon Direktori + kunci tak sah,
                                pohon sampai folder bulan + /arsip?bulan=, Buat baru per halaman, pin/lepas + kembali aman, kunjungan hanya GET html halaman alat, Arsip, Panduan, tabel di Cadangan)
 ```
@@ -637,6 +649,11 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   `url_baru` langsung ke sana (`#dialog-buat-baru[data-url-konteks]`), di halaman lain `<dialog id="dialog-buat-baru">` berisi
   DIALOG_BUAT_BARU (panah atas/bawah, Enter, Esc); e.code "KeyN" (macOS); tidak aktif saat dialog modal lain terbuka. Tercantum di
   Pengaturan › Tampilan › Pintasan keyboard.
+- **Cetak langsung = Ctrl+P/Cmd+P** (app.js bagian 29): hanya di halaman yang punya `form[data-cetak-url]` (kegiatan Lembur
+  & SPT & surat Boarding Pass yang SUDAH tersimpan, hasil Gabungkan PDF [form hidden + csrf]); FormData formulir dikirim ->
+  JSON -> PDF dimuat di iframe tersembunyi `#bingkai-cetak` (1px, opacity 0 — BUKAN display:none) lalu contentWindow.print();
+  gagal -> PDF di tab baru; berhasil -> event "tersimpan" ke penjaga perubahan. Saklar "Ambil alih Ctrl+P" di Pengaturan ›
+  Tampilan (`localStorage["cetak-ctrl-p"]` = "mati"); halaman lain/saklar mati/dialog modal = cetak bawaan browser.
 - **Cari global** (app.js bagian 23; `<dialog id="dialog-cari">` di base.html, hanya bila login): dibuka Ctrl+F/Cmd+F
   (bisa dimatikan di Pengaturan → "Ambil alih Ctrl+F", `localStorage["cari-ctrl-f"]` = "mati"; bawaan aktif), Ctrl+K, atau
   `/` di luar isian, atau tombol sidebar `[data-buka-cari]` (tautan /cari tanpa JS). TIDAK mengambil alih saat

@@ -5,7 +5,7 @@ from itertools import zip_longest
 
 from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, send_file, url_for
 
-from ... import log_proses
+from ... import cetak, log_proses
 from ..arsip_liputan import tokoh as daftar_tokoh
 from ..arsip_liputan.tokoh import normal
 from ..pemecah_spt import layanan as layanan_spt, pdf
@@ -205,6 +205,25 @@ def detail(spt_buat_id):
 @bp.route("/<int:spt_buat_id>/proses", methods=["POST"])
 def proses_ulang(spt_buat_id):
     return _proses(_milik_atau_404(spt_buat_id))
+
+
+@bp.route("/<int:spt_buat_id>/cetak", methods=["POST"])
+def cetak_spt(spt_buat_id):
+    """Ctrl+P (app.js bagian 29): buat ulang SPT dari isian formulir yang dikirim, lalu PDF sementara untuk
+    pratinjau cetak (PDF hasil dipakai bila ada; bila tidak, Word dikonversi). JSON {ok, pesan, url}."""
+    rekaman = _milik_atau_404(spt_buat_id)
+    isian, galat, galat_baris = _baca_form()
+    if galat or galat_baris:
+        return cetak.jawab(False, "Belum dapat dicetak. Periksa isian lalu klik Buat ulang untuk melihat kolom yang salah.", 422)
+    try:
+        _, hasil = layanan.simpan_dan_buat(rekaman["id"], isian, g.pengguna["id"])
+    except (dokumen.GalatTemplat, layanan.GalatBerkas) as e:
+        log_proses.catat(ID_MODUL, "Buat ulang SPT", status="gagal", detail=f"{isian['nomor']}: {e}")
+        return cetak.jawab(False, str(e), 409)
+    _catat_tokoh(isian)
+    folder = layanan_spt.folder_batch_aman({"id": hasil["batch_id"], "folder": hasil["folder"]})
+    log_proses.catat(ID_MODUL, "Buat ulang SPT (cetak)", detail=isian["nomor"], lokasi=str(folder) if folder else None)
+    return cetak.jawab_pdf(hasil["jalur_pdf"] or hasil["jalur_docx"], g.pengguna["id"], "SPT dibuat ulang.")
 
 
 @bp.route("/<int:spt_buat_id>/unduh/<jenis>")

@@ -9,7 +9,7 @@ from pathlib import Path
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file,
                    url_for)
 
-from ... import log_proses
+from ... import cetak, log_proses
 from ...waktu import BULAN, tanggal_tanpa_hari
 from ..pemecah_spt import layanan as layanan_spt
 from . import buat_ulang, buka_word as salinan_word, cari_berita, layanan, tokoh as daftar_tokoh
@@ -306,6 +306,37 @@ def simpan_otomatis(liputan_id):
         # Tanggal pindah bulan tetapi folder tidak bisa dipindah (Word/foto kegiatan ini sedang dibuka)
         return jawab(False, "folder terkunci", 409)
     return jawab(True, waktu=datetime.now().strftime("%H.%M"))
+
+
+@bp.route("/<int:liputan_id>/cetak", methods=["POST"])
+def cetak_word(liputan_id):
+    """Ctrl+P (app.js bagian 29): simpan isian formulir yang dikirim, BUAT ULANG Word, lalu PDF sementara untuk
+    pratinjau cetak. Jawaban JSON {ok, pesan, url}."""
+    liputan = _liputan_atau_404(liputan_id)
+    if "judul" in request.form:
+        data, galat = _baca_form()
+        if galat:
+            return cetak.jawab(False, "Belum dapat dicetak: " + ", ".join(SEBAB_GALAT.get(k, v) for k, v in galat.items())
+                               + ".", 422)
+        try:
+            layanan.simpan(liputan["id"], data, None)
+        except OSError:
+            return cetak.jawab(False, "Belum dapat dicetak: folder kegiatan terkunci. Tutup Word/foto kegiatan ini.", 409)
+        _catat_tokoh(data)
+        liputan = layanan.ambil(liputan_id)
+    kurang = wajib_belum(daftar_kelengkapan(dict(liputan), layanan.daftar_foto(liputan_id)))
+    if kurang:
+        return cetak.jawab(False, f"Belum dapat dicetak. Lengkapi dulu: {', '.join(kurang).lower()}.", 422)
+    try:
+        jalur, info = layanan.ekspor(liputan)
+    except PermissionError:
+        return cetak.jawab(False, "Word lama sedang dibuka. Tutup dulu lalu tekan Ctrl+P lagi.", 409)
+    except Exception as e:  # noqa: BLE001 — templat/foto rusak, disk penuh
+        log_proses.catat(ID_MODUL, "Ekspor Word", status="gagal", detail=f"{liputan['judul']}: {e}")
+        return cetak.jawab(False, f"Word gagal dibuat: {e}", 409)
+    log_proses.catat(ID_MODUL, "Ekspor Word (cetak)", detail=f"{jalur.name} ({info['lembar']} lembar foto)",
+                     lokasi=str(jalur.parent))
+    return cetak.jawab_pdf(jalur, g.pengguna["id"], "Word dibuat ulang.")
 
 
 @bp.route("/<int:liputan_id>/ekspor", methods=["POST"])

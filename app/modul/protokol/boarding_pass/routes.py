@@ -7,7 +7,7 @@ from itertools import zip_longest
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 
-from .... import log_proses
+from .... import cetak, log_proses
 from ....nama import nama_rapi
 from ...pemecah_spt import pdf
 from . import dokumen, layanan
@@ -163,6 +163,25 @@ def detail(surat_id):
 @bp.route("/<int:surat_id>/proses", methods=["POST"])
 def proses_ulang(surat_id):
     return _proses(_milik_atau_404(surat_id))
+
+
+@bp.route("/<int:surat_id>/cetak", methods=["POST"])
+def cetak_surat(surat_id):
+    """Ctrl+P (app.js bagian 29): buat ulang surat dari isian formulir yang dikirim, lalu PDF sementara untuk
+    pratinjau cetak. JSON {ok, pesan, url}."""
+    rekaman = _milik_atau_404(surat_id)
+    isian, galat, galat_baris = _baca_form()
+    if galat or galat_baris:
+        return cetak.jawab(False, "Belum dapat dicetak. Periksa isian lalu klik Buat ulang untuk melihat kolom yang salah.", 422)
+    try:
+        hasil = layanan.simpan_dan_buat(rekaman["id"], isian, g.pengguna["id"])
+    except (dokumen.GalatTemplat, layanan.GalatBerkas) as e:
+        log_proses.catat(ID_MODUL, "Buat ulang surat boarding pass", status="gagal", detail=f"{isian['nomor']}: {e}")
+        return cetak.jawab(False, str(e), 409)
+    folder = layanan.folder_surat(hasil["id"])
+    log_proses.catat(ID_MODUL, "Buat ulang surat boarding pass (cetak)", detail=isian["nomor"],
+                     lokasi=str(folder) if folder else None)
+    return cetak.jawab_pdf(hasil["jalur_pdf"] or hasil["jalur_docx"], g.pengguna["id"], "Surat dibuat ulang.")
 
 
 @bp.route("/<int:surat_id>/unduh/<jenis>")

@@ -191,6 +191,9 @@ npm run build:css      # build sekali (minify) sebelum commit
 - **Beranda**: alat disematkan & terakhir dipakai (geser ke samping, maks. 5), dan **Histori berkas** (10 berkas terbaru
   buatan Anda, bisa dicari). Semat/lepas alat lewat ikon pin di kartu halaman Alat atau Beranda.
 - **Arsip**: semua berkas Word/PDF hasil alat, bisa dicari dan disaring per alat (dan per bulan dari Direktori).
+- **Ctrl+P** di halaman kegiatan Lembur, SPT, surat Boarding Pass, atau hasil Gabungkan PDF: isian disimpan, Word dibuat
+  ulang, lalu pratinjau cetak browser langsung menampilkan dokumennya (PDF dari Word/LibreOffice). Bisa dimatikan di
+  Pengaturan › Tampilan.
 - **Alt+Shift+N** = buat baru: di halaman alat langsung formulir baru alat itu; di halaman lain muncul pilihan
   (Kegiatan Lembur, Materi Podcast, Seragamkan Berkas).
 - **Notifikasi pop-up** di kanan atas: melayang di atas halaman, menutup sendiri, berhenti saat disorot.
