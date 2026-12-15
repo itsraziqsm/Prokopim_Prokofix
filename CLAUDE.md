@@ -714,7 +714,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Pengaturan aktif untuk /pengaturan*, /log*, blueprint cadangan. Bawaan menu **tertutup** (ringkas) kecuali
   `localStorage["sidebar"] == "lebar"`. PONSEL (< md): sidebar disembunyikan, gantinya
   `komponen/nav_ponsel.html` = kapsul mengambang di tengah bawah (`.nav-ponsel`, jarak bawah ikut safe-area; viewport-fit=cover)
-  berisi Beranda, Alat, Pengaturan (aturan aktif sama dengan sidebar); konten diberi pb-28 di bawah md agar tidak tertutup;
+  berisi IKON SAJA (aria-label) Beranda, Alat, Pengaturan (aturan aktif sama dengan sidebar); konten diberi pb-28 di bawah md agar tidak tertutup;
   elemen sticky bawah di ponsel memakai bottom-24 md:bottom-0. Akun bisa dibuka dari kartu "Akun" di Pengaturan.
 - **Beranda** (/): sapaan + tanggal, peringatan cadangan, baris geser "Disematkan" & "Terakhir dipakai" (maks. 5 kartu, tombol pin
   di luar tautan kartu, makro `tombol_pin` di ui.html — impor `with context` karena csrf_field), lalu panel "Histori berkas" (maks. 10
