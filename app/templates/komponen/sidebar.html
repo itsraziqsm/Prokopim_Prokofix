@@ -2,6 +2,7 @@
     Atas: profil (nama + peran; ke halaman Akun), Cari, menu utama (Beranda, Alat, Arsip, Panduan).
     Tengah (hanya saat menu lebar, md ke atas): Direktori berkas hasil (pohon gaya VS Code, dimuat saat dibuka) dan
     alat Disematkan. Bawah: tombol ciutkan + Pengaturan (semua hal teknis: Log, Cadangan, dll. ada di dalamnya).
+    Di ponsel (< md) sidebar disembunyikan; gantinya navigasi mengambang di bawah (komponen/nav_ponsel.html).
     Status ringkas/lebar disimpan di localStorage dan dipasang di <html data-sidebar="...">. -#}
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/pohon.html" import daftar_simpul %}
@@ -23,7 +24,7 @@
 {% set di_teknis = request.path.startswith(url_for('utama.pengaturan')) or request.path.startswith(url_for('utama.log'))
                    or request.blueprint == "cadangan" %}
 
-<aside id="sidebar" class="sidebar sticky top-0 z-30 flex h-dvh w-16 shrink-0 flex-col border-r border-garis bg-permukaan md:w-64">
+<aside id="sidebar" class="sidebar sticky top-0 z-30 hidden h-dvh w-16 md:flex shrink-0 flex-col border-r border-garis bg-permukaan md:w-64">
   {# Profil: nama + peran, ke pengaturan akun #}
   {% set di_akun = request.endpoint == "auth.akun" %}
   <a href="{{ url_for('auth.akun') }}" title="Profil: {{ nama }} ({{ peran }})" aria-label="Profil {{ nama }}, {{ peran }}"

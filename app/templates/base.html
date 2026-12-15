@@ -4,7 +4,7 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block judul %}{{ nama_aplikasi }}{% endblock %}</title>
   <meta name="color-scheme" content="light dark">
   <script>
@@ -28,9 +28,10 @@
   {# ===== Tata letak setelah masuk: sidebar + konten ===== #}
   <div class="flex min-h-dvh">
     {% include "komponen/sidebar.html" %}
+    {% include "komponen/nav_ponsel.html" %}
     <main id="konten" tabindex="-1" class="min-w-0 flex-1 focus:outline-none">
       {# data-sorot-cari: kata dari ?cari=... (hasil Cari global) disorot di dalam wadah ini (app.js bagian 23) #}
-      <div class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8" data-sorot-cari>
+      <div class="mx-auto w-full max-w-6xl px-4 pt-6 pb-28 sm:px-6 sm:pt-8 md:pb-8 lg:px-8" data-sorot-cari>
         {% block konten %}{% endblock %}
       </div>
     </main>

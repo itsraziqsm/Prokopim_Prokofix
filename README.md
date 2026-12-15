@@ -186,6 +186,7 @@ npm run build:css      # build sekali (minify) sebelum commit
 - **Sidebar** satu-satunya navigasi: profil (nama + peran, ke halaman Akun), Cari, lalu Beranda, Alat, Arsip, Panduan.
   Saat menu dilebarkan tampil **Direktori** (pohon berkas hasil per alat, seperti VS Code) dan alat **Disematkan**.
   Di bawah hanya **Pengaturan** — Log, Cadangan, dan semua hal teknis ada di dalamnya. Menu bisa diciutkan (diingat browser).
+  Di ponsel sidebar diganti navigasi mengambang di tengah bawah: Beranda, Alat, Pengaturan.
 - **Beranda**: alat disematkan & terakhir dipakai (geser ke samping, maks. 5), dan **Histori berkas** (10 berkas terbaru
   buatan Anda, bisa dicari). Semat/lepas alat lewat ikon pin di kartu halaman Alat atau Beranda.
 - **Arsip**: semua berkas Word/PDF hasil alat, bisa dicari dan disaring per alat.

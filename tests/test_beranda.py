@@ -177,6 +177,23 @@ class UjiHalaman(DasarBeranda):
         self.assertIn("Dalam pengembangan", html)
         self.assertRegex(html, r'href="/panduan" title="Panduan" aria-current="page"')
 
+    def test_navigasi_ponsel(self):
+        def nav(url):
+            html = self.klien.get(url).get_data(as_text=True)
+            m = re.search(r'<nav aria-label="Navigasi utama" class="nav-ponsel[^"]*">(.*?)</nav>', html, re.S)
+            self.assertIsNotNone(m, url)
+            return m.group(1)
+        isi = nav("/")
+        self.assertEqual(re.findall(r'href="([^"]+)"', isi), ["/", "/alat", "/pengaturan"])
+        self.assertRegex(isi, r'href="/" aria-current="page"')
+        for url, aktif in (("/buat-spt", "/alat"), ("/log", "/pengaturan"), ("/pengaturan/tampilan", "/pengaturan")):
+            isi = nav(url)
+            self.assertEqual(re.findall(r'href="([^"]+)" aria-current="page"', isi), [aktif], url)
+        self.assertEqual(re.findall(r'aria-current="page"', nav("/arsip")), [])
+        self.assertIn('class="sidebar sticky top-0 z-30 hidden', self.klien.get("/").get_data(as_text=True))
+        peng = self.klien.get("/pengaturan").get_data(as_text=True)
+        self.assertIn('href="/akun"', peng[peng.index("<main"):])     # Akun terjangkau dari ponsel
+
     def test_cadangan_memuat_tabel_baru(self):
         for tabel in ("alat_sematan", "alat_kunjungan"):
             self.assertIn(tabel, basisdata.TABEL_UTAMA)

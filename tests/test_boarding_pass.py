@@ -249,7 +249,8 @@ class UjiAlurBp(DasarBp):
         self.klien.post("/protokol/boarding-pass/hapus",
                         data={"csrf_token": self.token("/protokol/boarding-pass/baru"), "surat": str(sid)})
         self.assertEqual(self.sql("SELECT COUNT(*) FROM boarding_pass")[0][0], 1)
-        self.assertNotIn("1/2", self.klien.get("/protokol/boarding-pass").get_data(as_text=True))
+        html = self.klien.get("/protokol/boarding-pass").get_data(as_text=True)
+        self.assertNotIn("1/2", html[html.index("<main"):])     # hanya konten (kelas CSS seperti left-1/2 diabaikan)
 
     def test_cari(self):
         sid = self.buat()
