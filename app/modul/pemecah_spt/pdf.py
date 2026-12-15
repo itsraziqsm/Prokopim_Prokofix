@@ -19,10 +19,16 @@ PESAN_TIDAK_ADA = ("PDF tidak dibuat karena Microsoft Word maupun LibreOffice ti
 
 # Skrip PowerShell: buka Word sekali, konversi semua berkas dalam daftar, lalu tutup di blok finally.
 # Daftar berkas dikirim lewat file teks UTF-8 (satu baris: jalur_docx<TAB>jalur_pdf) agar aman
-# terhadap spasi, tanda kutip, dan huruf non-ASCII.
+# terhadap spasi, tanda kutip, dan huruf non-ASCII. Alasan kegagalan ditulis ke berkas $Log (UTF-8, satu baris:
+# GAGAL<TAB>jalur_docx<TAB>pesan) agar bisa ditampilkan ke pengguna.
 SKRIP_WORD = r"""
-param([Parameter(Mandatory=$true)][string]$Daftar)
+param([Parameter(Mandatory=$true)][string]$Daftar, [string]$Log = '')
 $ErrorActionPreference = 'Stop'
+function Tulis-Gagal($jalur, $pesan) {
+    $baris = "GAGAL`t" + $jalur + "`t" + ($pesan -replace "[`r`n`t]+", ' ') + "`n"
+    if ($Log) { [System.IO.File]::AppendAllText($Log, $baris, (New-Object System.Text.UTF8Encoding($false))) }
+    else { Write-Output $baris }
+}
 $word = $null
 try {
     $word = New-Object -ComObject Word.Application
@@ -36,7 +42,7 @@ try {
             $doc = $word.Documents.Open($bagian[0], $false, $true)
             $doc.ExportAsFixedFormat($bagian[1], 17)
         } catch {
-            Write-Output ("GAGAL`t" + $bagian[0] + "`t" + $_.Exception.Message)
+            Tulis-Gagal $bagian[0] $_.Exception.Message
         } finally {
             if ($doc -ne $null) {
                 $doc.Close(0) | Out-Null
@@ -44,6 +50,8 @@ try {
             }
         }
     }
+} catch {
+    Tulis-Gagal '' $_.Exception.Message
 } finally {
     if ($word -ne $null) {
         $word.Quit(0) | Out-Null
@@ -126,15 +134,32 @@ def _jalankan(argumen, batas_waktu, pantau=None):
         pantau()
 
 
+def _baca_galat_word(berkas_log):
+    """Pesan kegagalan unik dari log skrip Word (urut kemunculan), atau []."""
+    try:
+        isi = berkas_log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    pesan = []
+    for baris in isi.splitlines():
+        bagian = baris.split("\t", 2)
+        if len(bagian) == 3 and bagian[0] == "GAGAL" and bagian[2].strip() and bagian[2].strip() not in pesan:
+            pesan.append(bagian[2].strip())
+    return pesan
+
+
 def _konversi_word(daftar, folder_kerja, pantau):
+    """Jalankan skrip Word. Mengembalikan daftar alasan kegagalan dari Word (boleh kosong)."""
     berkas_daftar = folder_kerja / "daftar.txt"
     berkas_daftar.write_text(
         "\n".join(f"{d.resolve()}\t{d.with_suffix('.pdf').resolve()}" for d in daftar), encoding="utf-8")
     berkas_skrip = folder_kerja / "konversi.ps1"
     berkas_skrip.write_text(SKRIP_WORD, encoding="utf-8-sig")
+    berkas_log = folder_kerja / "gagal.log"
     _jalankan(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-               "-File", str(berkas_skrip), "-Daftar", str(berkas_daftar)],
+               "-File", str(berkas_skrip), "-Daftar", str(berkas_daftar), "-Log", str(berkas_log)],
               _batas_waktu(len(daftar)), pantau)
+    return _baca_galat_word(berkas_log)
 
 
 def _konversi_soffice(soffice, daftar, folder_keluar, folder_kerja, pantau):
@@ -162,13 +187,13 @@ def konversi_ke_pdf(daftar_docx, folder_keluar, saat_progres=None):
             return None
         return lambda: saat_progres(len(daftar) - len(belum()), nama)
 
-    dipakai, galat = None, None
+    dipakai, galat, alasan = None, None, []
     with tempfile.TemporaryDirectory(prefix="superapp-pdf-") as tmp:
         kerja = Path(tmp)
         if word_tersedia():
             dipakai = "Microsoft Word"
             try:
-                _konversi_word(daftar, kerja, pantau_dengan("Microsoft Word"))
+                alasan = _konversi_word(daftar, kerja, pantau_dengan("Microsoft Word"))
             except subprocess.TimeoutExpired:
                 galat = "Waktu konversi PDF lewat Microsoft Word habis."
             except OSError as e:
@@ -188,4 +213,7 @@ def konversi_ke_pdf(daftar_docx, folder_keluar, saat_progres=None):
         return HasilKonversi(None, PESAN_TIDAK_ADA)
     if belum() and not galat:
         galat = f"Sebagian PDF gagal dibuat oleh {dipakai}."
+        if alasan:   # alasan dari Word (mis. berkas terkunci, dialog keamanan) agar pengguna tahu sebabnya
+            ringkas = "; ".join(alasan)
+            galat = f"{galat[:-1]}: {ringkas[:300]}"
     return HasilKonversi(dipakai, galat)

@@ -608,3 +608,33 @@ class UjiAlurWeb(DasarBerkas):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UjiAlasanGagalWord(unittest.TestCase):
+    """Alasan kegagalan dari skrip Word (log UTF-8) ikut ditampilkan dalam pesan galat."""
+
+    def test_alasan_word_masuk_pesan(self):
+        def palsu_jalankan(argumen, batas_waktu, pantau=None):
+            log = Path(argumen[argumen.index("-Log") + 1])
+            log.write_text("GAGAL\tC:\\a.docx\tBerkas sedang dipakai aplikasi lain.\n"
+                           "GAGAL\tC:\\b.docx\tBerkas sedang dipakai aplikasi lain.\n", encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            docx = Path(tmp) / "a.docx"
+            docx.write_bytes(b"x")
+            with mock.patch.object(pdf, "word_tersedia", return_value=True), \
+                    mock.patch.object(pdf, "cari_soffice", return_value=None), \
+                    mock.patch.object(pdf, "_jalankan", side_effect=palsu_jalankan):
+                hasil = pdf.konversi_ke_pdf([docx], tmp)
+        self.assertEqual(hasil.pengonversi, "Microsoft Word")
+        self.assertEqual(hasil.galat, "Sebagian PDF gagal dibuat oleh Microsoft Word: "
+                                      "Berkas sedang dipakai aplikasi lain.")
+
+    def test_tanpa_log_pesan_umum(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            docx = Path(tmp) / "a.docx"
+            docx.write_bytes(b"x")
+            with mock.patch.object(pdf, "word_tersedia", return_value=True), \
+                    mock.patch.object(pdf, "cari_soffice", return_value=None), \
+                    mock.patch.object(pdf, "_jalankan"):
+                hasil = pdf.konversi_ke_pdf([docx], tmp)
+        self.assertEqual(hasil.galat, "Sebagian PDF gagal dibuat oleh Microsoft Word.")
