@@ -29,32 +29,41 @@ function Tulis-Gagal($jalur, $pesan) {
     if ($Log) { [System.IO.File]::AppendAllText($Log, $baris, (New-Object System.Text.UTF8Encoding($false))) }
     else { Write-Output $baris }
 }
+# Word dipanggil LEWAT IDispatch (late binding: [System.__ComObject].InvokeMember), BUKAN lewat interop .NET.
+# Di sebagian komputer pendaftaran pustaka tipe Office rusak (sisa Office lama) sehingga cara biasa gagal dengan
+# "Unable to cast COM object ... Microsoft.Office.Interop.Word._Application ... QueryInterface". Koma di depan hasil
+# mencegah PowerShell "membuka" koleksi COM (mis. Documents) menjadi isinya.
+function Ambil($o, $n) { ,([System.__ComObject].InvokeMember($n, [System.Reflection.BindingFlags]::GetProperty, $null, $o, $null)) }
+function Atur($o, $n, $v) { [void][System.__ComObject].InvokeMember($n, [System.Reflection.BindingFlags]::SetProperty, $null, $o, [object[]]@($v)) }
+function Panggil($o, $n, [object[]]$a) { ,([System.__ComObject].InvokeMember($n, [System.Reflection.BindingFlags]::InvokeMethod, $null, $o, $a)) }
 $word = $null
 try {
-    $word = New-Object -ComObject Word.Application
-    $word.Visible = $false
-    $word.DisplayAlerts = 0
+    $word = [System.Activator]::CreateInstance([System.Type]::GetTypeFromProgID('Word.Application'))
+    Atur $word 'Visible' $false
+    Atur $word 'DisplayAlerts' 0
+    $dokumen = Ambil $word 'Documents'
     foreach ($baris in [System.IO.File]::ReadAllLines($Daftar, [System.Text.Encoding]::UTF8)) {
         if (-not $baris) { continue }
         $bagian = $baris -split "`t"
         $doc = $null
         try {
-            $doc = $word.Documents.Open($bagian[0], $false, $true)
-            $doc.ExportAsFixedFormat($bagian[1], 17)
+            $doc = Panggil $dokumen 'Open' @($bagian[0], $false, $true)
+            [void](Panggil $doc 'ExportAsFixedFormat' @($bagian[1], 17))
         } catch {
-            Tulis-Gagal $bagian[0] $_.Exception.Message
+            Tulis-Gagal $bagian[0] $_.Exception.GetBaseException().Message
         } finally {
             if ($doc -ne $null) {
-                $doc.Close(0) | Out-Null
+                try { [void](Panggil $doc 'Close' @(0)) } catch { }
                 [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($doc)
             }
         }
     }
+    if ($dokumen -ne $null) { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($dokumen) }
 } catch {
-    Tulis-Gagal '' $_.Exception.Message
+    Tulis-Gagal '' $_.Exception.GetBaseException().Message
 } finally {
     if ($word -ne $null) {
-        $word.Quit(0) | Out-Null
+        try { [void](Panggil $word 'Quit' @(0)) } catch { }
         [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($word)
     }
     [GC]::Collect()
