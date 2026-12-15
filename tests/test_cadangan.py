@@ -646,10 +646,11 @@ class UjiTampilan(DasarCadangan):
         html = self.klien.get("/").get_data(as_text=True)
         self.assertIn('href="/cadangan"', html)
         self.assertIn("Belum ada cadangan dalam 7 hari terakhir", html)
-        self.assertLess(html.index('title="Cadangan"'), html.index('title="Pengaturan"'))
         self.siapkan_sandi()
         html = self.klien.get("/cadangan").get_data(as_text=True)
-        self.assertRegex(html, r'href="/cadangan" title="Cadangan" aria-current="page"')
+        # Cadangan ada di dalam Pengaturan: menu Pengaturan aktif + breadcrumb
+        self.assertRegex(html, r'href="/pengaturan" title="Pengaturan" aria-current="page"')
+        self.assertIn('aria-label="Breadcrumb"', html)
         self.assertNotRegex(html, r'href="/alat" title="Alat" aria-current="page"')
         self.assertIn('data-tombol-progres="Membuat cadangan…"', html)
         hasil = self.buat_cadangan("database")

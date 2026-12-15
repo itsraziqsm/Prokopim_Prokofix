@@ -65,7 +65,12 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; fie
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), "Protokol" (id protokol:
                                Penggantian Boarding Pass), dan "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
-app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu modul), /log, /log/<id>/buka, /modul/<id>,
+app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
+                               POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
+                               asing -> 404), /arsip (?q=&alat=&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
+                               (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (placeholder "Dalam pengembangan"),
+                               context processor sematan_sidebar()/akar_direktori(), after_app_request catat_kunjungan,
+                               /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan (HANYA kartu navigasi + jumlah ringkas) dan sub-halaman GET /pengaturan/tampilan (tema +
                                #pintasan-cari), /arsip-lembur (toggle Simpan otomatis; POST simpan_pengaturan_arsip_lembur), /cari-berita,
                                /tokoh, /petugas, /penandatangan (SUB_PENGATURAN + _halaman_sub(bagian);
@@ -81,13 +86,25 @@ app/routes.py                  blueprint "utama": / (Dashboard), /alat (kartu mo
                                kegiatan tetap]), POST /pengaturan/petugas (+ /<id> aksi=simpan|naik|turun|hapus; kolom
                                berakhiran _pt_<id> / _pt_baru) → /pengaturan/petugas, POST /pengaturan/penandatangan (+ /<id>
                                aksi=simpan|bawaan|hapus; kolom _ttd_<id> / _ttd_baru) → /pengaturan/penandatangan
-app/ringkasan.py               data Dashboard: angka liputan bulan ini/draf, SPT bulan ini, 5 liputan & 5 log terakhir
+app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
+app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
+                               Pemecah SPT, Materi Podcast, Boarding Pass, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
+                               (_KOLOM; dibungkus _sumber() agar nama kolom sama walau hanya satu alat) -> UNION ALL. daftar(uid,
+                               mode="milik"|"terlihat", q, alat, batas, mulai) -> (total, [Berkas]); "milik" = Histori berkas Beranda
+                               (hanya buatan pengguna), "terlihat" = Arsip (ALAT_BERSAMA Lembur & Materi Podcast milik semua + sisanya
+                               milik sendiri). Cari lewat cari/kueri.syarat_sql. Unduh/detail = rute MODUL (hak akses & jalur di sana).
+                               Pohon Direktori: akar_pohon() (satu folder per ALAT_BERKAS), anak_pohon(uid, kunci) dengan POLA_SIMPUL
+                               "alat[:a[-MM]]": Lembur tahun > "MM-Bulan" > Word; Pemecah SPT batch > SPT; lainnya datar; maks.
+                               MAKS_DAUN 100 lalu tautan "Lihat semua" ke /arsip?alat=
+app/alat_pengguna.py           alat DISEMATKAN (tabel alat_sematan) & TERAKHIR DIPAKAI (alat_kunjungan, satu baris per pengguna+alat):
+                               bisa_disematkan() = kartu registry (bukan judul kelompok); catat_kunjungan() = after_request: GET +
+                               200 + text/html pada blueprint yang id-nya kartu modul; MAKS_PRATINJAU 5
 app/auth.py                    blueprint "auth": /siapkan, /masuk, /keluar, /akun, CLI reset-sandi, penjaga login
 app/keamanan.py                CSRF (csrf_field)
 app/db.py                      koneksi SQLite per request + SKEMA (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
                                liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh
-                               [sebutan], spt_petugas, spt_penandatangan, spt_buat,
-                               pengaturan [nama/nilai;
+                               [sebutan], spt_petugas, spt_penandatangan, spt_buat, alat_sematan & alat_kunjungan
+                               [per pengguna; ikut Cadangan], pengaturan [nama/nilai;
                                JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan()/simpan_pengaturan();
                                PRAGMA foreign_keys=ON di setiap koneksi
 app/log_proses.py              catat(), per_halaman(), lokasi_terakhir(), buka_di_penjelajah()
@@ -476,9 +493,9 @@ app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat 
 app/templat_docx/spt.docx      TEMPLAT SPT berpenanda (hasil templat.py; ikut Cadangan seperti templat lain)
 app/templat_docx/boarding_pass.docx  TEMPLAT surat pengganti boarding pass (hasil protokol/boarding_pass/templat.py)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
-app/templates/komponen/        sidebar.html, ui.html (makro), ikon.html (SVG)
+app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; juga fragmen /arsip/pohon), ui.html (makro), ikon.html (SVG)
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
-app/templates/                 dashboard (ringkasan), alat (kartu modul), log, modul_dev, pengaturan/ (index = kartu; _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
+app/templates/                 dashboard (Beranda), arsip, panduan, alat (kartu modul), log, modul_dev, pengaturan/ (index = kartu; _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
 app/static/src/input.css       SUMBER CSS (edit ini)
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)
@@ -534,6 +551,8 @@ tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto
 tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari contoh, pengisi & ukuran F4/A4, tata letak PDF lewat
                                LibreOffice [blok tanda tangan utuh; dilewati bila tidak ada], alur web, validasi, duplikat,
                                hapus, milik pengguna, Cari, Cadangan)
+tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas milik/terlihat, cari, pohon Direktori + kunci tak sah,
+                               pin/lepas + kembali aman, kunjungan hanya GET html halaman alat, Arsip, Panduan, tabel di Cadangan)
 ```
 
 ## Pola & konvensi penting
@@ -686,9 +705,17 @@ tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari conto
 - Rapi, tenang, profesional (kantor pemerintahan); satu warna aksen biru tua + netral; tanpa gradasi mencolok.
 - Kontras WCAG AA, fokus keyboard terlihat, elemen HTML semantik + ARIA seperlunya, hormati `prefers-reduced-motion`.
 - Responsif 1366×768 sampai monitor lebar; tetap rapi di tablet/ponsel (sidebar jadi ikon saja).
-- Navigasi **hanya sidebar**: logo di puncak = tautan ke Dashboard (disorot saat aktif); atas = Cari (panel Spotlight), Alat (ikon empat kotak), Log; tombol "Lebarkan/Ciutkan menu" (ikon caret, langsung berganti arah tanpa animasi putar, `#tombol-sidebar`,
-  hanya md ke atas) tepat di atas garis pemisah; bawah = Cadangan (aktif untuk semua rute /cadangan), Pengaturan, Akun. Bawaan menu **tertutup** (ringkas)
-  kecuali `localStorage["sidebar"] == "lebar"`.
+- Navigasi **hanya sidebar** (lebar md:w-64; logo TIDAK lagi di sidebar): puncak = PROFIL (inisial, nama, peran "User" [placeholder,
+  belum ada backend peran]; ke /akun); kolom Cari (panel Spotlight, `Ctrl K`); menu Beranda, Alat, Arsip, Panduan; lalu (HANYA saat
+  menu lebar, `.sidebar-lebar-saja`, md ke atas) DIREKTORI berkas hasil gaya VS Code (`<details data-simpul data-url>`, dimuat saat
+  dibuka lewat app.js bagian 27, simpul terbuka diingat di `localStorage["direktori-terbuka"]`, berkas halaman ini aria-current) dan
+  DISEMATKAN; tombol "Lebarkan/Ciutkan menu" (`#tombol-sidebar`, hanya md ke atas); bawah = HANYA Pengaturan. SEMUA hal teknis
+  (Log, Cadangan, daftar, tampilan) masuk Pengaturan: kartu kelompok "Sistem", breadcrumb "Pengaturan › Log proses/Cadangan", menu
+  Pengaturan aktif untuk /pengaturan*, /log*, blueprint cadangan. Bawaan menu **tertutup** (ringkas) kecuali
+  `localStorage["sidebar"] == "lebar"`. Ponsel: Direktori disembunyikan (menyusul).
+- **Beranda** (/): sapaan + tanggal, peringatan cadangan, baris geser "Disematkan" & "Terakhir dipakai" (maks. 5 kartu, tombol pin
+  di luar tautan kartu, makro `tombol_pin` di ui.html — impor `with context` karena csrf_field), lalu panel "Histori berkas" (maks. 10
+  berkas buatan pengguna, tinggi tetap + gulir, cari ?berkas=, tautan "Lihat semua di Arsip"). Tanpa subhalaman.
 - Tanpa footer. Halaman auth: formulir 60% kiri, gambar 40% kanan, satu layar tanpa scroll.
 - Jangan membuat form/tombol palsu yang seolah berfungsi.
 - **Hindari AI-slop**: tanpa ilustrasi/kartu pengisi, tanpa teks pengisi, tanpa instruksi developer di UI,
@@ -722,7 +749,7 @@ tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari conto
   secret_key tidak pernah diubah. Bila kunci.json belum ada (server baru), sandi cadangan yang dipakai memulihkan
   dijadikan sandi cadangan di sana.
 - Aksi dicatat ke tabel Log (catat("cadangan", ...)) DAN audit.log. Unduh hanya nama yang cocok POLA_NAMA dan berada di
-  instance/cadangan/berkas/ (Cache-Control: no-store). Dashboard memberi peringatan bila cadangan terakhir > 7 hari.
+  instance/cadangan/berkas/ (Cache-Control: no-store). Beranda memberi peringatan bila cadangan terakhir > 7 hari.
 - **ZIP cadangan berisi data rahasia** (hash kata sandi pengguna, data kegiatan, foto). Simpan di tempat aman (bukan
   folder bersama/publik); sandi cadangan tanpa catatan = cadangan tidak bisa dipulihkan.
 - Pemulihan bisa lintas OS: jalur Windows di database otomatis diubah ke jalur instance tujuan.

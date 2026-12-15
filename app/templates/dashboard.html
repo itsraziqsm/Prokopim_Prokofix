@@ -1,79 +1,113 @@
-{#- Dashboard: sapaan, angka ringkas, liputan yang terakhir diubah, dan aktivitas terakhir.
-    Dibuka lewat logo di sidebar. Semua angka diambil dari database (app/ringkasan.py). -#}
+{#- Beranda: sapaan, peringatan cadangan, alat disematkan & terakhir dipakai (baris geser ke samping, maks. 5 kartu),
+    dan Histori berkas = berkas hasil yang DIBUAT pengguna ini (maks. 10, bisa dicari lewat ?berkas=).
+    Data: routes.dashboard (app/alat_pengguna.py, app/berkas.py). -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import alert %}
+{% from "komponen/ui.html" import alert, tombol_pin with context %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Beranda · {{ nama_aplikasi }}{% endblock %}
 
-{% macro angka(nilai, label, url) -%}
-<a href="{{ url }}" class="flex flex-col gap-1 rounded-xl border border-garis bg-permukaan p-5 text-teks no-underline shadow-kartu transition hover:border-garis-kuat hover:shadow-angkat">
-  <span class="text-3xl font-semibold tabular-nums">{{ nilai }}</span>
-  <span class="text-redup">{{ label }}</span>
-</a>
+{% set id_sematan = disematkan|map(attribute="id")|list %}
+
+{# Satu kartu alat di baris geser. Tombol pin di luar tautan (form tidak boleh di dalam <a>). #}
+{% macro kartu_alat(m, meta, awalan) -%}
+<li class="relative grid w-60 shrink-0 snap-start">
+  <a href="{{ m.url or url_for('utama.modul', modul_id=m.id) }}"
+     class="flex flex-col gap-2 rounded-xl border border-garis bg-permukaan p-4 text-teks no-underline shadow-kartu
+            transition hover:border-garis-kuat hover:shadow-angkat focus-visible:rounded-xl">
+    <span class="text-aksen">{{ ikon(m.ikon, "size-6") }}</span>
+    <span class="pr-8 font-semibold">{{ m.nama }}</span>
+    {% if meta %}<span class="text-sm text-redup">{{ meta }}</span>{% endif %}
+  </a>
+  {{ tombol_pin(m, m.id in id_sematan, url_for('utama.dashboard', fokus=awalan ~ m.id), "absolute top-2.5 right-2.5", awalan ~ m.id) }}
+</li>
 {%- endmacro %}
 
 {% block konten %}
-<h1 class="mb-1">{{ sapaan }}, {{ g.pengguna.nama_lengkap.split(' ')[0] }}</h1>
+<h1 class="mb-1">{{ sapaan }}, {{ (g.pengguna.nama_lengkap or g.pengguna.nama_pengguna).split(' ')[0] }}</h1>
 <p class="mb-8 text-redup">{{ tanggal }}</p>
 
 {% if perlu_cadangan %}
 <div class="mb-8 max-w-3xl">{{ alert("Belum ada cadangan dalam 7 hari terakhir.", "peringatan", url_for('cadangan.index'), "Buat cadangan") }}</div>
 {% endif %}
 
-<section aria-label="Ringkasan" class="mb-8">
-  <ul role="list" class="grid gap-4 sm:grid-cols-3">
-    <li class="grid">{{ angka(data.liputan_bulan_ini, "Lembur " ~ nama_bulan, url_for('arsip_liputan.index')) }}</li>
-    <li class="grid">{{ angka(data.liputan_draf, "Lembur masih draf", url_for('arsip_liputan.index', status='draf')) }}</li>
-    <li class="grid">{{ angka(data.spt_bulan_ini, "SPT dipecah " ~ nama_bulan, url_for('pemecah_spt.index')) }}</li>
-  </ul>
+<section aria-labelledby="judul-beranda-sematan" class="mb-8">
+  <div class="mb-3 flex items-baseline justify-between gap-3">
+    <h2 id="judul-beranda-sematan">Disematkan</h2>
+    <a href="{{ url_for('utama.alat') }}" class="shrink-0 text-sm whitespace-nowrap">Semua alat</a>
+  </div>
+  {% if disematkan %}
+  <div class="relative overflow-x-auto pb-2" tabindex="0" role="region" aria-label="Alat disematkan (geser ke samping)">
+    <ul role="list" class="flex snap-x gap-4">
+      {% for m in disematkan[:maks_pratinjau] %}{{ kartu_alat(m, None, "pin-sematan-") }}{% endfor %}
+    </ul>
+  </div>
+  {% else %}
+  <p class="text-redup">Belum ada alat disematkan. Sematkan lewat ikon pin di halaman <a href="{{ url_for('utama.alat') }}">Alat</a>.</p>
+  {% endif %}
 </section>
 
-<div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-  <section aria-labelledby="judul-lembur" class="panel min-w-0">
-    <div class="mb-3 flex items-baseline justify-between gap-3">
-      <h2 id="judul-lembur">Lembur terakhir diubah</h2>
-      <a href="{{ url_for('arsip_liputan.index') }}" class="shrink-0 text-sm whitespace-nowrap">Lihat arsip</a>
-    </div>
-    {% if data.liputan_terbaru %}
-    <ul role="list" class="divide-y divide-garis">
-      {% for l in data.liputan_terbaru %}
-      <li class="flex items-start justify-between gap-3 py-3">
-        <div class="min-w-0">
-          <a href="{{ url_for('arsip_liputan.detail', liputan_id=l.id) }}" class="font-medium wrap-break-word">{{ l.judul }}</a>
-          <p class="text-sm text-redup">
-            {{ l.tanggal|tanggal_id }}{% if l.tokoh or l.kegiatan %} · {{ l.tokoh }}{% if l.tokoh and l.kegiatan %} – {% endif %}{{ l.kegiatan }}{% endif %}
-          </p>
-        </div>
-        {% if l.status == "draf" %}<span class="lencana lencana-pengembangan shrink-0">Draf</span>{% endif %}
-      </li>
-      {% endfor %}
+<section aria-labelledby="judul-beranda-terakhir" class="mb-8">
+  <h2 id="judul-beranda-terakhir" class="mb-3">Terakhir dipakai</h2>
+  {% if terakhir %}
+  <div class="relative overflow-x-auto pb-2" tabindex="0" role="region" aria-label="Alat terakhir dipakai (geser ke samping)">
+    <ul role="list" class="flex snap-x gap-4">
+      {% for m in terakhir %}{{ kartu_alat(m, m.waktu|waktu_singkat, "pin-terakhir-") }}{% endfor %}
     </ul>
-    {% else %}
-    <p class="text-redup">Belum ada lembur. <a href="{{ url_for('arsip_liputan.baru') }}">Buat kegiatan baru</a></p>
-    {% endif %}
-  </section>
+  </div>
+  {% else %}
+  <p class="text-redup">Alat yang dibuka akan muncul di sini.</p>
+  {% endif %}
+</section>
 
-  <section aria-labelledby="judul-aktivitas" class="panel min-w-0">
-    <div class="mb-3 flex items-baseline justify-between gap-3">
-      <h2 id="judul-aktivitas">Aktivitas terakhir</h2>
-      <a href="{{ url_for('utama.log') }}" class="shrink-0 text-sm whitespace-nowrap">Lihat log</a>
-    </div>
-    {% if data.log_terbaru %}
-    <ul role="list" class="divide-y divide-garis">
-      {% for log in data.log_terbaru %}
-      <li class="flex items-start justify-between gap-3 py-3">
-        <div class="min-w-0">
-          <p class="font-medium wrap-break-word">
-            {{ log.aksi }}
-            {% if log.status == "gagal" %}<span class="lencana lencana-gagal ml-1">Gagal</span>{% endif %}
-          </p>
-          <p class="text-sm text-redup">{{ nama_sumber(log.modul) }}</p>
-        </div>
-        <time class="shrink-0 text-sm text-redup" datetime="{{ log.waktu|replace(' ', 'T') }}" title="{{ log.waktu }}">{{ log.waktu|waktu_singkat }}</time>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="text-redup">Belum ada aktivitas.</p>
-    {% endif %}
-  </section>
-</div>
+<section aria-labelledby="judul-histori" class="panel min-w-0 p-0!">
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-garis px-5 py-4">
+    <h2 id="judul-histori">Histori berkas</h2>
+    <form method="get" action="{{ url_for('utama.dashboard') }}" role="search" class="flex w-full min-w-0 gap-2 sm:w-auto sm:max-w-sm sm:flex-1">
+      <label for="cari-berkas" class="sr-only">Cari berkas</label>
+      <input id="cari-berkas" type="search" name="berkas" value="{{ q_berkas }}" class="input min-w-0 flex-1"
+             placeholder="Nama berkas atau tanggal" autocomplete="off">
+      <button type="submit" class="tombol tombol-sekunder" aria-label="Cari berkas">{{ ikon("cari", "size-4") }}</button>
+    </form>
+  </div>
+
+  {% if berkas %}
+  <div class="relative max-h-112 overflow-auto" tabindex="0" role="region" aria-label="Histori berkas">
+    <table class="w-full min-w-xl border-collapse text-left text-sm">
+      <thead class="sticky top-0 z-10 bg-permukaan-2 text-redup">
+        <tr>
+          <th scope="col" class="px-5 py-2.5 font-semibold">Nama</th>
+          <th scope="col" class="px-3 py-2.5 font-semibold">Alat</th>
+          <th scope="col" class="whitespace-nowrap px-3 py-2.5 font-semibold">Tanggal</th>
+          <th scope="col" class="px-5 py-2.5 text-right font-semibold">Unduh</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-garis">
+        {% for b in berkas %}
+        <tr class="align-top">
+          <td class="px-5 py-2.5"><a href="{{ b.url_detail }}" class="font-medium wrap-break-word">{{ b.nama }}</a></td>
+          <td class="px-3 py-2.5 whitespace-nowrap text-redup">{{ b.nama_alat }}</td>
+          <td class="px-3 py-2.5 whitespace-nowrap text-redup">{{ b.waktu|waktu_singkat }}</td>
+          <td class="px-5 py-2">
+            <span class="flex justify-end gap-1.5">
+              {% if b.url_word %}<a href="{{ b.url_word }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">Word</a>{% endif %}
+              {% if b.url_pdf %}<a href="{{ b.url_pdf }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">PDF</a>{% endif %}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif q_berkas %}
+  <p class="px-5 py-4 text-redup">Tidak ada berkas yang cocok dengan “{{ q_berkas }}”.</p>
+  {% else %}
+  <p class="px-5 py-4 text-redup">Berkas Word dan PDF yang Anda buat akan muncul di sini.</p>
+  {% endif %}
+
+  {% if total_berkas > berkas|length %}
+  <p class="border-t border-garis px-5 py-3 text-sm">
+    <a href="{{ url_for('utama.arsip', q=q_berkas or None) }}">Lihat semua {{ total_berkas }} berkas di Arsip</a>
+  </p>
+  {% endif %}
+</section>
 {% endblock %}

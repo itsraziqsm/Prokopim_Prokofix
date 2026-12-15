@@ -1,0 +1,12 @@
+{#- Panduan: masih dalam pengembangan (placeholder yang jujur, tanpa isi palsu). -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import lencana %}
+{% block judul %}Panduan · {{ nama_aplikasi }}{% endblock %}
+
+{% block konten %}
+<div class="mb-4 flex flex-wrap items-center gap-3">
+  <h1>Panduan</h1>
+  {{ lencana("pengembangan", "Dalam pengembangan") }}
+</div>
+<p class="max-w-2xl text-redup">Panduan pemakaian setiap alat sedang disusun.</p>
+{% endblock %}

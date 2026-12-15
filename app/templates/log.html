@@ -2,9 +2,11 @@
     lokasi simpan TERAKHIR ditandai "Terakhir". Hanya proses gagal yang diberi lencana. -#}
 {% extends "base.html" %}
 {% from "komponen/ikon.html" import ikon %}
+{% from "komponen/ui.html" import breadcrumb %}
 {% block judul %}Log · {{ nama_aplikasi }}{% endblock %}
 
 {% block konten %}
+<div class="mb-6">{{ breadcrumb([("Pengaturan", url_for('utama.pengaturan')), ("Log proses", None)]) }}</div>
 <div class="mb-6 flex flex-wrap items-baseline justify-between gap-2">
   <h1>Log proses</h1>
   <p class="text-sm text-redup">{{ total }} catatan</p>

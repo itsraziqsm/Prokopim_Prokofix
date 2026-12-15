@@ -1,6 +1,7 @@
 {#- Halaman Cadangan (setelah dibuka dengan kata sandi cadangan): buat, daftar (unduh/uji/hapus), ganti sandi.
     Pemulihan TIDAK tersedia di web; hanya lewat terminal: flask --app run cadangan pulihkan <berkas.zip> -#}
 {% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb as remah %}
 {% from "komponen/ui.html" import field, alert %}
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Cadangan · {{ nama_aplikasi }}{% endblock %}
@@ -15,6 +16,7 @@
 {%- endmacro %}
 
 {% block konten %}
+<div class="mb-4">{{ remah([("Pengaturan", url_for('utama.pengaturan')), ("Cadangan", None)]) }}</div>
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
   <h1>Cadangan</h1>
   <form method="post" action="{{ url_for('cadangan.kunci_kembali') }}" class="flex flex-wrap items-center gap-3">

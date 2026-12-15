@@ -2585,4 +2585,63 @@
       if (formTerbang) formTerbang.dispatchEvent(new Event("ubah-daftar"));
     });
   }
+  /* ---------- 27. Direktori di sidebar (pohon berkas gaya VS Code) ----------
+     Folder = <details data-simpul data-url>. Isinya dimuat SEKALI saat pertama dibuka (GET /arsip/pohon, fragmen HTML
+     dari server yang sama). Folder yang terbuka diingat di localStorage["direktori-terbuka"] agar tetap terbuka
+     setelah pindah halaman; berkas yang sedang dibuka ditandai aria-current. */
+  var wadahDirektori = document.querySelector("[data-direktori]");
+  if (wadahDirektori) {
+    var KUNCI_TERBUKA = "direktori-terbuka";
+    var terbuka = [];
+    try { terbuka = JSON.parse(localStorage.getItem(KUNCI_TERBUKA) || "[]"); } catch (e) { terbuka = []; }
+    if (!Array.isArray(terbuka)) terbuka = [];
+    function simpanTerbuka() {
+      try { localStorage.setItem(KUNCI_TERBUKA, JSON.stringify(terbuka.slice(-50))); } catch (e) {}
+    }
+    function tandaiAktif(lingkup) {
+      lingkup.querySelectorAll("a.pohon-daun").forEach(function (a) {
+        // Sama halaman (tanpa ?query); tautan berjangkar (mis. #spt-7) hanya bila jangkarnya juga sama
+        if (a.origin + a.pathname === location.origin + location.pathname && (!a.hash || a.hash === location.hash)) {
+          a.setAttribute("aria-current", "page");
+        }
+      });
+    }
+    function bukaTersimpan(lingkup) {
+      lingkup.querySelectorAll("details[data-simpul]").forEach(function (d) {
+        if (terbuka.indexOf(d.dataset.simpul) !== -1) d.open = true;   // memicu "toggle" -> muat
+      });
+    }
+    function muat(d) {
+      var anak = d.querySelector("[data-anak]");
+      if (!anak || d.dataset.dimuat) return;
+      d.dataset.dimuat = "1";
+      anak.innerHTML = '<p class="py-1 pl-6 text-xs text-redup">Memuat…</p>';
+      fetch(d.dataset.url, { headers: { "Accept": "text/html" }, credentials: "same-origin" })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (html) {
+          // Fragmen berasal dari server aplikasi ini (templat Jinja, teks sudah di-escape)
+          anak.innerHTML = html;
+          tandaiAktif(anak);
+          bukaTersimpan(anak);
+        })
+        .catch(function () {
+          delete d.dataset.dimuat;
+          anak.innerHTML = '<p class="py-1 pl-6 text-xs text-bahaya-teks">Gagal memuat.</p>';
+        });
+    }
+    // "toggle" tidak menggelembung: tangkap di fase capture
+    wadahDirektori.addEventListener("toggle", function (e) {
+      var d = e.target;
+      if (!(d instanceof HTMLDetailsElement) || !d.dataset.simpul) return;
+      var i = terbuka.indexOf(d.dataset.simpul);
+      if (d.open) {
+        if (i === -1) { terbuka.push(d.dataset.simpul); simpanTerbuka(); }
+        muat(d);
+      } else if (i !== -1) {
+        terbuka.splice(i, 1);
+        simpanTerbuka();
+      }
+    }, true);
+    bukaTersimpan(wadahDirektori);
+  }
 })();

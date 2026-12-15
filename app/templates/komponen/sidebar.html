@@ -1,68 +1,102 @@
 {#- Sidebar navigasi (satu-satunya navigasi aplikasi).
-    - Layar md ke atas: lebar (ikon + label), bisa diciutkan jadi ikon saja (tombol di tepi kanan).
-    - Layar kecil: selalu ikon saja.
+    Atas: profil (nama + peran; ke halaman Akun), Cari, menu utama (Beranda, Alat, Arsip, Panduan).
+    Tengah (hanya saat menu lebar, md ke atas): Direktori berkas hasil (pohon gaya VS Code, dimuat saat dibuka) dan
+    alat Disematkan. Bawah: tombol ciutkan + Pengaturan (semua hal teknis: Log, Cadangan, dll. ada di dalamnya).
     Status ringkas/lebar disimpan di localStorage dan dipasang di <html data-sidebar="...">. -#}
 {% from "komponen/ikon.html" import ikon %}
+{% from "komponen/pohon.html" import daftar_simpul %}
 
-{% macro item_nav(label, url, nama_ikon, aktif, sub=None) -%}
+{% macro item_nav(label, url, nama_ikon, aktif) -%}
 <li>
   <a href="{{ url }}" title="{{ label }}" {% if aktif %}aria-current="page"{% endif %}
-     class="sidebar-item flex min-h-11 items-center justify-center gap-3 rounded-lg px-3 py-2 no-underline transition-colors md:justify-start
+     class="sidebar-item flex min-h-10 items-center justify-center gap-3 rounded-lg px-3 py-2 no-underline transition-colors md:justify-start
             {{ 'bg-aksen-lembut text-aksen font-semibold' if aktif else 'text-redup hover:bg-permukaan-2 hover:text-teks' }}">
     {{ ikon(nama_ikon) }}
-    <span class="sidebar-label sr-only md:not-sr-only md:flex md:min-w-0 md:flex-col md:leading-tight">
-      <span class="truncate">{{ label }}</span>
-      {% if sub %}<span class="truncate text-xs font-normal text-redup">{{ sub }}</span>{% endif %}
-    </span>
+    <span class="sidebar-label sr-only md:not-sr-only md:truncate">{{ label }}</span>
   </a>
 </li>
 {%- endmacro %}
 
-<aside id="sidebar" class="sidebar sticky top-0 z-30 flex h-dvh w-16 shrink-0 flex-col border-r border-garis bg-permukaan md:w-60">
-  {# Logo = tautan ke Dashboard #}
-  {% set di_dashboard = request.endpoint == "utama.dashboard" %}
-  <a href="{{ url_for('utama.dashboard') }}" title="Dashboard" aria-label="Dashboard {{ nama_aplikasi }}"
-     {% if di_dashboard %}aria-current="page"{% endif %}
-     class="sidebar-item flex h-16 shrink-0 items-center justify-center gap-2.5 border-b border-garis px-3 font-semibold text-teks no-underline transition-colors md:justify-start md:px-4
-            {{ 'bg-aksen-lembut' if di_dashboard else 'hover:bg-permukaan-2' }}">
-    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="" width="36" height="36" class="size-9 shrink-0 object-contain">
-    <span class="sidebar-label sr-only md:not-sr-only md:truncate">{{ nama_aplikasi }}</span>
+{% set nama = g.pengguna.nama_lengkap or g.pengguna.nama_pengguna %}
+{% set inisial = (nama.split()[:2]|map('first')|join)|upper %}
+{% set peran = "User" %}{# Peran masih tetap; diatur dari server nanti #}
+{% set di_teknis = request.path.startswith(url_for('utama.pengaturan')) or request.path.startswith(url_for('utama.log'))
+                   or request.blueprint == "cadangan" %}
+
+<aside id="sidebar" class="sidebar sticky top-0 z-30 flex h-dvh w-16 shrink-0 flex-col border-r border-garis bg-permukaan md:w-64">
+  {# Profil: nama + peran, ke pengaturan akun #}
+  {% set di_akun = request.endpoint == "auth.akun" %}
+  <a href="{{ url_for('auth.akun') }}" title="Profil: {{ nama }} ({{ peran }})" aria-label="Profil {{ nama }}, {{ peran }}"
+     {% if di_akun %}aria-current="page"{% endif %}
+     class="sidebar-item flex h-16 shrink-0 items-center justify-center gap-3 border-b border-garis px-3 text-teks no-underline transition-colors md:justify-start md:px-4
+            {{ 'bg-aksen-lembut' if di_akun else 'hover:bg-permukaan-2' }}">
+    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-aksen text-sm font-semibold text-pada-aksen" aria-hidden="true">{{ inisial or "?" }}</span>
+    <span class="sidebar-label sr-only md:not-sr-only md:flex md:min-w-0 md:flex-1 md:flex-col md:leading-tight">
+      <span class="truncate font-semibold">{{ nama }}</span>
+      <span class="truncate text-xs text-redup">{{ peran }}</span>
+    </span>
+    <span class="sidebar-label sr-only md:not-sr-only md:shrink-0 md:text-redup">{{ ikon("chevron-atas-bawah", "size-4") }}</span>
   </a>
 
-  <nav aria-label="Navigasi utama" class="sidebar-nav flex flex-1 flex-col p-2 md:p-3">
-    {# Bagian atas #}
-    <ul role="list" class="grid gap-1">
-      {# Cari: tautan ke /cari (tanpa JS); dengan JS membuka panel Cari (app.js bagian 23) #}
-      <li>
-        <a href="{{ url_for('cari.index') }}" data-buka-cari title="Cari (Ctrl+F, Ctrl+K, atau /)"
-           aria-label="Cari (Ctrl+F, Ctrl+K, atau /)" aria-keyshortcuts="Control+F Control+K /"
-           {% if request.blueprint == "cari" %}aria-current="page"{% endif %}
-           class="sidebar-item flex min-h-11 items-center justify-center gap-3 rounded-lg px-3 py-2 no-underline transition-colors md:justify-start
-                  {{ 'bg-aksen-lembut text-aksen font-semibold' if request.blueprint == 'cari' else 'text-redup hover:bg-permukaan-2 hover:text-teks' }}">
-          {{ ikon("cari") }}
-          <span class="sidebar-label sr-only md:not-sr-only md:truncate">Cari</span>
-        </a>
-      </li>
+  <nav aria-label="Navigasi utama" class="sidebar-nav flex min-h-0 flex-1 flex-col p-2 md:p-3">
+    {# Cari: tautan ke /cari (tanpa JS); dengan JS membuka panel Cari (app.js bagian 23) #}
+    <a href="{{ url_for('cari.index') }}" data-buka-cari title="Cari (Ctrl+K)"
+       aria-label="Cari (Ctrl+F, Ctrl+K, atau /)" aria-keyshortcuts="Control+F Control+K /"
+       {% if request.blueprint == "cari" %}aria-current="page"{% endif %}
+       class="sidebar-item sidebar-cari mb-2 flex min-h-10 items-center justify-center gap-3 rounded-lg border border-transparent px-3 py-2 text-redup no-underline transition-colors hover:text-teks md:justify-start md:border-garis md:bg-latar">
+      {{ ikon("cari", "size-4.5") }}
+      <span class="sidebar-label sr-only md:not-sr-only md:flex-1 md:truncate md:text-sm">Cari</span>
+      <kbd class="sidebar-label sr-only md:not-sr-only md:rounded md:border md:border-garis md:px-1.5 md:font-sans md:text-xs">Ctrl K</kbd>
+    </a>
+
+    <ul role="list" class="grid gap-0.5">
+      {{ item_nav("Beranda", url_for('utama.dashboard'), "rumah", request.endpoint == "utama.dashboard") }}
       {{ item_nav("Alat", url_for('utama.alat'), "kotak-empat",
                   request.endpoint in ("utama.alat", "utama.modul")
                   or request.blueprint not in (None, "utama", "auth", "cadangan", "cari")) }}
-      {{ item_nav("Log", url_for('utama.log'), "riwayat", request.endpoint == "utama.log") }}
+      {{ item_nav("Arsip", url_for('utama.arsip'), "arsip", request.endpoint == "utama.arsip") }}
+      {{ item_nav("Panduan", url_for('utama.panduan'), "buku", request.endpoint == "utama.panduan") }}
     </ul>
 
-    {# Tombol ciutkan/lebarkan menu (hanya md ke atas; di layar kecil menu selalu ikon saja),
-       tepat di atas garis pemisah. Teks & aria-label diperbarui app.js sesuai keadaan. #}
+    {# Direktori + Disematkan: hanya saat menu lebar (md ke atas). Ponsel menyusul. #}
+    <div class="sidebar-lebar-saja mt-3 hidden min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-t border-garis pt-3 md:flex" data-direktori>
+      <section aria-labelledby="judul-direktori">
+        <h2 id="judul-direktori" class="mb-1 px-2 text-xs font-semibold text-redup">Direktori</h2>
+        <div class="text-sm">{{ daftar_simpul(akar_direktori()) }}</div>
+      </section>
+      {% set sematan = sematan_sidebar() %}
+      <section aria-labelledby="judul-sematan">
+        <h2 id="judul-sematan" class="mb-1 px-2 text-xs font-semibold text-redup">Disematkan</h2>
+        {% if sematan %}
+        <ul role="list" class="grid gap-px text-sm">
+          {% for m in sematan %}
+          {% set aktif = request.blueprint == m.id %}
+          <li>
+            <a href="{{ m.url or url_for('utama.modul', modul_id=m.id) }}" {% if aktif %}aria-current="page"{% endif %}
+               class="pohon-baris no-underline {{ 'font-semibold text-aksen' if aktif }}">
+              <span class="shrink-0 {{ 'text-aksen' if aktif else 'text-redup' }}">{{ ikon(m.ikon, "size-4") }}</span>
+              <span class="min-w-0 flex-1 truncate">{{ m.nama }}</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="px-2 text-xs text-redup">Sematkan alat lewat ikon pin di halaman <a href="{{ url_for('utama.alat') }}">Alat</a>.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    {# Tombol ciutkan/lebarkan menu (hanya md ke atas). Teks & aria-label diperbarui app.js sesuai keadaan. #}
     <button type="button" id="tombol-sidebar" aria-controls="sidebar" aria-expanded="false"
             aria-label="Lebarkan menu" title="Lebarkan menu"
-            class="sidebar-item mb-2 mt-auto hidden min-h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-lg px-3 py-2 text-redup hover:bg-permukaan-2 hover:text-teks md:flex md:justify-start">
+            class="sidebar-item mb-2 mt-auto hidden min-h-10 w-full cursor-pointer items-center justify-center gap-3 rounded-lg px-3 py-2 text-redup hover:bg-permukaan-2 hover:text-teks md:flex md:justify-start">
       <span class="sidebar-toggle-ikon inline-flex">{{ ikon("caret-kiri") }}</span>
       <span class="sidebar-label sr-only md:not-sr-only" data-label-sidebar>Ciutkan menu</span>
     </button>
 
-    {# Bagian bawah, dipisah garis #}
+    {# Bawah: semua hal teknis (Log, Cadangan, tampilan, daftar ...) ada di Pengaturan #}
     <ul role="list" class="mt-auto grid gap-1 border-t border-garis pt-2 md:mt-0 md:pt-3">
-      {{ item_nav("Cadangan", url_for('cadangan.index'), "cadangan", request.blueprint == "cadangan") }}
-      {{ item_nav("Pengaturan", url_for('utama.pengaturan'), "pengaturan", request.path == url_for('utama.pengaturan') or request.path.startswith(url_for('utama.pengaturan') ~ '/')) }}
-      {{ item_nav("Akun", url_for('auth.akun'), "pengguna", request.endpoint == "auth.akun", g.pengguna.nama_lengkap) }}
+      {{ item_nav("Pengaturan", url_for('utama.pengaturan'), "pengaturan", di_teknis) }}
     </ul>
   </nav>
 </aside>

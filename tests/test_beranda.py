@@ -1,0 +1,187 @@
+"""Uji Beranda, sidebar baru (Direktori + Disematkan), halaman Arsip & Panduan, dan data di baliknya
+(app/berkas.py, app/alat_pengguna.py)."""
+import re
+import unittest
+
+from app import berkas, alat_pengguna
+from app.cadangan import basisdata
+from app.db import ambil_db
+from tests.test_aplikasi import DasarUji
+
+
+class DasarBeranda(DasarUji):
+    def setUp(self):
+        super().setUp()
+        self.buat_akun()
+        with self.app.app_context():
+            db = ambil_db()
+            # pengguna kedua (dibuat langsung; aplikasi hanya punya /siapkan untuk akun pertama)
+            db.execute("INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token) "
+                       "VALUES ('Lain', 'lain', 'x', 'y')")
+            # Arsip Lembur (bersama): satu milik saya, satu milik pengguna lain, satu tanpa Word
+            db.execute("INSERT INTO liputan (pengguna_id, tanggal, judul, berkas_ekspor, diekspor) VALUES "
+                       "(1, '2026-11-29', 'A', '29 November Wali - Rapat Pleno.docx', '2026-11-29 10:00:00')")
+            db.execute("INSERT INTO liputan (pengguna_id, tanggal, judul, berkas_ekspor, diekspor) VALUES "
+                       "(2, '2026-10-13', 'B', '13 Oktober - Zoom Meeting.docx', '2026-10-13 09:00:00')")
+            db.execute("INSERT INTO liputan (pengguna_id, tanggal, judul) VALUES (1, '2026-10-01', 'Tanpa Word')")
+            # Gabungkan PDF (milik sendiri): satu milik pengguna lain
+            db.execute("INSERT INTO gabung_hasil (pengguna_id, nama_berkas, dibuat) VALUES "
+                       "(2, 'Rahasia Lain.pdf', '2026-12-01 08:00:00')")
+            db.execute("INSERT INTO gabung_hasil (pengguna_id, nama_berkas, dibuat) VALUES "
+                       "(1, 'Gabungan Saya.pdf', '2026-12-02 08:00:00')")
+            db.commit()
+
+
+class UjiDataBerkas(DasarBeranda):
+    def nama(self, *a, **k):
+        with self.app.test_request_context():
+            return [b.nama for b in berkas.daftar(*a, **k)[1]]
+
+    def test_hak_lihat(self):
+        # Histori (milik): hanya yang dibuat pengguna ini, terbaru dulu
+        self.assertEqual(self.nama(1, mode="milik"), ["Gabungan Saya.pdf", "29 November Wali - Rapat Pleno.docx"])
+        # Arsip (terlihat): Lembur bersama ikut, PDF gabungan orang lain TIDAK
+        terlihat = self.nama(1)
+        self.assertIn("13 Oktober - Zoom Meeting.docx", terlihat)
+        self.assertNotIn("Rahasia Lain.pdf", terlihat)
+        self.assertEqual(self.nama(2, alat="gabung_dokumen"), ["Rahasia Lain.pdf"])
+
+    def test_cari_kata_tanggal_dan_karakter_khusus(self):
+        self.assertEqual(self.nama(1, q="pleno"), ["29 November Wali - Rapat Pleno.docx"])
+        self.assertEqual(self.nama(1, q="2 Desember 2026"), ["Gabungan Saya.pdf"])
+        self.assertEqual(self.nama(1, q="'; DROP TABLE liputan; --"), [])
+        with self.app.app_context():
+            self.assertEqual(ambil_db().execute("SELECT COUNT(*) FROM liputan").fetchone()[0], 3)
+
+    def test_batas_dan_total(self):
+        with self.app.test_request_context():
+            total, isi = berkas.daftar(1, batas=1)
+        self.assertEqual((total, len(isi)), (3, 1))
+
+    def test_tautan_berkas_lewat_rute_modul(self):
+        with self.app.test_request_context():
+            b = berkas.daftar(1, alat="gabung_dokumen")[1][0]
+        self.assertTrue(b.url_detail.startswith("/utilitas/gabung/hasil/"))
+        self.assertIsNone(b.url_word)
+        self.assertTrue(b.url_pdf.endswith("/unduh"))
+
+
+class UjiPohon(DasarBeranda):
+    def test_kunci_tidak_sah_404(self):
+        for kunci in ("", "rahasia", "arsip_liputan:abc", "arsip_liputan:2026-1", "../etc", "gabung_dokumen:1",
+                      "arsip_liputan:2026-11-00x"):
+            self.assertEqual(self.klien.get("/arsip/pohon", query_string={"simpul": kunci}).status_code, 404, kunci)
+
+    def test_lembur_tahun_bulan_berkas(self):
+        r = self.klien.get("/arsip/pohon?simpul=arsip_liputan")
+        self.assertEqual(r.headers["Cache-Control"], "no-store")
+        html = r.get_data(as_text=True)
+        self.assertIn("2026", html)
+        self.assertIn("simpul=arsip_liputan:2026", html)
+        html = self.klien.get("/arsip/pohon?simpul=arsip_liputan:2026").get_data(as_text=True)
+        self.assertIn("11-November", html)
+        self.assertIn("10-Oktober", html)
+        html = self.klien.get("/arsip/pohon?simpul=arsip_liputan:2026-11").get_data(as_text=True)
+        self.assertIn("Rapat Pleno", html)
+        self.assertNotIn("Zoom Meeting", html)
+
+    def test_alat_milik_sendiri_tidak_bocor(self):
+        html = self.klien.get("/arsip/pohon?simpul=gabung_dokumen").get_data(as_text=True)
+        self.assertIn("Gabungan Saya.pdf", html)
+        self.assertNotIn("Rahasia Lain", html)
+
+    def test_sidebar_memuat_akar_direktori(self):
+        html = self.klien.get("/").get_data(as_text=True)
+        self.assertIn("data-direktori", html)
+        self.assertIn('data-url="/arsip/pohon?simpul=arsip_liputan"', html)
+
+
+class UjiSematan(DasarBeranda):
+    def sematkan(self, modul, aksi="sematkan", kembali="/alat"):
+        return self.klien.post("/alat/sematkan", data={"csrf_token": self.token(self.klien, "/alat"),
+                                                        "modul": modul, "aksi": aksi, "kembali": kembali})
+
+    def test_sematkan_dan_lepas(self):
+        r = self.sematkan("buat_spt")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.location.endswith("/alat"))
+        beranda = self.klien.get("/").get_data(as_text=True)
+        utama = beranda[beranda.index("<main"):]
+        self.assertIn('aria-label="Lepas sematan Buat SPT"', utama)
+        sidebar = beranda[:beranda.index("<main")]
+        self.assertIn('href="/buat-spt"', sidebar)                         # Disematkan di sidebar
+        self.assertIn('aria-pressed="true"', self.klien.get("/alat").get_data(as_text=True))
+        self.sematkan("buat_spt", "lepas")
+        with self.app.app_context():
+            self.assertEqual(alat_pengguna.disematkan(1), [])
+
+    def test_judul_kelompok_dan_id_asing_ditolak(self):
+        for modul in ("berita", "utilitas", "tidak_ada", ""):
+            self.assertEqual(self.sematkan(modul).status_code, 404, modul)
+
+    def test_kembali_hanya_jalur_lokal(self):
+        for kembali in ("https://jahat.example", "//jahat.example", "/\\jahat"):
+            self.assertTrue(self.sematkan("buat_spt", kembali=kembali).location.endswith("/alat"), kembali)
+        self.assertTrue(self.sematkan("buat_spt", kembali="/?fokus=x").location.endswith("/?fokus=x"))
+
+    def test_beranda_maks_lima(self):
+        ids = [m["id"] for m in __import__("app.modules_registry", fromlist=["x"]).semua_modul()
+               if alat_pengguna.bisa_disematkan(m["id"])]
+        with self.app.app_context():
+            for i in ids:
+                alat_pengguna.atur_sematan(1, i, True)
+        html = self.klien.get("/").get_data(as_text=True)
+        bagian = html[html.index('id="judul-beranda-sematan"'):html.index('id="judul-beranda-terakhir"')]
+        self.assertEqual(len(re.findall(r'id="pin-sematan-', bagian)), min(5, len(ids)))
+
+
+class UjiKunjungan(DasarBeranda):
+    def terakhir(self):
+        with self.app.app_context():
+            return [m["id"] for m in alat_pengguna.terakhir_dipakai(1)]
+
+    def test_hanya_halaman_alat_html(self):
+        self.klien.get("/alat")
+        self.klien.get("/arsip")
+        self.assertEqual(self.terakhir(), [])
+        self.klien.get("/utilitas/gabung")
+        self.klien.get("/buat-spt")
+        self.assertEqual(self.terakhir(), ["buat_spt", "gabung_dokumen"])
+        self.klien.get("/utilitas/gabung/hasil/9999")                 # 404 tidak dicatat
+        self.assertEqual(self.terakhir()[0], "buat_spt")
+        html = self.klien.get("/").get_data(as_text=True)
+        self.assertIn('id="pin-terakhir-buat_spt"', html)
+
+
+class UjiHalaman(DasarBeranda):
+    def test_histori_berkas_milik_sendiri_dan_cari(self):
+        html = self.klien.get("/").get_data(as_text=True)
+        self.assertIn("Gabungan Saya.pdf", html)
+        self.assertNotIn("Zoom Meeting", html)                    # Lembur milik orang lain tidak di Histori
+        html = self.klien.get("/?berkas=pleno").get_data(as_text=True)
+        self.assertIn("Rapat Pleno", html)
+        self.assertNotIn("Gabungan Saya.pdf", html)
+        self.assertIn("Tidak ada berkas yang cocok", self.klien.get("/?berkas=zzzz").get_data(as_text=True))
+
+    def test_arsip_filter_dan_halaman(self):
+        html = self.klien.get("/arsip").get_data(as_text=True)
+        self.assertIn("3 berkas", html)
+        self.assertIn("Zoom Meeting", html)
+        self.assertNotIn("Rahasia Lain", html)
+        html = self.klien.get("/arsip?alat=gabung_dokumen").get_data(as_text=True)
+        self.assertIn("1 berkas", html)
+        self.assertIn("3 berkas", self.klien.get("/arsip?alat=jahat&hal=-4").get_data(as_text=True))
+
+    def test_panduan_dalam_pengembangan(self):
+        html = self.klien.get("/panduan").get_data(as_text=True)
+        self.assertIn("Dalam pengembangan", html)
+        self.assertRegex(html, r'href="/panduan" title="Panduan" aria-current="page"')
+
+    def test_cadangan_memuat_tabel_baru(self):
+        for tabel in ("alat_sematan", "alat_kunjungan"):
+            self.assertIn(tabel, basisdata.TABEL_UTAMA)
+            self.assertIn(tabel, basisdata.LABEL_TABEL)
+
+
+if __name__ == "__main__":
+    unittest.main()

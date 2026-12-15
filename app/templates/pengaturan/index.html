@@ -47,4 +47,14 @@
              jumlah.penandatangan ~ " penandatangan" if jumlah.penandatangan else "Belum ada penandatangan") }}
   </ul>
 </section>
+
+
+<section class="mt-10" aria-labelledby="kelompok-sistem">
+  <h2 id="kelompok-sistem" class="mb-4">Sistem</h2>
+  <ul role="list" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    {{ kartu("Log proses", url_for('utama.log'), "riwayat", "Riwayat pekerjaan setiap alat beserta lokasi berkasnya.") }}
+    {{ kartu("Cadangan", url_for('cadangan.index'), "cadangan", "Buat, unduh, dan uji cadangan data aplikasi.",
+             "Belum ada cadangan dalam 7 hari" if perlu_cadangan else None) }}
+  </ul>
+</section>
 {% endblock %}

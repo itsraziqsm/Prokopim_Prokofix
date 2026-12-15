@@ -192,28 +192,30 @@ class UjiHalaman(DasarUji):
         self.assertNotIn("lencana-pengembangan", html)
         self.assertIn("Pemecah SPT", html)
 
-    def test_logo_ke_dashboard_dan_menu_alat(self):
+    def test_sidebar_profil_menu_dan_pengaturan(self):
         html = self.klien.get("/").get_data(as_text=True)
-        self.assertIn('aria-label="Dashboard', html)
-        self.assertIn('href="/alat"', html)
-        self.assertNotIn('aria-current="page" class="sidebar-item flex min-h-11', html)  # menu Alat tidak aktif
+        self.assertIn('aria-label="Profil ', html)                                    # profil -> /akun
+        self.assertIn('href="/akun"', html)
+        for url, label in (("/", "Beranda"), ("/alat", "Alat"), ("/arsip", "Arsip"), ("/panduan", "Panduan")):
+            self.assertIn(f'href="{url}" title="{label}"', html)
+        self.assertRegex(html, r'href="/" title="Beranda" aria-current="page"')
+        self.assertNotRegex(html, r'href="/alat" title="Alat" aria-current="page"')
+        # Log & Cadangan tidak lagi di sidebar; ada sebagai kartu di Pengaturan
+        self.assertNotIn('title="Log"', html)
+        self.assertNotIn('title="Cadangan"', html)
+        peng = self.klien.get("/pengaturan").get_data(as_text=True)
+        self.assertIn('href="/log"', peng)
+        self.assertIn('href="/cadangan"', peng)
+        log = self.klien.get("/log").get_data(as_text=True)
+        self.assertRegex(log, r'href="/pengaturan" title="Pengaturan" aria-current="page"')
         html = self.klien.get("/liputan").get_data(as_text=True)
-        self.assertIn('href="/alat"', html)                                            # breadcrumb "Alat"
+        self.assertRegex(html, r'href="/alat" title="Alat" aria-current="page"')
 
-    def test_dashboard_ringkasan_dari_database(self):
-        from datetime import date
-        hari_ini = date.today().isoformat()
-        with self.app.app_context():
-            db = ambil_db()
-            db.execute("INSERT INTO liputan (tanggal, judul, status) VALUES (?, 'Rapat Koordinasi Uji', 'draf')", (hari_ini,))
-            db.execute("INSERT INTO liputan (tanggal, judul, status) VALUES ('2000-01-05', 'Liputan Lama', 'final')")
-            db.commit()
-        with self.app.test_request_context():
-            log_proses.catat("sistem", "Proses ringkasan uji", pengguna_id=1)
+    def test_beranda_tanpa_ringkasan_lama(self):
         html = self.klien.get("/").get_data(as_text=True)
-        self.assertIn("Rapat Koordinasi Uji", html)
-        self.assertIn("Proses ringkasan uji", html)
-        self.assertRegex(html, r'tabular-nums">1</span>\s*<span class="text-redup">Lembur ')   # hanya bulan ini
+        for teks in ("Disematkan", "Terakhir dipakai", "Histori berkas"):
+            self.assertIn(teks, html)
+        self.assertNotIn("Lembur terakhir diubah", html)
 
 
 class UjiTombolProgres(unittest.TestCase):

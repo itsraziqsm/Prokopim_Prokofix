@@ -1,0 +1,76 @@
+{#- Arsip: semua berkas hasil (Word/PDF) yang boleh dilihat pengguna, lintas alat (app/berkas.py).
+    Arsip Lembur & Materi Podcast = milik bersama; alat lain hanya milik pengguna yang masuk. -#}
+{% extends "base.html" %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Arsip · {{ nama_aplikasi }}{% endblock %}
+
+{% block konten %}
+<div class="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+  <h1>Arsip</h1>
+  <p class="text-sm text-redup">{{ total }} berkas</p>
+</div>
+
+<form method="get" action="{{ url_for('utama.arsip') }}" role="search" class="mb-5 flex flex-wrap items-end gap-3" data-tanpa-cari-global>
+  <div class="grid min-w-0 flex-1 gap-1.5 sm:max-w-md">
+    <label for="arsip-q" class="label">Cari</label>
+    <input id="arsip-q" type="search" name="q" value="{{ q }}" class="input" placeholder="Nama berkas atau tanggal" autocomplete="off">
+  </div>
+  <div class="grid gap-1.5">
+    <label for="arsip-alat" class="label">Alat</label>
+    <select id="arsip-alat" name="alat" class="input">
+      <option value="">Semua alat</option>
+      {% for nilai, label in pilihan_alat %}<option value="{{ nilai }}" {% if nilai == alat %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="tombol tombol-primer">{{ ikon("cari", "size-4") }}<span>Cari</span></button>
+  {% if q or alat %}<a href="{{ url_for('utama.arsip') }}" class="tombol tombol-teks">Hapus filter</a>{% endif %}
+</form>
+
+{% if berkas %}
+<section class="panel overflow-hidden p-0!" aria-label="Daftar berkas">
+  <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label="Daftar berkas (geser untuk melihat semua kolom)">
+    <table class="w-full min-w-2xl border-collapse text-left text-sm">
+      <thead class="bg-permukaan-2 text-redup">
+        <tr>
+          <th scope="col" class="px-4 py-3 font-semibold">Nama</th>
+          <th scope="col" class="px-4 py-3 font-semibold">Alat</th>
+          <th scope="col" class="whitespace-nowrap px-4 py-3 font-semibold">Dibuat</th>
+          <th scope="col" class="px-4 py-3 text-right font-semibold">Unduh</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-garis">
+        {% for b in berkas %}
+        <tr class="align-top">
+          <td class="px-4 py-3">
+            <span class="flex items-start gap-2">
+              <span class="mt-0.5 text-redup">{{ ikon(b.ikon, "size-4") }}</span>
+              <a href="{{ b.url_detail }}" class="font-medium wrap-break-word">{{ b.nama }}</a>
+            </span>
+          </td>
+          <td class="px-4 py-3 whitespace-nowrap text-redup">{{ b.nama_alat }}</td>
+          <td class="px-4 py-3 whitespace-nowrap text-redup">{{ b.waktu|waktu_singkat }}</td>
+          <td class="px-4 py-2.5">
+            <span class="flex justify-end gap-1.5">
+              {% if b.url_word %}<a href="{{ b.url_word }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">Word</a>{% endif %}
+              {% if b.url_pdf %}<a href="{{ b.url_pdf }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">PDF</a>{% endif %}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if jumlah_halaman > 1 %}
+  <nav aria-label="Halaman arsip" class="flex items-center justify-between gap-3 border-t border-garis px-4 py-3 text-sm">
+    {% if halaman > 1 %}<a class="tombol tombol-sekunder" href="{{ url_for('utama.arsip', q=q or None, alat=alat or None, hal=halaman - 1) }}">Sebelumnya</a>{% else %}<span></span>{% endif %}
+    <span class="text-redup">Halaman {{ halaman }} dari {{ jumlah_halaman }}</span>
+    {% if halaman < jumlah_halaman %}<a class="tombol tombol-sekunder" href="{{ url_for('utama.arsip', q=q or None, alat=alat or None, hal=halaman + 1) }}">Berikutnya</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% elif q or alat %}
+<p class="text-redup">Tidak ada berkas yang cocok.</p>
+{% else %}
+<p class="text-redup">Belum ada berkas. Word dan PDF yang dibuat lewat <a href="{{ url_for('utama.alat') }}">Alat</a> akan tercatat di sini.</p>
+{% endif %}
+{% endblock %}

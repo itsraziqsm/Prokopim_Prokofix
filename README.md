@@ -7,7 +7,7 @@ Python + Flask + python-docx + Pillow + Jinja2, tampilan dengan **Tailwind CSS v
 > **Protokol › Penggantian Boarding Pass**, dan **Fitur 4 Utilitas › Gabungkan PDF & Perkecil Berkas** siap.
 
 ## Cadangan
-Menu **Cadangan** di sidebar (dilindungi kata sandi cadangan tersendiri): buat cadangan "Semua data dan hasil" atau
+Halaman **Cadangan** (Pengaturan › Cadangan; dilindungi kata sandi cadangan tersendiri): buat cadangan "Semua data dan hasil" atau
 "Database saja", unduh, dan uji keutuhannya. Pemulihan hanya lewat terminal saat aplikasi dimatikan:
 ```bash
 flask --app run cadangan periksa instance/cadangan/berkas/<berkas>.zip
@@ -132,7 +132,7 @@ Tabel panjang berlanjut ke halaman berikut: baris judul tabel diulang, baris tid
 
 ## Pemecah SPT
 Memecah satu `.docx` berisi banyak Surat Perintah Tugas menjadi satu berkas per SPT (Word, PDF, atau keduanya).
-1. Buka **Pemecah SPT** di dashboard, pilih berkas dan keluaran, klik **Analisis berkas**.
+1. Buka **Pemecah SPT** di halaman Alat, pilih berkas dan keluaran, klik **Analisis berkas**.
 2. Periksa **pratinjau** (nomor kembar / tidak terbaca ditandai), hapus centang SPT yang tidak perlu, klik **Proses**.
 3. Unduh per berkas atau **ZIP**, **Buka Word** (salinan sementara read-only; simpan hasil edit lewat Simpan Sebagai),
    atau **Buka folder** (`instance/data/spt/<id>/`).
@@ -183,15 +183,19 @@ npm run build:css      # build sekali (minify) sebelum commit
 - Backup data cukup dengan menyalin folder `instance/`.
 
 ## Fitur tampilan
-- **Sidebar** satu-satunya navigasi: Dashboard & Log di atas; Pengaturan & Akun di bawah. Tombol bulat di tepi kanan
-  sidebar untuk menciutkan/melebarkan (diingat browser).
+- **Sidebar** satu-satunya navigasi: profil (nama + peran, ke halaman Akun), Cari, lalu Beranda, Alat, Arsip, Panduan.
+  Saat menu dilebarkan tampil **Direktori** (pohon berkas hasil per alat, seperti VS Code) dan alat **Disematkan**.
+  Di bawah hanya **Pengaturan** — Log, Cadangan, dan semua hal teknis ada di dalamnya. Menu bisa diciutkan (diingat browser).
+- **Beranda**: alat disematkan & terakhir dipakai (geser ke samping, maks. 5), dan **Histori berkas** (10 berkas terbaru
+  buatan Anda, bisa dicari). Semat/lepas alat lewat ikon pin di kartu halaman Alat atau Beranda.
+- **Arsip**: semua berkas Word/PDF hasil alat, bisa dicari dan disaring per alat.
 - **Notifikasi pop-up** di kanan atas: melayang di atas halaman, menutup sendiri, berhenti saat disorot.
   Dari server: `flash("Pesan", "sukses" | "info" | "galat")`. Dari JavaScript: `notifikasi("Pesan", "sukses")`.
 - **Halaman masuk**: formulir 60% kiri, gambar 40% kanan, satu layar tanpa scroll.
   Panel kanan memakai `app/static/img/masuk.jpg` (atau `.png` / `.webp`) bila ada; tanpa gambar tampil pola polos.
 
 ## Log proses & lokasi simpan terakhir
-Menu **Log** di sidebar berisi satu tabel: waktu, modul, proses, status, dan **lokasi simpan**.
+Halaman **Log** (Pengaturan › Log proses) berisi satu tabel: waktu, modul, proses, status, dan **lokasi simpan**.
 Lokasi simpan terakhir ditandai lencana *Terakhir*; setiap lokasi punya tombol *Buka folder* & *Salin lokasi*.
 Modul mencatat proses dengan satu baris:
 
@@ -215,11 +219,11 @@ app/
   db.py                     # koneksi & skema SQLite (pengguna, log_proses)
   log_proses.py             # catat() riwayat proses & lokasi simpan, buka folder
   modules_registry.py       # DAFTAR MODUL — satu-satunya tempat menambah modul
-  routes.py                 # dashboard, /log, /modul/<id>, /pengaturan (kartu) + sub-halaman Tampilan, Arsip Lembur, Cari berita, Daftar tokoh, Daftar petugas, Penandatangan SPT
+  routes.py                 # Beranda, /arsip, /panduan, /alat/sematkan, /log, /modul/<id>, /pengaturan (kartu) + sub-halaman Tampilan, Arsip Lembur, Cari berita, Daftar tokoh, Daftar petugas, Penandatangan SPT
   waktu.py                  # sapaan & tanggal Bahasa Indonesia
   templates/
     base.html               # kerangka: sidebar + konten (atau tanpa sidebar sebelum masuk)
-    dashboard.html, alat.html, log.html, modul_dev.html, galat.html, pengaturan/ (index + sub-halaman)
+    dashboard.html (Beranda), arsip.html, panduan.html, alat.html, log.html, modul_dev.html, galat.html, pengaturan/ (index + sub-halaman)
     auth/                   # masuk, siapkan, akun
     komponen/               # sidebar, ui (makro), ikon SVG
   static/
@@ -250,7 +254,7 @@ Tambahkan satu entri di `MODUL` pada `app/modules_registry.py`:
 {
     "id": "rekap-absensi",            # dipakai di URL: /modul/rekap-absensi
     "nama": "Rekap Absensi",
-    "deskripsi": "Satu kalimat untuk kartu dashboard.",
+    "deskripsi": "Satu kalimat untuk kartu di halaman Alat.",
     "tujuan": "Paragraf singkat di halaman modul.",
     "ikon": "dokumen-pecah",          # nama ikon di komponen/ikon.html
     "status": "pengembangan",         # atau "siap"
@@ -259,5 +263,5 @@ Tambahkan satu entri di `MODUL` pada `app/modules_registry.py`:
     "rencana": ["Butir 1", "Butir 2", "Butir 3"],
 },
 ```
-Muat ulang browser: kartu baru langsung muncul di dashboard dan halamannya otomatis tersedia (dan otomatis dilindungi login).
+Muat ulang browser: kartu baru langsung muncul di halaman Alat dan halamannya otomatis tersedia (dan otomatis dilindungi login).
 Bila memakai kelas Tailwind baru di template, jalankan `npm run build:css`.

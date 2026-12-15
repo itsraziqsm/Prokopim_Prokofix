@@ -7,18 +7,40 @@
 <span class="lencana lencana-{{ status }}">{{ label }}</span>
 {%- endmacro %}
 
-{# Kartu modul di dashboard (seluruh kartu satu tautan). Lencana hanya bila tampilkan_lencana. #}
-{% macro kartu_modul(m, status_label, tampilkan_lencana=false) -%}
+{# Tombol pin (sematkan / lepas sematan) satu alat. Form sendiri, jadi tidak boleh di dalam form/tautan lain.
+   kembali = alamat lokal setelah disimpan (mis. request.full_path). #}
+{% macro tombol_pin(m, tersemat, kembali, kelas="", id_tombol=None) -%}
+<form method="post" action="{{ url_for('utama.sematkan_alat') }}" class="{{ kelas }}" data-kirim-sekali>
+  {{ csrf_field() }}
+  <input type="hidden" name="modul" value="{{ m.id }}">
+  <input type="hidden" name="aksi" value="{{ 'lepas' if tersemat else 'sematkan' }}">
+  <input type="hidden" name="kembali" value="{{ kembali }}">
+  <button type="submit" {% if id_tombol %}id="{{ id_tombol }}"{% endif %} aria-pressed="{{ 'true' if tersemat else 'false' }}"
+          aria-label="{{ ('Lepas sematan ' if tersemat else 'Sematkan ') ~ m.nama }}"
+          title="{{ 'Lepas sematan' if tersemat else 'Sematkan' }}"
+          class="grid size-9 cursor-pointer place-items-center rounded-lg transition-colors
+                 {{ 'text-aksen hover:bg-aksen-lembut' if tersemat else 'text-redup hover:bg-permukaan-2 hover:text-teks' }}">
+    {{ ikon("pin", "size-4.5" ~ (" fill-current" if tersemat else "")) }}
+  </button>
+</form>
+{%- endmacro %}
+
+{# Kartu modul di halaman Alat (seluruh kartu satu tautan). Lencana hanya bila tampilkan_lencana.
+   pin = None (tanpa tombol pin) atau (tersemat, kembali): tombol pin di pojok kanan atas, di LUAR tautan. #}
+{% macro kartu_modul(m, status_label, tampilkan_lencana=false, pin=None) -%}
+<div class="relative grid">
 <a href="{{ m.url or url_for('utama.modul', modul_id=m.id) }}"
    class="group flex flex-col gap-4 rounded-xl border border-garis bg-permukaan p-5 text-teks no-underline shadow-kartu
           transition hover:border-garis-kuat hover:shadow-angkat focus-visible:rounded-xl">
-  <span class="flex items-center gap-3">
+  <span class="flex items-center gap-3 {{ 'pr-10' if pin }}">
     <span class="text-aksen">{{ ikon(m.ikon, "size-6") }}</span>
     <span class="text-lg font-semibold">{{ m.nama }}</span>
   </span>
   <span class="text-redup">{{ m.deskripsi }}</span>
   {% if tampilkan_lencana %}<span>{{ lencana(m.status, status_label[m.status]) }}</span>{% endif %}
 </a>
+{% if pin %}{{ tombol_pin(m, pin[0], pin[1], "absolute top-3.5 right-3.5", "pin-" ~ m.id) }}{% endif %}
+</div>
 {%- endmacro %}
 
 {# Breadcrumb untuk halaman tingkat kedua. items = daftar (label, url); terakhir = halaman ini (url None) #}

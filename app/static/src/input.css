@@ -173,7 +173,22 @@
   }
   /* Caret langsung berganti arah (tanpa animasi berputar) */
   :root[data-sidebar="ringkas"] .sidebar-toggle-ikon { transform: scaleX(-1); }
+  /* Direktori & Disematkan hanya saat menu lebar; kolom Cari jadi ikon saja */
+  :root[data-sidebar="ringkas"] .sidebar-lebar-saja { display: none; }
+  :root[data-sidebar="ringkas"] .sidebar-cari { border-color: transparent; background: transparent; }
 }
+
+/* Pohon Direktori di sidebar (komponen/pohon.html, app.js bagian 27): baris rapat gaya penjelajah VS Code */
+.pohon-baris {
+  @apply flex min-h-8 w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-teks hover:bg-permukaan-2;
+  list-style: none;
+}
+.pohon-baris::-webkit-details-marker { display: none; }
+.pohon-baris[aria-current="page"] { @apply bg-aksen-lembut font-semibold text-aksen; }
+.pohon-caret { @apply inline-flex size-3.5 shrink-0 text-redup; }
+.pohon-folder[open] > .pohon-baris .pohon-caret { transform: rotate(90deg); }
+/* Garis panduan tingkat (seperti indent guide VS Code) */
+.pohon-anak { @apply ml-3 border-l border-garis pl-1.5; }
 
 /* Notifikasi pop-up: masuk dari kanan, keluar memudar */
 @keyframes toast-masuk { from { opacity: 0; transform: translateX(1.5rem); } to { opacity: 1; transform: none; } }

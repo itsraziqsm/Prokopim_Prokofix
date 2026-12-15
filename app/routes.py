@@ -5,16 +5,16 @@ Blueprint = kumpulan route yang dikelompokkan, lalu didaftarkan di create_app().
 import math
 from datetime import datetime
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 from markupsafe import Markup, escape
 
-from . import log_proses
+from . import alat_pengguna, berkas as berkas_hasil, log_proses
 from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import pengaturan as pengaturan_spt
 from .modules_registry import STATUS_LABEL, cari_modul, kelompok_alat
-from .ringkasan import perlu_cadangan, ringkasan
-from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
+from .ringkasan import perlu_cadangan
+from .waktu import sapaan, tanggal_indonesia, waktu_singkat
 
 bp = Blueprint("utama", __name__)
 
@@ -39,20 +39,99 @@ def _filter_jalur(teks):
     return Markup(aman.replace("\\", Markup("\\<wbr>")).replace("/", Markup("/<wbr>")))
 
 
+# "Terakhir dipakai": dicatat setiap kali halaman alat dibuka (lihat alat_pengguna.catat_kunjungan)
+bp.after_app_request(alat_pengguna.catat_kunjungan)
+
+
+@bp.app_context_processor
+def _konteks_sidebar():
+    """Data sidebar (alat disematkan, akar Direktori). Dibungkus fungsi agar kueri hanya jalan bila dipakai templat."""
+    def sematan_sidebar():
+        pengguna = getattr(g, "pengguna", None)
+        return alat_pengguna.disematkan(pengguna["id"]) if pengguna else []
+    return {"sematan_sidebar": sematan_sidebar, "akar_direktori": berkas_hasil.akar_pohon}
+
+
+HISTORI_MAKS = 10
+
+
 @bp.route("/")
 def dashboard():
-    """Halaman awal: sapaan + ringkasan data (dibuka lewat logo di sidebar)."""
+    """Beranda: alat disematkan & terakhir dipakai (baris geser, maks. 5) + Histori berkas milik pengguna (maks. 10,
+    bisa dicari lewat ?berkas=). Endpoint tetap bernama "dashboard" agar tautan lama tetap jalan."""
     sekarang = datetime.now()
+    uid = g.pengguna["id"]
+    q = request.args.get("berkas", "").strip()[:100]
+    total, daftar_berkas = berkas_hasil.daftar(uid, mode="milik", q=q, batas=HISTORI_MAKS)
     return render_template(
         "dashboard.html",
         # Server berjalan di komputer pengguna, jadi jam server = jam pengguna
         sapaan=sapaan(sekarang.hour),
         tanggal=tanggal_indonesia(sekarang),
-        nama_bulan=BULAN[sekarang.month - 1],
-        data=ringkasan(g.pengguna["id"], sekarang),
         perlu_cadangan=perlu_cadangan(sekarang),
-        nama_sumber=nama_sumber,
+        disematkan=alat_pengguna.disematkan(uid),
+        terakhir=alat_pengguna.terakhir_dipakai(uid),
+        maks_pratinjau=alat_pengguna.MAKS_PRATINJAU,
+        q_berkas=q, berkas=daftar_berkas, total_berkas=total,
     )
+
+
+def _kembali_aman(url, bawaan):
+    """Alamat kembali hanya jalur lokal aplikasi ("/..."), bukan "//host" atau alamat luar."""
+    if url and url.startswith("/") and not url.startswith("//") and "\\" not in url:
+        return url
+    return bawaan
+
+
+@bp.route("/alat/sematkan", methods=["POST"])
+def sematkan_alat():
+    """Sematkan / lepas sematan satu alat (tombol pin di halaman Alat & Beranda)."""
+    modul_id = request.form.get("modul", "")
+    if not alat_pengguna.bisa_disematkan(modul_id):
+        abort(404)
+    sematkan = request.form.get("aksi") == "sematkan"
+    alat_pengguna.atur_sematan(g.pengguna["id"], modul_id, sematkan)
+    nama = cari_modul(modul_id)["nama"]
+    flash(f"{nama} disematkan." if sematkan else f"Sematan {nama} dilepas.", "sukses")
+    return redirect(_kembali_aman(request.form.get("kembali"), url_for("utama.alat")))
+
+
+PER_HALAMAN_ARSIP = 50
+
+
+@bp.route("/arsip")
+def arsip():
+    """Semua berkas hasil yang boleh dilihat pengguna, lintas alat (lihat app/berkas.py)."""
+    uid = g.pengguna["id"]
+    q = request.args.get("q", "").strip()[:100]
+    alat = request.args.get("alat", "")
+    if alat not in berkas_hasil.ALAT_BERKAS:
+        alat = ""
+    halaman = max(request.args.get("hal", 1, type=int), 1)
+    total, daftar_berkas = berkas_hasil.daftar(uid, q=q, alat=alat or None, batas=PER_HALAMAN_ARSIP,
+                                               mulai=(halaman - 1) * PER_HALAMAN_ARSIP)
+    return render_template(
+        "arsip.html", berkas=daftar_berkas, total=total, q=q, alat=alat, halaman=halaman,
+        jumlah_halaman=max(math.ceil(total / PER_HALAMAN_ARSIP), 1),
+        pilihan_alat=[(a, cari_modul(a)["nama"]) for a in berkas_hasil.ALAT_BERKAS],
+    )
+
+
+@bp.route("/arsip/pohon")
+def pohon_arsip():
+    """Fragmen HTML satu simpul Direktori di sidebar (dimuat saat simpul dibuka)."""
+    hasil = berkas_hasil.anak_pohon(g.pengguna["id"], request.args.get("simpul", ""))
+    if hasil is None:
+        abort(404)
+    simpul, lebih = hasil
+    respons = current_app.make_response(render_template("komponen/pohon.html", simpul=simpul, lebih=lebih))
+    respons.headers["Cache-Control"] = "no-store"
+    return respons
+
+
+@bp.route("/panduan")
+def panduan():
+    return render_template("panduan.html")
 
 
 @bp.route("/alat")
@@ -66,6 +145,7 @@ def alat():
         status_label=STATUS_LABEL,
         # Lencana hanya berguna bila status modul berbeda-beda
         status_campur=len({m["status"] for m in daftar}) > 1,
+        disematkan=alat_pengguna.id_disematkan(g.pengguna["id"]),
     )
 
 
@@ -158,7 +238,8 @@ def pengaturan():
                 "tokoh": hitung("SELECT COUNT(*) FROM tokoh"),
                 "petugas": hitung("SELECT COUNT(*) FROM spt_petugas WHERE aktif = 1"),
                 "penandatangan": hitung("SELECT COUNT(*) FROM spt_penandatangan")},
-        simpan_otomatis=layanan_lembur.simpan_otomatis_aktif())
+        simpan_otomatis=layanan_lembur.simpan_otomatis_aktif(),
+        perlu_cadangan=perlu_cadangan(datetime.now()))
 
 
 @bp.route("/pengaturan/tampilan")

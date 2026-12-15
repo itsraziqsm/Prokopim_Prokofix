@@ -230,6 +230,21 @@ CREATE TABLE IF NOT EXISTS boarding_pass (
 );
 CREATE INDEX IF NOT EXISTS idx_boarding_pass_pengguna ON boarding_pass (pengguna_id, id DESC);
 
+-- Beranda & sidebar: alat yang disematkan pengguna, dan kapan terakhir halaman alat dibuka (modul_id = id registry)
+CREATE TABLE IF NOT EXISTS alat_sematan (
+    pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    modul_id     TEXT NOT NULL,
+    dibuat       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    PRIMARY KEY (pengguna_id, modul_id)
+);
+CREATE TABLE IF NOT EXISTS alat_kunjungan (
+    pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    modul_id     TEXT NOT NULL,
+    terakhir     TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    jumlah       INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (pengguna_id, modul_id)
+);
+
 -- Pengaturan aplikasi sederhana (nama -> nilai), mis. akun Instagram Prokopim.
 -- (Jangan menamai kolom "kunci": uji Cadangan memastikan tak ada kunci/sandi cadangan di database.)
 CREATE TABLE IF NOT EXISTS pengaturan (

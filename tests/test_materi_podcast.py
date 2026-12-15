@@ -221,6 +221,7 @@ class UjiHalaman(DasarWeb):
                     f"/podcast/materi/{mid}", f"/podcast/materi/{mid}/instansi/1", f"/podcast/materi/{mid}/baca"):
             self.assertEqual(self.klien.get(url).status_code, 200, url)
         alat = self.klien.get("/alat").get_data(as_text=True)
+        alat = alat[alat.index("<main"):]    # tanpa sidebar (Direktori juga memuat nama alat)
         # Data Podcast = judul kelompok (bukan kartu); Materi Podcast langsung di bawahnya
         self.assertIn('id="data-podcast"', alat)
         self.assertIn('href="/podcast/materi"', alat)

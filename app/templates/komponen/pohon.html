@@ -1,0 +1,37 @@
+{#- Pohon Direktori di sidebar (gaya penjelajah VS Code). Dipakai untuk akar (sidebar.html) dan fragmen simpul
+    yang dimuat saat dibuka (GET /arsip/pohon?simpul=<kunci>, app.js bagian 27).
+    Folder = <details data-simpul> (isi dimuat sekali saat pertama dibuka); berkas = tautan ke halaman detailnya. -#}
+{% from "komponen/ikon.html" import ikon %}
+
+{% macro daftar_simpul(simpul, lebih=None) -%}
+<ul role="list" class="grid gap-px">
+  {% for s in simpul %}
+  <li>
+    {% if s.kunci %}
+    <details class="pohon-folder" data-simpul="{{ s.kunci }}" data-url="{{ url_for('utama.pohon_arsip', simpul=s.kunci) }}">
+      <summary class="pohon-baris" title="{{ s.judul or s.label }}">
+        <span class="pohon-caret">{{ ikon("chevron-kanan", "size-3.5") }}</span>
+        <span class="shrink-0 text-redup">{{ ikon(s.ikon, "size-4") }}</span>
+        <span class="min-w-0 flex-1 truncate">{{ s.label }}</span>
+        {% if s.jumlah %}<span class="shrink-0 text-xs tabular-nums text-redup">{{ s.jumlah }}</span>{% endif %}
+      </summary>
+      <div class="pohon-anak" data-anak></div>
+    </details>
+    {% else %}
+    <a href="{{ s.url }}" class="pohon-baris pohon-daun no-underline" title="{{ s.judul or s.label }}">
+      <span class="pohon-caret" aria-hidden="true"></span>
+      <span class="shrink-0 text-redup">{{ ikon("dokumen", "size-4") }}</span>
+      <span class="min-w-0 flex-1 truncate">{{ s.label }}</span>
+    </a>
+    {% endif %}
+  </li>
+  {% else %}
+  <li class="py-1 pl-6 text-xs text-redup">Kosong</li>
+  {% endfor %}
+  {% if lebih %}
+  <li><a href="{{ lebih }}" class="pohon-baris no-underline text-aksen"><span class="pohon-caret" aria-hidden="true"></span>Lihat semua</a></li>
+  {% endif %}
+</ul>
+{%- endmacro %}
+
+{%- if simpul is defined %}{{ daftar_simpul(simpul, lebih) }}{% endif %}
