@@ -26,6 +26,10 @@ STATUS_LABEL = {
     "pengembangan": "Dalam pengembangan",
 }
 
+# url_baru (opsional): tujuan pintasan Alt+Shift+N "Buat baru" saat pengguna berada di halaman alat itu.
+# DIALOG_BUAT_BARU: pilihan dialog Alt+Shift+N di halaman yang bukan halaman alat (Beranda, Arsip, Pengaturan, ...).
+DIALOG_BUAT_BARU = ("arsip_liputan", "materi_podcast", "seragamkan_berkas")
+
 MODUL = [
     {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /alat#berita
@@ -51,6 +55,7 @@ MODUL = [
         "ikon": "dokumen-tulis",
         "status": "siap",
         "url": "/buat-spt",
+        "url_baru": "/buat-spt/baru",   # Alt+Shift+N di halaman alat ini
         "urutan": 1,
         "induk": "berita",
         "rencana": [
@@ -71,6 +76,7 @@ MODUL = [
         "ikon": "dokumen-pecah",
         "status": "siap",
         "url": "/spt",
+        "url_baru": "/spt",   # Alt+Shift+N di halaman alat ini
         "urutan": 1,
         "induk": "berita",
         "rencana": [
@@ -91,6 +97,8 @@ MODUL = [
         "ikon": "kamera",
         "status": "siap",
         "url": "/liputan",
+        "url_baru": "/liputan/baru",   # Alt+Shift+N di halaman alat ini
+        "nama_baru": "Kegiatan Lembur",   # label di dialog Buat baru
         "urutan": 2,
         "induk": "berita",
         "rencana": [
@@ -111,6 +119,7 @@ MODUL = [
         "ikon": "dokumen-rapi",
         "status": "siap",
         "url": "/seragamkan",
+        "url_baru": "/seragamkan",   # Alt+Shift+N di halaman alat ini
         "urutan": 3,
         "induk": "berita",
         "rencana": [
@@ -145,6 +154,7 @@ MODUL = [
         "ikon": "tanya-jawab",
         "status": "siap",
         "url": "/podcast/materi",
+        "url_baru": "/podcast/materi/baru",   # Alt+Shift+N di halaman alat ini
         "urutan": 1,
         "induk": "data_podcast",
         "rencana": [
@@ -176,6 +186,7 @@ MODUL = [
         "ikon": "gabung",
         "status": "siap",
         "url": "/utilitas/gabung",
+        "url_baru": "/utilitas/gabung",   # Alt+Shift+N di halaman alat ini
         "urutan": 1,
         "induk": "utilitas",
         "rencana": [
@@ -193,6 +204,7 @@ MODUL = [
         "ikon": "perkecil",
         "status": "siap",
         "url": "/utilitas/perkecil",
+        "url_baru": "/utilitas/perkecil",   # Alt+Shift+N di halaman alat ini
         "urutan": 2,
         "induk": "utilitas",
         "rencana": [
@@ -225,6 +237,7 @@ MODUL = [
         "ikon": "pesawat",
         "status": "siap",
         "url": "/protokol/boarding-pass",
+        "url_baru": "/protokol/boarding-pass/baru",   # Alt+Shift+N di halaman alat ini
         "urutan": 1,
         "induk": "protokol",
         "rencana": [

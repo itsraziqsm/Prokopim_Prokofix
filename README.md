@@ -184,12 +184,15 @@ npm run build:css      # build sekali (minify) sebelum commit
 
 ## Fitur tampilan
 - **Sidebar** satu-satunya navigasi: profil (nama + peran, ke halaman Akun), Cari, lalu Beranda, Alat, Arsip, Panduan.
-  Saat menu dilebarkan tampil **Direktori** (pohon berkas hasil per alat, seperti VS Code) dan alat **Disematkan**.
+  Saat menu dilebarkan tampil alat **Disematkan** lalu **Direktori** (Alat › tahun › bulan, seperti VS Code; klik bulan
+  menampilkan isi bulan itu saja).
   Di bawah hanya **Pengaturan** — Log, Cadangan, dan semua hal teknis ada di dalamnya. Menu bisa diciutkan (diingat browser).
   Di ponsel sidebar diganti navigasi mengambang di tengah bawah: Beranda, Alat, Pengaturan.
 - **Beranda**: alat disematkan & terakhir dipakai (geser ke samping, maks. 5), dan **Histori berkas** (10 berkas terbaru
   buatan Anda, bisa dicari). Semat/lepas alat lewat ikon pin di kartu halaman Alat atau Beranda.
-- **Arsip**: semua berkas Word/PDF hasil alat, bisa dicari dan disaring per alat.
+- **Arsip**: semua berkas Word/PDF hasil alat, bisa dicari dan disaring per alat (dan per bulan dari Direktori).
+- **Alt+Shift+N** = buat baru: di halaman alat langsung formulir baru alat itu; di halaman lain muncul pilihan
+  (Kegiatan Lembur, Materi Podcast, Seragamkan Berkas).
 - **Notifikasi pop-up** di kanan atas: melayang di atas halaman, menutup sendiri, berhenti saat disorot.
   Dari server: `flash("Pesan", "sukses" | "info" | "galat")`. Dari JavaScript: `notifikasi("Pesan", "sukses")`.
 - **Halaman masuk**: formulir 60% kiri, gambar 40% kanan, satu layar tanpa scroll.

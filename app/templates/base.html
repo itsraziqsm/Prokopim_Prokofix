@@ -60,6 +60,28 @@
     </form>
   </dialog>
 
+  {# ===== Buat baru: Alt+Shift+N (app.js bagian 28). Di halaman alat yang punya url_baru (registry) langsung ke
+     halaman "baru" alat itu (data-url-konteks); di halaman lain dialog ini terbuka untuk memilih jenisnya. ===== #}
+  {% set url_konteks, pilihan_baru = buat_baru() %}
+  <dialog id="dialog-buat-baru" aria-labelledby="bb-judul" data-url-konteks="{{ url_konteks or '' }}"
+          class="m-auto w-11/12 max-w-md rounded-xl border border-garis bg-permukaan p-0 text-teks shadow-angkat backdrop:bg-tirai">
+    <div class="grid gap-4 p-6">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="bb-judul" class="text-lg">Buat baru</h2>
+        <form method="dialog"><button type="submit" class="-m-1 grid size-8 cursor-pointer place-items-center rounded-md text-redup hover:bg-permukaan-2 hover:text-teks" aria-label="Tutup">{{ ikon("silang", "size-4") }}</button></form>
+      </div>
+      <ul role="list" class="grid gap-2" data-pilihan-baru>
+        {% for m in pilihan_baru %}
+        <li>
+          <a href="{{ m.url_baru }}" class="flex items-center gap-3 rounded-lg border border-garis px-4 py-3 font-medium text-teks no-underline transition-colors hover:border-garis-kuat hover:bg-permukaan-2">
+            <span class="text-aksen">{{ ikon(m.ikon, "size-5") }}</span><span>{{ m.nama_baru or m.nama }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </dialog>
+
   {# ===== Cari global (gaya Spotlight): Ctrl+F / Cmd+F, Ctrl+K, atau "/" (app.js bagian 23) =====
      Dialog memenuhi layar (latar = ::backdrop --latar-sorot); kotak cari dikunci di ±30% dari atas (.cari-kotak).
      Hasil dibangun JS dari JSON /cari/saran dengan textContent/<mark>, tanpa innerHTML. #}

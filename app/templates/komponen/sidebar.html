@@ -1,7 +1,7 @@
 {#- Sidebar navigasi (satu-satunya navigasi aplikasi).
     Atas: profil (nama + peran; ke halaman Akun), Cari, menu utama (Beranda, Alat, Arsip, Panduan).
-    Tengah (hanya saat menu lebar, md ke atas): Direktori berkas hasil (pohon gaya VS Code, dimuat saat dibuka) dan
-    alat Disematkan. Bawah: tombol ciutkan + Pengaturan (semua hal teknis: Log, Cadangan, dll. ada di dalamnya).
+    Tengah (hanya saat menu lebar, md ke atas): alat Disematkan lalu Direktori
+    berkas hasil (pohon gaya VS Code sampai folder bulan, dimuat saat dibuka). Bawah: tombol ciutkan + Pengaturan (semua hal teknis: Log, Cadangan, dll. ada di dalamnya).
     Di ponsel (< md) sidebar disembunyikan; gantinya navigasi mengambang di bawah (komponen/nav_ponsel.html).
     Status ringkas/lebar disimpan di localStorage dan dipasang di <html data-sidebar="...">. -#}
 {% from "komponen/ikon.html" import ikon %}
@@ -59,12 +59,8 @@
       {{ item_nav("Panduan", url_for('utama.panduan'), "buku", request.endpoint == "utama.panduan") }}
     </ul>
 
-    {# Direktori + Disematkan: hanya saat menu lebar (md ke atas). Ponsel menyusul. #}
+    {# Disematkan + Direktori: hanya saat menu lebar (md ke atas). Ponsel menyusul. #}
     <div class="sidebar-lebar-saja mt-3 hidden min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-t border-garis pt-3 md:flex" data-direktori>
-      <section aria-labelledby="judul-direktori">
-        <h2 id="judul-direktori" class="mb-1 px-2 text-xs font-semibold text-redup">Direktori</h2>
-        <div class="text-sm">{{ daftar_simpul(akar_direktori()) }}</div>
-      </section>
       {% set sematan = sematan_sidebar() %}
       <section aria-labelledby="judul-sematan">
         <h2 id="judul-sematan" class="mb-1 px-2 text-xs font-semibold text-redup">Disematkan</h2>
@@ -84,6 +80,10 @@
         {% else %}
         <p class="px-2 text-xs text-redup">Sematkan alat lewat ikon pin di halaman <a href="{{ url_for('utama.alat') }}">Alat</a>.</p>
         {% endif %}
+      </section>
+      <section aria-labelledby="judul-direktori">
+        <h2 id="judul-direktori" class="mb-1 px-2 text-xs font-semibold text-redup">Direktori</h2>
+        <div class="text-sm">{{ daftar_simpul(akar_direktori()) }}</div>
       </section>
     </div>
 

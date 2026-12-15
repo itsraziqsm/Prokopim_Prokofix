@@ -68,32 +68,57 @@ class UjiDataBerkas(DasarBeranda):
 
 class UjiPohon(DasarBeranda):
     def test_kunci_tidak_sah_404(self):
-        for kunci in ("", "rahasia", "arsip_liputan:abc", "arsip_liputan:2026-1", "../etc", "gabung_dokumen:1",
-                      "arsip_liputan:2026-11-00x"):
+        for kunci in ("", "rahasia", "arsip_liputan:abc", "arsip_liputan:2026-11", "../etc", "gabung_dokumen:1",
+                      "arsip_liputan:20261"):
             self.assertEqual(self.klien.get("/arsip/pohon", query_string={"simpul": kunci}).status_code, 404, kunci)
 
-    def test_lembur_tahun_bulan_berkas(self):
+    def test_lembur_sampai_folder_bulan(self):
         r = self.klien.get("/arsip/pohon?simpul=arsip_liputan")
         self.assertEqual(r.headers["Cache-Control"], "no-store")
         html = r.get_data(as_text=True)
-        self.assertIn("2026", html)
         self.assertIn("simpul=arsip_liputan:2026", html)
         html = self.klien.get("/arsip/pohon?simpul=arsip_liputan:2026").get_data(as_text=True)
-        self.assertIn("11-November", html)
-        self.assertIn("10-Oktober", html)
-        html = self.klien.get("/arsip/pohon?simpul=arsip_liputan:2026-11").get_data(as_text=True)
-        self.assertIn("Rapat Pleno", html)
-        self.assertNotIn("Zoom Meeting", html)
+        self.assertIn("11 - November", html)
+        self.assertIn('href="/liputan?tahun=2026&amp;bulan=11"', html)
+        self.assertIn('href="/liputan?tahun=2026&amp;bulan=10"', html)   # 2 kegiatan (termasuk yang belum ber-Word)
+        self.assertNotIn("data-simpul", html)                              # bulan = folder terakhir
+        self.assertNotIn(".docx", html)                                   # tanpa berkas
+        self.assertIn("Oktober", self.klien.get("/liputan?tahun=2026&bulan=10").get_data(as_text=True))
 
-    def test_alat_milik_sendiri_tidak_bocor(self):
-        html = self.klien.get("/arsip/pohon?simpul=gabung_dokumen").get_data(as_text=True)
-        self.assertIn("Gabungan Saya.pdf", html)
-        self.assertNotIn("Rahasia Lain", html)
+    def test_alat_lain_ke_arsip_per_bulan_dan_tidak_bocor(self):
+        html = self.klien.get("/arsip/pohon?simpul=gabung_dokumen:2026").get_data(as_text=True)
+        self.assertEqual(re.findall(r'href="([^"]+)"', html), ["/arsip?alat=gabung_dokumen&amp;bulan=2026-12"])
+        self.assertRegex(html, r">1</span>")                                # PDF milik orang lain tidak dihitung
+        arsip = self.klien.get("/arsip?alat=gabung_dokumen&bulan=2026-12").get_data(as_text=True)
+        self.assertIn("Desember 2026", arsip)
+        self.assertIn("Gabungan Saya.pdf", arsip)
+        self.assertNotIn("Rahasia Lain", arsip)
+        self.assertIn("0 berkas", self.klien.get("/arsip?bulan=2026-01").get_data(as_text=True))
+        self.assertIn("3 berkas", self.klien.get("/arsip?bulan=2026-13").get_data(as_text=True))   # tak sah diabaikan
 
-    def test_sidebar_memuat_akar_direktori(self):
+    def test_sidebar_sematan_di_atas_direktori(self):
         html = self.klien.get("/").get_data(as_text=True)
-        self.assertIn("data-direktori", html)
         self.assertIn('data-url="/arsip/pohon?simpul=arsip_liputan"', html)
+        self.assertLess(html.index('id="judul-sematan"'), html.index('id="judul-direktori"'))
+
+
+class UjiBuatBaru(DasarBeranda):
+    def konteks(self, url):
+        html = self.klien.get(url).get_data(as_text=True)
+        return re.search(r'id="dialog-buat-baru"[^>]*data-url-konteks="([^"]*)"', html).group(1), html
+
+    def test_halaman_alat_langsung_ke_baru(self):
+        for url, tujuan in (("/liputan", "/liputan/baru"), ("/buat-spt", "/buat-spt/baru"),
+                            ("/podcast/materi", "/podcast/materi/baru"), ("/seragamkan", "/seragamkan"),
+                            ("/protokol/boarding-pass", "/protokol/boarding-pass/baru")):
+            self.assertEqual(self.konteks(url)[0], tujuan, url)
+
+    def test_halaman_lain_membuka_dialog(self):
+        for url in ("/", "/arsip", "/pengaturan", "/alat"):
+            konteks, html = self.konteks(url)
+            self.assertEqual(konteks, "", url)
+        dialog = html[html.index('id="dialog-buat-baru"'):html.index("</dialog>", html.index('id="dialog-buat-baru"'))]
+        self.assertEqual(re.findall(r'<a href="([^"]+)"', dialog), ["/liputan/baru", "/podcast/materi/baru", "/seragamkan"])
 
 
 class UjiSematan(DasarBeranda):

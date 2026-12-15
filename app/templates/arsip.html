@@ -6,7 +6,7 @@
 
 {% block konten %}
 <div class="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-  <h1>Arsip</h1>
+  <h1>Arsip{% if label_bulan %} <span class="text-redup">· {{ label_bulan }}</span>{% endif %}</h1>
   <p class="text-sm text-redup">{{ total }} berkas</p>
 </div>
 
@@ -22,8 +22,9 @@
       {% for nilai, label in pilihan_alat %}<option value="{{ nilai }}" {% if nilai == alat %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </div>
+  {% if bulan %}<input type="hidden" name="bulan" value="{{ bulan }}">{% endif %}
   <button type="submit" class="tombol tombol-primer">{{ ikon("cari", "size-4") }}<span>Cari</span></button>
-  {% if q or alat %}<a href="{{ url_for('utama.arsip') }}" class="tombol tombol-teks">Hapus filter</a>{% endif %}
+  {% if q or alat or bulan %}<a href="{{ url_for('utama.arsip') }}" class="tombol tombol-teks">Hapus filter</a>{% endif %}
 </form>
 
 {% if berkas %}
@@ -62,13 +63,13 @@
   </div>
   {% if jumlah_halaman > 1 %}
   <nav aria-label="Halaman arsip" class="flex items-center justify-between gap-3 border-t border-garis px-4 py-3 text-sm">
-    {% if halaman > 1 %}<a class="tombol tombol-sekunder" href="{{ url_for('utama.arsip', q=q or None, alat=alat or None, hal=halaman - 1) }}">Sebelumnya</a>{% else %}<span></span>{% endif %}
+    {% if halaman > 1 %}<a class="tombol tombol-sekunder" href="{{ url_for('utama.arsip', q=q or None, alat=alat or None, bulan=bulan or None, hal=halaman - 1) }}">Sebelumnya</a>{% else %}<span></span>{% endif %}
     <span class="text-redup">Halaman {{ halaman }} dari {{ jumlah_halaman }}</span>
-    {% if halaman < jumlah_halaman %}<a class="tombol tombol-sekunder" href="{{ url_for('utama.arsip', q=q or None, alat=alat or None, hal=halaman + 1) }}">Berikutnya</a>{% else %}<span></span>{% endif %}
+    {% if halaman < jumlah_halaman %}<a class="tombol tombol-sekunder" href="{{ url_for('utama.arsip', q=q or None, alat=alat or None, bulan=bulan or None, hal=halaman + 1) }}">Berikutnya</a>{% else %}<span></span>{% endif %}
   </nav>
   {% endif %}
 </section>
-{% elif q or alat %}
+{% elif q or alat or bulan %}
 <p class="text-redup">Tidak ada berkas yang cocok.</p>
 {% else %}
 <p class="text-redup">Belum ada berkas. Word dan PDF yang dibuat lewat <a href="{{ url_for('utama.alat') }}">Alat</a> akan tercatat di sini.</p>

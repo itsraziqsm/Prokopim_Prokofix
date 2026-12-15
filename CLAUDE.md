@@ -60,16 +60,17 @@ buat/periksa/pulihkan; tidak dipakai reset-sandi). Jangan menaruh variabel itu d
 run.py                         titik masuk; pemilihan port
 package.json                   skrip build Tailwind
 app/__init__.py                create_app(): config, secret key di instance/, blueprint, halaman galat
-app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; field `induk` (None = tingkat atas). Modul yang
+app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url_baru (+ nama_baru) = tujuan Alt+Shift+N di halaman
+                               alat itu; DIALOG_BUAT_BARU = pilihan dialog di halaman lain (Lembur, Materi Podcast, Seragamkan); field `induk` (None = tingkat atas). Modul yang
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), "Protokol" (id protokol:
                                Penggantian Boarding Pass), dan "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
-                               asing -> 404), /arsip (?q=&alat=&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
+                               asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
                                (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (placeholder "Dalam pengembangan"),
-                               context processor sematan_sidebar()/akar_direktori(), after_app_request catat_kunjungan,
+                               context processor sematan_sidebar()/akar_direktori()/buat_baru(), after_app_request catat_kunjungan,
                                /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan (HANYA kartu navigasi + jumlah ringkas) dan sub-halaman GET /pengaturan/tampilan (tema +
                                #pintasan-cari), /arsip-lembur (toggle Simpan otomatis; POST simpan_pengaturan_arsip_lembur), /cari-berita,
@@ -93,9 +94,9 @@ app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUM
                                mode="milik"|"terlihat", q, alat, batas, mulai) -> (total, [Berkas]); "milik" = Histori berkas Beranda
                                (hanya buatan pengguna), "terlihat" = Arsip (ALAT_BERSAMA Lembur & Materi Podcast milik semua + sisanya
                                milik sendiri). Cari lewat cari/kueri.syarat_sql. Unduh/detail = rute MODUL (hak akses & jalur di sana).
-                               Pohon Direktori: akar_pohon() (satu folder per ALAT_BERKAS), anak_pohon(uid, kunci) dengan POLA_SIMPUL
-                               "alat[:a[-MM]]": Lembur tahun > "MM-Bulan" > Word; Pemecah SPT batch > SPT; lainnya datar; maks.
-                               MAKS_DAUN 100 lalu tautan "Lihat semua" ke /arsip?alat=
+                               daftar(bulan="YYYY-MM", POLA_BULAN) = saring waktu dibuat. Pohon Direktori: akar_pohon() (satu
+                               folder per ALAT_BERKAS), anak_pohon(uid, kunci) dengan POLA_SIMPUL "alat[:YYYY]" -> tahun lalu
+                               folder bulan bertautan (_url_bulan); TANPA berkas di pohon
 app/alat_pengguna.py           alat DISEMATKAN (tabel alat_sematan) & TERAKHIR DIPAKAI (alat_kunjungan, satu baris per pengguna+alat):
                                bisa_disematkan() = kartu registry (bukan judul kelompok); catat_kunjungan() = after_request: GET +
                                200 + text/html pada blueprint yang id-nya kartu modul; MAKS_PRATINJAU 5
@@ -552,7 +553,7 @@ tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari conto
                                LibreOffice [blok tanda tangan utuh; dilewati bila tidak ada], alur web, validasi, duplikat,
                                hapus, milik pengguna, Cari, Cadangan)
 tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas milik/terlihat, cari, pohon Direktori + kunci tak sah,
-                               pin/lepas + kembali aman, kunjungan hanya GET html halaman alat, Arsip, Panduan, tabel di Cadangan)
+                               pohon sampai folder bulan + /arsip?bulan=, Buat baru per halaman, pin/lepas + kembali aman, kunjungan hanya GET html halaman alat, Arsip, Panduan, tabel di Cadangan)
 ```
 
 ## Pola & konvensi penting
@@ -632,6 +633,10 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   disimpan di `localStorage["tema"]`. `--latar-sorot` = latar gelap ::backdrop panel Cari (gelap di KEDUA tema); posisi atas kotak dikunci agar isian + hasil setinggi maks. 60vh tepat di tengah layar.
   Scrollbar tipis global (`scrollbar-width: thin` + `::-webkit-scrollbar`, warna `--garis-kuat`) di input.css.
   **Sidebar**: `<html data-sidebar="lebar|ringkas">` (bawaan ringkas), `localStorage["sidebar"]`.
+- **Buat baru = Alt+Shift+N** (app.js bagian 28; Ctrl+N TIDAK bisa dicegat Chrome/Edge): di halaman alat yang punya
+  `url_baru` langsung ke sana (`#dialog-buat-baru[data-url-konteks]`), di halaman lain `<dialog id="dialog-buat-baru">` berisi
+  DIALOG_BUAT_BARU (panah atas/bawah, Enter, Esc); e.code "KeyN" (macOS); tidak aktif saat dialog modal lain terbuka. Tercantum di
+  Pengaturan › Tampilan › Pintasan keyboard.
 - **Cari global** (app.js bagian 23; `<dialog id="dialog-cari">` di base.html, hanya bila login): dibuka Ctrl+F/Cmd+F
   (bisa dimatikan di Pengaturan → "Ambil alih Ctrl+F", `localStorage["cari-ctrl-f"]` = "mati"; bawaan aktif), Ctrl+K, atau
   `/` di luar isian, atau tombol sidebar `[data-buka-cari]` (tautan /cari tanpa JS). TIDAK mengambil alih saat
@@ -707,9 +712,10 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 - Responsif 1366×768 sampai monitor lebar; tetap rapi di tablet/ponsel (sidebar jadi ikon saja).
 - Navigasi **hanya sidebar** (lebar md:w-64; logo TIDAK lagi di sidebar): puncak = PROFIL (inisial, nama, peran "User" [placeholder,
   belum ada backend peran]; ke /akun); kolom Cari (panel Spotlight, `Ctrl K`); menu Beranda, Alat, Arsip, Panduan; lalu (HANYA saat
-  menu lebar, `.sidebar-lebar-saja`, md ke atas) DIREKTORI berkas hasil gaya VS Code (`<details data-simpul data-url>`, dimuat saat
-  dibuka lewat app.js bagian 27, simpul terbuka diingat di `localStorage["direktori-terbuka"]`, berkas halaman ini aria-current) dan
-  DISEMATKAN; tombol "Lebarkan/Ciutkan menu" (`#tombol-sidebar`, hanya md ke atas); bawah = HANYA Pengaturan. SEMUA hal teknis
+  menu lebar, `.sidebar-lebar-saja`, md ke atas) DISEMATKAN lalu DIREKTORI gaya VS Code yang HANYA SAMPAI FOLDER: Alat > tahun > "MM - Bulan"
+  (`<details data-simpul data-url>` untuk alat & tahun, dimuat saat dibuka lewat app.js bagian 27, simpul terbuka diingat di
+  `localStorage["direktori-terbuka"]`); folder bulan = tautan: Arsip Lembur -> /liputan?tahun=&bulan= (semua kegiatan menurut
+  tanggal kegiatan), alat lain -> /arsip?alat=&bulan=YYYY-MM (berkas menurut waktu dibuat); folder bulan halaman ini aria-current; tombol "Lebarkan/Ciutkan menu" (`#tombol-sidebar`, hanya md ke atas); bawah = HANYA Pengaturan. SEMUA hal teknis
   (Log, Cadangan, daftar, tampilan) masuk Pengaturan: kartu kelompok "Sistem", breadcrumb "Pengaturan › Log proses/Cadangan", menu
   Pengaturan aktif untuk /pengaturan*, /log*, blueprint cadangan. Bawaan menu **tertutup** (ringkas) kecuali
   `localStorage["sidebar"] == "lebar"`. PONSEL (< md): sidebar disembunyikan, gantinya

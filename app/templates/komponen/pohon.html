@@ -1,6 +1,7 @@
 {#- Pohon Direktori di sidebar (gaya penjelajah VS Code). Dipakai untuk akar (sidebar.html) dan fragmen simpul
     yang dimuat saat dibuka (GET /arsip/pohon?simpul=<kunci>, app.js bagian 27).
-    Folder = <details data-simpul> (isi dimuat sekali saat pertama dibuka); berkas = tautan ke halaman detailnya. -#}
+    Folder alat & tahun = <details data-simpul> (isi dimuat sekali saat pertama dibuka); folder bulan = tautan ke halaman
+    yang menampilkan bulan itu saja (Direktori hanya sampai folder, tanpa berkas). -#}
 {% from "komponen/ikon.html" import ikon %}
 
 {% macro daftar_simpul(simpul, lebih=None) -%}
@@ -20,8 +21,9 @@
     {% else %}
     <a href="{{ s.url }}" class="pohon-baris pohon-daun no-underline" title="{{ s.judul or s.label }}">
       <span class="pohon-caret" aria-hidden="true"></span>
-      <span class="shrink-0 text-redup">{{ ikon("dokumen", "size-4") }}</span>
+      <span class="shrink-0 text-redup">{{ ikon(s.ikon, "size-4") }}</span>
       <span class="min-w-0 flex-1 truncate">{{ s.label }}</span>
+      {% if s.jumlah %}<span class="shrink-0 text-xs tabular-nums text-redup">{{ s.jumlah }}</span>{% endif %}
     </a>
     {% endif %}
   </li>

@@ -112,9 +112,12 @@ def _syarat_lihat(pengguna_id, mode):
     return f"(alat IN ({bersama}) OR pengguna_id = ?)", [pengguna_id]
 
 
-def daftar(pengguna_id, mode="terlihat", q="", alat=None, batas=10, mulai=0):
-    """(total, [Berkas]) terbaru dulu. q dicari di nama berkas (kata & tanggal seperti Cari global)."""
+def daftar(pengguna_id, mode="terlihat", q="", alat=None, batas=10, mulai=0, bulan=None):
+    """(total, [Berkas]) terbaru dulu. q dicari di nama berkas (kata & tanggal seperti Cari global).
+    bulan = "YYYY-MM" (waktu dibuat; nilai lain diabaikan)."""
     syarat, param = _syarat_lihat(pengguna_id, mode)
+    if bulan and POLA_BULAN.match(bulan):
+        syarat, param = f"{syarat} AND substr(waktu, 1, 7) = ?", param + [bulan]
     kueri = modul_kueri.urai(q or "")
     if not kueri.kosong:
         s_cari, p_cari = modul_kueri.syarat_sql(kueri, "nama", ["tanggal", "waktu"])
@@ -126,17 +129,19 @@ def daftar(pengguna_id, mode="terlihat", q="", alat=None, batas=10, mulai=0):
 
 
 # ---------- Pohon Direktori (sidebar) ----------
-# Simpul dimuat saat dibuka (lazy) lewat /arsip/pohon?simpul=<kunci>. Kunci divalidasi dengan pola di bawah.
-POLA_SIMPUL = re.compile(r"^(?P<alat>[a-z_]+)(?::(?P<a>\d{1,9})(?:-(?P<b>\d{2}))?)?$")
-MAKS_DAUN = 100     # berkas per simpul; sisanya lewat "Lihat semua" (halaman Arsip)
+# Direktori hanya sampai FOLDER: Alat > tahun > bulan. Folder bulan = tautan ke halaman yang menampilkan bulan itu saja
+# (Arsip Lembur: /liputan?tahun=&bulan= [semua kegiatan, menurut tanggal kegiatan]; alat lain: /arsip?alat=&bulan=YYYY-MM
+# [berkas hasil, menurut waktu dibuat]). Tahun dimuat saat folder alat dibuka (lazy) lewat /arsip/pohon?simpul=<kunci>.
+POLA_SIMPUL = re.compile(r"^(?P<alat>[a-z_]+)(?::(?P<tahun>\d{4}))?$")
+POLA_BULAN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
 @dataclass
 class Simpul:
     label: str
-    kunci: str | None = None    # None = daun (berkas)
+    kunci: str | None = None    # None = folder bulan (tautan), bukan folder yang bisa dibuka
     jumlah: int = 0
-    url: str | None = None      # daun: halaman detail
+    url: str | None = None      # folder bulan: halaman bulan itu
     ikon: str = "folder"
     judul: str = ""             # title (teks lengkap)
 
@@ -147,46 +152,31 @@ def akar_pohon():
             for a in ALAT_BERKAS]
 
 
+def _url_bulan(alat, tahun, bulan):
+    if alat == "arsip_liputan":
+        return url_for("arsip_liputan.index", tahun=tahun, bulan=int(bulan))
+    return url_for("utama.arsip", alat=alat, bulan=f"{tahun}-{bulan}")
+
+
 def anak_pohon(pengguna_id, kunci):
-    """(daftar Simpul, url "Lihat semua" | None). None bila kunci tidak sah."""
+    """(daftar Simpul, None) untuk "alat" (tahun) atau "alat:YYYY" (bulan). None bila kunci tidak sah.
+    (Elemen kedua dipertahankan untuk templat: dulu tautan "Lihat semua".)"""
     cocok = POLA_SIMPUL.match(kunci or "")
     if not cocok or cocok["alat"] not in _SUMBER:
         return None
-    alat, a, b = cocok["alat"], cocok["a"], cocok["b"]
-    syarat, param = _syarat_lihat(pengguna_id, "terlihat")
-    dari = f"(SELECT * FROM ({_sumber(alat)}) WHERE {syarat}) x"
+    alat, tahun = cocok["alat"], cocok["tahun"]
+    if alat == "arsip_liputan":     # semua kegiatan (arsip bersama), menurut tanggal kegiatan
+        dari, kolom, param = "liputan", "tanggal", []
+    else:                           # berkas hasil yang boleh dilihat, menurut waktu dibuat
+        syarat, param = _syarat_lihat(pengguna_id, "terlihat")
+        dari, kolom = f"(SELECT * FROM ({_sumber(alat)}) WHERE {syarat})", "waktu"
     db = ambil_db()
-    if alat == "arsip_liputan" and a is None:            # tahun kegiatan
-        baris = db.execute(f"SELECT substr(tanggal, 1, 4) AS t, COUNT(*) AS n FROM {dari} GROUP BY t ORDER BY t DESC",
+    if tahun is None:
+        baris = db.execute(f"SELECT substr({kolom}, 1, 4) AS t, COUNT(*) AS n FROM {dari} GROUP BY t ORDER BY t DESC",
                            param).fetchall()
-        return [Simpul(r["t"], kunci=f"{alat}:{r['t']}", jumlah=r["n"]) for r in baris], None
-    if alat == "arsip_liputan" and b is None:            # bulan dalam tahun
-        baris = db.execute(f"SELECT substr(tanggal, 6, 2) AS m, COUNT(*) AS n FROM {dari} WHERE substr(tanggal, 1, 4) = ? "
-                           "GROUP BY m ORDER BY m DESC", [*param, a]).fetchall()
-        return [Simpul(f"{r['m']}-{BULAN[int(r['m']) - 1]}", kunci=f"{alat}:{a}-{r['m']}", jumlah=r["n"])
-                for r in baris if r["m"] and r["m"].isdigit() and 1 <= int(r["m"]) <= 12], None
-    if alat == "pemecah_spt" and a is None:              # satu folder per batch
-        baris = db.execute(
-            f"""SELECT x.grup, COUNT(*) AS n, b.nama_berkas_asli FROM {dari}
-                JOIN spt_batch b ON b.id = x.grup GROUP BY x.grup ORDER BY x.grup DESC LIMIT ?""",
-            [*param, MAKS_DAUN]).fetchall()
-        return [Simpul(r["nama_berkas_asli"], kunci=f"{alat}:{r['grup']}", jumlah=r["n"], judul=r["nama_berkas_asli"])
-                for r in baris], None
-    # Daun (berkas)
-    tambahan, p_tambah = "", []
-    if alat == "arsip_liputan":
-        tambahan, p_tambah = " WHERE substr(tanggal, 1, 7) = ?", [f"{a}-{b}"]
-    elif alat == "pemecah_spt":
-        tambahan, p_tambah = " WHERE grup = ?", [int(a)]
-    elif a is not None:
-        return None
-    urut = "tanggal DESC, ref DESC" if alat == "arsip_liputan" else ("ref ASC" if alat == "pemecah_spt" else "waktu DESC, ref DESC")
-    baris = db.execute(f"SELECT *, COUNT(*) OVER () AS total FROM {dari}{tambahan} ORDER BY {urut} LIMIT ?",
-                       [*param, *p_tambah, MAKS_DAUN]).fetchall()
-    total = baris[0]["total"] if baris else 0
-    daun = []
-    for r in baris:
-        berkas = _ke_berkas(r)
-        daun.append(Simpul(r["nama"], url=berkas.url_detail, ikon="dokumen", judul=r["nama"]))
-    lebih = url_for("utama.arsip", alat=alat) if total > len(baris) else None
-    return daun, lebih
+        return [Simpul(r["t"], kunci=f"{alat}:{r['t']}", jumlah=r["n"]) for r in baris if (r["t"] or "").isdigit()], None
+    baris = db.execute(f"SELECT substr({kolom}, 6, 2) AS m, COUNT(*) AS n FROM {dari} WHERE substr({kolom}, 1, 4) = ? "
+                       "GROUP BY m ORDER BY m DESC", [*param, tahun]).fetchall()
+    return [Simpul(f"{r['m']} - {BULAN[int(r['m']) - 1]}", jumlah=r["n"], url=_url_bulan(alat, tahun, r["m"]),
+                   judul=f"{BULAN[int(r['m']) - 1]} {tahun}")
+            for r in baris if (r["m"] or "").isdigit() and 1 <= int(r["m"]) <= 12], None
