@@ -111,9 +111,10 @@ Untuk berita Lembur LAMA yang dulu dibuat manual di Word (sebelum ada aplikasi).
    Format `.doc` lama: buka di Word lalu **Simpan Sebagai** `.docx` dulu.
 
 ## Buat SPT
-Membuat Surat Perintah Tugas dari isian formulir dengan templat kantor (`app/templat_docx/spt.docx`).
-1. Sekali saja, di **Pengaturan**: isi **Daftar petugas** (nama, NIP & pangkat opsional, jabatan, uraian tugas — satu baris
-   satu tugas, tugas pertama terisi otomatis di SPT —, "Selalu ikut"; daftar tampil sebagai tabel yang bisa dicari, disaring status/jabatan & diurutkan
+Membuat Surat Perintah Tugas (kertas F4, format sama dengan SPT kantor yang dicetak: "Nama / NIP" dalam satu sel) dari isian
+formulir dengan templat kantor (`app/templat_docx/spt.docx`).
+1. Sekali saja, di **Pengaturan**: isi **Daftar petugas** (nama, NIP & pangkat opsional, jabatan, uraian tugas — satu isian
+   per tugas lewat **Tambah tugas**, tugas pertama terisi otomatis di SPT —, "Selalu ikut"; daftar tampil sebagai tabel yang bisa dicari, disaring status/jabatan & diurutkan
    abjad; petugas ditambah & diubah lewat jendela pop-up)
    dan **Penandatangan SPT** (jabatan beberapa baris, nama, pangkat/golongan, NIP; satu bawaan). Di **Daftar tokoh**,
    isi **Sebutan di SPT** (mis. `Wakil Walikota Medan`); bila kosong, nama tokoh yang dipakai.

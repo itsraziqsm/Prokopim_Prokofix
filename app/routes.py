@@ -232,6 +232,7 @@ def _data_petugas():
     jabatan = sorted({p["jabatan"] for p in petugas if p["jabatan"]}, key=str.casefold)
     return {"petugas": petugas, "kolom_tugas": max([2] + [len(p["tugas"]) for p in petugas]),
             "pilihan_jabatan": [(j, j) for j in jabatan],      # saring Jabatan di bilah alat
+            "tugas_maks": pengaturan_spt.TUGAS_MAKS,
             "id_ubah": int(ubah) if ubah.isdigit() else None}
 
 

@@ -156,8 +156,12 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                pengguna yang membuat (seperti Pemecah SPT), tetapi ikut "SPT terkait" Arsip Lembur untuk semua.
   templat.py                     buat_templat(contoh, tujuan): app/templat_docx/spt.docx dari SPT asli kantor (python -m
                                  app.modul.buat_spt.templat contoh.docx). Paragraf 1 (kop: logo + kotak teks + garis melayang;
-                                 header Word kosong), sectPr 21x35 cm + margin, judul, kalimat, "Untuk 1-3", "Ditetapkan : di
-                                 Medan", garis & ruang ttd TETAP. Tabel = header (w:tblHeader + cantSplit) + SATU baris contoh
+                                 header Word kosong), margin, judul, kalimat, "Untuk 1-3", "Ditetapkan : di Medan" TETAP.
+                                 rapikan_format() (idempoten; `python -m app.modul.buat_spt.templat --rapikan` untuk templat yang
+                                 ada) = FORMAT SPT KANTOR YANG DICETAK: sel "{nama_nip}" satu paragraf ("Nama / NIP", tanpa NIP =
+                                 nama saja), tabel menempel di bawah kalimat pembuka, header after 5 pt, TANPA garis di bawah "Pada
+                                 Tanggal", RUANG_TTD 4 baris kosong, huruf sisa kop dibuang, kertas F4 UKURAN_F4 11907x18711.
+                                 Tabel = header (w:tblHeader + cantSplit) + SATU baris contoh
                                  (cantSplit). Blok "Untuk" s.d. "NIP {ttd_nip}" keepNext+keepLines. Jabatan ttd rata kiri.
                                  Metadata penulis contoh dikosongkan. Contoh asli TIDAK disimpan di repo (berisi nama/NIP).
   dokumen.py                     pengisi murni (zipfile + lxml, entri lain disalin apa adanya): ganti_penanda() menangani
@@ -165,8 +169,9 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  dibuang (spasi-setelah dipindah ke paragraf sebelumnya); baris {nama} digandakan per petugas
                                  (tanpa baris pengisi kosong); GalatTemplat. Penanda: {nomor} {sebutan} {tahun}
                                  {hari_tanggal} {jam} {kegiatan} {di_tempat} {tanggal_penetapan} {ttd_jabatan} {ttd_nama}
-                                 {ttd_pangkat} {ttd_nip} + baris {no} {nama} "NIP {nip}" {jabatan} {uraian}
-  teks.py                        hari_tanggal ("Minggu 6 Desember 2026"), jam_teks ("14.30 – 15.30 WIB"; tanpa selesai =
+                                 {ttd_pangkat} {ttd_nip} + baris {no} {nama_nip} {jabatan} {uraian} ({nama}/{nip} tetap diisi
+                                 untuk templat lama)
+  teks.py                        hari_tanggal ("Minggu 6 Desember 2026"), jam_teks ("14.30-15.30 WIB"; tanpa selesai =
                                  "14.30 WIB s.d. selesai" [ASUMSI]), di_tempat (" di X" / ""), nilai_penanda(), kalimat()
                                  nama_rapi() (dari app/nama.py, BERSAMA Arsip Lembur): PENJAGA NAMA — nama yang diketik SELURUHNYA huruf besar (atau kecil) dibakukan
                                  jadi Kapital Di Awal + gelar baku (GELAR: "S.KOM" -> "S.Kom", "SE" -> "S.E."; gelar depan
@@ -175,7 +180,8 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  formulir, dan layanan._buat_berkas + nilai_penanda (penjaga data lama saat Word dibuat).
                                  Jabatan/uraian TIDAK diubah
   pengaturan.py                  spt_petugas (nama UNIK bentuk normal = tokoh.normal; jabatan wajib; pangkat opsional [KOLOM_SUSULAN;
-                                 belum dicetak di SPT]; uraian = BEBERAPA TUGAS satu per baris [rapikan_tugas, maks. TUGAS_MAKS 10,
+                                 belum dicetak di SPT]; uraian = BEBERAPA TUGAS satu per baris [formulir: satu isian per tugas
+                                 name "tugas_pt_<id|baru>" berulang + "Tambah tugas" (app.js bagian 33); rapikan_tugas, maks. TUGAS_MAKS 10,
                                  kembar dibuang; daftar_tugas()], tugas_bawaan() = baris pertama untuk formulir SPT [data_untuk_formulir() juga
                                  membawa "tugas" = semua tugas → menu panah [data-menu-tugas] di kolom Uraian bila > 1 tugas; teks bebas tetap boleh]; selalu_ikut, aktif,
                                  urutan) & spt_penandatangan (jabatan beberapa baris, bawaan satu; hapus bawaan -> yang
@@ -588,6 +594,9 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 ```
 
 ## Pola & konvensi penting
+- **Kertas dokumen Lembur = F4 (21 x 33 cm, 11907x18711 twip)**: SPT (Buat SPT), Berita Lembur (Arsip Lembur & Seragamkan
+  Berkas), dan dokumen Lembur berikutnya (Daftar Hadir Lembur, Undangan, Jadwal Kegiatan). Pemecah SPT tidak mengubah ukuran
+  dokumen yang diunggah.
 - **Id modul**: huruf kecil dengan tanda hubung/garis bawah (mis. `pemecah_spt`); id yang sama dipakai di `catat()`
   agar nama modul tampil di tabel Log. Modul siap: `status="siap"`, `url` diisi (mis. `/spt`).
 - **Menambah modul**: tambah satu dict di `MODUL` (`app/modules_registry.py`): id, nama, deskripsi,
@@ -727,7 +736,8 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Tab di sel terakhir baris terakhir = baris baru, tempel beberapa baris di kolom Nama = satu baris per nama
   [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama, menu tugas tersimpan
   di kolom Uraian [pasangMenuTugas]) + `[data-cek-nomor]`
-  (peringatan nomor kembar, debounce 300 ms), `details[data-menu]` (bagian 30: menu tarik-turun, tertutup saat klik di luar/Esc; didelegasikan ke document), `select[data-urut-pilih="#tabel"]` (bagian 31: urut baris tbody di browser menurut tr[data-urut-nilai]; ""=semula,
+  (peringatan nomor kembar, debounce 300 ms), `[data-daftar-tugas-petugas]` (bagian 33: satu isian per tugas di modal petugas,
+  Tambah tugas dari <template data-cetakan-tugas>, hapus per baris, Enter = tugas berikutnya, maks. data-maks), `details[data-menu]` (bagian 30: menu tarik-turun, tertutup saat klik di luar/Esc; didelegasikan ke document), `select[data-urut-pilih="#tabel"]` (bagian 31: urut baris tbody di browser menurut tr[data-urut-nilai]; ""=semula,
   "naik"=A–Z, "turun"=Z–A), `[data-buka-dialog="#id"]` + `dialog[data-dialog-awal]` (bagian 32: buka formulir dalam modal;
   dialog yang dirender `open` oleh server dijadikan modal, ?tambah/?ubah dibuang dari alamat saat ditutup; Batal =
   formmethod="dialog"), `data-saring-hitung="#id"` (bagian 11: jumlah item yang tampil; `select[data-saring-pilih="#wadah"]

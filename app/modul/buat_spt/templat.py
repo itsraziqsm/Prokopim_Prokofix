@@ -3,8 +3,13 @@
     python -m app.modul.buat_spt.templat "contoh SPT.docx"
 
 Yang DIPERTAHANKAN dari contoh: paragraf pertama utuh (kop = logo + kotak teks + garis yang melayang di
-dalamnya; header Word memang kosong), ukuran halaman 21 x 35 cm & margin (sectPr), judul, kalimat pembuka,
-header tabel, "Untuk : 1. 2. 3.", "Ditetapkan : di Medan", garis di bawah "Pada Tanggal", dan ruang tanda tangan.
+dalamnya; header Word memang kosong), margin (sectPr; ukuran halaman diganti F4), judul, kalimat pembuka,
+header tabel, "Untuk : 1. 2. 3.", "Ditetapkan : di Medan", dan ruang tanda tangan.
+Lalu disamakan dengan SPT kantor yang sudah dicetak (rapikan_format): sel "Nama / NIP" satu paragraf, tabel menempel
+di bawah kalimat pembuka, baris header serapat baris isi, TANPA garis di bawah "Pada Tanggal", ruang tanda tangan
+RUANG_TTD baris kosong, huruf sisa di paragraf kop dibuang, kertas F4 (UKURAN_F4; semua dokumen Lembur F4). Templat yang sudah ada bisa dirapikan ulang tanpa contoh:
+
+    python -m app.modul.buat_spt.templat --rapikan [app/templat_docx/spt.docx]
 Yang DIGANTI penanda: nomor, kalimat kegiatan, tanggal penetapan, isi tabel (menjadi SATU baris contoh),
 jabatan/nama/pangkat/NIP penandatangan.
 Tata letak tabel panjang: baris header diulang di tiap halaman (w:tblHeader), baris tidak terpotong
@@ -177,10 +182,94 @@ def ubah_dokumen(akar):
     _trpr(model, "cantSplit")
     sel = model.findall(w("tc"))
     _isi_sel(sel[0], ["{no}"], jc="center")
-    _isi_sel(sel[1], ["{nama}", "NIP {nip}"])
+    _isi_sel(sel[1], ["{nama_nip}"])
     _isi_sel(sel[2], ["{jabatan}"])
     _isi_sel(sel[3], ["{uraian}"])
     buang_id_paragraf(model)
+    rapikan_format(akar)
+
+
+RUANG_TTD = 4    # baris kosong antara jabatan dan nama penandatangan (SPT kantor yang dicetak)
+UKURAN_F4 = ("11907", "18711")   # 21 x 33 cm dalam twip — SAMA dengan Word Berita Lembur (arsip_liputan/ekspor.py)
+
+
+def _kosong(p):
+    """Paragraf tanpa teks dan tanpa gambar/garis."""
+    return (p.tag == w("p") and not teks_paragraf(p).strip()
+            and not any(etree.QName(e).localname in ("drawing", "pict", "AlternateContent") for e in p.iter()))
+
+
+def rapikan_format(akar):
+    """Samakan tata letak dengan SPT kantor yang dicetak. Idempoten (aman dijalankan berulang)."""
+    body = akar.find(w("body"))
+    anak = [e for e in body if e.tag in (w("p"), w("tbl"))]
+    # 1) Paragraf kop: buang huruf yang tertinggal di luar kotak teks (mis. "p" yang menyembul di atas garis kop)
+    kop = anak[0]
+    for r in run_milik(kop):
+        if r.find(w("t")) is not None and r.find(f".//{w('drawing')}") is None:
+            kop.remove(r)
+    # 2) Tabel menempel langsung di bawah kalimat pembuka
+    tbl = next(e for e in anak if e.tag == w("tbl"))
+    sebelum = tbl.getprevious()
+    while sebelum is not None and _kosong(sebelum):
+        body.remove(sebelum)
+        sebelum = tbl.getprevious()
+    # 3) Baris header serapat baris isi (spasi setelah 5 pt) dan teks di tengah sel secara vertikal
+    header = tbl.find(w("tr"))
+    for tc in header.findall(w("tc")):
+        for sp in tc.iter(w("spacing")):
+            sp.set(w("after"), "100")
+        tcpr = tc.find(w("tcPr"))
+        if tcpr is not None and tcpr.find(w("vAlign")) is None:
+            v = etree.SubElement(tcpr, w("vAlign"))
+            v.set(w("val"), "center")
+    # 4) Sel nama (templat lama: "{nama}" + "NIP {nip}") -> satu paragraf "{nama_nip}"
+    for tc in tbl.iter(w("tc")):
+        paragraf = tc.findall(w("p"))
+        if paragraf and teks_paragraf(paragraf[0]).strip() == "{nama}":
+            _isi_sel(tc, ["{nama_nip}"])
+    # 5) Tanpa garis di bawah "Pada Tanggal" (paragrafnya tetap, sebagai jarak ke jabatan)
+    for p in body.findall(w("p")):
+        if teks_paragraf(p).strip().startswith("Pada Tanggal"):
+            garis = p.getnext()
+            if garis is not None and garis.tag == w("p") and not teks_paragraf(garis).strip():
+                for r in list(garis.findall(w("r"))):
+                    garis.remove(r)
+            break
+    # 6) Kertas F4 (semua dokumen Lembur memakai F4; margin dari contoh tetap)
+    for pgsz in body.iter(w("pgSz")):
+        pgsz.set(w("w"), UKURAN_F4[0])
+        pgsz.set(w("h"), UKURAN_F4[1])
+    # 7) Ruang tanda tangan = RUANG_TTD paragraf kosong antara {ttd_jabatan} dan {ttd_nama}
+    jabatan = next(p for p in body.findall(w("p")) if "{ttd_jabatan}" in teks_paragraf(p))
+    kosong = []
+    p = jabatan.getnext()
+    while p is not None and _kosong(p):
+        kosong.append(p)
+        p = p.getnext()
+    for p in kosong[RUANG_TTD:]:
+        body.remove(p)
+    while len(kosong) < RUANG_TTD and kosong:
+        salinan = copy.deepcopy(kosong[-1])
+        buang_id_paragraf(salinan)
+        kosong[-1].addnext(salinan)
+        kosong.append(salinan)
+
+
+def rapikan_templat(jalur=TUJUAN_BAWAAN):
+    """Terapkan rapikan_format() pada templat yang sudah ada (entri ZIP lain disalin apa adanya)."""
+    jalur = Path(jalur)
+    sementara = jalur.with_name(jalur.name + ".sementara")
+    with zipfile.ZipFile(jalur) as zin:
+        akar = etree.fromstring(zin.read("word/document.xml"))
+        rapikan_format(akar)
+        data_baru = etree.tostring(akar, xml_declaration=True, encoding="UTF-8", standalone=True)
+        with zipfile.ZipFile(sementara, "w") as zout:
+            for info in zin.infolist():
+                data = data_baru if info.filename == "word/document.xml" else zin.read(info.filename)
+                zout.writestr(info, data, compress_type=info.compress_type)
+    sementara.replace(jalur)
+    return jalur
 
 
 def _kosongkan_penulis(xml):
@@ -207,6 +296,9 @@ def buat_templat(contoh, tujuan=TUJUAN_BAWAAN):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "--rapikan":
+        print("Templat dirapikan:", rapikan_templat(*sys.argv[2:3]))
+        sys.exit(0)
     if len(sys.argv) < 2:
         print("Pakai: python -m app.modul.buat_spt.templat <contoh SPT.docx> [tujuan.docx]")
         sys.exit(1)

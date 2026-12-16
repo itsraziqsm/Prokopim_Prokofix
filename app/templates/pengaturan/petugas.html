@@ -2,21 +2,38 @@
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/ui.html" import field %}
 
+{#- Satu baris isian tugas (nomor diperbarui app.js saat baris ditambah/dihapus). -#}
+{% macro isian_tugas(nama, no, nilai) -%}
+<li class="flex items-center gap-2" data-baris-tugas>
+  <span class="w-6 shrink-0 text-right text-sm tabular-nums text-redup" aria-hidden="true" data-nomor-tugas>{{ no }}.</span>
+  <input name="{{ nama }}" type="text" class="input min-w-0 flex-1" value="{{ nilai }}" maxlength="300" autocomplete="off"
+         aria-label="Tugas {{ no }}" {% if no == 1 %}placeholder="Mis. Dokumentasi foto"{% endif %} data-isian-tugas>
+  <button type="button" class="tombol tombol-teks min-h-10 shrink-0 px-2 text-bahaya-teks" hidden data-hapus-tugas
+          aria-label="Hapus tugas {{ no }}" title="Hapus tugas">{{ ikon("hapus", "size-4") }}</button>
+</li>
+{%- endmacro %}
+
 {#- Isian satu petugas. akhiran "_pt_baru" (tambah) atau "_pt_<id>" (ubah). isian = nilai kiriman yang ditolak (galat 400). -#}
 {% macro isian_petugas(akhiran, p) -%}
 {% set k = namespace(nama="nama" ~ akhiran, nip="nip" ~ akhiran, pkt="pangkat" ~ akhiran, jab="jabatan" ~ akhiran,
-                     ur="uraian" ~ akhiran, ikut="selalu_ikut" ~ akhiran, non="nonaktif" ~ akhiran) %}
+                     ur="uraian" ~ akhiran, tg="tugas" ~ akhiran, ikut="selalu_ikut" ~ akhiran, non="nonaktif" ~ akhiran) %}
 {% set ada = k.nama in isian %}
 {{ field(k.nama, "Nama", nilai=isian[k.nama] if ada else (p.nama if p else ""), galat=galat[k.nama], autocomplete="off", placeholder="Mis. Bambang Hermawan") }}
 {{ field(k.nip, "NIP (opsional)", nilai=isian[k.nip] if ada else (p.nip if p else ""), wajib=false, autocomplete="off") }}
 {{ field(k.pkt, "Pangkat (opsional)", nilai=isian[k.pkt] if ada else (p.pangkat if p else ""), wajib=false, autocomplete="off", placeholder="Mis. Penata (III/c)") }}
 {{ field(k.jab, "Jabatan", nilai=isian[k.jab] if ada else (p.jabatan if p else ""), galat=galat[k.jab], autocomplete="off", placeholder="Mis. Staff Bagian Prokopim") }}
-<div class="sm:col-span-2">
-  <label for="f-{{ k.ur }}" class="label">Uraian tugas (opsional)</label>
-  <textarea id="f-{{ k.ur }}" name="{{ k.ur }}" rows="3" class="input" aria-describedby="p-{{ k.ur }}"
-            placeholder="Mis.&#10;Dokumentasi foto&#10;Dokumentasi video">{{ isian[k.ur] if ada else (p.uraian if p else "") }}</textarea>
-  <p id="p-{{ k.ur }}" class="petunjuk">Satu baris satu tugas. Tugas pertama terisi otomatis di SPT.</p>
-</div>
+{#- Uraian tugas: satu isian per tugas (name berulang "tugas<akhiran>"); "Tambah tugas" menambah isian dari
+    <template> (app.js bagian 33). Tugas pertama terisi otomatis di formulir SPT. -#}
+{% set daftar_tugas = (isian[k.ur] if ada else (p.uraian if p else "")).split("\n") %}
+<fieldset class="grid gap-2 sm:col-span-2" data-daftar-tugas-petugas data-maks="{{ tugas_maks }}">
+  <legend class="label">Uraian tugas (opsional)</legend>
+  <ol class="grid gap-2" role="list" data-wadah-tugas>
+    {% for t in daftar_tugas %}{{ isian_tugas(k.tg, loop.index, t) }}{% endfor %}
+  </ol>
+  <template data-cetakan-tugas>{{ isian_tugas(k.tg, 0, "") }}</template>
+  <div><button type="button" class="tombol tombol-sekunder min-h-9" hidden data-tambah-tugas>{{ ikon("plus", "size-4") }}<span>Tambah tugas</span></button></div>
+  <p class="petunjuk">Tugas pertama terisi otomatis di SPT.</p>
+</fieldset>
 <div class="flex flex-wrap gap-x-6 gap-y-2 sm:col-span-2">
   <label class="inline-flex items-center gap-2.5 text-sm">
     <input type="checkbox" name="{{ k.ikut }}" value="1" class="size-4 accent-aksen"

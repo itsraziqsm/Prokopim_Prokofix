@@ -36,10 +36,10 @@ def hari_tanggal(d):
 
 
 def jam_teks(mulai, selesai=""):
-    """('14:30', '15:30') -> '14.30 – 15.30 WIB'; tanpa jam selesai -> '14.30 WIB s.d. selesai'."""
+    """('14:30', '15:30') -> '14.30-15.30 WIB' (sesuai SPT kantor); tanpa jam selesai -> '14.30 WIB s.d. selesai'."""
     mulai = mulai.replace(":", ".")
     if selesai:
-        return f"{mulai} – {selesai.replace(':', '.')} WIB"
+        return f"{mulai}-{selesai.replace(':', '.')} WIB"
     return f"{mulai} WIB s.d. selesai"
 
 

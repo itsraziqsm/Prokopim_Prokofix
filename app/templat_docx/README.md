@@ -18,7 +18,7 @@ Templat SPT berpenanda, dibuat dari dokumen SPT asli kantor dengan:
 python -m app.modul.buat_spt.templat "contoh SPT.docx"
 ```
 
-Kop (logo, kotak teks, garis) di paragraf pertama, ukuran halaman 21 x 35 cm, dan margin diambil apa adanya dari
+Kop (logo, kotak teks, garis) di paragraf pertama, ukuran halaman F4 21 x 33 cm (semua dokumen Lembur F4), dan margin diambil apa adanya dari
 contoh. Penanda yang diisi aplikasi: `{nomor}` `{sebutan}` `{tahun}` `{hari_tanggal}` `{jam}` `{kegiatan}` `{di_tempat}`
 `{tanggal_penetapan}` `{ttd_jabatan}` `{ttd_nama}` `{ttd_pangkat}` `{ttd_nip}`, dan satu baris tabel contoh
 `{no}` `{nama}` / `NIP {nip}` `{jabatan}` `{uraian}` yang digandakan per petugas. Templat boleh diedit di Word

@@ -37,7 +37,7 @@ def xml_templat():
 
 
 NILAI = {"nomor": "800/1/SPT/2026", "sebutan": "Wakil Walikota Medan", "tahun": "2026",
-         "hari_tanggal": "Minggu 6 Desember 2026", "jam": "14.30 – 15.30 WIB", "kegiatan": "Rapat Koordinasi",
+         "hari_tanggal": "Minggu 6 Desember 2026", "jam": "14.30-15.30 WIB", "kegiatan": "Rapat Koordinasi",
          "di_tempat": " di Balai Kota", "tanggal_penetapan": "5 Desember 2026",
          "ttd_jabatan": "Kepala Bagian\nProtokol dan Komunikasi Pimpinan", "ttd_nama": "Penanda Tangan",
          "ttd_pangkat": "Pembina (IV/a)", "ttd_nip": "197001012000011001"}
@@ -53,7 +53,7 @@ class UjiTeks(unittest.TestCase):
     def test_tanggal_dan_jam(self):
         self.assertEqual(teks.hari_tanggal(date(2026, 12, 6)), "Minggu 6 Desember 2026")
         self.assertEqual(teks.tanggal_teks(date(2026, 12, 5)), "5 Desember 2026")
-        self.assertEqual(teks.jam_teks("14:30", "15:30"), "14.30 – 15.30 WIB")
+        self.assertEqual(teks.jam_teks("14:30", "15:30"), "14.30-15.30 WIB")
         self.assertEqual(teks.jam_teks("08:00"), "08.00 WIB s.d. selesai")
         self.assertEqual(teks.baca_jam("14.30"), "14:30")
         self.assertEqual(teks.baca_jam(""), "")
@@ -120,11 +120,12 @@ class UjiDokumen(unittest.TestCase):
         self.assertNotRegex(semua, r"\{[a-z_]+\}")
         self.assertIn("NOMOR : 800/1/SPT/2026", baris)
         self.assertIn("Sehubungan dengan Jadwal Kegiatan Wakil Walikota Medan Tahun 2026, pada hari Minggu 6 Desember "
-                      "2026, pukul 14.30 – 15.30 WIB dengan kegiatan Rapat Koordinasi di Balai Kota, maka ditugaskan "
+                      "2026, pukul 14.30-15.30 WIB dengan kegiatan Rapat Koordinasi di Balai Kota, maka ditugaskan "
                       "kepada nama-nama sebagai berikut :", baris)
         self.assertIn("NIP 197001012000011001", baris)
-        # NIP petugas hanya bila ada (petugas 1 & 3)
-        self.assertEqual([b for b in baris if b.startswith("NIP 1990")], ["NIP 199001012020011001"] * 2)
+        # Satu sel "Nama / NIP" seperti SPT kantor; tanpa NIP = nama saja (petugas 2)
+        self.assertEqual([b for b in baris if b.startswith("Petugas ")],
+                         ["Petugas 1 / 199001012020011001", "Petugas 2", "Petugas 3 / 199001012020011001"])
         with zipfile.ZipFile(jalur) as z:
             akar = etree.fromstring(z.read("word/document.xml"))
         tabel = next(akar.iter(f"{{{W}}}tbl"))
@@ -154,7 +155,7 @@ class UjiTemplat(unittest.TestCase):
         akar = xml_templat()
         teks_semua = " ".join(dokumen.teks_paragraf(p) for p in akar.iter(f"{{{W}}}p"))
         for nama in ("nomor", "sebutan", "tahun", "hari_tanggal", "jam", "kegiatan", "di_tempat", "tanggal_penetapan",
-                     "ttd_jabatan", "ttd_nama", "ttd_pangkat", "ttd_nip", "no", "nama", "nip", "jabatan", "uraian"):
+                     "ttd_jabatan", "ttd_nama", "ttd_pangkat", "ttd_nip", "no", "nama_nip", "jabatan", "uraian"):
             self.assertEqual(teks_semua.count("{" + nama + "}"), 1, nama)
         baris = next(akar.iter(f"{{{W}}}tbl")).findall(f"{{{W}}}tr")
         self.assertEqual(len(baris), 2)
@@ -169,13 +170,44 @@ class UjiTemplat(unittest.TestCase):
         for p in blok[:-1]:
             self.assertIsNotNone(p.find(f"{{{W}}}pPr/{{{W}}}keepNext"), dokumen.teks_paragraf(p))
         self.assertEqual(dokumen.teks_paragraf(blok[-1]), "NIP {ttd_nip}")
-        # Ukuran halaman 21 x 35 cm & margin dari dokumen contoh
+        # Kertas F4 21 x 33 cm (semua dokumen Lembur) & margin dari dokumen contoh
         sect = body.find(f"{{{W}}}sectPr")
         self.assertEqual((sect.find(f"{{{W}}}pgSz").get(f"{{{W}}}w"), sect.find(f"{{{W}}}pgSz").get(f"{{{W}}}h")),
-                         ("11907", "19845"))
+                         ("11907", "18711"))
         self.assertEqual(sect.find(f"{{{W}}}pgMar").get(f"{{{W}}}top"), "1985")
-        # Kop (paragraf pertama) tetap berisi gambar & kotak teks
+        # Kop (paragraf pertama) tetap berisi gambar & kotak teks, tanpa huruf sisa di luar kotak teks
         self.assertIsNotNone(par[0].find(f".//{{{W}}}drawing"))
+        self.assertEqual([t.text for r in par[0].findall(f"{{{W}}}r") for t in r.findall(f"{{{W}}}t")], [])
+
+    def test_format_sesuai_spt_kantor(self):
+        """Disamakan dengan SPT kantor yang dicetak (contoh pindaian)."""
+        akar = xml_templat()
+        body = akar.find(f"{{{W}}}body")
+        anak = [e for e in body if e.tag in (f"{{{W}}}p", f"{{{W}}}tbl")]
+        tbl = next(e for e in anak if e.tag == f"{{{W}}}tbl")
+        # Tabel menempel langsung di bawah kalimat pembuka
+        self.assertTrue(dokumen.teks_paragraf(anak[anak.index(tbl) - 1]).startswith("Sehubungan"))
+        # Header serapat baris isi
+        header = tbl.find(f"{{{W}}}tr")
+        self.assertEqual({sp.get(f"{{{W}}}after") for sp in header.iter(f"{{{W}}}spacing")}, {"100"})
+        # Tanpa garis di bawah "Pada Tanggal": tidak ada gambar/garis setelah kop
+        par = [p for p in body if p.tag == f"{{{W}}}p"]
+        i = next(i for i, p in enumerate(par) if dokumen.teks_paragraf(p).startswith("Pada Tanggal"))
+        self.assertIsNone(par[i + 1].find(f".//{{{W}}}drawing"))
+        # Ruang tanda tangan = 4 baris kosong
+        j = next(i for i, p in enumerate(par) if "{ttd_jabatan}" in dokumen.teks_paragraf(p))
+        k = next(i for i, p in enumerate(par) if "{ttd_nama}" in dokumen.teks_paragraf(p))
+        self.assertEqual(k - j - 1, 4)
+        self.assertEqual(teks.jam_teks("15:00", "16:00"), "15.00-16.00 WIB")
+
+    def test_rapikan_idempoten(self):
+        from app.modul.buat_spt import templat
+        salinan = Path(tempfile.mkdtemp()) / "spt.docx"
+        self.addCleanup(shutil.rmtree, salinan.parent, ignore_errors=True)
+        shutil.copy(TEMPLAT, salinan)
+        templat.rapikan_templat(salinan)
+        with zipfile.ZipFile(salinan) as a, zipfile.ZipFile(TEMPLAT) as b:
+            self.assertEqual(a.read("word/document.xml"), b.read("word/document.xml"))
 
     def test_tanpa_data_contoh(self):
         with zipfile.ZipFile(TEMPLAT) as z:
@@ -302,6 +334,28 @@ class UjiPengaturanSpt(DasarSpt):
         self.assertEqual(self.sql("SELECT uraian FROM spt_petugas WHERE nama = 'Siti'")[0][0],
                          "Dokumentasi foto\nDokumentasi video\nPeliputan")
 
+    def test_satu_isian_per_tugas(self):
+        # Formulir: satu isian per tugas + tombol Tambah tugas
+        html = self.klien.get("/pengaturan/petugas").get_data(as_text=True)
+        self.assertIn('name="tugas_pt_baru"', html)
+        self.assertIn("data-tambah-tugas", html)
+        self.assertNotIn('name="uraian_pt_baru"', html)
+        r = self.klien.post("/pengaturan/petugas", data={"csrf_token": self.token("/pengaturan/petugas"),
+                            "nama_pt_baru": "Rina", "jabatan_pt_baru": "Staf",
+                            "tugas_pt_baru": ["Dokumentasi foto ", "", "Drone", "dokumentasi FOTO"]})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.sql("SELECT uraian FROM spt_petugas WHERE nama = 'Rina'")[0][0], "Dokumentasi foto\nDrone")
+        pid = self.sql("SELECT id FROM spt_petugas WHERE nama = 'Rina'")[0][0]
+        html = self.klien.get(f"/pengaturan/petugas?ubah={pid}").get_data(as_text=True)
+        self.assertEqual(html.count(f'name="tugas_pt_{pid}"'), 3)          # 2 tugas + cetakan <template>
+        # Isian ditolak: tugas yang sudah diketik tetap tampil satu per isian
+        r = self.klien.post("/pengaturan/petugas", data={"csrf_token": self.token("/pengaturan/petugas"),
+                            "nama_pt_baru": "", "jabatan_pt_baru": "Staf", "tugas_pt_baru": ["Satu", "Dua"]})
+        self.assertEqual(r.status_code, 400)
+        teks = r.get_data(as_text=True)
+        self.assertIn('value="Satu"', teks)
+        self.assertIn('value="Dua"', teks)
+
     def test_ubah_lewat_formulir_atas_dan_hapus_terpilih(self):
         pid = self.sql("SELECT id FROM spt_petugas WHERE nama = 'M. Taufiq Rizal'")[0][0]
         html = self.klien.get(f"/pengaturan/petugas?ubah={pid}").get_data(as_text=True)
@@ -368,9 +422,9 @@ class UjiAlurSpt(DasarSpt):
         self.assertIn("Sehubungan dengan Jadwal Kegiatan Wakil Walikota Medan Tahun 2026, pada hari Minggu 6 Desember "
                       "2026, pukul 14.30 WIB s.d. selesai dengan kegiatan Rapat Koordinasi, maka ditugaskan kepada "
                       "nama-nama sebagai berikut :", baris)
-        # Petugas terdaftar: penulisan, jabatan & uraian dari daftar, NIP di bawah nama; sekali pakai: isian sendiri
-        i = baris.index("M. Taufiq Rizal")
-        self.assertEqual(baris[i:i + 4], ["M. Taufiq Rizal", "NIP 198501012010011002", "Staf Prokopim", "Dokumentasi"])
+        # Petugas terdaftar: penulisan, jabatan & uraian dari daftar, "Nama / NIP"; sekali pakai: isian sendiri
+        i = baris.index("M. Taufiq Rizal / 198501012010011002")
+        self.assertEqual(baris[i:i + 3], ["M. Taufiq Rizal / 198501012010011002", "Staf Prokopim", "Dokumentasi"])
         j = baris.index("Orang Luar")
         self.assertEqual(baris[j:j + 3], ["Orang Luar", "Wartawan", "Liputan"])
         self.assertIn("Pada Tanggal:      5 Desember 2026", baris)
@@ -393,7 +447,7 @@ class UjiAlurSpt(DasarSpt):
         sid = self.buat(petugas_nama=["M. TAUFIQ RIZAL", "ORANG LUAR, S.KOM"])
         folder, docx, _ = self.berkas(sid)
         baris = dokumen.teks_dokumen(folder / docx)
-        for nama in ("M. Taufiq Rizal", "Orang Luar, S.Kom", "Penanda Tangan, S.H."):
+        for nama in ("M. Taufiq Rizal / 198501012010011002", "Orang Luar, S.Kom", "Penanda Tangan, S.H."):
             self.assertIn(nama, baris)
         self.assertNotIn("ORANG LUAR, S.KOM", baris)
 
@@ -423,7 +477,7 @@ class UjiAlurSpt(DasarSpt):
         self.buat(f"/buat-spt/{sid}/proses", nomor="800/2/SPT/2026", jam_selesai="15:30")
         self.assertEqual(self.sql("SELECT id, nomor FROM spt"), [(spt_id, "800/2/SPT/2026")])
         self.assertEqual(sorted(f.name for f in folder.iterdir()), ["800-2-SPT-2026.docx"])
-        self.assertIn("14.30 – 15.30 WIB", " ".join(dokumen.teks_dokumen(folder / "800-2-SPT-2026.docx")))
+        self.assertIn("14.30-15.30 WIB", " ".join(dokumen.teks_dokumen(folder / "800-2-SPT-2026.docx")))
         self.assertEqual(self.sql("SELECT spt_id FROM liputan"), [(spt_id,)])
         # Duplikat: isian tersalin, nomor kosong
         teks_ = self.klien.get(f"/buat-spt/baru?salin={sid}").get_data(as_text=True)

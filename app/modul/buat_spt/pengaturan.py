@@ -31,7 +31,7 @@ def daftar_tugas(uraian):
 
 
 def rapikan_tugas(teks):
-    """Isian textarea -> kolom uraian: tiap baris dirapikan, baris kosong & kembar dibuang, maks. TUGAS_MAKS."""
+    """Daftar tugas (satu per baris) -> kolom uraian: tiap baris dirapikan, baris kosong & kembar dibuang, maks. TUGAS_MAKS."""
     hasil = []
     for baris in str(teks or "").replace("\r", "").split("\n"):
         baris = rapikan(baris, URAIAN_MAKS)
@@ -87,7 +87,9 @@ def baca_petugas(form, akhiran=""):
         "nip": rapikan(form.get("nip" + akhiran, ""), NIP_MAKS),
         "pangkat": rapikan(form.get("pangkat" + akhiran, ""), PANGKAT_MAKS),
         "jabatan": rapikan(form.get("jabatan" + akhiran, ""), JABATAN_MAKS),
-        "uraian": rapikan_tugas(form.get("uraian" + akhiran, "")),
+        # Satu isian per tugas (tugas<akhiran>, boleh berulang); "uraian" = bentuk lama satu textarea
+        "uraian": rapikan_tugas("\n".join(form.getlist("tugas" + akhiran)) if ("tugas" + akhiran) in form
+                                else form.get("uraian" + akhiran, "")),
         "selalu_ikut": 1 if form.get("selalu_ikut" + akhiran) == "1" else 0,
         "aktif": 0 if form.get("nonaktif" + akhiran) == "1" else 1,
     }

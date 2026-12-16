@@ -186,7 +186,7 @@ def cari_baris_model(body):
     """(tabel, baris) yang memuat {nama}; None bila templat tidak punya baris petugas."""
     for tbl in body.iter(w("tbl")):
         for tr in tbl.findall(w("tr")):
-            if any("{nama}" in teks_paragraf(p) for p in tr.iter(w("p"))):
+            if any("{nama" in teks_paragraf(p) for p in tr.iter(w("p"))):
                 return tbl, tr
     return None
 
@@ -194,12 +194,15 @@ def cari_baris_model(body):
 def isi_tabel(body, daftar_petugas):
     ketemu = cari_baris_model(body)
     if ketemu is None:
-        raise GalatTemplat("Templat SPT tidak memuat baris petugas berpenanda {nama}.")
+        raise GalatTemplat("Templat SPT tidak memuat baris petugas berpenanda {nama_nip}.")
     _tbl, model = ketemu
     for no, orang in enumerate(daftar_petugas, start=1):
         baris = copy.deepcopy(model)
         buang_id_paragraf(baris)
-        nilai = {"no": str(no), "nama": orang.get("nama", ""), "nip": orang.get("nip", ""),
+        nama, nip = orang.get("nama", ""), str(orang.get("nip") or "").strip()
+        nilai = {"no": str(no), "nama": nama, "nip": nip,
+                 # Satu sel "Nama / NIP" seperti SPT kantor; tanpa NIP = nama saja
+                 "nama_nip": f"{nama} / {nip}" if nip else nama,
                  "jabatan": orang.get("jabatan", ""), "uraian": orang.get("uraian", "")}
         buang_paragraf_kosong_opsional(baris, nilai)
         for p in baris.iter(w("p")):
