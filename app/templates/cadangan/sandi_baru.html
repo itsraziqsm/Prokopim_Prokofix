@@ -5,7 +5,7 @@
 {% block judul %}Buat kata sandi cadangan · {{ nama_aplikasi }}{% endblock %}
 
 {% block konten %}
-<div class="mb-4">{{ remah([("Pengaturan", url_for('utama.pengaturan')), ("Cadangan", None)]) }}</div>
+<div class="mb-4">{{ remah(remah_pengaturan("cadangan") + [("Cadangan", None)]) }}</div>
 <h1 class="mb-6">Buat kata sandi cadangan</h1>
 <form method="post" action="{{ url_for('cadangan.sandi_baru') }}" class="panel grid max-w-md gap-5" novalidate data-kirim-sekali>
   {{ csrf_field() }}

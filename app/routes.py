@@ -5,7 +5,8 @@ Blueprint = kumpulan route yang dikelompokkan, lalu didaftarkan di create_app().
 import math
 from datetime import datetime
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
+from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, session,
+                   url_for)
 from markupsafe import Markup, escape
 
 from . import alat_pengguna, berkas as berkas_hasil, cetak, log_proses
@@ -249,10 +250,42 @@ SUB_PENGATURAN = {
 }
 
 
+# Tab halaman depan Pengaturan (/pengaturan?tab=<id>), urut tampil.
+TAB_PENGATURAN = {"umum": "Umum", "lembur": "Lembur", "spt": "SPT", "sistem": "Sistem"}
+TAB_BAWAAN = "umum"
+# SATU-SATUNYA pemetaan sub-halaman -> tab: kartu di halaman depan & breadcrumb "Pengaturan › <Tab> › <judul>".
+# Kunci = bagian SUB_PENGATURAN, ditambah halaman di luar SUB_PENGATURAN (akun, log, cadangan).
+TAB_SUB = {
+    "tampilan": "umum", "akun": "umum",
+    "arsip_lembur": "lembur", "cari_berita": "lembur",
+    "tokoh": "spt", "petugas": "spt", "penandatangan": "spt",
+    "log": "sistem", "cadangan": "sistem",
+}
+KUNCI_TAB_SESI = "tab_pengaturan"   # tab terakhir yang dibuka (cookie sesi Flask; bukan data rahasia)
+
+
+def url_tab_pengaturan(tab):
+    return url_for("utama.pengaturan", tab=tab)
+
+
+def remah_pengaturan(bagian):
+    """Dua tingkat pertama breadcrumb sub-halaman: [("Pengaturan", url tab), (<Tab>, url tab)]."""
+    tab = TAB_SUB[bagian]
+    url = url_tab_pengaturan(tab)
+    return [("Pengaturan", url), (TAB_PENGATURAN[tab], url)]
+
+
+@bp.app_context_processor
+def pembantu_pengaturan():
+    """remah_pengaturan() tersedia di SEMUA template (sub-halaman, Log, Cadangan)."""
+    return {"remah_pengaturan": remah_pengaturan}
+
+
 def _halaman_sub(bagian, galat=None, isian=None, status_kode=200):
     """Render satu sub-halaman Pengaturan (juga dipakai ulang saat isian ditolak: galat inline, status 400)."""
     judul, templat, data = SUB_PENGATURAN[bagian]
-    return render_template(templat, judul_sub=judul, galat=galat or {}, isian=isian or {}, **data()), status_kode
+    return render_template(templat, judul_sub=judul, bagian_sub=bagian, galat=galat or {}, isian=isian or {},
+                           **data()), status_kode
 
 
 def _ke(endpoint, fokus=None):
@@ -262,10 +295,18 @@ def _ke(endpoint, fokus=None):
 
 @bp.route("/pengaturan")
 def pengaturan():
+    # ?tab= tak dikenal/kosong -> tab terakhir yang diingat -> Umum
+    tab = request.args.get("tab", "")
+    if tab in TAB_PENGATURAN:
+        session[KUNCI_TAB_SESI] = tab
+    else:
+        tab = session.get(KUNCI_TAB_SESI)
+        tab = tab if tab in TAB_PENGATURAN else TAB_BAWAAN
     db = ambil_db()
     hitung = lambda sql: db.execute(sql).fetchone()[0]
     return render_template(
         "pengaturan/index.html",
+        tab=tab, daftar_tab=TAB_PENGATURAN, tab_sub=TAB_SUB,
         jumlah={"sumber": hitung("SELECT COUNT(*) FROM sumber_cari WHERE aktif = 1"),
                 "tokoh": hitung("SELECT COUNT(*) FROM tokoh"),
                 "petugas": hitung("SELECT COUNT(*) FROM spt_petugas WHERE aktif = 1"),
@@ -292,6 +333,11 @@ def simpan_pengaturan_arsip_lembur():
     log_proses.catat("arsip_liputan", "Ubah pengaturan Arsip Lembur",
                      detail="Simpan otomatis " + ("aktif" if aktif else "mati"))
     flash("Simpan otomatis " + ("diaktifkan." if aktif else "dimatikan."), "sukses")
+    # Toggle di kartu halaman depan mengirim kembali=<url tab>; hanya alamat tab Pengaturan yang diterima,
+    # selain itu (URL bebas, alamat luar) kembali ke sub-halamannya seperti biasa.
+    kembali = request.form.get("kembali", "")
+    if kembali in {url_tab_pengaturan(t) for t in TAB_PENGATURAN}:
+        return redirect(kembali)
     return _ke(".pengaturan_arsip_lembur")
 
 

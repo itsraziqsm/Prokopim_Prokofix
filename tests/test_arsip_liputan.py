@@ -821,7 +821,7 @@ class UjiSimpanOtomatis(DasarWebLembur):
         self.assertEqual(r.status_code, 409)
         self.assertEqual(r.get_json(), {"ok": False, "sebab": "simpan otomatis tidak aktif"})
         self.assertEqual(self.baris("SELECT isi FROM liputan"), [(fl.ISI_CONTOH,)])
-        teks = self.klien.get("/pengaturan").get_data(as_text=True)
+        teks = self.klien.get("/pengaturan?tab=lembur").get_data(as_text=True)
         self.assertIn('href="/pengaturan/arsip-lembur"', teks)
         self.assertIn("Simpan otomatis mati", teks)
         self.assertNotRegex(self.klien.get("/pengaturan/arsip-lembur").get_data(as_text=True),
@@ -833,7 +833,7 @@ class UjiSimpanOtomatis(DasarWebLembur):
         self.assertEqual(self.baris("SELECT nilai FROM pengaturan WHERE nama = 'lembur_simpan_otomatis'"), [("1",)])
         self.assertRegex(self.klien.get("/pengaturan/arsip-lembur").get_data(as_text=True),
                          r'name="simpan_otomatis"[^>]*checked')
-        self.assertIn("Simpan otomatis aktif", self.klien.get("/pengaturan").get_data(as_text=True))
+        self.assertIn("Simpan otomatis aktif", self.klien.get("/pengaturan?tab=lembur").get_data(as_text=True))
         html = self.klien.get(f"/liputan/{lid}").get_data(as_text=True)
         self.assertIn(f'data-simpan-otomatis="/liputan/{lid}/simpan-otomatis"', html)
         self.assertIn("data-indikator-simpan", html)

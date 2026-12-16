@@ -1,61 +1,103 @@
-{#- Pengaturan: hanya kartu navigasi ke sub-halaman (routes.SUB_PENGATURAN). -#}
+{#- Pengaturan: TAB (?tab=umum|lembur|spt|sistem, dirender server tanpa JS) + grid kartu navigasi ke sub-halaman.
+    Kartu tampil di tab menurut routes.TAB_SUB (tab_sub; satu sumber dengan breadcrumb sub-halaman), urut seperti di bawah. -#}
 {% extends "base.html" %}
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Pengaturan · {{ nama_aplikasi }}{% endblock %}
 
-{% macro kartu(judul, url, nama_ikon, keterangan, ringkas=None) -%}
-<li class="grid">
+{#- Kartu = satu tautan penuh. Kendali tambahan (mis. toggle) lewat {% call %}: dirender DI LUAR tautan (saudara,
+    diposisikan di kanan judul) agar tidak ada elemen interaktif di dalam <a>. -#}
+{% macro kartu(judul, url, nama_ikon, keterangan, ringkas=None, peringatan=False) -%}
+<li class="relative grid">
   <a href="{{ url }}"
      class="group flex flex-col gap-3 rounded-xl border border-garis bg-permukaan p-5 text-teks no-underline shadow-kartu
             transition hover:border-garis-kuat hover:shadow-angkat focus-visible:rounded-xl">
-    <span class="flex items-center gap-3">
+    <span class="flex items-center gap-3 {{ 'pr-14' if caller }}">
       <span class="text-aksen">{{ ikon(nama_ikon, "size-6") }}</span>
       <span class="text-lg font-semibold">{{ judul }}</span>
     </span>
     <span class="text-redup">{{ keterangan }}</span>
-    {% if ringkas %}<span class="mt-auto text-sm font-medium text-teks">{{ ringkas }}</span>{% endif %}
+    {% if ringkas and peringatan %}
+    <span class="mt-auto inline-flex items-center gap-2 self-start rounded-md bg-dev-latar px-2 py-1 text-sm font-medium text-dev-teks">{{ ikon("peringatan", "size-4") }}<span>{{ ringkas }}</span></span>
+    {% elif ringkas %}<span class="mt-auto text-sm font-medium text-teks">{{ ringkas }}</span>{% endif %}
   </a>
+  {% if caller %}<div class="absolute right-5 top-5">{{ caller() }}</div>{% endif %}
 </li>
 {%- endmacro %}
 
 {% block konten %}
-<h1 class="mb-6">Pengaturan</h1>
+<h1 class="mb-4">Pengaturan</h1>
 
-<section aria-label="Umum">
-  <ul role="list" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-    {{ kartu("Tampilan", url_for('utama.pengaturan_tampilan'), "monitor", "Tema terang atau gelap dan pintasan Ctrl+F.") }}
-    {{ kartu("Akun", url_for('auth.akun'), "pengguna", "Nama, kata sandi, dan keluar dari aplikasi.") }}
+{#- Tab = tautan biasa; di layar sempit bilah tab digeser mendatar -#}
+<nav aria-label="Kelompok pengaturan" class="-mx-4 mb-6 overflow-x-auto border-b border-garis px-4 md:mx-0 md:px-0">
+  <ul role="list" class="flex gap-1">
+    {% for id_tab, label in daftar_tab.items() %}
+    <li>
+      <a href="{{ url_for('utama.pengaturan', tab=id_tab) }}"
+         class="-mb-px inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-4 font-medium no-underline transition-colors
+                {{ 'border-aksen text-aksen' if id_tab == tab else 'border-transparent text-redup hover:border-garis-kuat hover:text-teks' }}"
+         {% if id_tab == tab %}aria-current="page"{% endif %}>{{ label }}</a>
+    </li>
+    {% endfor %}
   </ul>
-</section>
+</nav>
 
-<section class="mt-10" aria-labelledby="kelompok-lembur">
-  <h2 id="kelompok-lembur" class="mb-4">Lembur</h2>
-  <ul role="list" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-    {{ kartu("Arsip Lembur", url_for('utama.pengaturan_arsip_lembur'), "dokumen-tulis",
-             "Perilaku formulir kegiatan, mis. simpan otomatis.",
-             "Simpan otomatis aktif" if simpan_otomatis else "Simpan otomatis mati") }}
+<section aria-label="{{ daftar_tab[tab] }}">
+  <ul role="list" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    {% if tab_sub.tampilan == tab %}
+    {{ kartu("Tampilan", url_for('utama.pengaturan_tampilan'), "monitor", "Tema terang atau gelap dan pintasan Ctrl+F.") }}
+    {% endif %}
+    {% if tab_sub.akun == tab %}
+    {{ kartu("Akun", url_for('auth.akun'), "pengguna", "Nama, kata sandi, dan keluar dari aplikasi.") }}
+    {% endif %}
+
+    {% if tab_sub.arsip_lembur == tab %}
+    {% call kartu("Arsip Lembur", url_for('utama.pengaturan_arsip_lembur'), "dokumen-tulis",
+                  "Perilaku formulir kegiatan, mis. simpan otomatis.",
+                  "Simpan otomatis aktif" if simpan_otomatis else "Simpan otomatis mati") %}
+    {#- Toggle langsung: menyimpan lewat rute yang sama dengan sub-halaman, lalu kembali ke tab ini -#}
+    <form method="post" action="{{ url_for('utama.simpan_pengaturan_arsip_lembur') }}">
+      {{ csrf_field() }}
+      <input type="hidden" name="kembali" value="{{ url_for('utama.pengaturan', tab='lembur') }}">
+      <button type="submit" name="simpan_otomatis" value="{{ '0' if simpan_otomatis else '1' }}" role="switch"
+              aria-checked="{{ 'true' if simpan_otomatis else 'false' }}" aria-label="Simpan otomatis"
+              title="{{ 'Matikan' if simpan_otomatis else 'Aktifkan' }} simpan otomatis"
+              class="group relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border border-transparent transition-colors
+                     {{ 'bg-aksen' if simpan_otomatis else 'bg-garis-kuat' }}">
+        <span aria-hidden="true" class="inline-block size-5 rounded-full bg-permukaan shadow-kartu transition-transform motion-reduce:transition-none
+                     {{ 'translate-x-5' if simpan_otomatis else 'translate-x-0.5' }}"></span>
+      </button>
+    </form>
+    {% endcall %}
+    {% endif %}
+    {% if tab_sub.cari_berita == tab %}
     {{ kartu("Cari berita", url_for('utama.pengaturan_cari_berita'), "cari",
              "Sumber pencarian, akun Instagram, dan kata penanda untuk formulir kegiatan.",
              jumlah.sumber ~ " sumber aktif" if jumlah.sumber else "Belum ada sumber aktif") }}
+    {% endif %}
+
+    {% if tab_sub.tokoh == tab %}
     {{ kartu("Daftar tokoh", url_for('utama.pengaturan_tokoh'), "pengguna",
              "Saran isian Tokoh dan sebutannya di SPT. Ubah, gabungkan, atau hapus.",
              jumlah.tokoh ~ " tokoh" if jumlah.tokoh else "Belum ada tokoh") }}
+    {% endif %}
+    {% if tab_sub.petugas == tab %}
     {{ kartu("Daftar petugas", url_for('utama.pengaturan_petugas'), "dokumen-tulis",
              "Petugas yang disarankan di tabel Buat SPT beserta jabatan dan NIP.",
              jumlah.petugas ~ " petugas aktif" if jumlah.petugas else "Belum ada petugas") }}
+    {% endif %}
+    {% if tab_sub.penandatangan == tab %}
     {{ kartu("Penandatangan SPT", url_for('utama.pengaturan_penandatangan'), "dokumen-tulis",
              "Pejabat penanda tangan SPT dan pilihan bawaannya.",
              jumlah.penandatangan ~ " penandatangan" if jumlah.penandatangan else "Belum ada penandatangan") }}
-  </ul>
-</section>
+    {% endif %}
 
-
-<section class="mt-10" aria-labelledby="kelompok-sistem">
-  <h2 id="kelompok-sistem" class="mb-4">Sistem</h2>
-  <ul role="list" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+    {% if tab_sub.log == tab %}
     {{ kartu("Log proses", url_for('utama.log'), "riwayat", "Riwayat pekerjaan setiap alat beserta lokasi berkasnya.") }}
+    {% endif %}
+    {% if tab_sub.cadangan == tab %}
     {{ kartu("Cadangan", url_for('cadangan.index'), "cadangan", "Buat, unduh, dan uji cadangan data aplikasi.",
-             "Belum ada cadangan dalam 7 hari" if perlu_cadangan else None) }}
+             "Belum ada cadangan dalam 7 hari" if perlu_cadangan else None, peringatan=true) }}
+    {% endif %}
   </ul>
 </section>
 {% endblock %}

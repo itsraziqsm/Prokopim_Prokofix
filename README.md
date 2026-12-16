@@ -72,7 +72,7 @@ foto tidak dicetak) untuk dicetak dan digunting.
 menghapus setelah teks masuk clipboard; Hapus tanpa menyalin. Keduanya bisa dibatalkan lewat tombol **Batalkan** atau Ctrl+Z. **Perbesar** membuka isi layar
 penuh (Esc/Tutup untuk kembali).
 
-**Simpan otomatis** (bawaan mati; nyalakan di **Pengaturan → Arsip Lembur**, berlaku untuk semua pengguna): perubahan
+**Simpan otomatis** (bawaan mati; nyalakan lewat sakelar kartu **Pengaturan › Lembur › Arsip Lembur** atau di halamannya, berlaku untuk semua pengguna): perubahan
 di formulir kegiatan yang sudah tersimpan disimpan sendiri 1 detik setelah berhenti mengetik. Indikator di samping
 tombol Simpan: "Menyimpan…", "Tersimpan otomatis 14.05", atau "Belum tersimpan: judul kosong / tanggal salah / folder
 terkunci". Kegiatan baru tetap perlu satu kali **Simpan kegiatan**; foto & keterangan foto tidak ikut. Tokoh baru hanya
@@ -205,6 +205,9 @@ npm run build:css      # build sekali (minify) sebelum commit
   Saat menu dilebarkan tampil alat **Disematkan** lalu **Direktori** (Alat › tahun › bulan, seperti VS Code; klik bulan
   menampilkan isi bulan itu saja).
   Di bawah hanya **Pengaturan** — Log, Cadangan, dan semua hal teknis ada di dalamnya. Menu bisa diciutkan (diingat browser).
+- **Pengaturan** dikelompokkan dalam tab: **Umum** (Tampilan, Akun), **Lembur** (Arsip Lembur, Cari berita), **SPT** (Daftar
+  tokoh, Daftar petugas, Penandatangan SPT), **Sistem** (Log proses, Cadangan). Tab terakhir yang dibuka diingat. Simpan
+  otomatis Arsip Lembur bisa langsung dinyalakan/dimatikan dari sakelar di kartunya.
   Di ponsel sidebar diganti navigasi mengambang di tengah bawah: Beranda, Alat, Pengaturan.
 - **Beranda**: alat disematkan & terakhir dipakai (geser ke samping, maks. 5), dan **Histori berkas** (10 berkas terbaru
   buatan Anda, bisa dicari). Semat/lepas alat lewat ikon pin di kartu halaman Alat atau Beranda.
@@ -244,7 +247,7 @@ app/
   db.py                     # koneksi & skema SQLite (pengguna, log_proses)
   log_proses.py             # catat() riwayat proses & lokasi simpan, buka folder
   modules_registry.py       # DAFTAR MODUL — satu-satunya tempat menambah modul
-  routes.py                 # Beranda, /arsip, /panduan, /alat/sematkan, /log, /modul/<id>, /pengaturan (kartu) + sub-halaman Tampilan, Arsip Lembur, Cari berita, Daftar tokoh, Daftar petugas, Penandatangan SPT
+  routes.py                 # Beranda, /arsip, /panduan, /alat/sematkan, /log, /modul/<id>, /pengaturan (tab + kartu) + sub-halaman Tampilan, Arsip Lembur, Cari berita, Daftar tokoh, Daftar petugas, Penandatangan SPT
   waktu.py                  # sapaan & tanggal Bahasa Indonesia
   templates/
     base.html               # kerangka: sidebar + konten (atau tanpa sidebar sebelum masuk)

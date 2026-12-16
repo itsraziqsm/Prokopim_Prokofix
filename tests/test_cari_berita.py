@@ -224,19 +224,111 @@ class UjiSeed(DasarWeb):
 
 class UjiPengaturan(DasarWeb):
     def test_depan_hanya_kartu_navigasi(self):
-        teks = self.klien.get("/pengaturan").get_data(as_text=True)
-        for url in ("/pengaturan/tampilan", "/pengaturan/cari-berita", "/pengaturan/tokoh", "/pengaturan/petugas",
-                    "/pengaturan/penandatangan"):
-            self.assertIn(f'href="{url}"', teks)
+        teks = self.klien.get("/pengaturan").get_data(as_text=True)              # tab bawaan: Umum
+        self.assertNotIn('method="post"', teks)                                   # Umum: navigasi saja
+        self.assertNotIn("data-pilihan-tema", teks)                               # isi pindah ke sub-halaman
+        for url, tab in (("/pengaturan/tampilan", "umum"), ("/pengaturan/cari-berita", "lembur"),
+                         ("/pengaturan/arsip-lembur", "lembur"), ("/pengaturan/tokoh", "spt"),
+                         ("/pengaturan/petugas", "spt"), ("/pengaturan/penandatangan", "spt")):
+            self.assertIn(f'href="{url}"', self.klien.get(f"/pengaturan?tab={tab}").get_data(as_text=True))
             sub = self.klien.get(url)
             self.assertEqual(sub.status_code, 200, url)
             sub = sub.get_data(as_text=True)
             self.assertIn('aria-label="Breadcrumb"', sub)
-            self.assertIn('href="/pengaturan"', sub)
+            self.assertIn(f'href="/pengaturan?tab={tab}"', sub)
             self.assertIn('href="/pengaturan" title="Pengaturan" aria-current="page"', sub)   # sidebar tetap aktif
-        self.assertNotIn('method="post"', teks)                                   # depan: navigasi saja
-        self.assertNotIn("data-pilihan-tema", teks)                               # isi pindah ke sub-halaman
-        self.assertIn("5 sumber aktif", teks)
+        self.assertIn("5 sumber aktif", self.klien.get("/pengaturan?tab=lembur").get_data(as_text=True))
+
+
+class UjiTabPengaturan(DasarWeb):
+    """Halaman depan Pengaturan = tab (?tab=) + grid kartu; peta sub-halaman -> tab satu sumber (routes.TAB_SUB)."""
+    URL_KARTU = {"tampilan": "/pengaturan/tampilan", "akun": "/akun", "arsip_lembur": "/pengaturan/arsip-lembur",
+                 "cari_berita": "/pengaturan/cari-berita", "tokoh": "/pengaturan/tokoh",
+                 "petugas": "/pengaturan/petugas", "penandatangan": "/pengaturan/penandatangan",
+                 "log": "/log", "cadangan": "/cadangan"}
+
+    def grid(self, url):
+        teks = self.klien.get(url).get_data(as_text=True)
+        return teks, teks[teks.index('aria-label="Kelompok pengaturan"'):]
+
+    @staticmethod
+    def aktif(teks):
+        """Tab yang bertanda aria-current="page" di bilah tab."""
+        return re.findall(r'href="/pengaturan\?tab=(\w+)"[^>]*aria-current="page"', teks)
+
+    def test_tiap_tab_hanya_kartunya(self):
+        from app.routes import TAB_PENGATURAN, TAB_SUB
+        self.assertEqual(set(TAB_SUB), set(self.URL_KARTU))
+        self.assertEqual(set(TAB_SUB.values()), set(TAB_PENGATURAN))
+        for tab, label in TAB_PENGATURAN.items():
+            teks, isi = self.grid(f"/pengaturan?tab={tab}")
+            self.assertEqual(self.aktif(teks), [tab])
+            for t in TAB_PENGATURAN:                                              # semua tab berupa tautan biasa
+                self.assertIn(f'href="/pengaturan?tab={t}"', teks)
+            for bagian, url in self.URL_KARTU.items():
+                (self.assertIn if TAB_SUB[bagian] == tab else self.assertNotIn)(f'href="{url}"', isi, (tab, bagian))
+
+    def test_tab_tak_dikenal_pakai_tab_terakhir_lalu_umum(self):
+        teks, _ = self.grid("/pengaturan?tab=ngawur")
+        self.assertEqual(self.aktif(teks), ['umum'])   # belum ada yang diingat
+        self.klien.get("/pengaturan?tab=spt")
+        for url in ("/pengaturan", "/pengaturan?tab=", "/pengaturan?tab=ngawur"):
+            teks, isi = self.grid(url)
+            self.assertEqual(self.aktif(teks), ['spt'], url)
+            self.assertIn('href="/pengaturan/petugas"', isi)
+
+    def test_toggle_kartu_menyimpan_dan_kembali_ke_tab_lembur(self):
+        _, isi = self.grid("/pengaturan?tab=lembur")
+        self.assertIn('role="switch"', isi)
+        self.assertIn('aria-checked="false"', isi)
+        self.assertIn('name="kembali" value="/pengaturan?tab=lembur"', isi)
+        r = self.post("/pengaturan/arsip-lembur", simpan_otomatis="1", kembali="/pengaturan?tab=lembur")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/pengaturan?tab=lembur"))
+        self.assertEqual(self.sql("SELECT nilai FROM pengaturan WHERE nama = 'lembur_simpan_otomatis'"), [("1",)])
+        teks = self.klien.get("/pengaturan?tab=lembur").get_data(as_text=True)
+        self.assertIn("Simpan otomatis aktif", teks)
+        self.assertIn('aria-checked="true"', teks)
+        self.assertIn("Simpan otomatis diaktifkan.", teks)                         # flash biasa
+        r = self.post("/pengaturan/arsip-lembur", simpan_otomatis="0", kembali="/pengaturan?tab=lembur")
+        self.assertTrue(r.headers["Location"].endswith("/pengaturan?tab=lembur"))
+        self.assertEqual(self.sql("SELECT nilai FROM pengaturan WHERE nama = 'lembur_simpan_otomatis'"), [("0",)])
+
+    def test_kembali_tak_aman_ditolak(self):
+        for kembali in ("https://jahat.example/", "//jahat.example/pengaturan?tab=lembur", "/alat",
+                        "/pengaturan?tab=lembur&x=1", "/pengaturan?tab=ngawur", "javascript:alert(1)", ""):
+            r = self.post("/pengaturan/arsip-lembur", simpan_otomatis="1", kembali=kembali)
+            self.assertEqual(r.status_code, 302)
+            self.assertTrue(r.headers["Location"].endswith("/pengaturan/arsip-lembur"), kembali)
+            self.assertNotIn("jahat", r.headers["Location"])
+
+    def test_breadcrumb_tiga_tingkat(self):
+        for url, tab, label, judul in (("/pengaturan/tampilan", "umum", "Umum", "Tampilan"),
+                                       ("/pengaturan/arsip-lembur", "lembur", "Lembur", "Arsip Lembur"),
+                                       ("/pengaturan/penandatangan", "spt", "SPT", "Penandatangan SPT"),
+                                       ("/akun", "umum", "Umum", "Akun saya"),
+                                       ("/log", "sistem", "Sistem", "Log proses"),
+                                       ("/cadangan", "sistem", "Sistem", "Cadangan")):
+            teks = self.klien.get(url, follow_redirects=True).get_data(as_text=True)
+            remah = teks[teks.index('aria-label="Breadcrumb"'):]
+            remah = remah[:remah.index("</nav>")]
+            self.assertRegex(remah, rf'href="/pengaturan\?tab={tab}"[^>]*>\s*Pengaturan', url)
+            self.assertRegex(remah, rf'href="/pengaturan\?tab={tab}"[^>]*>\s*{label}\s*<', url)
+            self.assertIn(judul, remah)
+            self.assertNotIn('href="/pengaturan"', remah)
+
+    def test_peringatan_cadangan_dan_tanpa_skema_baru(self):
+        _, isi = self.grid("/pengaturan?tab=sistem")
+        self.assertIn("Belum ada cadangan dalam 7 hari", isi)
+        self.assertIn("bg-dev-latar", isi)
+        with closing(sqlite3.connect(self.instance / "superapp.db")) as d:
+            sebelum = d.execute("SELECT sql FROM sqlite_master ORDER BY name").fetchall()
+        for tab in ("umum", "lembur", "spt", "sistem"):
+            self.klien.get(f"/pengaturan?tab={tab}")
+        self.post("/pengaturan/arsip-lembur", simpan_otomatis="1", kembali="/pengaturan?tab=lembur")
+        with closing(sqlite3.connect(self.instance / "superapp.db")) as d:
+            self.assertEqual(d.execute("SELECT sql FROM sqlite_master ORDER BY name").fetchall(), sebelum)
+            self.assertEqual([n for (n,) in d.execute("SELECT nama FROM pengaturan WHERE nama LIKE '%tab%'")], [])
 
     def test_daftar_di_panel_sendiri_di_bawah_formulir(self):
         self.post("/pengaturan/tokoh", tokoh_baru="Wali")

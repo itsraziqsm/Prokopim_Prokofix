@@ -72,10 +72,17 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (placeholder "Dalam pengembangan"),
                                context processor sematan_sidebar()/akar_direktori()/buat_baru(), after_app_request catat_kunjungan,
                                /log, /log/<id>/buka, /modul/<id>,
-                               /pengaturan (HANYA kartu navigasi + jumlah ringkas) dan sub-halaman GET /pengaturan/tampilan (tema +
+                               /pengaturan?tab=umum|lembur|spt|sistem (TAB tautan biasa dirender server + grid kartu navigasi &
+                               jumlah ringkas; tab tak dikenal/kosong -> tab terakhir di session["tab_pengaturan"] -> umum;
+                               TAB_PENGATURAN + TAB_SUB [bagian -> tab, SATU sumber untuk kartu di halaman depan DAN breadcrumb]
+                               dekat SUB_PENGATURAN; remah_pengaturan(bagian) = [Pengaturan, <Tab>] -> /pengaturan?tab=<tab>,
+                               context processor, dipakai _sub.html, log, cadangan/*, akun; kartu Arsip Lembur punya toggle
+                               role=switch ke POST simpan_pengaturan_arsip_lembur dengan kembali=/pengaturan?tab=lembur — HANYA
+                               alamat tab yang ada di TAB_PENGATURAN diterima, selain itu ke sub-halaman; kartu Cadangan: status
+                               perlu_cadangan() berlencana bg-dev-latar) dan sub-halaman GET /pengaturan/tampilan (tema +
                                #pintasan-cari), /arsip-lembur (toggle Simpan otomatis; POST simpan_pengaturan_arsip_lembur), /cari-berita,
                                /tokoh, /petugas, /penandatangan (SUB_PENGATURAN + _halaman_sub(bagian);
-                               breadcrumb Pengaturan › sub; tiap sub-halaman berdaftar = panel formulir isian di ATAS lalu PANEL
+                               breadcrumb Pengaturan › <Tab> › sub; tiap sub-halaman berdaftar = panel formulir isian di ATAS lalu PANEL
                                DAFTAR terpisah di bawahnya dengan kolom cari (makro kepala_daftar di pengaturan/_daftar.html,
                                data-saring + data-saring-teks); pengaturan berdaftar BARU = sub-halaman baru + kartu, bukan bagian di
                                halaman depan; aksi POST & galat 400 kembali ke sub-halamannya lewat _ke()), POST /pengaturan/cari-berita (akun IG + kata penanda; galat
@@ -547,7 +554,7 @@ app/templat_docx/boarding_pass.docx  TEMPLAT surat pengganti boarding pass (hasi
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; juga fragmen /arsip/pohon), ui.html (makro), ikon.html (SVG)
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
-app/templates/                 dashboard (Beranda), arsip, panduan, alat (kartu modul), log, modul_dev, pengaturan/ (index = kartu; _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
+app/templates/                 dashboard (Beranda), arsip, panduan, alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
 app/static/src/input.css       SUMBER CSS (edit ini)
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)
@@ -791,7 +798,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   (`<details data-simpul data-url>` untuk alat & tahun, dimuat saat dibuka lewat app.js bagian 27, simpul terbuka diingat di
   `localStorage["direktori-terbuka"]`); folder bulan = tautan: Arsip Lembur -> /liputan?tahun=&bulan= (semua kegiatan menurut
   tanggal kegiatan), alat lain -> /arsip?alat=&bulan=YYYY-MM (berkas menurut waktu dibuat); folder bulan halaman ini aria-current; tombol "Lebarkan/Ciutkan menu" (`#tombol-sidebar`, hanya md ke atas); bawah = HANYA Pengaturan. SEMUA hal teknis
-  (Log, Cadangan, daftar, tampilan) masuk Pengaturan: kartu kelompok "Sistem", breadcrumb "Pengaturan › Log proses/Cadangan", menu
+  (Log, Cadangan, daftar, tampilan) masuk Pengaturan: tab "Sistem", breadcrumb "Pengaturan › Sistem › Log proses/Cadangan" (TANPA sub-sidebar), menu
   Pengaturan aktif untuk /pengaturan*, /log*, blueprint cadangan. Bawaan menu **tertutup** (ringkas) kecuali
   `localStorage["sidebar"] == "lebar"`. PONSEL (< md): sidebar disembunyikan, gantinya
   `komponen/nav_ponsel.html` = kapsul mengambang di tengah bawah (`.nav-ponsel`, jarak bawah ikut safe-area; viewport-fit=cover)

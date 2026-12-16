@@ -203,7 +203,7 @@ class UjiHalaman(DasarUji):
         # Log & Cadangan tidak lagi di sidebar; ada sebagai kartu di Pengaturan
         self.assertNotIn('title="Log"', html)
         self.assertNotIn('title="Cadangan"', html)
-        peng = self.klien.get("/pengaturan").get_data(as_text=True)
+        peng = self.klien.get("/pengaturan?tab=sistem").get_data(as_text=True)
         self.assertIn('href="/log"', peng)
         self.assertIn('href="/cadangan"', peng)
         log = self.klien.get("/log").get_data(as_text=True)
