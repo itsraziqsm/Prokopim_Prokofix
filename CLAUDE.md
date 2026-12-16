@@ -86,9 +86,13 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                → kegiatan ikut diganti]|gabung [tujuan_<id>; sebutan kosong mewarisi]|hapus [hanya dari daftar;
                                kegiatan tetap]), POST /pengaturan/petugas (+ /<id> aksi=simpan|naik|turun|hapus; kolom
                                berakhiran _pt_<id> / _pt_baru; POST /hapus petugas=<id>.. = hapus terpilih) → /pengaturan/petugas
-                               (?ubah=<id> = panel atas jadi "Ubah petugas"; daftar = TABEL lebar: centang + Nama lekat [sel-lekat], NIP,
-                               Pangkat, Jabatan, Uraian Tugas 1..n [n = maks(2, tugas terbanyak) lewat _data_petugas()], aksi lekat kanan
-                               md ke atas; urut kolom di browser [app.js bagian 31]; "Menampilkan N dari M" [data-saring-hitung]), POST /pengaturan/penandatangan (+ /<id>
+                               (PENGECUALIAN pola panel-formulir-di-atas: TANPA formulir di halaman; bilah alat = saring Status &
+                               Jabatan [select data-saring-pilih] + Urutkan abjad [select data-urut-pilih, app.js bagian 31] +
+                               "Tambah petugas" = modal <dialog id="dialog-tambah-petugas"> [data-buka-dialog, bagian 32; tanpa JS
+                               ?tambah=1]; ?ubah=<id> atau isian ditolak -> modal Ubah/Tambah terbuka [dialog open data-dialog-awal];
+                               baris cari + Hapus terpilih + "Menampilkan N dari M" [data-saring-hitung]; TABEL lebar: centang + Nama
+                               lekat [sel-lekat], NIP, Pangkat, Jabatan, Uraian Tugas 1..n [n = maks(2, tugas terbanyak) lewat
+                               _data_petugas(), juga pilihan_jabatan], aksi lekat kanan md ke atas), POST /pengaturan/penandatangan (+ /<id>
                                aksi=simpan|bawaan|hapus; kolom _ttd_<id> / _ttd_baru) → /pengaturan/penandatangan
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
@@ -723,8 +727,11 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Tab di sel terakhir baris terakhir = baris baru, tempel beberapa baris di kolom Nama = satu baris per nama
   [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama, menu tugas tersimpan
   di kolom Uraian [pasangMenuTugas]) + `[data-cek-nomor]`
-  (peringatan nomor kembar, debounce 300 ms), `details[data-menu]` (bagian 30: menu tarik-turun, tertutup saat klik di luar/Esc; didelegasikan ke document), `table[data-urut-tabel]` + `th[data-urut-kolom]` (bagian 31: urut kolom di browser naik/turun/semula,
-  aria-sort, nilai sel = data-nilai atau teks, "–" di bawah), `data-saring-hitung="#id"` (bagian 11: jumlah item yang tampil),
+  (peringatan nomor kembar, debounce 300 ms), `details[data-menu]` (bagian 30: menu tarik-turun, tertutup saat klik di luar/Esc; didelegasikan ke document), `select[data-urut-pilih="#tabel"]` (bagian 31: urut baris tbody di browser menurut tr[data-urut-nilai]; ""=semula,
+  "naik"=A–Z, "turun"=Z–A), `[data-buka-dialog="#id"]` + `dialog[data-dialog-awal]` (bagian 32: buka formulir dalam modal;
+  dialog yang dirender `open` oleh server dijadikan modal, ?tambah/?ubah dibuang dari alamat saat ditutup; Batal =
+  formmethod="dialog"), `data-saring-hitung="#id"` (bagian 11: jumlah item yang tampil; `select[data-saring-pilih="#wadah"]
+  data-saring-kunci="k"` menyaring bersama kolom cari lewat item data-saring-k [kata dipisah spasi atau sama persis]),
   `[data-tombol-cetak]` (bagian 29: tombol
   yang menjalankan alur Ctrl+P, tidak bergantung pada saklar), `[data-editor-penerbangan]` (bagian 26: tambah/hapus baris
   tabel Boarding Pass dari `<template id="cetakan-penerbangan">`, nomor & aria-label diperbarui, baris terakhir dikosongkan

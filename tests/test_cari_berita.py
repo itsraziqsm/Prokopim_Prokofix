@@ -244,7 +244,6 @@ class UjiPengaturan(DasarWeb):
         self.post("/pengaturan/penandatangan", jabatan_ttd_baru="Kabag", nama_ttd_baru="Ani")
         for url, aksi_tambah, wadah in (("/pengaturan/cari-berita", "/pengaturan/sumber-cari", "wadah-sumber"),
                                         ("/pengaturan/tokoh", '/pengaturan/tokoh"', "wadah-tokoh"),
-                                        ("/pengaturan/petugas", '/pengaturan/petugas"', "wadah-petugas"),
                                         ("/pengaturan/penandatangan", '/pengaturan/penandatangan"', "wadah-penandatangan")):
             teks = self.klien.get(url).get_data(as_text=True)
             i_form, i_saring = teks.index(f'action="{aksi_tambah}'.rstrip('"')), teks.index(f'data-saring="#{wadah}"')
@@ -252,6 +251,10 @@ class UjiPengaturan(DasarWeb):
             self.assertIn(f'id="{wadah}"', teks)
             self.assertGreater(teks.count('class="panel'), 1, url)               # panel terpisah
             self.assertIn("data-saring-teks=", teks)
+        # Daftar petugas: formulir Tambah ada di modal (di bawah tabel), dibuka tombol di bilah alat
+        teks = self.klien.get("/pengaturan/petugas").get_data(as_text=True)
+        self.assertLess(teks.index('data-saring="#wadah-petugas"'), teks.index('<dialog id="dialog-tambah-petugas"'))
+        self.assertIn('action="/pengaturan/petugas"', teks)
 
     def test_galat_tampil_di_sub_halaman(self):
         r = self.post("/pengaturan/sumber-cari", nama_baru="", templat_baru="https://a.id/?q={kata_kunci}")

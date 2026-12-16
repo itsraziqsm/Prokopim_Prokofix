@@ -1484,23 +1484,43 @@
     });
   }
 
-  /* ---------- 11. Saring daftar: <input data-saring="#wadah">, item [data-saring-teks] ---------- */
-  Array.prototype.forEach.call(document.querySelectorAll("[data-saring]"), function (masukanSaring) {
-    var wadah = document.querySelector(masukanSaring.dataset.saring);
+  /* ---------- 11. Saring daftar: <input data-saring="#wadah">, item [data-saring-teks] ----------
+     Boleh digabung dengan <select data-saring-pilih="#wadah" data-saring-kunci="status">: item cocok bila
+     data-saring-<kunci> (kata dipisah spasi) memuat nilai pilihan, atau sama persis (mis. jabatan). Nilai kosong =
+     semua. data-saring-hitung="#id" pada isian/select = "Menampilkan N dari M". */
+  var wadahSaring = [];
+  Array.prototype.forEach.call(document.querySelectorAll("[data-saring], [data-saring-pilih]"), function (el) {
+    var sel = el.dataset.saring || el.dataset.saringPilih;
+    if (wadahSaring.indexOf(sel) === -1) wadahSaring.push(sel);
+  });
+  wadahSaring.forEach(function (sel) {
+    var wadah = document.querySelector(sel);
     if (!wadah) return;
     var kosong = wadah.querySelector("[data-saring-kosong]");
-    var hitung = masukanSaring.dataset.saringHitung ? document.querySelector(masukanSaring.dataset.saringHitung) : null;
-    masukanSaring.addEventListener("input", function () {
-      var kata = masukanSaring.value.trim().toLowerCase();
+    var isian = Array.prototype.slice.call(document.querySelectorAll('[data-saring="' + sel + '"]'));
+    var pilih = Array.prototype.slice.call(document.querySelectorAll('[data-saring-pilih="' + sel + '"]'));
+    var hitung = null;
+    isian.concat(pilih).forEach(function (el) {
+      if (!hitung && el.dataset.saringHitung) hitung = document.querySelector(el.dataset.saringHitung);
+    });
+    var terapkan = function () {
+      var kata = isian.map(function (el) { return el.value.trim().toLowerCase(); }).join(" ").trim();
+      var syarat = pilih.filter(function (el) { return el.value; });
       var tampil = 0;
       Array.prototype.forEach.call(wadah.querySelectorAll("[data-saring-teks]"), function (el) {
         var cocok = !kata || el.dataset.saringTeks.toLowerCase().indexOf(kata) !== -1;
+        syarat.forEach(function (p) {
+          var nilai = el.getAttribute("data-saring-" + p.dataset.saringKunci) || "";
+          if (nilai !== p.value && nilai.split(" ").indexOf(p.value) === -1) cocok = false;
+        });
         el.hidden = !cocok;
         tampil += cocok ? 1 : 0;
       });
-      if (kosong) kosong.classList.toggle("hidden", tampil > 0 || !kata);
-      if (hitung) hitung.textContent = tampil;   // data-saring-hitung="#id": "Menampilkan N dari M"
-    });
+      if (kosong) kosong.classList.toggle("hidden", tampil > 0 || (!kata && !syarat.length));
+      if (hitung) hitung.textContent = tampil;
+    };
+    isian.forEach(function (el) { el.addEventListener("input", terapkan); });
+    pilih.forEach(function (el) { el.addEventListener("change", terapkan); });
   });
 
   /* ---------- 12. Panel kelengkapan: perbarui centang/silang langsung dari isian formulir ----------
@@ -2778,44 +2798,49 @@
     });
   }
 
-  /* ---------- 31. Urutkan tabel di browser: table[data-urut-tabel] > th[data-urut-kolom] ----------
-     Isi th dibungkus tombol (tanpa JS = judul biasa). Klik: naik -> turun -> urutan semula. Nilai sel = data-nilai
-     atau teksnya; "–" (kosong) selalu di bawah. Hanya tampilan; urutan tersimpan tetap diatur tombol Naik/Turun. */
-  Array.prototype.forEach.call(document.querySelectorAll("table[data-urut-tabel]"), function (tabel) {
-    var badan = tabel.tBodies[0];
+  /* ---------- 31. Urutkan tabel di browser: <select data-urut-pilih="#tabel"> ----------
+     Nilai "" = urutan semula (dari server), "naik" = A–Z, "turun" = Z–A menurut tr[data-urut-nilai] (abjad, bahasa
+     Indonesia, angka alami). Hanya tampilan; urutan tersimpan tetap diatur tombol Naik/Turun. */
+  Array.prototype.forEach.call(document.querySelectorAll("select[data-urut-pilih]"), function (pilih) {
+    var tabel = document.querySelector(pilih.dataset.urutPilih);
+    var badan = tabel && tabel.tBodies[0];
     if (!badan) return;
     var semula = Array.prototype.slice.call(badan.rows);
-    var kepala = tabel.querySelectorAll("th[data-urut-kolom]");
-    var nilai = function (baris, i) {
-      var sel = baris.cells[i];
-      var t = (sel.dataset.nilai !== undefined ? sel.dataset.nilai : sel.textContent).trim();
-      return t === "–" ? "" : t;
-    };
-    Array.prototype.forEach.call(kepala, function (th) {
-      var tombol = document.createElement("button");
-      tombol.type = "button";
-      tombol.className = "inline-flex cursor-pointer items-center gap-1 rounded hover:text-teks";
-      while (th.firstChild) tombol.appendChild(th.firstChild);
-      tombol.insertAdjacentHTML("beforeend", '<svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4"/><path d="m8 15 4 4 4-4"/></svg>');
-      th.appendChild(tombol);
-      tombol.addEventListener("click", function () {
-        var arah = th.getAttribute("aria-sort") === "ascending" ? "descending"
-          : th.getAttribute("aria-sort") === "descending" ? "" : "ascending";
-        Array.prototype.forEach.call(kepala, function (lain) { lain.removeAttribute("aria-sort"); });
-        var i = th.cellIndex;
-        var baris = semula.slice();
-        if (arah) {
-          th.setAttribute("aria-sort", arah);
-          baris.sort(function (a, b) {
-            var x = nilai(a, i), y = nilai(b, i);
-            if (!x || !y) return x ? -1 : y ? 1 : 0;
-            var hasil = x.localeCompare(y, "id", { numeric: true, sensitivity: "base" });
-            return arah === "ascending" ? hasil : -hasil;
-          });
-        }
-        baris.forEach(function (b) { badan.appendChild(b); });
+    pilih.addEventListener("change", function () {
+      var arah = pilih.value, baris = semula.slice();
+      if (arah) baris.sort(function (a, b) {
+        var hasil = (a.dataset.urutNilai || "").localeCompare(b.dataset.urutNilai || "", "id", { numeric: true, sensitivity: "base" });
+        return arah === "turun" ? -hasil : hasil;
       });
+      baris.forEach(function (b) { badan.appendChild(b); });
     });
+  });
+
+  /* ---------- 32. Dialog formulir: [data-buka-dialog="#id"] membuka <dialog> sebagai modal ----------
+     Tanpa JS tautannya memuat halaman yang merender dialog terbuka. <dialog open data-dialog-awal> (dibuka server:
+     ?tambah=1, ?ubah=<id>, atau isian ditolak) diubah jadi modal; ditutup -> ?tambah/?ubah dibuang dari alamat. */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-buka-dialog]"), function (pemicu) {
+    var dialog = document.querySelector(pemicu.dataset.bukaDialog);
+    if (!dialog || !dialog.showModal) return;
+    pemicu.addEventListener("click", function (e) {
+      e.preventDefault();
+      if (!dialog.open) dialog.showModal();
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("dialog[data-dialog-awal]"), function (dialog) {
+    if (!dialog.showModal) return;
+    dialog.close();
+    dialog.showModal();
+    var galat = dialog.querySelector("[aria-invalid=true]");
+    if (galat) galat.focus();
+    dialog.addEventListener("close", function () {
+      try {
+        var u = new URL(location.href);
+        u.searchParams.delete("tambah");
+        u.searchParams.delete("ubah");
+        history.replaceState(null, "", u.pathname + u.search + u.hash);
+      } catch (e) {}
+    }, { once: true });
   });
 
   /* ---------- 30. Menu tarik-turun <details data-menu> ----------

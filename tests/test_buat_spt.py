@@ -274,7 +274,10 @@ class UjiPengaturanSpt(DasarSpt):
         for kolom in ("Nama", "NIP", "Pangkat", "Jabatan", "Uraian Tugas 1", "Uraian Tugas 2"):
             self.assertIn(f">{kolom}</th>", html)
         self.assertNotIn("Uraian Tugas 3", html)           # tidak ada yang punya > 2 tugas
-        self.assertIn("data-urut-tabel", html)
+        self.assertIn('data-urut-pilih="#tabel-petugas"', html)          # urutkan abjad lewat bilah alat
+        self.assertIn('data-saring-kunci="status"', html)
+        self.assertIn('data-buka-dialog="#dialog-tambah-petugas"', html)
+        self.assertNotIn("data-dialog-awal", html)                       # modal tertutup bawaan
         self.post("/pengaturan/petugas", nama_pt_baru="Siti", pangkat_pt_baru="Penata (III/c)", jabatan_pt_baru="Staf",
                   uraian_pt_baru="  Dokumentasi foto \r\n\nDokumentasi video\nDOKUMENTASI FOTO\nPeliputan")
         self.assertEqual(self.sql("SELECT pangkat, uraian FROM spt_petugas WHERE nama = 'Siti'"),
@@ -304,7 +307,13 @@ class UjiPengaturanSpt(DasarSpt):
         html = self.klien.get(f"/pengaturan/petugas?ubah={pid}").get_data(as_text=True)
         self.assertIn("Ubah petugas", html)
         self.assertIn(f'name="nama_pt_{pid}"', html)
-        self.assertNotIn("Tambah petugas</h2>", html)
+        self.assertIn('id="dialog-ubah-petugas" aria-labelledby="judul-dialog-ubah-petugas" open data-dialog-awal', html)
+        self.assertNotIn('id="dialog-tambah-petugas" aria-labelledby="judul-dialog-tambah-petugas" open', html)
+        # Tambah tanpa JS (?tambah=1) & isian ditolak -> modal Tambah terbuka
+        self.assertIn("open data-dialog-awal", self.klien.get("/pengaturan/petugas?tambah=1").get_data(as_text=True))
+        r = self.post("/pengaturan/petugas", nama_pt_baru="", jabatan_pt_baru="Staf")
+        self.assertIn('id="dialog-tambah-petugas" aria-labelledby="judul-dialog-tambah-petugas" open data-dialog-awal',
+                      r.get_data(as_text=True))
         r = self.post(f"/pengaturan/petugas/{pid}", aksi="simpan", **{f"nama_pt_{pid}": "", f"jabatan_pt_{pid}": "Staf"})
         self.assertEqual(r.status_code, 400)
         self.assertIn("Ubah petugas", r.get_data(as_text=True))      # galat: formulir ubah tetap terbuka

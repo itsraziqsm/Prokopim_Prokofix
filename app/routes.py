@@ -229,7 +229,9 @@ def _data_petugas():
     (Uraian Tugas 3 dst. hanya tampil bila ada petugas yang punya lebih dari dua tugas)."""
     petugas = [dict(b, tugas=pengaturan_spt.daftar_tugas(b["uraian"])) for b in pengaturan_spt.daftar_petugas()]
     ubah = request.args.get("ubah", "")
+    jabatan = sorted({p["jabatan"] for p in petugas if p["jabatan"]}, key=str.casefold)
     return {"petugas": petugas, "kolom_tugas": max([2] + [len(p["tugas"]) for p in petugas]),
+            "pilihan_jabatan": [(j, j) for j in jabatan],      # saring Jabatan di bilah alat
             "id_ubah": int(ubah) if ubah.isdigit() else None}
 
 
