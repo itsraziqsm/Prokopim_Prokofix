@@ -41,8 +41,16 @@
            aria-label="Jabatan petugas {{ no }}" data-jabatan-petugas>
   </td>
   <td class="px-2 py-2">
-    <input name="petugas_uraian" type="text" class="input" value="{{ b.uraian or '' }}" maxlength="300" autocomplete="off"
-           aria-label="Uraian tugas petugas {{ no }}" data-uraian-petugas>
+    <div class="flex">
+      <input name="petugas_uraian" type="text" class="input min-w-0 flex-1" value="{{ b.uraian or '' }}" maxlength="300" autocomplete="off"
+             aria-label="Uraian tugas petugas {{ no }}" data-uraian-petugas>
+      {#- Pilihan tugas tersimpan petugas ini (app.js bagian 24 mengisi & menampilkan bila tugasnya > 1) -#}
+      <details class="relative" data-menu data-menu-tugas hidden>
+        <summary class="tombol tombol-sekunder h-full list-none rounded-l-none border-l-0 px-2 [&::-webkit-details-marker]:hidden"
+                 aria-label="Pilih uraian tugas petugas {{ no }}" title="Pilih dari tugas tersimpan">{{ ikon("chevron-bawah", "size-4") }}</summary>
+        <div class="absolute right-0 top-full z-20 mt-1 grid w-72 rounded-lg border border-garis-kuat bg-permukaan py-1 shadow-kartu" data-daftar-tugas></div>
+      </details>
+    </div>
   </td>
   <td class="whitespace-nowrap px-1 py-2">
     <div class="flex gap-0.5" hidden data-aksi-baris>

@@ -2133,10 +2133,11 @@
   }
 
   /* ---------- 24. Buat SPT: editor tabel petugas + peringatan nomor kembar ----------
-     <section data-editor-petugas data-petugas="[{id, nama, nip, jabatan, uraian}]"> (petugas AKTIF dari Pengaturan)
+     <section data-editor-petugas data-petugas="[{id, nama, nip, jabatan, uraian, tugas}]"> (petugas AKTIF dari Pengaturan)
      berisi tbody[data-daftar-petugas] dengan baris tr[data-baris-petugas] dan <template id="cetakan-petugas">.
      Kolom Nama = combobox saran Tab yang sama dengan Tokoh (pasangSaranTab, bagian 22): memilih petugas mengisi
-     Jabatan & Uraian (tetap bisa diubah untuk SPT ini saja) + id tersembunyi, NIP tampil di bawah nama. Nama yang
+     Jabatan & Uraian (tetap bisa diubah untuk SPT ini saja) + id tersembunyi, NIP tampil di bawah nama. Uraian =
+     tugas pertama; bila petugas punya beberapa tugas tersimpan, tombol panah di kolom Uraian membuka pilihannya. Nama yang
      tidak terdaftar = baris "Sekali pakai" (tanda redup); formulir TIDAK menambah/mengubah daftar petugas.
      Tab di sel terakhir baris terakhir = tambah baris. Tempel beberapa baris teks di kolom Nama = satu baris per nama
      (dicocokkan dengan bentuk normal yang sama, yang tidak cocok menjadi sekali pakai). Nomor urut otomatis.
@@ -2196,6 +2197,36 @@
       nip.hidden = !(petugas && petugas.nip);
       nip.textContent = petugas && petugas.nip ? "NIP " + petugas.nip : "";
       sekali.hidden = !!petugas || !nama;
+      pasangMenuTugas(tr, petugas);
+    };
+    // Menu tugas tersimpan di kolom Uraian: tampil hanya bila petugas terdaftar punya > 1 tugas.
+    // Tugas pertama tetap bawaan; isian bebas diketik (hanya untuk SPT ini).
+    var pasangMenuTugas = function (tr, petugas) {
+      var menu = tr.querySelector("[data-menu-tugas]");
+      if (!menu) return;
+      var ur = tr.querySelector("[data-uraian-petugas]");
+      var daftar = petugas && petugas.tugas ? petugas.tugas : [];
+      var wadah = menu.querySelector("[data-daftar-tugas]");
+      wadah.textContent = "";
+      daftar.forEach(function (t, i) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "px-3 py-2 text-left text-sm hover:bg-permukaan-2 focus-visible:bg-permukaan-2";
+        b.textContent = t;
+        b.title = "Tugas " + (i + 1);
+        b.addEventListener("click", function () {
+          ur.value = t;
+          menu.open = false;
+          ur.focus();
+          ur.dispatchEvent(new Event("input", { bubbles: true }));
+          tandaiUbah();
+        });
+        wadah.appendChild(b);
+      });
+      var ada = daftar.length > 1;
+      menu.hidden = !ada;
+      if (!ada) menu.open = false;
+      ur.classList.toggle("rounded-r-none", ada);
     };
     var isiDari = function (tr, petugas, timpa) {
       var jab = tr.querySelector("[data-jabatan-petugas]"), ur = tr.querySelector("[data-uraian-petugas]");
@@ -2288,7 +2319,9 @@
         });
       });
       // Baris dari server: id tersimpan dipercaya (petugas nonaktif tetap terdaftar); selain itu cocokkan nama
-      if (!tr.querySelector("[data-id-petugas]").value && masukan.value.trim()) periksaBaris(tr);
+      var idAwal = tr.querySelector("[data-id-petugas]").value;
+      if (!idAwal && masukan.value.trim()) periksaBaris(tr);
+      else if (idAwal) pasangMenuTugas(tr, cariId(idAwal));
     };
     var tambahBaris = function (setelah) {
       var tr = cetakan.content.firstElementChild.cloneNode(true);
@@ -2788,15 +2821,18 @@
   /* ---------- 30. Menu tarik-turun <details data-menu> ----------
      Tanpa JS tetap bisa dibuka/ditutup lewat <summary>. Dengan JS: tertutup saat klik di luar, Esc (fokus kembali
      ke summary). */
-  var menuTarik = document.querySelectorAll("details[data-menu]");
-  if (menuTarik.length) {
-    document.addEventListener("click", function (e) {
-      Array.prototype.forEach.call(menuTarik, function (m) { if (m.open && !m.contains(e.target)) m.open = false; });
+  // Didelegasikan ke document agar juga berlaku untuk menu di baris yang ditambah belakangan (mis. editor petugas)
+  document.addEventListener("click", function (e) {
+    Array.prototype.forEach.call(document.querySelectorAll("details[data-menu][open]"), function (m) {
+      if (!m.contains(e.target)) m.open = false;
     });
-    Array.prototype.forEach.call(menuTarik, function (m) {
-      m.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && m.open) { e.preventDefault(); m.open = false; m.querySelector("summary").focus(); }
-      });
-    });
-  }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var m = e.target.closest && e.target.closest("details[data-menu][open]");
+    if (!m) return;
+    e.preventDefault();
+    m.open = false;
+    m.querySelector("summary").focus();
+  });
 })();

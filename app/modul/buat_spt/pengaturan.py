@@ -67,9 +67,11 @@ def cari_petugas(nama, hanya_aktif=True):
 
 
 def data_untuk_formulir():
-    """Petugas aktif untuk saran isian Nama di formulir SPT (JSON di atribut data-)."""
+    """Petugas aktif untuk saran isian Nama di formulir SPT (JSON di atribut data-).
+
+    uraian = tugas pertama (terisi otomatis); tugas = semua tugas tersimpan (pilihan menu di kolom Uraian)."""
     return [{"id": b["id"], "nama": b["nama"], "nip": b["nip"], "jabatan": b["jabatan"], "uraian": tugas_bawaan(b),
-             "jumlah": 0} for b in daftar_petugas(hanya_aktif=True)]
+             "tugas": daftar_tugas(b["uraian"]), "jumlah": 0} for b in daftar_petugas(hanya_aktif=True)]
 
 
 def petugas_selalu_ikut():

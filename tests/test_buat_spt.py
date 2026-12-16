@@ -287,8 +287,17 @@ class UjiPengaturanSpt(DasarSpt):
         sid = self.buat(petugas_id=[""], petugas_nama=["Siti"], petugas_jabatan=[""], petugas_uraian=[""])
         petugas = json.loads(self.sql("SELECT petugas FROM spt_buat WHERE id = ?", sid)[0][0])
         self.assertIn(("Siti", "Dokumentasi foto"), [(b["nama"], b["uraian"]) for b in petugas])
-        self.assertIn('"uraian": "Dokumentasi foto"', self.klien.get("/buat-spt/baru").get_data(as_text=True)
-                      .replace("&#34;", '"'))
+        html_form = self.klien.get("/buat-spt/baru").get_data(as_text=True).replace("&#34;", '"')
+        self.assertIn('"uraian": "Dokumentasi foto"', html_form)
+        # ...dan semua tugas tersimpan ikut sebagai pilihan menu kolom Uraian
+        self.assertIn('"tugas": ["Dokumentasi foto", "Dokumentasi video", "Peliputan"]', html_form)
+        self.assertIn("data-menu-tugas", html_form)
+        # Uraian boleh diganti tugas lain (atau teks bebas) untuk SPT ini; daftar petugas tidak berubah
+        sid = self.buat(petugas_id=[""], petugas_nama=["Siti"], petugas_jabatan=[""], petugas_uraian=["Peliputan"])
+        petugas = json.loads(self.sql("SELECT petugas FROM spt_buat WHERE id = ?", sid)[0][0])
+        self.assertIn(("Siti", "Peliputan"), [(b["nama"], b["uraian"]) for b in petugas])
+        self.assertEqual(self.sql("SELECT uraian FROM spt_petugas WHERE nama = 'Siti'")[0][0],
+                         "Dokumentasi foto\nDokumentasi video\nPeliputan")
 
     def test_ubah_lewat_formulir_atas_dan_hapus_terpilih(self):
         pid = self.sql("SELECT id FROM spt_petugas WHERE nama = 'M. Taufiq Rizal'")[0][0]
@@ -481,7 +490,7 @@ class UjiBukaCetakSpt(DasarSpt):
         html = self.klien.get(f"/buat-spt/{sid}").get_data(as_text=True)
         self.assertIn(f'action="/buat-spt/{sid}/buka/docx"', html)
         self.assertIn("Buka dokumen", html)
-        self.assertNotIn("data-menu", html)
+        self.assertNotIn("Buka PDF", html)
         self.assertIn("data-tombol-cetak", html)
 
     def test_word_dan_pdf_ada_pilihan(self):

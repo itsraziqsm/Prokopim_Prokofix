@@ -122,7 +122,8 @@ Membuat Surat Perintah Tugas dari isian formulir dengan templat kantor (`app/tem
    Hasil kalimat: `... Wakil Walikota Medan Tahun 2026, pada hari Minggu 6 Desember 2026, pukul 14.30 – 15.30 WIB dengan
    kegiatan ... di ...`.
 3. **Tabel petugas**: petugas "Selalu ikut" sudah terisi dan bisa dihapus. Ketik nama → **Tab** memakai saran; jabatan &
-   uraian terisi (bisa diubah khusus SPT ini). Nama yang tidak terdaftar dicetak apa adanya (tanda "Sekali pakai");
+   uraian terisi tugas pertama (bisa diubah khusus SPT ini; petugas yang punya beberapa tugas → pilih lewat panah di
+   kolom Uraian). Nama yang tidak terdaftar dicetak apa adanya (tanda "Sekali pakai");
    daftar petugas hanya diubah di Pengaturan. Tab di sel terakhir menambah baris; menempel beberapa baris nama di
    kolom Nama membuat satu baris per nama.
 4. Hasil: **Buka dokumen** (salinan sementara Word dibuka di komputer ini; bila ada Word & PDF, panah di tombol

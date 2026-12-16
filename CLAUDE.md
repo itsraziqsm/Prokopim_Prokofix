@@ -172,7 +172,8 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  Jabatan/uraian TIDAK diubah
   pengaturan.py                  spt_petugas (nama UNIK bentuk normal = tokoh.normal; jabatan wajib; pangkat opsional [KOLOM_SUSULAN;
                                  belum dicetak di SPT]; uraian = BEBERAPA TUGAS satu per baris [rapikan_tugas, maks. TUGAS_MAKS 10,
-                                 kembar dibuang; daftar_tugas()], tugas_bawaan() = baris pertama untuk formulir SPT; selalu_ikut, aktif,
+                                 kembar dibuang; daftar_tugas()], tugas_bawaan() = baris pertama untuk formulir SPT [data_untuk_formulir() juga
+                                 membawa "tugas" = semua tugas → menu panah [data-menu-tugas] di kolom Uraian bila > 1 tugas; teks bebas tetap boleh]; selalu_ikut, aktif,
                                  urutan) & spt_penandatangan (jabatan beberapa baris, bawaan satu; hapus bawaan -> yang
                                  pertama jadi bawaan). Formulir SPT TIDAK PERNAH menambah/mengubah petugas
   layanan.py                     tiap SPT = SATU spt_batch (jenis 'buat', folder instance/data/spt/<id>) + SATU baris spt
@@ -720,8 +721,9 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   saranTokoh/sisaInline/jarakEdit/tokohTerdaftar/tokohMirip di antara penanda <tokoh-murni>; Tab hanya dicegat bila ada
   saran terlihat; nilai yang diisi combobox memicu event "input" agar chip Tokoh Cari berita ikut), `[data-editor-petugas]` (bagian 24: editor tabel petugas Buat SPT — nomor otomatis, tambah/hapus/naik/turun,
   Tab di sel terakhir baris terakhir = baris baru, tempel beberapa baris di kolom Nama = satu baris per nama
-  [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama) + `[data-cek-nomor]`
-  (peringatan nomor kembar, debounce 300 ms), `details[data-menu]` (bagian 30: menu tarik-turun, tertutup saat klik di luar/Esc), `table[data-urut-tabel]` + `th[data-urut-kolom]` (bagian 31: urut kolom di browser naik/turun/semula,
+  [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama, menu tugas tersimpan
+  di kolom Uraian [pasangMenuTugas]) + `[data-cek-nomor]`
+  (peringatan nomor kembar, debounce 300 ms), `details[data-menu]` (bagian 30: menu tarik-turun, tertutup saat klik di luar/Esc; didelegasikan ke document), `table[data-urut-tabel]` + `th[data-urut-kolom]` (bagian 31: urut kolom di browser naik/turun/semula,
   aria-sort, nilai sel = data-nilai atau teks, "–" di bawah), `data-saring-hitung="#id"` (bagian 11: jumlah item yang tampil),
   `[data-tombol-cetak]` (bagian 29: tombol
   yang menjalankan alur Ctrl+P, tidak bergantung pada saklar), `[data-editor-penerbangan]` (bagian 26: tambah/hapus baris
