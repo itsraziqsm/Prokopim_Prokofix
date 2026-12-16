@@ -167,7 +167,7 @@ CREATE TABLE IF NOT EXISTS spt_petugas (
     nama         TEXT NOT NULL COLLATE NOCASE UNIQUE,
     nip          TEXT NOT NULL DEFAULT '',        -- opsional; dicetak di bawah nama bila ada
     jabatan      TEXT NOT NULL DEFAULT '',
-    uraian       TEXT NOT NULL DEFAULT '',        -- uraian tugas bawaan
+    uraian       TEXT NOT NULL DEFAULT '',        -- uraian tugas, SATU PER BARIS; baris pertama = bawaan di SPT
     selalu_ikut  INTEGER NOT NULL DEFAULT 0,      -- 1 = otomatis ada di SPT baru (boleh dihapus per SPT)
     aktif        INTEGER NOT NULL DEFAULT 1,      -- 0 = tidak disarankan lagi
     urutan       INTEGER NOT NULL DEFAULT 0
@@ -299,6 +299,9 @@ KOLOM_SUSULAN = {
     },
     "boarding_pass": {
         "maskapai": "TEXT NOT NULL DEFAULT 'Garuda Indonesia'",   # nama maskapai di kalimat pembuka surat
+    },
+    "spt_petugas": {
+        "pangkat": "TEXT NOT NULL DEFAULT ''",   # pangkat/golongan, mis. "Penata (III/c)" (belum dicetak di SPT)
     },
     "tokoh": {
         "sebutan": "TEXT NOT NULL DEFAULT ''",   # "Sebutan di SPT", mis. "Wakil Walikota Medan" (kosong = nama)

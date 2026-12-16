@@ -269,6 +269,40 @@ class UjiPengaturanSpt(DasarSpt):
         self.post(f"/pengaturan/petugas/{pid}", aksi="hapus")
         self.assertEqual(self.sql("SELECT COUNT(*) FROM spt_petugas")[0][0], 1)
 
+    def test_tabel_pangkat_dan_beberapa_tugas(self):
+        html = self.klien.get("/pengaturan/petugas").get_data(as_text=True)
+        for kolom in ("Nama", "NIP", "Pangkat", "Jabatan", "Uraian Tugas 1", "Uraian Tugas 2"):
+            self.assertIn(f">{kolom}</th>", html)
+        self.assertNotIn("Uraian Tugas 3", html)           # tidak ada yang punya > 2 tugas
+        self.assertIn("data-urut-tabel", html)
+        self.post("/pengaturan/petugas", nama_pt_baru="Siti", pangkat_pt_baru="Penata (III/c)", jabatan_pt_baru="Staf",
+                  uraian_pt_baru="  Dokumentasi foto \r\n\nDokumentasi video\nDOKUMENTASI FOTO\nPeliputan")
+        self.assertEqual(self.sql("SELECT pangkat, uraian FROM spt_petugas WHERE nama = 'Siti'"),
+                         [("Penata (III/c)", "Dokumentasi foto\nDokumentasi video\nPeliputan")])   # kembar dibuang
+        html = self.klien.get("/pengaturan/petugas").get_data(as_text=True)
+        self.assertIn(">Uraian Tugas 3</th>", html)
+        self.assertNotIn("Uraian Tugas 4", html)
+        self.assertIn("Penata (III/c)", html)
+        # Formulir SPT memakai tugas PERTAMA sebagai uraian bawaan
+        sid = self.buat(petugas_id=[""], petugas_nama=["Siti"], petugas_jabatan=[""], petugas_uraian=[""])
+        petugas = json.loads(self.sql("SELECT petugas FROM spt_buat WHERE id = ?", sid)[0][0])
+        self.assertIn(("Siti", "Dokumentasi foto"), [(b["nama"], b["uraian"]) for b in petugas])
+        self.assertIn('"uraian": "Dokumentasi foto"', self.klien.get("/buat-spt/baru").get_data(as_text=True)
+                      .replace("&#34;", '"'))
+
+    def test_ubah_lewat_formulir_atas_dan_hapus_terpilih(self):
+        pid = self.sql("SELECT id FROM spt_petugas WHERE nama = 'M. Taufiq Rizal'")[0][0]
+        html = self.klien.get(f"/pengaturan/petugas?ubah={pid}").get_data(as_text=True)
+        self.assertIn("Ubah petugas", html)
+        self.assertIn(f'name="nama_pt_{pid}"', html)
+        self.assertNotIn("Tambah petugas</h2>", html)
+        r = self.post(f"/pengaturan/petugas/{pid}", aksi="simpan", **{f"nama_pt_{pid}": "", f"jabatan_pt_{pid}": "Staf"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Ubah petugas", r.get_data(as_text=True))      # galat: formulir ubah tetap terbuka
+        ids = [str(b[0]) for b in self.sql("SELECT id FROM spt_petugas")]
+        self.post("/pengaturan/petugas/hapus", petugas=ids)
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM spt_petugas")[0][0], 0)
+
     def test_nama_kapital_disimpan_rapi(self):
         self.post("/pengaturan/petugas", nama_pt_baru="SITI AMINAH, S.SOS", jabatan_pt_baru="STAF")
         self.post("/pengaturan/penandatangan", jabatan_ttd_baru="Sekretaris", nama_ttd_baru="DRS. JOKO WIDODO, M.SI")

@@ -224,6 +224,15 @@ def _data_cari_berita():
             "sumber": cari_berita.daftar_sumber(), "penanda": cari_berita.PENANDA}
 
 
+def _data_petugas():
+    """Tabel Daftar petugas: tiap baris + daftar tugasnya. Kolom "Uraian Tugas" = maks. jumlah tugas, minimal 2
+    (Uraian Tugas 3 dst. hanya tampil bila ada petugas yang punya lebih dari dua tugas)."""
+    petugas = [dict(b, tugas=pengaturan_spt.daftar_tugas(b["uraian"])) for b in pengaturan_spt.daftar_petugas()]
+    ubah = request.args.get("ubah", "")
+    return {"petugas": petugas, "kolom_tugas": max([2] + [len(p["tugas"]) for p in petugas]),
+            "id_ubah": int(ubah) if ubah.isdigit() else None}
+
+
 # bagian -> (judul, templat, fungsi data). Judul dipakai breadcrumb & <title>.
 SUB_PENGATURAN = {
     "tampilan": ("Tampilan", "pengaturan/tampilan.html", dict),
@@ -231,7 +240,7 @@ SUB_PENGATURAN = {
                      lambda: {"simpan_otomatis": layanan_lembur.simpan_otomatis_aktif()}),
     "cari_berita": ("Cari berita", "pengaturan/cari_berita.html", _data_cari_berita),
     "tokoh": ("Daftar tokoh", "pengaturan/tokoh.html", lambda: {"tokoh": daftar_tokoh.data_untuk_pengaturan()}),
-    "petugas": ("Daftar petugas", "pengaturan/petugas.html", lambda: {"petugas": pengaturan_spt.daftar_petugas()}),
+    "petugas": ("Daftar petugas", "pengaturan/petugas.html", lambda: _data_petugas()),
     "penandatangan": ("Penandatangan SPT", "pengaturan/penandatangan.html",
                       lambda: {"penandatangan": pengaturan_spt.daftar_penandatangan()}),
 }
@@ -425,6 +434,19 @@ def tambah_petugas():
     return _ke(".pengaturan_petugas")
 
 
+@bp.route("/pengaturan/petugas/hapus", methods=["POST"])
+def hapus_petugas_terpilih():
+    """Hapus beberapa petugas sekaligus (kolom centang tabel Daftar petugas). SPT yang sudah dibuat tidak berubah."""
+    ids = sorted({int(i) for i in request.form.getlist("petugas") if i.isdigit()})
+    nama = pengaturan_spt.hapus_petugas(*ids)
+    if nama:
+        log_proses.catat("buat_spt", "Hapus petugas", detail=", ".join(nama)[:300])
+        flash(f"{len(nama)} petugas dihapus dari daftar. SPT yang sudah dibuat tidak berubah.", "sukses")
+    else:
+        flash("Tidak ada petugas yang dipilih.", "info")
+    return _ke(".pengaturan_petugas")
+
+
 @bp.route("/pengaturan/petugas/<int:petugas_id>", methods=["POST"])
 def aksi_petugas(petugas_id):
     """aksi = simpan (kolom berakhiran _<id>) | naik | turun | hapus. SPT yang sudah dibuat tidak berubah."""
@@ -441,7 +463,7 @@ def aksi_petugas(petugas_id):
             flash(f"Petugas “{entri['nama']}” belum disimpan.", "galat")
             isian = {f"{k}{akhiran}": v for k, v in data.items()}
             return _halaman_sub("petugas", galat={**_galat_berakhiran(e.galat, akhiran), "petugas": petugas_id},
-                                isian=isian, status_kode=400)
+                                isian=isian, status_kode=400)   # formulir Ubah tetap terbuka (galat.petugas)
         log_proses.catat("buat_spt", "Ubah petugas", detail=data["nama"])
         flash(f"Petugas “{data['nama']}” disimpan.", "sukses")
     elif aksi in ("naik", "turun"):

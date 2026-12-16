@@ -12,6 +12,8 @@ NAMA_MAKS = 120
 NIP_MAKS = 40
 JABATAN_MAKS = 200
 URAIAN_MAKS = 300
+PANGKAT_MAKS = 80
+TUGAS_MAKS = 10           # uraian tugas per petugas (satu per baris di kolom uraian)
 
 
 class GalatIsian(ValueError):
@@ -23,6 +25,27 @@ class GalatIsian(ValueError):
 
 
 # ---------- Petugas ----------
+def daftar_tugas(uraian):
+    """Kolom uraian (satu tugas per baris) -> daftar tugas. Tugas pertama = uraian bawaan di SPT."""
+    return [b for b in str(uraian or "").split("\n") if b.strip()]
+
+
+def rapikan_tugas(teks):
+    """Isian textarea -> kolom uraian: tiap baris dirapikan, baris kosong & kembar dibuang, maks. TUGAS_MAKS."""
+    hasil = []
+    for baris in str(teks or "").replace("\r", "").split("\n"):
+        baris = rapikan(baris, URAIAN_MAKS)
+        if baris and baris.casefold() not in {h.casefold() for h in hasil}:
+            hasil.append(baris)
+    return "\n".join(hasil[:TUGAS_MAKS])
+
+
+def tugas_bawaan(baris):
+    tugas = daftar_tugas(baris["uraian"])
+    return tugas[0] if tugas else ""
+
+
+
 def daftar_petugas(hanya_aktif=False):
     sql = "SELECT * FROM spt_petugas" + (" WHERE aktif = 1" if hanya_aktif else "")
     return ambil_db().execute(sql + " ORDER BY urutan, nama COLLATE NOCASE").fetchall()
@@ -45,14 +68,14 @@ def cari_petugas(nama, hanya_aktif=True):
 
 def data_untuk_formulir():
     """Petugas aktif untuk saran isian Nama di formulir SPT (JSON di atribut data-)."""
-    return [{"id": b["id"], "nama": b["nama"], "nip": b["nip"], "jabatan": b["jabatan"], "uraian": b["uraian"],
+    return [{"id": b["id"], "nama": b["nama"], "nip": b["nip"], "jabatan": b["jabatan"], "uraian": tugas_bawaan(b),
              "jumlah": 0} for b in daftar_petugas(hanya_aktif=True)]
 
 
 def petugas_selalu_ikut():
     """Baris awal SPT baru: petugas aktif bertanda "selalu ikut", sesuai urutan."""
     return [{"petugas_id": b["id"], "nama": b["nama"], "nip": b["nip"], "jabatan": b["jabatan"],
-             "uraian": b["uraian"]} for b in daftar_petugas(hanya_aktif=True) if b["selalu_ikut"]]
+             "uraian": tugas_bawaan(b)} for b in daftar_petugas(hanya_aktif=True) if b["selalu_ikut"]]
 
 
 def baca_petugas(form, akhiran=""):
@@ -60,8 +83,9 @@ def baca_petugas(form, akhiran=""):
     return {
         "nama": nama_rapi(rapikan(form.get("nama" + akhiran, ""), NAMA_MAKS)),
         "nip": rapikan(form.get("nip" + akhiran, ""), NIP_MAKS),
+        "pangkat": rapikan(form.get("pangkat" + akhiran, ""), PANGKAT_MAKS),
         "jabatan": rapikan(form.get("jabatan" + akhiran, ""), JABATAN_MAKS),
-        "uraian": rapikan(form.get("uraian" + akhiran, ""), URAIAN_MAKS),
+        "uraian": rapikan_tugas(form.get("uraian" + akhiran, "")),
         "selalu_ikut": 1 if form.get("selalu_ikut" + akhiran) == "1" else 0,
         "aktif": 0 if form.get("nonaktif" + akhiran) == "1" else 1,
     }
@@ -87,8 +111,10 @@ def tambah_petugas(data):
     db = ambil_db()
     urutan = db.execute("SELECT COALESCE(MAX(urutan), 0) + 1 FROM spt_petugas").fetchone()[0]
     cur = db.execute(
-        "INSERT INTO spt_petugas (nama, nip, jabatan, uraian, selalu_ikut, aktif, urutan) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (data["nama"], data["nip"], data["jabatan"], data["uraian"], data["selalu_ikut"], data["aktif"], urutan))
+        "INSERT INTO spt_petugas (nama, nip, pangkat, jabatan, uraian, selalu_ikut, aktif, urutan) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (data["nama"], data["nip"], data["pangkat"], data["jabatan"], data["uraian"], data["selalu_ikut"],
+         data["aktif"], urutan))
     db.commit()
     return cur.lastrowid
 
@@ -96,9 +122,9 @@ def tambah_petugas(data):
 def ubah_petugas(petugas_id, data):
     _periksa_petugas(data, kecuali_id=petugas_id)
     db = ambil_db()
-    db.execute("UPDATE spt_petugas SET nama = ?, nip = ?, jabatan = ?, uraian = ?, selalu_ikut = ?, aktif = ? "
-               "WHERE id = ?", (data["nama"], data["nip"], data["jabatan"], data["uraian"], data["selalu_ikut"],
-                                data["aktif"], petugas_id))
+    db.execute("UPDATE spt_petugas SET nama = ?, nip = ?, pangkat = ?, jabatan = ?, uraian = ?, selalu_ikut = ?, "
+               "aktif = ? WHERE id = ?", (data["nama"], data["nip"], data["pangkat"], data["jabatan"], data["uraian"],
+                                          data["selalu_ikut"], data["aktif"], petugas_id))
     db.commit()
 
 
@@ -122,11 +148,18 @@ def geser_petugas(petugas_id, arah):
     return _geser("spt_petugas", petugas_id, arah)
 
 
-def hapus_petugas(petugas_id):
-    """Hapus dari daftar. SPT yang sudah dibuat tidak berubah (petugasnya tersimpan sebagai salinan)."""
+def hapus_petugas(*petugas_id):
+    """Hapus satu/beberapa dari daftar. SPT yang sudah dibuat tidak berubah (petugasnya tersimpan sebagai salinan).
+    Mengembalikan nama yang terhapus."""
     db = ambil_db()
-    db.execute("DELETE FROM spt_petugas WHERE id = ?", (petugas_id,))
+    nama = []
+    for pid in petugas_id:
+        baris = db.execute("SELECT nama FROM spt_petugas WHERE id = ?", (pid,)).fetchone()
+        if baris:
+            nama.append(baris["nama"])
+            db.execute("DELETE FROM spt_petugas WHERE id = ?", (pid,))
     db.commit()
+    return nama
 
 
 # ---------- Penandatangan ----------

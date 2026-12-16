@@ -43,7 +43,7 @@ def _baris_petugas(form):
         terdaftar = terdaftar or pengaturan.cari_petugas(nama)
         if terdaftar is not None:
             baris.update(petugas_id=terdaftar["id"], nama=terdaftar["nama"], nip=terdaftar["nip"],
-                         jabatan=jabatan or terdaftar["jabatan"], uraian=uraian or terdaftar["uraian"])
+                         jabatan=jabatan or terdaftar["jabatan"], uraian=uraian or pengaturan.tugas_bawaan(terdaftar))
         hasil.append(baris)
     return hasil, galat
 

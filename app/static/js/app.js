@@ -1489,6 +1489,7 @@
     var wadah = document.querySelector(masukanSaring.dataset.saring);
     if (!wadah) return;
     var kosong = wadah.querySelector("[data-saring-kosong]");
+    var hitung = masukanSaring.dataset.saringHitung ? document.querySelector(masukanSaring.dataset.saringHitung) : null;
     masukanSaring.addEventListener("input", function () {
       var kata = masukanSaring.value.trim().toLowerCase();
       var tampil = 0;
@@ -1498,6 +1499,7 @@
         tampil += cocok ? 1 : 0;
       });
       if (kosong) kosong.classList.toggle("hidden", tampil > 0 || !kata);
+      if (hitung) hitung.textContent = tampil;   // data-saring-hitung="#id": "Menampilkan N dari M"
     });
   });
 
@@ -2742,6 +2744,46 @@
       tombol.addEventListener("click", mulaiCetak);
     });
   }
+
+  /* ---------- 31. Urutkan tabel di browser: table[data-urut-tabel] > th[data-urut-kolom] ----------
+     Isi th dibungkus tombol (tanpa JS = judul biasa). Klik: naik -> turun -> urutan semula. Nilai sel = data-nilai
+     atau teksnya; "–" (kosong) selalu di bawah. Hanya tampilan; urutan tersimpan tetap diatur tombol Naik/Turun. */
+  Array.prototype.forEach.call(document.querySelectorAll("table[data-urut-tabel]"), function (tabel) {
+    var badan = tabel.tBodies[0];
+    if (!badan) return;
+    var semula = Array.prototype.slice.call(badan.rows);
+    var kepala = tabel.querySelectorAll("th[data-urut-kolom]");
+    var nilai = function (baris, i) {
+      var sel = baris.cells[i];
+      var t = (sel.dataset.nilai !== undefined ? sel.dataset.nilai : sel.textContent).trim();
+      return t === "–" ? "" : t;
+    };
+    Array.prototype.forEach.call(kepala, function (th) {
+      var tombol = document.createElement("button");
+      tombol.type = "button";
+      tombol.className = "inline-flex cursor-pointer items-center gap-1 rounded hover:text-teks";
+      while (th.firstChild) tombol.appendChild(th.firstChild);
+      tombol.insertAdjacentHTML("beforeend", '<svg class="size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9 4-4 4 4"/><path d="m8 15 4 4 4-4"/></svg>');
+      th.appendChild(tombol);
+      tombol.addEventListener("click", function () {
+        var arah = th.getAttribute("aria-sort") === "ascending" ? "descending"
+          : th.getAttribute("aria-sort") === "descending" ? "" : "ascending";
+        Array.prototype.forEach.call(kepala, function (lain) { lain.removeAttribute("aria-sort"); });
+        var i = th.cellIndex;
+        var baris = semula.slice();
+        if (arah) {
+          th.setAttribute("aria-sort", arah);
+          baris.sort(function (a, b) {
+            var x = nilai(a, i), y = nilai(b, i);
+            if (!x || !y) return x ? -1 : y ? 1 : 0;
+            var hasil = x.localeCompare(y, "id", { numeric: true, sensitivity: "base" });
+            return arah === "ascending" ? hasil : -hasil;
+          });
+        }
+        baris.forEach(function (b) { badan.appendChild(b); });
+      });
+    });
+  });
 
   /* ---------- 30. Menu tarik-turun <details data-menu> ----------
      Tanpa JS tetap bisa dibuka/ditutup lewat <summary>. Dengan JS: tertutup saat klik di luar, Esc (fokus kembali

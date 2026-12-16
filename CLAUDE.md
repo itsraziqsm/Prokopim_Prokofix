@@ -85,7 +85,10 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                POST /pengaturan/tokoh/<id> (aksi=ubah [nama_<id>, sebutan_<id> = "Sebutan di SPT", perbarui_<id>=1
                                → kegiatan ikut diganti]|gabung [tujuan_<id>; sebutan kosong mewarisi]|hapus [hanya dari daftar;
                                kegiatan tetap]), POST /pengaturan/petugas (+ /<id> aksi=simpan|naik|turun|hapus; kolom
-                               berakhiran _pt_<id> / _pt_baru) → /pengaturan/petugas, POST /pengaturan/penandatangan (+ /<id>
+                               berakhiran _pt_<id> / _pt_baru; POST /hapus petugas=<id>.. = hapus terpilih) → /pengaturan/petugas
+                               (?ubah=<id> = panel atas jadi "Ubah petugas"; daftar = TABEL lebar: centang + Nama lekat [sel-lekat], NIP,
+                               Pangkat, Jabatan, Uraian Tugas 1..n [n = maks(2, tugas terbanyak) lewat _data_petugas()], aksi lekat kanan
+                               md ke atas; urut kolom di browser [app.js bagian 31]; "Menampilkan N dari M" [data-saring-hitung]), POST /pengaturan/penandatangan (+ /<id>
                                aksi=simpan|bawaan|hapus; kolom _ttd_<id> / _ttd_baru) → /pengaturan/penandatangan
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
@@ -167,7 +170,9 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  Dipasang di 3 titik: baca_petugas/baca_penandatangan (simpan), nama sekali pakai di
                                  formulir, dan layanan._buat_berkas + nilai_penanda (penjaga data lama saat Word dibuat).
                                  Jabatan/uraian TIDAK diubah
-  pengaturan.py                  spt_petugas (nama UNIK bentuk normal = tokoh.normal; jabatan wajib; selalu_ikut, aktif,
+  pengaturan.py                  spt_petugas (nama UNIK bentuk normal = tokoh.normal; jabatan wajib; pangkat opsional [KOLOM_SUSULAN;
+                                 belum dicetak di SPT]; uraian = BEBERAPA TUGAS satu per baris [rapikan_tugas, maks. TUGAS_MAKS 10,
+                                 kembar dibuang; daftar_tugas()], tugas_bawaan() = baris pertama untuk formulir SPT; selalu_ikut, aktif,
                                  urutan) & spt_penandatangan (jabatan beberapa baris, bawaan satu; hapus bawaan -> yang
                                  pertama jadi bawaan). Formulir SPT TIDAK PERNAH menambah/mengubah petugas
   layanan.py                     tiap SPT = SATU spt_batch (jenis 'buat', folder instance/data/spt/<id>) + SATU baris spt
@@ -716,7 +721,9 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   saran terlihat; nilai yang diisi combobox memicu event "input" agar chip Tokoh Cari berita ikut), `[data-editor-petugas]` (bagian 24: editor tabel petugas Buat SPT — nomor otomatis, tambah/hapus/naik/turun,
   Tab di sel terakhir baris terakhir = baris baru, tempel beberapa baris di kolom Nama = satu baris per nama
   [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama) + `[data-cek-nomor]`
-  (peringatan nomor kembar, debounce 300 ms), `details[data-menu]` (bagian 30: menu tarik-turun, tertutup saat klik di luar/Esc), `[data-tombol-cetak]` (bagian 29: tombol
+  (peringatan nomor kembar, debounce 300 ms), `details[data-menu]` (bagian 30: menu tarik-turun, tertutup saat klik di luar/Esc), `table[data-urut-tabel]` + `th[data-urut-kolom]` (bagian 31: urut kolom di browser naik/turun/semula,
+  aria-sort, nilai sel = data-nilai atau teks, "–" di bawah), `data-saring-hitung="#id"` (bagian 11: jumlah item yang tampil),
+  `[data-tombol-cetak]` (bagian 29: tombol
   yang menjalankan alur Ctrl+P, tidak bergantung pada saklar), `[data-editor-penerbangan]` (bagian 26: tambah/hapus baris
   tabel Boarding Pass dari `<template id="cetakan-penerbangan">`, nomor & aria-label diperbarui, baris terakhir dikosongkan
   bukan dihapus, event "ubah-daftar"), `[data-editor-isi]` + `form[data-simpan-otomatis]` (bagian 25: Salin/Potong/Hapus pada seleksi atau

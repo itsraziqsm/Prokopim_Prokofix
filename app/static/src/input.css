@@ -180,6 +180,8 @@
 
 /* Navigasi ponsel mengambang (komponen/nav_ponsel.html): jarak bawah ikut area aman layar berponi/garis gestur */
 .nav-ponsel { bottom: max(1rem, calc(env(safe-area-inset-bottom) + .5rem)); }
+/* Kolom lekat (sticky) tabel lebar: garis + bayangan tipis di tepi kanan agar isi yang tergeser terlihat di bawahnya */
+.sel-lekat { box-shadow: inset -1px 0 0 var(--garis), 6px 0 8px -6px rgb(0 0 0 / .12); }
 
 /* Pohon Direktori di sidebar (komponen/pohon.html, app.js bagian 27): baris rapat gaya penjelajah VS Code */
 .pohon-baris {
