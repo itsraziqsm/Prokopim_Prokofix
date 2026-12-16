@@ -14,12 +14,14 @@ import unittest
 import zipfile
 from contextlib import closing
 from datetime import date
+from unittest import mock
 from pathlib import Path
 
 from lxml import etree
 
 from app import create_app
 from app.cadangan import basisdata, pulihkan
+from app.modul.arsip_liputan import buka_word as bw
 from app.modul.buat_spt import dokumen, teks
 from app.modul.pemecah_spt import pdf
 from tests.test_cadangan import SANDI, DasarCadangan
@@ -420,6 +422,75 @@ class UjiAlurSpt(DasarSpt):
         url = [h["url"] for k in data["kelompok"] if k["id"] == "spt" for h in k["hasil"]]
         self.assertEqual(len(url), 1)
         self.assertTrue(url[0].startswith(f"/buat-spt/{sid}?cari="), url)
+
+
+class UjiBukaCetakSpt(DasarSpt):
+    """Panel Hasil: "Buka dokumen" (salinan read-only; Word bawaan, pilihan Word/PDF bila keduanya ada) + "Cetak dokumen"."""
+
+    def setUp(self):
+        super().setUp()
+        self.pembuka = mock.patch.object(bw, "buka_berkas").start()
+        mock.patch.object(bw, "jadwalkan_hapus").start()
+        self.addCleanup(mock.patch.stopall)
+
+    def tambah_pdf(self, sid):
+        folder, docx, _ = self.berkas(sid)
+        nama = docx.replace(".docx", ".pdf")
+        (folder / nama).write_bytes(b"%PDF-1.4 contoh")
+        self.sql("UPDATE spt SET nama_pdf = ? WHERE batch_id = (SELECT batch_id FROM spt_buat WHERE id = ?)", nama, sid)
+
+    def buka(self, sid, jenis):
+        return self.klien.post(f"/buat-spt/{sid}/buka/{jenis}", data={"csrf_token": self.token(f"/buat-spt/{sid}")})
+
+    def test_hanya_word_tanpa_pilihan(self):
+        sid = self.buat()
+        html = self.klien.get(f"/buat-spt/{sid}").get_data(as_text=True)
+        self.assertIn(f'action="/buat-spt/{sid}/buka/docx"', html)
+        self.assertIn("Buka dokumen", html)
+        self.assertNotIn("data-menu", html)
+        self.assertIn("data-tombol-cetak", html)
+
+    def test_word_dan_pdf_ada_pilihan(self):
+        sid = self.buat()
+        self.tambah_pdf(sid)
+        html = self.klien.get(f"/buat-spt/{sid}").get_data(as_text=True)
+        self.assertIn(f'action="/buat-spt/{sid}/buka/docx"', html)      # bawaan = Word
+        self.assertIn("data-menu", html)
+        self.assertIn(f'formaction="/buat-spt/{sid}/buka/pdf"', html)
+        self.assertIn("Buka PDF", html)
+
+    def test_buka_salinan_word_dan_pdf(self):
+        sid = self.buat()
+        self.tambah_pdf(sid)
+        folder, docx, pdf_ = self.berkas(sid)
+        for jenis, nama in (("docx", docx), ("pdf", pdf_)):
+            r = self.buka(sid, jenis)
+            self.assertEqual(r.status_code, 302)
+            dibuka = Path(self.pembuka.call_args[0][0])
+            self.assertEqual(dibuka.name, nama)
+            self.assertNotEqual(dibuka.parent.resolve(), folder.resolve())     # salinan, bukan asli
+            self.assertTrue(dibuka.parent.name.startswith("spt"))
+        self.assertEqual(self.sql("SELECT aksi, lokasi FROM log_proses WHERE aksi LIKE 'Buka%' ORDER BY id"),
+                         [("Buka Word", None), ("Buka PDF", None)])
+
+    def test_pdf_tidak_ada_dan_jenis_asing(self):
+        sid = self.buat()
+        self.buka(sid, "pdf")
+        self.pembuka.assert_not_called()
+        self.assertIn("Berkas PDF tidak ditemukan", self.klien.get(f"/buat-spt/{sid}").get_data(as_text=True))
+        self.assertEqual(self.buka(sid, "exe").status_code, 404)
+
+    def test_milik_lain_dan_mode_server(self):
+        sid = self.buat()
+        self.app.config["IZINKAN_BUKA_FOLDER"] = False
+        self.assertEqual(self.buka(sid, "docx").status_code, 404)
+        self.assertNotIn("/buka/docx", self.klien.get(f"/buat-spt/{sid}").get_data(as_text=True))
+        self.app.config["IZINKAN_BUKA_FOLDER"] = True
+        token = self.token(f"/buat-spt/{sid}")
+        self.sql("UPDATE spt_buat SET pengguna_id = 99")
+        r = self.klien.post(f"/buat-spt/{sid}/buka/docx", data={"csrf_token": token})
+        self.assertEqual(r.status_code, 404)
+        self.pembuka.assert_not_called()
 
 
 class UjiCadanganSpt(DasarCadangan):

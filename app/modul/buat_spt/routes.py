@@ -3,10 +3,11 @@
 from datetime import date
 from itertools import zip_longest
 
-from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, send_file, url_for
+from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file,
+                   url_for)
 
 from ... import cetak, log_proses
-from ..arsip_liputan import tokoh as daftar_tokoh
+from ..arsip_liputan import buka_word as salinan_word, tokoh as daftar_tokoh
 from ..arsip_liputan.tokoh import normal
 from ..pemecah_spt import layanan as layanan_spt, pdf
 from . import dokumen, layanan, pengaturan, teks
@@ -127,6 +128,7 @@ def _render_form(rekaman=None, isian=None, galat=None, galat_baris=None, status_
         pengonversi=pdf.pengonversi_tersedia(),
         ada_templat=layanan.jalur_templat().is_file(),
         nomor_sama=nomor_sama,
+        boleh_buka=boleh_buka(),
     ), status_kode
 
 
@@ -235,6 +237,45 @@ def unduh(spt_buat_id, jenis):
     if jalur is None:
         abort(404)
     return send_file(jalur, as_attachment=True, download_name=jalur.name)
+
+
+def boleh_buka():
+    """Bendera yang SAMA dengan Arsip Lembur & Pemecah SPT: False di branch Deploy (server tidak membuka berkas)."""
+    return bool(current_app.config.get("IZINKAN_BUKA_FOLDER", True))
+
+
+@bp.route("/<int:spt_buat_id>/buka/<jenis>", methods=["POST"])
+def buka(spt_buat_id, jenis):
+    """"Buka dokumen": SALINAN sementara read-only Word/PDF SPT dibuka di aplikasi bawaan komputer ini (modul Buka
+    Word Arsip Lembur; folder salinan "spt<spt.id>-<heksa>", sama dengan Pemecah SPT). Berkas asli tidak pernah dibuka.
+    Jalur hanya dari rekaman DB milik pengguna. Log tanpa lokasi."""
+    if jenis not in ("docx", "pdf") or not boleh_buka():
+        abort(404)
+    data = _milik_atau_404(spt_buat_id)
+    tujuan = url_for(".detail", spt_buat_id=spt_buat_id) + "#hasil"
+    asli = data["jalur_docx" if jenis == "docx" else "jalur_pdf"]
+    nama_jenis = "Word" if jenis == "docx" else "PDF"
+    if asli is None or not data["spt_id"]:
+        flash(f"Berkas {nama_jenis} tidak ditemukan. Buat ulang SPT.", "galat")
+        return redirect(tujuan)
+    akar = salinan_word.folder_akar(current_app.instance_path)
+    salinan_word.sapu(akar)
+    try:
+        salinan, dipakai_ulang = salinan_word.siapkan_salinan(akar, data["spt_id"], asli, jenis="spt")
+        if not dipakai_ulang:
+            salinan_word.jadwalkan_hapus(salinan.parent, akar)
+        salinan_word.buka_berkas(salinan)
+    except salinan_word.TidakAdaAplikasi:
+        log_proses.catat(ID_MODUL, f"Buka {nama_jenis}", status="gagal", detail=f"{asli.name}: tidak ada aplikasi")
+        flash(f"Tidak ada aplikasi untuk membuka berkas {nama_jenis} di komputer ini. Pakai tombol unduh.", "galat")
+        return redirect(tujuan)
+    except (salinan_word.GagalMembuka, OSError) as e:
+        log_proses.catat(ID_MODUL, f"Buka {nama_jenis}", status="gagal", detail=f"{asli.name}: {e}")
+        flash(f"{nama_jenis} gagal dibuka. Coba lagi, atau pakai tombol unduh.", "galat")
+        return redirect(tujuan)
+    log_proses.catat(ID_MODUL, f"Buka {nama_jenis}", detail=asli.name)
+    flash("Salinan dibuka. Ini salinan sementara; simpan hasil edit lewat Simpan Sebagai.", "sukses")
+    return redirect(tujuan)
 
 
 @bp.route("/cek-nomor")

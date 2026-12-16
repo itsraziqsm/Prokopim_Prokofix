@@ -123,7 +123,8 @@ Membuat Surat Perintah Tugas dari isian formulir dengan templat kantor (`app/tem
    uraian terisi (bisa diubah khusus SPT ini). Nama yang tidak terdaftar dicetak apa adanya (tanda "Sekali pakai");
    daftar petugas hanya diubah di Pengaturan. Tab di sel terakhir menambah baris; menempel beberapa baris nama di
    kolom Nama membuat satu baris per nama.
-4. Hasil: unduh Word/PDF, **Buat ulang** setelah mengubah isian, **Duplikat** (isian tersalin, nomor kosong), **Hapus**,
+4. Hasil: **Buka dokumen** (salinan sementara Word dibuka di komputer ini; bila ada Word & PDF, panah di tombol
+   yang sama memilih Word atau PDF), **Cetak dokumen** (sama dengan Ctrl+P), unduh Word/PDF, **Buat ulang** setelah mengubah isian, **Duplikat** (isian tersalin, nomor kosong), **Hapus**,
    dan **Buat kegiatan Lembur dari SPT ini** (tokoh, tanggal, kegiatan, dan SPT terisi di Arsip Lembur). SPT buatan
    langsung bisa dipilih di "SPT terkait" Arsip Lembur. Nomor yang sudah dipakai SPT lain diberi peringatan.
 

@@ -84,6 +84,30 @@
     <p class="text-sm text-redup">Dibuat {{ rekaman.diubah|waktu_singkat }}</p>
     {% if rekaman.status_batch == "sebagian" and rekaman.catatan %}{{ alert(rekaman.catatan, "peringatan") }}{% endif %}
     {% if nomor_sama %}{{ alert("Nomor ini juga dipakai " ~ nomor_sama|length ~ " SPT lain. Nama berkasnya sama.", "peringatan") }}{% endif %}
+    {% set jenis_utama = "docx" if rekaman.jalur_docx else "pdf" %}
+    {% if boleh_buka and (rekaman.jalur_docx or rekaman.jalur_pdf) %}
+    {# Buka dokumen = Word bila ada (bawaan); bila Word & PDF ada, panah di tombol yang sama membuka pilihan. #}
+    <form method="post" action="{{ url_for('buat_spt.buka', spt_buat_id=rekaman.id, jenis=jenis_utama) }}" class="flex">
+      {{ csrf_field() }}
+      <button type="submit" class="tombol tombol-sekunder min-w-0 flex-1 {{ 'rounded-r-none' if rekaman.jalur_docx and rekaman.jalur_pdf }}">{{ ikon("tautan-luar", "size-4") }}<span>Buka dokumen</span></button>
+      {% if rekaman.jalur_docx and rekaman.jalur_pdf %}
+      <details class="relative" data-menu>
+        <summary class="tombol tombol-sekunder h-full list-none rounded-l-none border-l-0 px-2.5 [&::-webkit-details-marker]:hidden"
+                 aria-label="Pilih dokumen yang dibuka" title="Pilih Word atau PDF">{{ ikon("chevron-bawah", "size-4") }}</summary>
+        <div class="absolute right-0 top-full z-20 mt-1 grid w-44 rounded-lg border border-garis-kuat bg-permukaan py-1 shadow-kartu">
+          <button type="submit" formaction="{{ url_for('buat_spt.buka', spt_buat_id=rekaman.id, jenis='docx') }}"
+                  class="px-3 py-2 text-left text-sm hover:bg-permukaan-2 focus-visible:bg-permukaan-2">Buka Word</button>
+          <button type="submit" formaction="{{ url_for('buat_spt.buka', spt_buat_id=rekaman.id, jenis='pdf') }}"
+                  class="px-3 py-2 text-left text-sm hover:bg-permukaan-2 focus-visible:bg-permukaan-2">Buka PDF</button>
+        </div>
+      </details>
+      {% endif %}
+    </form>
+    {% endif %}
+    {% if rekaman.jalur_docx or rekaman.jalur_pdf %}
+    {# Sama dengan Ctrl+P (app.js bagian 29): isian disimpan, SPT dibuat ulang, lalu pratinjau cetak. Butuh JS. #}
+    <button type="button" class="tombol tombol-sekunder w-full" hidden data-tombol-cetak>{{ ikon("cetak", "size-4") }}<span>Cetak dokumen</span></button>
+    {% endif %}
     {% if rekaman.jalur_docx %}
     <a href="{{ url_for('buat_spt.unduh', spt_buat_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
     {% endif %}

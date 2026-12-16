@@ -174,7 +174,9 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  dengan SPT lain. hapus() lewat pemecah_spt.hapus_batch (liputan.spt_id -> NULL)
   routes.py                      /buat-spt (riwayat + ?q=), /baru (?salin=<id> = Duplikat: nomor kosong, penetapan hari ini),
                                  POST /proses, /<id> (isian + hasil), POST /<id>/proses (buat ulang), /<id>/unduh/<docx|pdf>,
-                                 GET /cek-nomor?nomor=&kecuali= (JSON), POST /hapus (spt=<id>, banyak). Baris petugas =
+                                 GET /cek-nomor?nomor=&kecuali= (JSON), POST /hapus (spt=<id>, banyak), POST /<id>/buka/<docx|pdf> ("Buka
+                                 dokumen": salinan read-only lewat arsip_liputan/buka_word.py jenis="spt" + spt.id; IZINKAN_BUKA_FOLDER
+                                 False -> 404 & tombol tersembunyi; Log tanpa lokasi). Baris petugas =
                                  daftar paralel petugas_id/petugas_nama/petugas_jabatan/petugas_uraian; server mencocokkan
                                  ulang (id bila nama masih sama, lalu bentuk normal petugas aktif), NIP SELALU dari daftar,
                                  jabatan/uraian kosong diisi dari daftar; nama tak terdaftar = "sekali pakai" (nip kosong).
@@ -183,7 +185,8 @@ app/templates/buat_spt/        index (riwayat: centang + Hapus terpilih, Word/PD
                                [data-cek-nomor], combobox_tokoh(sebutan=true), tanggal, jam], Petugas [data-editor-petugas:
                                tabel table-fixed, baris makro baris_petugas + <template id="cetakan-petugas">; region
                                xl:overflow-visible agar saran baris terakhir tidak terpotong], Penetapan; kanan: Keluaran +
-                               tombol Buat [form="form-spt"], Hasil [unduh, Buat kegiatan Lembur, Duplikat, Hapus])
+                               tombol Buat [form="form-spt"], Hasil [Buka dokumen (Word bawaan; bila Word & PDF ada, panah <details data-menu> = Buka Word/Buka PDF),
+                               Cetak dokumen ([data-tombol-cetak] = alur Ctrl+P, tampil hanya dengan JS), unduh, Buat kegiatan Lembur, Duplikat, Hapus])
 app/templates/komponen/tokoh.html  makro combobox_tokoh() — dipakai formulir Arsip Lembur & Buat SPT
 app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_liputan / /liputan) — blueprint "arsip_liputan" di /liputan (semua pengguna melihat seluruh arsip):
   teks.py                        paragraf_berita() (normalisasi saat ekspor; DB tetap apa adanya), nama_ekspor()
@@ -707,7 +710,8 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   saran terlihat; nilai yang diisi combobox memicu event "input" agar chip Tokoh Cari berita ikut), `[data-editor-petugas]` (bagian 24: editor tabel petugas Buat SPT — nomor otomatis, tambah/hapus/naik/turun,
   Tab di sel terakhir baris terakhir = baris baru, tempel beberapa baris di kolom Nama = satu baris per nama
   [pecahNamaTempel di antara penanda <petugas-murni>], tanda "Sekali pakai", NIP di bawah nama) + `[data-cek-nomor]`
-  (peringatan nomor kembar, debounce 300 ms), `[data-editor-penerbangan]` (bagian 26: tambah/hapus baris
+  (peringatan nomor kembar, debounce 300 ms), `details[data-menu]` (bagian 30: menu tarik-turun, tertutup saat klik di luar/Esc), `[data-tombol-cetak]` (bagian 29: tombol
+  yang menjalankan alur Ctrl+P, tidak bergantung pada saklar), `[data-editor-penerbangan]` (bagian 26: tambah/hapus baris
   tabel Boarding Pass dari `<template id="cetakan-penerbangan">`, nomor & aria-label diperbarui, baris terakhir dikosongkan
   bukan dihapus, event "ubah-daftar"), `[data-editor-isi]` + `form[data-simpan-otomatis]` (bagian 25: Salin/Potong/Hapus pada seleksi atau
   seluruh isi lewat salinTeks() [Promise; Clipboard API lalu execCommand("copy")], Potong = execCommand("cut") sinkron di

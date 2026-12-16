@@ -2712,10 +2712,7 @@
       bingkai.src = url;
       document.body.appendChild(bingkai);
     };
-    document.addEventListener("keydown", function (e) {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== "KeyP" || e.isComposing) return;
-      if (!ctrlPAktif() || adaModal()) return;
-      e.preventDefault();
+    var mulaiCetak = function () {
       if (sedangCetak) return;
       sedangCetak = true;
       document.documentElement.style.cursor = "progress";
@@ -2732,6 +2729,32 @@
         })
         .catch(function () { window.notifikasi("Gagal menyiapkan cetak. Periksa apakah aplikasi masih berjalan.", "galat"); })
         .then(function () { sedangCetak = false; document.documentElement.style.cursor = ""; });
+    };
+    document.addEventListener("keydown", function (e) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== "KeyP" || e.isComposing) return;
+      if (!ctrlPAktif() || adaModal()) return;
+      e.preventDefault();
+      mulaiCetak();
+    });
+    // Tombol "Cetak dokumen" (panel Hasil) = alur yang sama, tidak bergantung pada saklar Ctrl+P
+    Array.prototype.forEach.call(document.querySelectorAll("[data-tombol-cetak]"), function (tombol) {
+      tombol.hidden = false;
+      tombol.addEventListener("click", mulaiCetak);
+    });
+  }
+
+  /* ---------- 30. Menu tarik-turun <details data-menu> ----------
+     Tanpa JS tetap bisa dibuka/ditutup lewat <summary>. Dengan JS: tertutup saat klik di luar, Esc (fokus kembali
+     ke summary). */
+  var menuTarik = document.querySelectorAll("details[data-menu]");
+  if (menuTarik.length) {
+    document.addEventListener("click", function (e) {
+      Array.prototype.forEach.call(menuTarik, function (m) { if (m.open && !m.contains(e.target)) m.open = false; });
+    });
+    Array.prototype.forEach.call(menuTarik, function (m) {
+      m.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && m.open) { e.preventDefault(); m.open = false; m.querySelector("summary").focus(); }
+      });
     });
   }
 })();
