@@ -105,6 +105,11 @@ app/cetak.py                   CETAK LANGSUNG Ctrl+P: siapkan(sumber .docx|.pdf,
                                simpan-otomatis + wajib lengkap + ekspor), /buat-spt/<id>/cetak & /protokol/boarding-pass/<id>/cetak
                                (simpan_dan_buat; PDF hasil dipakai bila ada), /utilitas/gabung/hasil/<id>/cetak (PDF hasil);
                                GET /cetak/<token> (utama.cetak_pdf, INLINE). Pemecah SPT tidak memakai Ctrl+P
+app/buka_dokumen.py            "BUKA DOKUMEN" bersama (Buat SPT, Boarding Pass): boleh_buka() (IZINKAN_BUKA_FOLDER; False -> rute 404 &
+                               tombol tersembunyi), buka(asli dari rekaman DB, docx|pdf, jenis salinan, id, ...) -> salinan read-only
+                               lewat arsip_liputan/buka_word.py lalu redirect + flash; Log tanpa lokasi. Templat: makro
+                               tombol_buka_dokumen(url_docx, url_pdf) (Word bawaan; keduanya ada -> panah details[data-menu]) &
+                               tombol_cetak() ([data-tombol-cetak]) di komponen/ui.html (impor with context)
 app/alat_pengguna.py           alat DISEMATKAN (tabel alat_sematan) & TERAKHIR DIPAKAI (alat_kunjungan, satu baris per pengguna+alat):
                                bisa_disematkan() = kartu registry (bukan judul kelompok); catat_kunjungan() = after_request: GET +
                                200 + text/html pada blueprint yang id-nya kartu modul; MAKS_PRATINJAU 5
@@ -175,8 +180,7 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
   routes.py                      /buat-spt (riwayat + ?q=), /baru (?salin=<id> = Duplikat: nomor kosong, penetapan hari ini),
                                  POST /proses, /<id> (isian + hasil), POST /<id>/proses (buat ulang), /<id>/unduh/<docx|pdf>,
                                  GET /cek-nomor?nomor=&kecuali= (JSON), POST /hapus (spt=<id>, banyak), POST /<id>/buka/<docx|pdf> ("Buka
-                                 dokumen": salinan read-only lewat arsip_liputan/buka_word.py jenis="spt" + spt.id; IZINKAN_BUKA_FOLDER
-                                 False -> 404 & tombol tersembunyi; Log tanpa lokasi). Baris petugas =
+                                 dokumen" lewat app/buka_dokumen.py, salinan jenis="spt" + spt.id). Baris petugas =
                                  daftar paralel petugas_id/petugas_nama/petugas_jabatan/petugas_uraian; server mencocokkan
                                  ulang (id bila nama masih sama, lalu bentuk normal petugas aktif), NIP SELALU dari daftar,
                                  jabatan/uraian kosong diisi dari daftar; nama tak terdaftar = "sekali pakai" (nip kosong).
@@ -270,7 +274,8 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  layanan.ekspor() → dibuat ulang, PermissionError (Word lama terbuka) → gagal; satu gagal tidak
                                  menghentikan yang lain. catat("Buat ulang Word massal") TANPA lokasi; pesan_selesai() = notifikasi
   buka_word.py                   "Buka Word" (tanpa Flask; dipakai juga Pemecah SPT): SALINAN sementara Word di
-                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT; JENIS_SAH)
+                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT, "bp" = Boarding Pass; JENIS_SAH;
+                                 PDF juga boleh disalin)
                                  <nama asli>.docx, read-only (Word membuka Read-Only, Ctrl+S = Simpan Sebagai); berkas asli TIDAK
                                  PERNAH dibuka. siapkan_salinan() memakai ulang salinan yang mtime-nya >= Word asli (copy2; umur =
                                  mtime FOLDER, disentuh saat dipakai ulang), maks. MAKS_SALINAN 5 per kegiatan (tertua dihapus).
@@ -426,14 +431,15 @@ app/modul/protokol/            INDUK "Protokol" (id protokol) = judul kelompok d
                                    dibuat dulu lalu isi folder diganti (terkunci → GalatBerkas, tidak ada yang berubah); PDF lewat
                                    pemecah_spt/pdf.py, gagal → Word saja + "sebagian"; hapus() berkas dulu baru rekaman
     routes.py                      /protokol/boarding-pass (riwayat + ?q=), /baru (?salin=<id> = Duplikat: nomor kosong, tanggal
-                                   hari ini), POST /proses, /<id>, POST /<id>/proses, /<id>/unduh/<docx|pdf>, POST /hapus (surat=<id>).
+                                   hari ini), POST /proses, /<id>, POST /<id>/proses, /<id>/unduh/<docx|pdf>, POST /<id>/buka/<docx|pdf>
+                                   (app/buka_dokumen.py, salinan jenis="bp"), POST /hapus (surat=<id>).
                                    Kolom paralel pj_nama/pj_tanggal/pj_rute/pj_kelas/pj_tiket (nama lewat nama_rapi), maks. 100
                                    baris; tujuan bawaan "General Manager PT. Garuda Indonesia", maskapai bawaan "Garuda Indonesia"
                                    (kolom boarding_pass.maskapai, juga di KOLOM_SUSULAN; datalist lewat layanan.terpakai())
     penyedia_cari.py               Cari global (milik sendiri; nomor, tujuan, isi tabel, tanggal surat) → /<id>#hasil
 app/templates/protokol/boarding_pass/ index (riwayat: centang + Hapus terpilih, Word/PDF, Duplikat), form (kiri: Surat [nomor,
                                tanggal, tujuan, maskapai], Penerbangan [data-editor-penerbangan]; kanan: Keluaran [toggle Ukuran kertas
-                               F4/A4 + Format, form="form-bp"] + tombol Buat, Hasil)
+                               F4/A4 + Format, form="form-bp"] + tombol Buat, Hasil [Buka dokumen, Cetak dokumen, unduh, Duplikat, Hapus])
 app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, bukan modul registry): blueprint "cadangan" di
                                /cadangan + cli_group "cadangan"; didaftarkan di create_app. Logika murni dipakai web & terminal:
   sandi.py                       kunci.json (hash scrypt n=2**14 r=8 p=1 + salt; tulis atomik, izin 0600), cocok(),

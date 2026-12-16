@@ -7,7 +7,7 @@ from itertools import zip_longest
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 
-from .... import cetak, log_proses
+from .... import buka_dokumen, cetak, log_proses
 from ....nama import nama_rapi
 from ...pemecah_spt import pdf
 from . import dokumen, layanan
@@ -100,6 +100,7 @@ def _render_form(rekaman=None, isian=None, galat=None, galat_baris=None, status_
         rekaman=rekaman, isian=isian, galat=galat or {}, galat_baris=galat_baris or {},
         saran_tujuan=saran, saran_maskapai=saran_maskapai, format_label=layanan.FORMAT_LABEL, ukuran_label=layanan.UKURAN_LABEL,
         pengonversi=pdf.pengonversi_tersedia(), ada_templat=layanan.jalur_templat().is_file(),
+        boleh_buka=buka_dokumen.boleh_buka(),
     ), status_kode
 
 
@@ -182,6 +183,16 @@ def cetak_surat(surat_id):
     log_proses.catat(ID_MODUL, "Buat ulang surat boarding pass (cetak)", detail=isian["nomor"],
                      lokasi=str(folder) if folder else None)
     return cetak.jawab_pdf(hasil["jalur_pdf"] or hasil["jalur_docx"], g.pengguna["id"], "Surat dibuat ulang.")
+
+
+@bp.route("/<int:surat_id>/buka/<jenis>", methods=["POST"])
+def buka(surat_id, jenis):
+    """"Buka dokumen": salinan read-only Word/PDF surat (folder salinan "bp<id>-<heksa>")."""
+    if jenis not in buka_dokumen.JENIS_BERKAS or not buka_dokumen.boleh_buka():
+        abort(404)
+    data = _milik_atau_404(surat_id)
+    return buka_dokumen.buka(data["jalur_docx" if jenis == "docx" else "jalur_pdf"], jenis, "bp", surat_id, ID_MODUL,
+                             url_for(".detail", surat_id=surat_id) + "#hasil", "Buat ulang surat.")
 
 
 @bp.route("/<int:surat_id>/unduh/<jenis>")

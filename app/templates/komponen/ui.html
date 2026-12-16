@@ -44,6 +44,33 @@
 {%- endmacro %}
 
 {# Breadcrumb untuk halaman tingkat kedua. items = daftar (label, url); terakhir = halaman ini (url None) #}
+{#- "Buka dokumen" (app/buka_dokumen.py): Word bawaan; bila Word & PDF ada, panah di tombol yang sama membuka pilihan
+    (details[data-menu], app.js bagian 30). url_docx / url_pdf = rute POST .../buka/<docx|pdf>, None bila berkasnya tidak
+    ada. Impor `with context` (csrf_field). -#}
+{% macro tombol_buka_dokumen(url_docx, url_pdf) -%}
+{%- if url_docx or url_pdf %}
+<form method="post" action="{{ url_docx or url_pdf }}" class="flex">
+  {{ csrf_field() }}
+  <button type="submit" class="tombol tombol-sekunder min-w-0 flex-1 {{ 'rounded-r-none' if url_docx and url_pdf }}">{{ ikon("tautan-luar", "size-4") }}<span>Buka dokumen</span></button>
+  {% if url_docx and url_pdf %}
+  <details class="relative" data-menu>
+    <summary class="tombol tombol-sekunder h-full list-none rounded-l-none border-l-0 px-2.5 [&::-webkit-details-marker]:hidden"
+             aria-label="Pilih dokumen yang dibuka" title="Pilih Word atau PDF">{{ ikon("chevron-bawah", "size-4") }}</summary>
+    <div class="absolute right-0 top-full z-20 mt-1 grid w-44 rounded-lg border border-garis-kuat bg-permukaan py-1 shadow-kartu">
+      <button type="submit" formaction="{{ url_docx }}" class="px-3 py-2 text-left text-sm hover:bg-permukaan-2 focus-visible:bg-permukaan-2">Buka Word</button>
+      <button type="submit" formaction="{{ url_pdf }}" class="px-3 py-2 text-left text-sm hover:bg-permukaan-2 focus-visible:bg-permukaan-2">Buka PDF</button>
+    </div>
+  </details>
+  {% endif %}
+</form>
+{%- endif %}
+{%- endmacro %}
+
+{#- "Cetak dokumen" = alur Ctrl+P halaman ini (form[data-cetak-url], app.js bagian 29). Tersembunyi sampai JS aktif. -#}
+{% macro tombol_cetak() -%}
+<button type="button" class="tombol tombol-sekunder w-full" hidden data-tombol-cetak>{{ ikon("cetak", "size-4") }}<span>Cetak dokumen</span></button>
+{%- endmacro %}
+
 {% macro breadcrumb(items) -%}
 <nav aria-label="Breadcrumb">
   <ol class="flex flex-wrap items-center gap-1.5 text-sm text-redup">

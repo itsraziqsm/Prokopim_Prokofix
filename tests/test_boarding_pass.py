@@ -13,11 +13,13 @@ import zipfile
 from contextlib import closing
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
 from lxml import etree
 
 from app import create_app
 from app.cadangan import basisdata, pulihkan
+from app.modul.arsip_liputan import buka_word as bw
 from app.modul.pemecah_spt import pdf
 from app.modul.protokol.boarding_pass import dokumen
 from tests.test_cadangan import SANDI, DasarCadangan
@@ -147,6 +149,63 @@ class DasarBp(DasarWeb):
 
     def folder_surat(self, sid):
         return self.instance / "data" / "boarding_pass" / str(sid)
+
+
+class UjiBukaCetakBp(DasarBp):
+    """Panel Hasil: "Buka dokumen" (salinan read-only; Word bawaan, pilihan bila Word & PDF ada) + "Cetak dokumen"."""
+
+    def setUp(self):
+        super().setUp()
+        self.pembuka = mock.patch.object(bw, "buka_berkas").start()
+        mock.patch.object(bw, "jadwalkan_hapus").start()
+        self.addCleanup(mock.patch.stopall)
+
+    def tambah_pdf(self, sid):
+        nama = "Boarding Pass 900-1172.pdf"
+        (self.folder_surat(sid) / nama).write_bytes(b"%PDF-1.4 contoh")
+        self.sql("UPDATE boarding_pass SET nama_pdf = ? WHERE id = ?", nama, sid)
+
+    def buka(self, sid, jenis):
+        url = f"/protokol/boarding-pass/{sid}"
+        return self.klien.post(f"{url}/buka/{jenis}", data={"csrf_token": self.token(url)})
+
+    def test_tombol(self):
+        sid = self.buat()
+        html = self.klien.get(f"/protokol/boarding-pass/{sid}").get_data(as_text=True)
+        self.assertIn(f'action="/protokol/boarding-pass/{sid}/buka/docx"', html)
+        self.assertNotIn("data-menu", html)
+        self.assertIn("data-tombol-cetak", html)
+        self.tambah_pdf(sid)
+        html = self.klien.get(f"/protokol/boarding-pass/{sid}").get_data(as_text=True)
+        self.assertIn(f'action="/protokol/boarding-pass/{sid}/buka/docx"', html)
+        self.assertIn(f'formaction="/protokol/boarding-pass/{sid}/buka/pdf"', html)
+
+    def test_buka_salinan(self):
+        sid = self.buat()
+        self.tambah_pdf(sid)
+        for jenis, nama in (("docx", "Boarding Pass 900-1172.docx"), ("pdf", "Boarding Pass 900-1172.pdf")):
+            self.assertEqual(self.buka(sid, jenis).status_code, 302)
+            dibuka = Path(self.pembuka.call_args[0][0])
+            self.assertEqual(dibuka.name, nama)
+            self.assertTrue(dibuka.parent.name.startswith(f"bp{sid}-"))
+            self.assertNotEqual(dibuka.parent.resolve(), self.folder_surat(sid).resolve())
+        self.assertEqual(self.sql("SELECT aksi, lokasi FROM log_proses WHERE aksi LIKE 'Buka%' ORDER BY id"),
+                         [("Buka Word", None), ("Buka PDF", None)])
+
+    def test_tanpa_pdf_mode_server_dan_milik_lain(self):
+        sid = self.buat()
+        self.buka(sid, "pdf")
+        self.pembuka.assert_not_called()
+        self.assertEqual(self.buka(sid, "exe").status_code, 404)
+        self.app.config["IZINKAN_BUKA_FOLDER"] = False
+        self.assertEqual(self.buka(sid, "docx").status_code, 404)
+        self.assertNotIn("/buka/docx", self.klien.get(f"/protokol/boarding-pass/{sid}").get_data(as_text=True))
+        self.app.config["IZINKAN_BUKA_FOLDER"] = True
+        token = self.token(f"/protokol/boarding-pass/{sid}")
+        self.sql("UPDATE boarding_pass SET pengguna_id = 99")
+        r = self.klien.post(f"/protokol/boarding-pass/{sid}/buka/docx", data={"csrf_token": token})
+        self.assertEqual(r.status_code, 404)
+        self.pembuka.assert_not_called()
 
 
 class UjiAlurBp(DasarBp):

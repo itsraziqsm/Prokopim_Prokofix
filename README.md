@@ -19,7 +19,8 @@ ZIP cadangan berisi data rahasia; simpan di tempat aman. Lupa sandi cadangan: `f
 Surat "Mohon Surat Pernyataan/Pengganti Boardingpass" dari templat kantor (`app/templat_docx/boarding_pass.docx`).
 1. **Alat → (kelompok Protokol) Penggantian Boarding Pass → Surat baru**.
 2. Isi nomor, tanggal, tujuan surat, maskapai, dan baris penerbangan (nama pejabat, tanggal, rute/flight, kelas, nomor tiket).
-3. Pilih ukuran kertas **F4/A4** dan format (Word, PDF, atau keduanya), klik **Buat surat** → **Unduh**.
+3. Pilih ukuran kertas **F4/A4** dan format (Word, PDF, atau keduanya), klik **Buat surat**. Di panel Hasil: **Buka dokumen**
+   (salinan sementara Word; panah memilih Word/PDF bila keduanya ada), **Cetak dokumen** (sama dengan Ctrl+P), atau **Unduh**.
    Riwayat surat bisa dicari, diduplikat, dibuat ulang, dan dihapus.
 
 ## Utilitas › Gabungkan PDF

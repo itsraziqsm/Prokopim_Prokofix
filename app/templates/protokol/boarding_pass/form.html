@@ -1,6 +1,6 @@
 {#- Formulir surat baru / surat tersimpan (edit ulang). Kiri: isian; kanan: kertas, keluaran, tombol Buat, hasil. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import breadcrumb, field, alert %}
+{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak with context %}
 {% from "komponen/ikon.html" import ikon %}
 {% set judul_halaman = ("Surat " ~ rekaman.nomor) if rekaman else "Surat baru" %}
 {% block judul %}{{ judul_halaman }} · Penggantian Boarding Pass · {{ nama_aplikasi }}{% endblock %}
@@ -80,6 +80,10 @@
     <h2 id="judul-hasil" class="text-lg">Hasil</h2>
     <p class="text-sm text-redup">Dibuat {{ rekaman.diubah|waktu_singkat }} · {{ ukuran_label[rekaman.ukuran] }}</p>
     {% if rekaman.status == "sebagian" and rekaman.catatan %}{{ alert(rekaman.catatan, "peringatan") }}{% endif %}
+    {% if boleh_buka %}{{ tombol_buka_dokumen(
+         url_for('boarding_pass.buka', surat_id=rekaman.id, jenis='docx') if rekaman.jalur_docx,
+         url_for('boarding_pass.buka', surat_id=rekaman.id, jenis='pdf') if rekaman.jalur_pdf) }}{% endif %}
+    {% if rekaman.jalur_docx or rekaman.jalur_pdf %}{{ tombol_cetak() }}{% endif %}
     {% if rekaman.jalur_docx %}
     <a href="{{ url_for('boarding_pass.unduh', surat_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
     {% endif %}

@@ -3,7 +3,8 @@
 Berkas asli di folder ekspor/ tidak pernah dibuka langsung, jadi tidak terkunci oleh Word dan tidak tertimpa.
 
 Susunan:  instance/tmp/buka_word/<jenis><id>-<6 heksa>/<nama berkas asli>.docx   (read-only)
-  - jenis = "" untuk kegiatan Arsip Lembur, "spt" untuk SPT Pemecah SPT (satu akar & satu sapuan untuk semua).
+  - jenis = "" untuk kegiatan Arsip Lembur, "spt" untuk SPT (Pemecah SPT & Buat SPT), "bp" untuk surat Boarding Pass
+    (satu akar & satu sapuan untuk semua). Berkas PDF juga boleh disalin dengan cara yang sama.
   - Token pendek karena batas jalur Windows 260 karakter.
   - Read-only agar Word membukanya "Read-Only" dan Ctrl+S memunculkan Simpan Sebagai.
   - Umur salinan = waktu ubah FOLDER-nya (diperbarui saat salinan dipakai ulang). Waktu ubah berkas salinan sama
@@ -86,7 +87,7 @@ def buka_berkas(jalur):
 
 
 # ---------- Salinan ----------
-JENIS_SAH = ("", "spt")
+JENIS_SAH = ("", "spt", "bp")
 
 
 def _awalan(jenis, id_):
