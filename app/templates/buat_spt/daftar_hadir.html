@@ -1,0 +1,69 @@
+{#- Alat "Daftar Hadir Lembur": SPT milik pengguna + berkas daftar hadirnya. Dokumen dibuat dari formulir SPT. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Daftar Hadir Lembur · {{ nama_aplikasi }}{% endblock %}
+
+{% block konten %}
+<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Daftar Hadir Lembur", None)]) }}</div>
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <h1>Daftar Hadir Lembur</h1>
+  <a href="{{ url_for('buat_spt.baru', daftar_hadir=1) }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>SPT baru dengan daftar hadir</span></a>
+</div>
+
+<section aria-labelledby="judul-riwayat">
+  <div class="mb-4 flex flex-wrap items-end justify-between gap-4">
+    <h2 id="judul-riwayat">Dari SPT</h2>
+    {% if riwayat or q %}
+    <form method="get" action="{{ url_for('daftar_hadir.index') }}" role="search" class="flex w-full max-w-sm gap-2">
+      <label for="f-q" class="sr-only">Cari nomor, kegiatan, tokoh, atau tempat</label>
+      <input id="f-q" name="q" type="search" class="input" value="{{ q }}" placeholder="Cari nomor atau kegiatan">
+      <button type="submit" class="tombol tombol-sekunder">{{ ikon("cari", "size-4") }}<span class="sr-only">Cari</span></button>
+    </form>
+    {% endif %}
+  </div>
+  {% if riwayat %}
+  <div class="panel overflow-hidden p-0!">
+    <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label="Daftar hadir per SPT (geser untuk melihat semua kolom)">
+      <table class="w-full min-w-3xl border-collapse text-left text-sm">
+        <thead class="bg-permukaan-2 text-redup">
+          <tr>
+            <th scope="col" class="px-4 py-3 font-semibold">SPT</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Kegiatan</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Tanggal</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Daftar hadir</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-garis">
+          {% for s in riwayat %}
+          {% set ada = s.jalur_hadir_docx or s.jalur_hadir_pdf %}
+          <tr class="align-top" id="hadir-{{ s.id }}">
+            <td class="px-4 py-3">
+              <a href="{{ url_for('buat_spt.detail', spt_buat_id=s.id) }}" class="font-medium wrap-break-word">{{ s.nomor|jalur }}</a>
+            </td>
+            <td class="px-4 py-3">
+              <span class="wrap-break-word">{{ s.kegiatan }}</span>
+              <span class="block text-redup">{{ s.tokoh }} · {{ s.petugas|length }} petugas</span>
+            </td>
+            <td class="whitespace-nowrap px-4 py-3 text-redup">{{ s.tanggal|tanggal_id }}</td>
+            <td class="whitespace-nowrap px-4 py-3">
+              {% if s.jalur_hadir_docx %}<a href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word daftar hadir {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
+              {% if s.jalur_hadir_pdf %}<a href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF daftar hadir {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
+              {% if not ada %}
+              <a href="{{ url_for('buat_spt.detail', spt_buat_id=s.id, daftar_hadir=1) }}#keluaran" class="tombol tombol-sekunder min-h-8 px-3 text-xs"
+                 aria-label="Buat daftar hadir untuk SPT {{ s.nomor }}">{{ ikon("plus", "size-4") }}<span>Buat</span></a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% elif q %}
+  <p class="text-redup">Tidak ada SPT yang cocok dengan “{{ q }}”.</p>
+  {% else %}
+  <p class="text-redup">Belum ada SPT. Daftar hadir dibuat bersama SPT.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -25,6 +25,19 @@ contoh. Penanda yang diisi aplikasi: `{nomor}` `{sebutan}` `{tahun}` `{hari_tang
 (penanda yang terpecah format tetap terbaca); paragraf berisi `{ttd_pangkat}`, `{ttd_nip}`, atau `{nip}` dibuang
 bila nilainya kosong.
 
+## daftar_hadir.docx (Lembur › Daftar Hadir Lembur)
+
+Templat daftar hadir lembur, dibuat DARI NOL oleh aplikasi (tanpa contoh asli; dibuat otomatis bila berkas belum ada):
+
+```bash
+python -m app.modul.buat_spt.templat_hadir
+```
+
+Kertas F4, Cambria 11, tiga baris judul tebal tanpa kop. Penanda: `{hari_tanggal}` `{jam}` `{kegiatan}` `{di_tempat}`
+`{ttd_jabatan}` `{ttd_nama}` `{ttd_pangkat}` `{ttd_nip}` (kiri, "Mengetahui,") `{pptk_nama}` `{pptk_pangkat}` `{pptk_nip}`
+(kanan, Pejabat Pelaksana Teknis Kegiatan), dan satu baris tabel `{no}` `{nama_nip}` `{jabatan}` `{pangkat}` `{no_ttd}`
+yang digandakan per petugas (nomor tanda tangan genap otomatis rata tengah). Judul (nama tim/bagian) boleh diubah di Word.
+
 ## boarding_pass.docx (Protokol › Penggantian Boarding Pass)
 
 Templat surat pengganti boarding pass, dibuat dari surat asli kantor (versi F4 atau A4; ukuran kertas dipilih di

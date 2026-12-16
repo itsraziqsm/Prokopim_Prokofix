@@ -3,7 +3,7 @@
 Kumpulan tools kerja pribadi yang berjalan **lokal** di komputer sendiri (tanpa internet).
 Python + Flask + python-docx + Pillow + Jinja2, tampilan dengan **Tailwind CSS v4** (paket npm), JS biasa.
 
-> Status: **Lembur › Buat SPT**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Lembur › Seragamkan Berkas**, **Fitur 3 Podcast › Materi Podcast**,
+> Status: **Lembur › Buat SPT**, **Lembur › Daftar Hadir Lembur**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Lembur › Seragamkan Berkas**, **Fitur 3 Podcast › Materi Podcast**,
 > **Protokol › Penggantian Boarding Pass**, dan **Fitur 4 Utilitas › Gabungkan PDF & Perkecil Berkas** siap.
 
 ## Cadangan
@@ -115,7 +115,7 @@ Membuat Surat Perintah Tugas (kertas F4, format sama dengan SPT kantor yang dice
 formulir dengan templat kantor (`app/templat_docx/spt.docx`).
 1. Sekali saja, di **Pengaturan**: isi **Daftar petugas** (nama, NIP & pangkat opsional, jabatan, uraian tugas — satu isian
    per tugas lewat **Tambah tugas**, tugas pertama terisi otomatis di SPT —, "Selalu ikut"; daftar tampil sebagai tabel yang bisa dicari, disaring status/jabatan & diurutkan
-   abjad; petugas ditambah & diubah lewat jendela pop-up)
+   abjad, dibagi per halaman 10/25/50/semua; petugas ditambah & diubah lewat jendela pop-up)
    dan **Penandatangan SPT** (jabatan beberapa baris, nama, pangkat/golongan, NIP; satu bawaan). Di **Daftar tokoh**,
    isi **Sebutan di SPT** (mis. `Wakil Walikota Medan`); bila kosong, nama tokoh yang dipakai.
 2. **Buat SPT → SPT baru**: nomor surat, tokoh (saran Tab seperti di Arsip Lembur), tanggal kegiatan, jam mulai & selesai
@@ -135,6 +135,18 @@ formulir dengan templat kantor (`app/templat_docx/spt.docx`).
 
 Tabel panjang berlanjut ke halaman berikut: baris judul tabel diulang, baris tidak terpotong, dan blok
 "Untuk ... Ditetapkan ... tanda tangan" tidak terpisah halaman.
+
+## Daftar Hadir Lembur
+Daftar hadir untuk ditandatangani petugas (kertas F4), dibuat dari data SPT yang sama (hari/tanggal, jam, kegiatan,
+tempat, petugas beserta NIP & pangkat dari Daftar petugas).
+1. Di formulir **Buat SPT**, centang **Daftar Hadir Lembur** di panel Keluaran dan pilih **Pejabat Pelaksana Teknis
+   Kegiatan** di bagian Penetapan (diambil dari daftar Penandatangan SPT; pilihan terakhir diingat). Penandatangan kiri
+   ("Mengetahui,") = penandatangan SPT.
+2. Klik **Buat SPT** / **Buat ulang SPT**: SPT dan daftar hadir dibuat bersama dalam format yang sama (Word/PDF).
+3. Kartu **Daftar Hadir Lembur** di halaman Alat menampilkan semua SPT beserta daftar hadirnya; **Buat** membuka SPT itu
+   dengan centang daftar hadir sudah terpasang.
+Kolom tanda tangan bernomor bergantian kiri–tengah. Judul (nama tim/bagian) bisa diubah di
+`app/templat_docx/daftar_hadir.docx` selama penanda `{...}` tetap ada.
 
 ## Pemecah SPT
 Memecah satu `.docx` berisi banyak Surat Perintah Tugas menjadi satu berkas per SPT (Word, PDF, atau keduanya).
@@ -250,7 +262,7 @@ app/modul/data_podcast/     # Fitur 3 (induk Podcast): materi/ = Materi Podcast 
 app/modul/protokol/         # induk Protokol: boarding_pass/ = Penggantian Boarding Pass (templat, dokumen, layanan, routes)
 app/modul/utilitas/         # Fitur 4 (induk Utilitas): gabung_dokumen/ = Gabungkan PDF (penggabung, layanan, routes),
                             #   perkecil_berkas/ = Perkecil Berkas (pengecil, layanan, pekerja, routes)
-app/templat_docx/           # templat Word berita (berita.docx), SPT (spt.docx), boarding_pass.docx
+app/templat_docx/           # templat Word berita (berita.docx), SPT (spt.docx), daftar_hadir.docx, boarding_pass.docx
 tests/                      # uji otomatis: python -m unittest -v
 ```
 

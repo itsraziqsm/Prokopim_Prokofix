@@ -6,7 +6,7 @@ Setiap baris = satu dokumen hasil (Word dan/atau PDF), dengan tautan unduh & hal
 
 Hak lihat:
   - Arsip Lembur & Materi Podcast = arsip BERSAMA (semua pengguna melihat semua).
-  - Buat SPT, Pemecah SPT, Boarding Pass, Gabungkan PDF = HANYA milik pengguna yang masuk.
+  - Buat SPT (+ Daftar Hadir Lembur), Pemecah SPT, Boarding Pass, Gabungkan PDF = HANYA milik pengguna yang masuk.
   - mode "milik" (Histori berkas di Beranda) = hanya berkas yang DIBUAT pengguna ini, di semua alat.
 Hasil Perkecil Berkas tidak dimasukkan (sementara, dihapus setelah 24 jam).
 """
@@ -24,7 +24,7 @@ from .waktu import BULAN
 ALAT_BERSAMA = ("arsip_liputan", "materi_podcast")
 
 # Urutan alat di pohon Direktori & filter Arsip (id modul registry)
-ALAT_BERKAS = ("arsip_liputan", "buat_spt", "pemecah_spt", "materi_podcast", "boarding_pass", "gabung_dokumen")
+ALAT_BERKAS = ("arsip_liputan", "buat_spt", "daftar_hadir", "pemecah_spt", "materi_podcast", "boarding_pass", "gabung_dokumen")
 
 # Satu SELECT per alat. Kolom seragam: alat, ref (id rekaman untuk rute), grup (id pengelompokan, mis. batch),
 # nama (nama berkas tampilan), word/pdf (0/1), waktu (YYYY-MM-DD HH:MM:SS), tanggal (tanggal kegiatan/surat bila ada),
@@ -39,6 +39,9 @@ _SUMBER = {
         s.nama_pdf IS NOT NULL, sb.diubah, sb.tanggal, sb.pengguna_id
         FROM spt_buat sb JOIN spt s ON s.batch_id = sb.batch_id
         WHERE s.status != 'gagal' AND COALESCE(s.nama_docx, s.nama_pdf) IS NOT NULL""",
+    "daftar_hadir": """SELECT 'daftar_hadir', sb.id, NULL, COALESCE(sb.hadir_docx, sb.hadir_pdf),
+        sb.hadir_docx IS NOT NULL, sb.hadir_pdf IS NOT NULL, sb.diubah, sb.tanggal, sb.pengguna_id
+        FROM spt_buat sb WHERE sb.daftar_hadir = 1 AND COALESCE(sb.hadir_docx, sb.hadir_pdf) IS NOT NULL""",
     "pemecah_spt": """SELECT 'pemecah_spt', s.id, b.id, COALESCE(s.nama_docx, s.nama_pdf), s.nama_docx IS NOT NULL,
         s.nama_pdf IS NOT NULL, b.dibuat, NULL, b.pengguna_id
         FROM spt s JOIN spt_batch b ON b.id = s.batch_id
@@ -73,6 +76,9 @@ def _url(alat, ref, grup, word, pdf):
     if alat == "buat_spt":
         u = lambda j: url_for("buat_spt.unduh", spt_buat_id=ref, jenis=j)  # noqa: E731
         return url_for("buat_spt.detail", spt_buat_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
+    if alat == "daftar_hadir":
+        u = lambda j: url_for("buat_spt.unduh_hadir", spt_buat_id=ref, jenis=j)  # noqa: E731
+        return url_for("buat_spt.detail", spt_buat_id=ref) + "#hasil-hadir", word and u("docx"), pdf and u("pdf")
     if alat == "pemecah_spt":
         u = lambda j: url_for("pemecah_spt.unduh", spt_id=ref, jenis=j)  # noqa: E731
         return url_for("pemecah_spt.batch", batch_id=grup) + f"#spt-{ref}", word and u("docx"), pdf and u("pdf")

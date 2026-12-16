@@ -63,7 +63,7 @@ app/__init__.py                create_app(): config, secret key di instance/, bl
 app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url_baru (+ nama_baru) = tujuan Alt+Shift+N di halaman
                                alat itu; DIALOG_BUAT_BARU = pilihan dialog di halaman lain (Lembur, Materi Podcast, Seragamkan); field `induk` (None = tingkat atas). Modul yang
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
-                               anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Pemecah SPT,
+                               anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), "Protokol" (id protokol:
                                Penggantian Boarding Pass), dan "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
@@ -90,13 +90,14 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                Jabatan [select data-saring-pilih] + Urutkan abjad [select data-urut-pilih, app.js bagian 31] +
                                "Tambah petugas" = modal <dialog id="dialog-tambah-petugas"> [data-buka-dialog, bagian 32; tanpa JS
                                ?tambah=1]; ?ubah=<id> atau isian ditolak -> modal Ubah/Tambah terbuka [dialog open data-dialog-awal];
-                               baris cari + Hapus terpilih + "Menampilkan N dari M" [data-saring-hitung]; TABEL lebar: centang + Nama
+                               baris cari + Hapus terpilih + "Menampilkan N dari M" [data-saring-hitung]; di bawah tabel HALAMAN
+                               <nav data-halaman-tabel> [app.js bagian 34; 10/25/50/Semua, localStorage "petugas-per-halaman"]; TABEL lebar: centang + Nama
                                lekat [sel-lekat], NIP, Pangkat, Jabatan, Uraian Tugas 1..n [n = maks(2, tugas terbanyak) lewat
                                _data_petugas(), juga pilihan_jabatan], aksi lekat kanan md ke atas), POST /pengaturan/penandatangan (+ /<id>
                                aksi=simpan|bawaan|hapus; kolom _ttd_<id> / _ttd_baru) → /pengaturan/penandatangan
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
-                               Pemecah SPT, Materi Podcast, Boarding Pass, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
+                               Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
                                (_KOLOM; dibungkus _sumber() agar nama kolom sama walau hanya satu alat) -> UNION ALL. daftar(uid,
                                mode="milik"|"terlihat", q, alat, batas, mulai) -> (total, [Berkas]); "milik" = Histori berkas Beranda
                                (hanya buatan pengguna), "terlihat" = Arsip (ALAT_BERSAMA Lembur & Materi Podcast milik semua + sisanya
@@ -192,7 +193,22 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  lalu berkas lama diganti (terkunci -> GalatBerkas, tidak ada yang berubah); buat ulang
                                  memakai batch & spt.id YANG SAMA (tautan liputan.spt_id tetap). PDF gagal -> Word saja,
                                  status "sebagian". nomor_terpakai(): peringatan (bukan penolakan) bila nama berkas sama
-                                 dengan SPT lain. hapus() lewat pemecah_spt.hapus_batch (liputan.spt_id -> NULL)
+                                 dengan SPT lain. hapus() lewat pemecah_spt.hapus_batch (liputan.spt_id -> NULL).
+                                 DAFTAR HADIR LEMBUR = dokumen kedua dari isian SPT yang sama (centang daftar_hadir di Keluaran):
+                                 "<nomor> - Daftar Hadir.docx|pdf" di folder batch yang sama (ikut diganti/dihapus bersama SPT),
+                                 kolom spt_buat daftar_hadir/pptk_id/pptk (JSON salinan)/hadir_docx/hadir_pdf (KOLOM_SUSULAN);
+                                 kiri "Mengetahui," = penandatangan SPT, kanan = PPTK (dipilih dari daftar penandatangan; wajib bila
+                                 dicentang; bawaan = pptk_terakhir()); pangkat petugas disalin ke JSON petugas (SPT lama: dari
+                                 spt_petugas). jalur_templat_hadir() membuat templat bila belum ada
+  templat_hadir.py               buat_templat(tujuan): app/templat_docx/daftar_hadir.docx DARI NOL (python-docx; python -m
+                                 app.modul.buat_spt.templat_hadir) mengikuti daftar hadir kantor: 3 judul tebal tanpa kop,
+                                 HARI/TANGGAL-PUKUL-KEGIATAN (tab + indentasi gantung), tabel NO|NAMA|JABATAN|PANGKAT/GOL|T. TANGAN
+                                 (tblHeader + cantSplit; {no_ttd} genap rata tengah = tanda tangan bergantian, lewat dokumen.isi_tabel),
+                                 tabel tanda tangan 2 kolom tanpa garis (nama sejajar), F4, Cambria 11
+  daftar_hadir.py                blueprint "daftar_hadir" di /daftar-hadir (kartu alat sendiri): daftar SPT milik pengguna + unduh
+                                 daftar hadir; "Buat" -> /buat-spt/<id>?daftar_hadir=1#keluaran (centang terpasang). Unduh/buka
+                                 lewat rute buat_spt: /<id>/daftar-hadir/unduh/<docx|pdf>, POST /<id>/daftar-hadir/buka/<docx|pdf>
+                                 (salinan jenis="dh" + id spt_buat)
   routes.py                      /buat-spt (riwayat + ?q=), /baru (?salin=<id> = Duplikat: nomor kosong, penetapan hari ini),
                                  POST /proses, /<id> (isian + hasil), POST /<id>/proses (buat ulang), /<id>/unduh/<docx|pdf>,
                                  GET /cek-nomor?nomor=&kecuali= (JSON), POST /hapus (spt=<id>, banyak), POST /<id>/buka/<docx|pdf> ("Buka
@@ -204,8 +220,9 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
 app/templates/buat_spt/        index (riwayat: centang + Hapus terpilih, Word/PDF, Duplikat), form (kiri: Surat [nomor +
                                [data-cek-nomor], combobox_tokoh(sebutan=true), tanggal, jam], Petugas [data-editor-petugas:
                                tabel table-fixed, baris makro baris_petugas + <template id="cetakan-petugas">; region
-                               xl:overflow-visible agar saran baris terakhir tidak terpotong], Penetapan; kanan: Keluaran +
-                               tombol Buat [form="form-spt"], Hasil [Buka dokumen (Word bawaan; bila Word & PDF ada, panah <details data-menu> = Buka Word/Buka PDF),
+                               xl:overflow-visible agar saran baris terakhir tidak terpotong], Penetapan [+ Pejabat Pelaksana Teknis Kegiatan]; kanan: Keluaran
+                               (#keluaran; + centang Daftar Hadir Lembur) + tombol Buat [form="form-spt"], Hasil [#hasil-hadir bila
+                               daftar hadir dibuat; Buka dokumen (Word bawaan; bila Word & PDF ada, panah <details data-menu> = Buka Word/Buka PDF),
                                Cetak dokumen ([data-tombol-cetak] = alur Ctrl+P, tampil hanya dengan JS), unduh, Buat kegiatan Lembur, Duplikat, Hapus])
 app/templates/komponen/tokoh.html  makro combobox_tokoh() — dipakai formulir Arsip Lembur & Buat SPT
 app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_liputan / /liputan) — blueprint "arsip_liputan" di /liputan (semua pengguna melihat seluruh arsip):
@@ -290,7 +307,7 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  layanan.ekspor() → dibuat ulang, PermissionError (Word lama terbuka) → gagal; satu gagal tidak
                                  menghentikan yang lain. catat("Buat ulang Word massal") TANPA lokasi; pesan_selesai() = notifikasi
   buka_word.py                   "Buka Word" (tanpa Flask; dipakai juga Pemecah SPT): SALINAN sementara Word di
-                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT, "bp" = Boarding Pass; JENIS_SAH;
+                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT, "bp" = Boarding Pass, "dh" = Daftar Hadir; JENIS_SAH;
                                  PDF juga boleh disalin)
                                  <nama asli>.docx, read-only (Word membuka Read-Only, Ctrl+S = Simpan Sebagai); berkas asli TIDAK
                                  PERNAH dibuka. siapkan_salinan() memakai ulang salinan yang mtime-nya >= Word asli (copy2; umur =
@@ -525,6 +542,7 @@ app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, te
                                di samping Simpan dan di kepala kartu saat layar penuh)
 app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat README di folder itu)
 app/templat_docx/spt.docx      TEMPLAT SPT berpenanda (hasil templat.py; ikut Cadangan seperti templat lain)
+app/templat_docx/daftar_hadir.docx  TEMPLAT Daftar Hadir Lembur (hasil templat_hadir.py; boleh disunting di Word, penanda tetap)
 app/templat_docx/boarding_pass.docx  TEMPLAT surat pengganti boarding pass (hasil protokol/boarding_pass/templat.py)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; juga fragmen /arsip/pohon), ui.html (makro), ikon.html (SVG)
@@ -741,7 +759,11 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   "naik"=A–Z, "turun"=Z–A), `[data-buka-dialog="#id"]` + `dialog[data-dialog-awal]` (bagian 32: buka formulir dalam modal;
   dialog yang dirender `open` oleh server dijadikan modal, ?tambah/?ubah dibuang dari alamat saat ditutup; Batal =
   formmethod="dialog"), `data-saring-hitung="#id"` (bagian 11: jumlah item yang tampil; `select[data-saring-pilih="#wadah"]
-  data-saring-kunci="k"` menyaring bersama kolom cari lewat item data-saring-k [kata dipisah spasi atau sama persis]),
+  data-saring-kunci="k"` menyaring bersama kolom cari lewat item data-saring-k [kata dipisah spasi atau sama persis];
+  baris tersaring diberi [data-tersaring] + event "tersaring"), `<nav data-halaman-tabel="#tabel" data-ingat="kunci" hidden>`
+  (bagian 34: halaman tabel di browser — select[data-ukuran-halaman] (0 = semua), [data-halaman-sebelum|berikut],
+  [data-halaman-info] "1–10 dari 23"; mengikuti saringan & urutan (event "terurut"), jangkar/?fokus= membuka halaman barisnya;
+  data-pilih-semua hanya mencentang baris yang TAMPIL),
   `[data-tombol-cetak]` (bagian 29: tombol
   yang menjalankan alur Ctrl+P, tidak bergantung pada saklar), `[data-editor-penerbangan]` (bagian 26: tambah/hapus baris
   tabel Boarding Pass dari `<template id="cetakan-penerbangan">`, nomor & aria-label diperbarui, baris terakhir dikosongkan

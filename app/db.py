@@ -303,6 +303,14 @@ KOLOM_SUSULAN = {
     "spt_petugas": {
         "pangkat": "TEXT NOT NULL DEFAULT ''",   # pangkat/golongan, mis. "Penata (III/c)" (belum dicetak di SPT)
     },
+    "spt_buat": {
+        # Daftar Hadir Lembur (dokumen kedua dari SPT yang sama, di folder batch SPT)
+        "daftar_hadir": "INTEGER NOT NULL DEFAULT 0",   # 1 = daftar hadir ikut dibuat bersama SPT
+        "pptk_id": "INTEGER",                            # penandatangan kanan (Pejabat Pelaksana Teknis Kegiatan)
+        "pptk": "TEXT NOT NULL DEFAULT '{}'",            # JSON salinan {jabatan, nama, pangkat, nip}
+        "hadir_docx": "TEXT",
+        "hadir_pdf": "TEXT",
+    },
     "tokoh": {
         "sebutan": "TEXT NOT NULL DEFAULT ''",   # "Sebutan di SPT", mis. "Wakil Walikota Medan" (kosong = nama)
     },

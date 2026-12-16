@@ -66,6 +66,26 @@ MODUL = [
         ],
     },
     {
+        "id": "daftar_hadir",
+        "nama": "Daftar Hadir Lembur",
+        "deskripsi": "Daftar hadir lembur untuk ditandatangani petugas, dibuat dari data SPT yang sama.",
+        "tujuan": (
+            "Membuat daftar hadir lembur (F4) berisi hari, jam, kegiatan, dan petugas sesuai SPT, lengkap dengan "
+            "kolom tanda tangan serta tanda tangan Kepala Bagian dan Pejabat Pelaksana Teknis Kegiatan."
+        ),
+        "ikon": "daftar-centang",
+        "status": "siap",
+        "url": "/daftar-hadir",
+        "url_baru": "/buat-spt/baru?daftar_hadir=1",   # Alt+Shift+N: SPT baru dengan daftar hadir
+        "urutan": 1,
+        "induk": "berita",
+        "rencana": [
+            "Data hari, jam, kegiatan, dan petugas diambil dari SPT",
+            "Kolom tanda tangan bernomor bergantian",
+            "Tanda tangan Kepala Bagian dan Pejabat Pelaksana Teknis",
+        ],
+    },
+    {
         "id": "pemecah_spt",
         "nama": "Pemecah SPT",
         "deskripsi": "Memecah satu file Word berisi banyak SPT menjadi satu file per SPT.",

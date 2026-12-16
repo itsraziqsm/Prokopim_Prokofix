@@ -307,6 +307,9 @@ class UjiPengaturanSpt(DasarSpt):
             self.assertIn(f">{kolom}</th>", html)
         self.assertNotIn("Uraian Tugas 3", html)           # tidak ada yang punya > 2 tugas
         self.assertIn('data-urut-pilih="#tabel-petugas"', html)          # urutkan abjad lewat bilah alat
+        # Halaman tabel (app.js bagian 34): nav tersembunyi tanpa JS, semua baris tetap dirender server
+        self.assertRegex(html, r'<nav[^>]*data-halaman-tabel="#tabel-petugas"[^>]*hidden>')
+        self.assertIn("data-ukuran-halaman", html)
         self.assertIn('data-saring-kunci="status"', html)
         self.assertIn('data-buka-dialog="#dialog-tambah-petugas"', html)
         self.assertNotIn("data-dialog-awal", html)                       # modal tertutup bawaan
@@ -528,6 +531,134 @@ class UjiAlurSpt(DasarSpt):
         url = [h["url"] for k in data["kelompok"] if k["id"] == "spt" for h in k["hasil"]]
         self.assertEqual(len(url), 1)
         self.assertTrue(url[0].startswith(f"/buat-spt/{sid}?cari="), url)
+
+
+class UjiTemplatDaftarHadir(unittest.TestCase):
+    """Templat Daftar Hadir Lembur (templat_hadir.py) & pengisinya (dokumen.py, sama dengan SPT)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def test_templat_tercommit_sama_dengan_pembuat(self):
+        from app.modul.buat_spt import templat_hadir
+        baru = templat_hadir.buat_templat(self.tmp / "dh.docx")
+        lihat = lambda j: [dokumen.teks_paragraf(x) for x in etree.fromstring(  # noqa: E731
+            zipfile.ZipFile(j).read("word/document.xml")).iter(f"{{{W}}}p")]
+        self.assertEqual(lihat(baru), lihat(AKAR / "app/templat_docx/daftar_hadir.docx"))
+        teks_ = lihat(baru)
+        for isi in ("DAFTAR HADIR LEMBUR", "HARI/TANGGAL:{hari_tanggal}", "PUKUL:{jam}", "NO", "NAMA", "JABATAN",
+                    "PANGKAT/GOL", "T. TANGAN", "{nama_nip}", "{pangkat}", "{no_ttd}", "Mengetahui,", "{ttd_jabatan}",
+                    "PEJABAT PELAKSANA TEKNIS KEGIATAN", "{pptk_nama}", "NIP. {pptk_nip}"):
+            self.assertIn(isi, teks_)
+        akar = etree.fromstring(zipfile.ZipFile(baru).read("word/document.xml"))
+        ukuran = akar.find(f".//{{{W}}}pgSz")
+        self.assertEqual((ukuran.get(f"{{{W}}}w"), ukuran.get(f"{{{W}}}h")), ("11907", "18711"))   # F4
+        self.assertEqual(len(akar.findall(f".//{{{W}}}tblHeader")), 1)
+
+    def test_isi_bergantian_dan_pptk_opsional(self):
+        tujuan = self.tmp / "hasil.docx"
+        nilai = {**NILAI, "pptk_nama": "Pejabat Teknis", "pptk_pangkat": "", "pptk_nip": ""}
+        orang = [dict(o, pangkat="Penata (III/c)" if i == 0 else "") for i, o in enumerate(petugas(4))]
+        dokumen.buat_word(AKAR / "app/templat_docx/daftar_hadir.docx", tujuan, nilai, orang)
+        baris = dokumen.teks_dokumen(tujuan)
+        self.assertIn("HARI/TANGGAL:Minggu 6 Desember 2026", baris)
+        self.assertIn("KEGIATAN:Rapat Koordinasi di Balai Kota, maka ditugaskan kepada nama-nama sebagai berikut :", baris)
+        self.assertEqual([b for b in baris if re.fullmatch(r"\d\.", b)], ["1.", "2.", "3.", "4."])
+        self.assertIn("Petugas 1 / 199001012020011001", baris)
+        self.assertIn("Penata (III/c)", baris)
+        self.assertIn("Pejabat Teknis", baris)
+        self.assertNotIn("NIP. ", [b for b in baris if b.startswith("NIP. ") and not b[5:]])   # NIP PPTK kosong dibuang
+        self.assertEqual(sum(1 for b in baris if b.startswith("NIP. ")), 1)                     # hanya NIP kiri
+        # Nomor tanda tangan genap rata tengah (bergantian kiri-tengah seperti daftar hadir kantor)
+        akar = etree.fromstring(zipfile.ZipFile(tujuan).read("word/document.xml"))
+        rata = {dokumen.teks_paragraf(x): (x.find(f"{{{W}}}pPr/{{{W}}}jc").get(f"{{{W}}}val")
+                                           if x.find(f"{{{W}}}pPr/{{{W}}}jc") is not None else None)
+                for x in akar.iter(f"{{{W}}}p") if re.fullmatch(r"\d\.", dokumen.teks_paragraf(x))}
+        self.assertEqual(rata, {"1.": None, "2.": "center", "3.": None, "4.": "center"})
+
+
+class UjiDaftarHadir(DasarSpt):
+    def setUp(self):
+        super().setUp()
+        self.post("/pengaturan/penandatangan", jabatan_ttd_baru="Pejabat Pelaksana Teknis Kegiatan",
+                  nama_ttd_baru="Pejabat Teknis", pangkat_ttd_baru="Penata Tk I (III/d)", nip_ttd_baru="197001012007011001")
+        self.sql("UPDATE spt_petugas SET pangkat = 'Penata (III/c)' WHERE nama = 'M. Taufiq Rizal'")
+        self.pptk = self.sql("SELECT id FROM spt_penandatangan WHERE nama = 'Pejabat Teknis'")[0][0]
+
+    def hadir(self, sid):
+        return self.sql("SELECT daftar_hadir, pptk_id, hadir_docx, hadir_pdf FROM spt_buat WHERE id = ?", sid)[0]
+
+    def test_buat_bersama_spt(self):
+        sid = self.buat(daftar_hadir="1", pptk_id=str(self.pptk))
+        folder, docx, _ = self.berkas(sid)
+        self.assertEqual(self.hadir(sid), (1, self.pptk, "800-1-SPT-2026 - Daftar Hadir.docx", None))
+        baris = dokumen.teks_dokumen(folder / "800-1-SPT-2026 - Daftar Hadir.docx")
+        self.assertIn("M. Taufiq Rizal / 198501012010011002", baris)
+        self.assertIn("Penata (III/c)", baris)        # pangkat dari daftar petugas
+        self.assertIn("Pejabat Teknis", baris)
+        self.assertIn("Penanda Tangan", baris)        # kiri = penandatangan SPT
+        self.assertTrue((folder / docx).is_file())   # SPT tetap dibuat
+        r = self.klien.get(f"/buat-spt/{sid}/daftar-hadir/unduh/docx")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Daftar Hadir.docx", r.headers["Content-Disposition"])
+        r.close()
+        self.assertEqual(self.klien.get(f"/buat-spt/{sid}/daftar-hadir/unduh/pdf").status_code, 404)
+        halaman = self.klien.get(f"/buat-spt/{sid}").get_data(as_text=True)
+        self.assertIn('id="hasil-hadir"', halaman)
+        self.assertIn("Unduh Word daftar hadir", halaman)
+        # Halaman alat & Arsip
+        daftar = self.klien.get("/daftar-hadir").get_data(as_text=True)
+        self.assertIn(f"/buat-spt/{sid}/daftar-hadir/unduh/docx", daftar)
+        self.assertIn("Daftar Hadir.docx", self.klien.get("/arsip?alat=daftar_hadir").get_data(as_text=True))
+        # PPTK terakhir jadi pilihan bawaan SPT baru; ?daftar_hadir=1 mencentang
+        baru = self.klien.get("/buat-spt/baru?daftar_hadir=1").get_data(as_text=True)
+        self.assertRegex(baru, rf'<option value="{self.pptk}" selected>')
+        self.assertRegex(baru, r'name="daftar_hadir" value="1"[^>]*\n?\s*checked')
+        # Buat ulang tanpa centang: berkas daftar hadir hilang
+        self.buat(url=f"/buat-spt/{sid}/proses", pptk_id=str(self.pptk))
+        self.assertEqual(self.hadir(sid)[0::2], (0, None))
+        self.assertFalse((folder / "800-1-SPT-2026 - Daftar Hadir.docx").exists())
+        self.assertIn(f"/buat-spt/{sid}?daftar_hadir=1#keluaran", self.klien.get("/daftar-hadir").get_data(as_text=True))
+
+    def test_wajib_pptk(self):
+        r = self.klien.post("/buat-spt/proses", data={"csrf_token": self.token("/buat-spt/baru"),
+                                                      **self.data(daftar_hadir="1", pptk_id="")})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Pilih pejabat pelaksana teknis untuk daftar hadir.", r.get_data(as_text=True))
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM spt_buat")[0][0], 0)
+        # Tanpa daftar hadir, PPTK tidak wajib
+        self.buat(pptk_id="")
+
+    def test_pdf_daftar_hadir(self):
+        def palsu(daftar, folder, saat_progres=None):
+            for d in daftar:
+                (Path(folder) / f"{Path(d).stem}.pdf").write_bytes(b"%PDF-1.4 palsu")
+            return pdf.HasilKonversi("palsu", None)
+        with mock.patch.object(pdf, "konversi_ke_pdf", palsu):
+            sid = self.buat(daftar_hadir="1", pptk_id=str(self.pptk), format="pdf")
+        self.assertEqual(self.hadir(sid)[2:], (None, "800-1-SPT-2026 - Daftar Hadir.pdf"))
+        r = self.klien.get(f"/buat-spt/{sid}/daftar-hadir/unduh/pdf")
+        self.assertEqual(r.status_code, 200)
+        r.close()
+
+    def test_milik_pengguna_lain(self):
+        sid = self.buat(daftar_hadir="1", pptk_id=str(self.pptk))
+        self.sql("UPDATE spt_buat SET pengguna_id = 99")
+        self.assertEqual(self.klien.get(f"/buat-spt/{sid}/daftar-hadir/unduh/docx").status_code, 404)
+        self.assertNotIn("800/1/SPT/2026", self.klien.get("/daftar-hadir").get_data(as_text=True))
+        self.assertEqual(self.klien.post(f"/buat-spt/{sid}/daftar-hadir/buka/docx",
+                                         data={"csrf_token": self.token("/buat-spt/baru")}).status_code, 404)
+
+    def test_templat_hilang_dibuat_ulang(self):
+        # Mis. setelah memulihkan cadangan lama tanpa daftar_hadir.docx: templat dibuat otomatis
+        folder = self.folder / "templat"
+        folder.mkdir()
+        shutil.copy(TEMPLAT, folder / "spt.docx")
+        self.app.config["FOLDER_TEMPLAT"] = str(folder)
+        sid = self.buat(daftar_hadir="1", pptk_id=str(self.pptk))
+        self.assertTrue((folder / "daftar_hadir.docx").is_file())
+        self.assertIsNotNone(self.hadir(sid)[2])
 
 
 class UjiBukaCetakSpt(DasarSpt):

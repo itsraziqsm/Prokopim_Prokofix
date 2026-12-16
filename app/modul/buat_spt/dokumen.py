@@ -4,6 +4,9 @@ Templat memakai PENANDA berbentuk {nama} di teks biasa:
   {nomor} {sebutan} {tahun} {hari_tanggal} {jam} {kegiatan} {di_tempat} {tanggal_penetapan}
   {ttd_jabatan} {ttd_nama} {ttd_pangkat} {ttd_nip}
 dan SATU baris tabel contoh berisi {no} {nama} {nip} {jabatan} {uraian} yang digandakan per petugas.
+Templat Daftar Hadir Lembur (daftar_hadir.docx, templat_hadir.py) memakai pengisi yang SAMA, ditambah {pptk_nama}
+{pptk_pangkat} {pptk_nip} dan di baris tabel {pangkat} {no_ttd} ("1.", "2.", ...; nomor genap rata tengah agar
+tanda tangan bergantian kiri-tengah seperti daftar hadir kantor).
 
 Penanda boleh terpecah ke beberapa "run" (Word sering memecah teks saat diedit); pengganti tetap bekerja.
 Nilai berisi baris baru ("\\n") menjadi pindah baris (w:br) di paragraf yang sama.
@@ -26,7 +29,7 @@ XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
 POLA_PENANDA = re.compile(r"\{([a-z_]+)\}")
 
 # Paragraf yang dibuang bila nilai penandanya kosong
-PENANDA_OPSIONAL = ("ttd_nip", "ttd_pangkat", "nip")
+PENANDA_OPSIONAL = ("ttd_nip", "ttd_pangkat", "nip", "pptk_nip", "pptk_pangkat")
 
 
 class GalatTemplat(Exception):
@@ -181,6 +184,23 @@ def buang_paragraf_kosong_opsional(wadah, nilai):
                 break
 
 
+def _rata(p, nilai):
+    """Perataan paragraf (w:jc) — w:jc berada setelah w:spacing/w:ind di w:pPr."""
+    ppr = p.find(w("pPr"))
+    if ppr is None:
+        ppr = etree.Element(w("pPr"))
+        p.insert(0, ppr)
+    jc = ppr.find(w("jc"))
+    if jc is None:
+        jc = etree.Element(w("jc"))
+        sesudah = [a for a in ppr if etree.QName(a).localname in ("rPr", "sectPr", "pPrChange")]
+        if sesudah:
+            sesudah[0].addprevious(jc)
+        else:
+            ppr.append(jc)
+    jc.set(w("val"), nilai)
+
+
 # ---------- Tabel petugas ----------
 def cari_baris_model(body):
     """(tabel, baris) yang memuat {nama}; None bila templat tidak punya baris petugas."""
@@ -194,7 +214,7 @@ def cari_baris_model(body):
 def isi_tabel(body, daftar_petugas):
     ketemu = cari_baris_model(body)
     if ketemu is None:
-        raise GalatTemplat("Templat SPT tidak memuat baris petugas berpenanda {nama_nip}.")
+        raise GalatTemplat(f"Templat tidak memuat baris petugas berpenanda {{nama_nip}}.")
     _tbl, model = ketemu
     for no, orang in enumerate(daftar_petugas, start=1):
         baris = copy.deepcopy(model)
@@ -203,9 +223,12 @@ def isi_tabel(body, daftar_petugas):
         nilai = {"no": str(no), "nama": nama, "nip": nip,
                  # Satu sel "Nama / NIP" seperti SPT kantor; tanpa NIP = nama saja
                  "nama_nip": f"{nama} / {nip}" if nip else nama,
-                 "jabatan": orang.get("jabatan", ""), "uraian": orang.get("uraian", "")}
+                 "jabatan": orang.get("jabatan", ""), "uraian": orang.get("uraian", ""),
+                 "pangkat": orang.get("pangkat", "") or "", "no_ttd": f"{no}."}
         buang_paragraf_kosong_opsional(baris, nilai)
         for p in baris.iter(w("p")):
+            if no % 2 == 0 and "{no_ttd}" in teks_paragraf(p):
+                _rata(p, "center")
             ganti_penanda(p, nilai)
         model.addprevious(baris)
     model.getparent().remove(model)
@@ -229,7 +252,7 @@ def buat_word(templat, tujuan, nilai: dict, daftar_petugas: list):
     """Tulis Word hasil ke `tujuan`. Entri ZIP lain disalin apa adanya (urutan & kompresi sama)."""
     templat, tujuan = Path(templat), Path(tujuan)
     if not templat.is_file():
-        raise GalatTemplat("Templat SPT (app/templat_docx/spt.docx) tidak ditemukan.")
+        raise GalatTemplat(f"Templat app/templat_docx/{templat.name} tidak ditemukan.")
     try:
         with zipfile.ZipFile(templat) as zin:
             if "word/document.xml" not in zin.namelist():

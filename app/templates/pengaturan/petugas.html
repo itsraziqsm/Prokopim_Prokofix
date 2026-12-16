@@ -194,6 +194,24 @@
     </table>
     <p class="hidden px-5 py-4 text-sm text-redup" data-saring-kosong>Tidak ada petugas yang cocok.</p>
   </div>
+  {#- Halaman tabel (app.js bagian 34); tanpa JS tetap tersembunyi dan semua baris tampil -#}
+  <nav class="-mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-garis px-5 py-3 text-sm"
+       aria-label="Halaman daftar petugas" data-halaman-tabel="#tabel-petugas" data-ingat="petugas-per-halaman" hidden>
+    <div class="flex items-center gap-2">
+      <label for="ukuran-halaman-petugas" class="text-redup">Baris per halaman</label>
+      <select id="ukuran-halaman-petugas" class="input w-auto min-h-9 py-1.5 text-sm" data-ukuran-halaman>
+        <option value="10" selected>10</option>
+        <option value="25">25</option>
+        <option value="50">50</option>
+        <option value="0">Semua</option>
+      </select>
+    </div>
+    <div class="flex items-center gap-2">
+      <p class="tabular-nums text-redup" aria-live="polite" data-halaman-info></p>
+      <button type="button" class="tombol tombol-sekunder min-h-9 px-2" data-halaman-sebelum aria-label="Halaman sebelumnya" title="Sebelumnya">{{ ikon("caret-kiri", "size-4") }}</button>
+      <button type="button" class="tombol tombol-sekunder min-h-9 px-2" data-halaman-berikut aria-label="Halaman berikutnya" title="Berikutnya">{{ ikon("chevron-kanan", "size-4") }}</button>
+    </div>
+  </nav>
   {% else %}
   <p class="px-5 pb-5 text-sm text-redup">Belum ada petugas terdaftar.</p>
   {% endif %}

@@ -7,7 +7,10 @@ Struktur:
 - pengaturan.py daftar petugas & penandatangan (tabel spt_petugas, spt_penandatangan)
 - layanan.py   DB & berkas (memakai batch Pemecah SPT agar SPT tampil di "SPT terkait" Arsip Lembur)
 - routes.py    blueprint "buat_spt" di /buat-spt
+- templat_hadir.py / daftar_hadir.py  templat & halaman alat "Daftar Hadir Lembur" (/daftar-hadir; dokumennya dibuat
+               bersama SPT dari isian yang sama)
 """
+from .daftar_hadir import bp as bp_hadir
 from .routes import bp
 
-__all__ = ["bp"]
+__all__ = ["bp", "bp_hadir"]

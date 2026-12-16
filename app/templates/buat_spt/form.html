@@ -70,7 +70,7 @@
 {# Panel kanan ditulis lebih dulu agar di ponsel hasil & tombol tampil di atas formulir #}
 <aside id="hasil" aria-label="Keluaran dan hasil SPT"
        class="grid content-start gap-5 lg:sticky lg:top-0 lg:col-start-3 lg:row-start-1 lg:-mt-6 lg:max-h-dvh lg:overflow-y-auto lg:py-6">
-  <section class="panel grid gap-4 p-5!" aria-labelledby="judul-keluaran">
+  <section id="keluaran" class="panel grid gap-4 p-5!" aria-labelledby="judul-keluaran">
     <h2 id="judul-keluaran" class="text-lg">Keluaran</h2>
     <fieldset>
       <legend class="sr-only">Format keluaran</legend>
@@ -81,6 +81,14 @@
       <div class="mt-3">{{ alert("Microsoft Word dan LibreOffice tidak ditemukan, jadi PDF belum bisa dibuat. Bila memilih PDF, hasilnya tetap berupa Word.", "peringatan") }}</div>
       {% endif %}
     </fieldset>
+    <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-garis bg-permukaan px-3 py-2 transition-colors
+                  hover:border-garis-kuat has-checked:border-aksen has-checked:bg-aksen-lembut
+                  has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-aksen">
+      <input type="checkbox" name="daftar_hadir" value="1" form="form-spt" class="mt-0.5 size-4 accent-aksen focus-visible:outline-none"
+             {% if isian.daftar_hadir %}checked{% endif %}>
+      <span><span class="block font-medium">Daftar Hadir Lembur</span>
+        <span class="block text-sm text-redup">Ikut dibuat dari data SPT ini</span></span>
+    </label>
     {% if not ada_templat %}{{ alert("Templat app/templat_docx/spt.docx tidak ditemukan. Lihat README di folder itu.", "galat") }}{% endif %}
     <button type="submit" form="form-spt" class="tombol tombol-primer w-full"
             data-tombol-progres="{{ 'Membuat ulang SPT…' if rekaman else 'Membuat SPT…' }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ "Buat ulang SPT" if rekaman else "Buat SPT" }}</span></button>
@@ -103,6 +111,22 @@
     <a href="{{ url_for('buat_spt.unduh', spt_buat_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF</span></a>
     {% endif %}
     {% if not rekaman.jalur_docx and not rekaman.jalur_pdf %}<p class="text-sm text-redup">Berkas tidak ditemukan. Buat ulang SPT.</p>{% endif %}
+    {% if rekaman.daftar_hadir %}
+    <div id="hasil-hadir" class="grid gap-3 border-t border-garis pt-3">
+      <h3 class="text-base">Daftar Hadir Lembur</h3>
+      {% if rekaman.jalur_hadir_docx or rekaman.jalur_hadir_pdf %}
+      {% if boleh_buka %}{{ tombol_buka_dokumen(
+           url_for('buat_spt.buka_hadir', spt_buat_id=rekaman.id, jenis='docx') if rekaman.jalur_hadir_docx,
+           url_for('buat_spt.buka_hadir', spt_buat_id=rekaman.id, jenis='pdf') if rekaman.jalur_hadir_pdf) }}{% endif %}
+      {% if rekaman.jalur_hadir_docx %}
+      <a href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word daftar hadir</span></a>
+      {% endif %}
+      {% if rekaman.jalur_hadir_pdf %}
+      <a href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF daftar hadir</span></a>
+      {% endif %}
+      {% else %}<p class="text-sm text-redup">Berkas tidak ditemukan. Buat ulang SPT.</p>{% endif %}
+    </div>
+    {% endif %}
     <div class="grid gap-1 border-t border-garis pt-3">
       <a href="{{ url_for('arsip_liputan.baru', tokoh=rekaman.tokoh, tanggal=rekaman.tanggal, kegiatan=rekaman.kegiatan, spt_id=rekaman.spt_id) }}"
          class="tombol tombol-teks justify-start">{{ ikon("kamera", "size-4") }}<span>Buat kegiatan Lembur dari SPT ini</span></a>
@@ -195,6 +219,22 @@
         {% if galat.penandatangan_id %}<p id="g-penandatangan_id" class="galat-field">{{ galat.penandatangan_id }}</p>{% endif %}
       </div>
     </div>
+    {% if penandatangan %}
+    <div class="grid gap-5 sm:grid-cols-2">
+      <div class="sm:col-start-2">
+        <label for="f-pptk_id" class="label">Pejabat Pelaksana Teknis Kegiatan</label>
+        <select id="f-pptk_id" name="pptk_id" class="input"
+                aria-describedby="p-pptk_id{% if galat.pptk_id %} g-pptk_id{% endif %}" {% if galat.pptk_id %}aria-invalid="true"{% endif %}>
+          <option value="">Belum dipilih</option>
+          {% for t in penandatangan %}
+          <option value="{{ t.id }}" {% if isian.pptk_id == t.id %}selected{% endif %}>{{ t.nama }} · {{ t.jabatan.split("\n")[0] }}</option>
+          {% endfor %}
+        </select>
+        <p id="p-pptk_id" class="petunjuk">Penandatangan kanan di Daftar Hadir Lembur</p>
+        {% if galat.pptk_id %}<p id="g-pptk_id" class="galat-field">{{ galat.pptk_id }}</p>{% endif %}
+      </div>
+    </div>
+    {% elif galat.pptk_id %}<p id="g-pptk_id" class="galat-field">{{ galat.pptk_id }}</p>{% endif %}
   </section>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
     <button type="submit" class="tombol tombol-primer"

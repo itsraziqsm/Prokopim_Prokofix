@@ -4,6 +4,10 @@ Setiap SPT buatan tercatat sebagai SATU batch Pemecah SPT (spt_batch.jenis = 'bu
 berisi SATU baris spt. Dengan begitu SPT buatan otomatis muncul di "SPT terkait" Arsip Lembur, Dashboard, dan
 Cadangan, tanpa mengubah perilaku Pemecah SPT (riwayat & halaman batch Pemecah hanya menampilkan jenis 'pecah').
 "Buat ulang" menulis ke batch & baris spt yang SAMA sehingga spt.id tetap (tautan dari kegiatan Lembur tidak putus).
+
+DAFTAR HADIR LEMBUR (spt_buat.daftar_hadir = 1): dokumen kedua dari isian yang sama ("<nomor> - Daftar Hadir.docx|pdf",
+templat app/templat_docx/daftar_hadir.docx dari templat_hadir.py), dibuat bersama SPT di folder batch yang sama;
+nama berkasnya di spt_buat.hadir_docx/hadir_pdf. Kiri = penandatangan SPT ("Mengetahui,"), kanan = PPTK (pptk).
 """
 import json
 import shutil
@@ -15,15 +19,25 @@ from flask import current_app
 from ...db import ambil_db
 from ..pemecah_spt import layanan as layanan_spt, pdf
 from ..pemecah_spt.penamaan import bersihkan
-from . import dokumen, teks
+from . import dokumen, teks, templat_hadir
 
 NAMA_TEMPLAT = "spt.docx"              # di app/templat_docx (FOLDER_TEMPLAT; ikut Cadangan)
+NAMA_TEMPLAT_HADIR = "daftar_hadir.docx"
+AKHIRAN_HADIR = " - Daftar Hadir"
 FORMAT_LABEL = layanan_spt.FORMAT_LABEL
 MAKS_RIWAYAT = 200
 
 
 def jalur_templat():
     return Path(current_app.config["FOLDER_TEMPLAT"]) / NAMA_TEMPLAT
+
+
+def jalur_templat_hadir():
+    """Templat Daftar Hadir; dibuat otomatis (templat_hadir.py) bila belum ada, mis. setelah memulihkan cadangan lama."""
+    jalur = Path(current_app.config["FOLDER_TEMPLAT"]) / NAMA_TEMPLAT_HADIR
+    if not jalur.is_file():
+        templat_hadir.buat_templat(jalur)
+    return jalur
 
 
 class GalatBerkas(Exception):
@@ -43,9 +57,20 @@ def _ke_dict(baris):
     data = dict(baris)
     data["penandatangan"] = json.loads(data["penandatangan"] or "{}")
     data["petugas"] = json.loads(data["petugas"] or "[]")
+    data["pptk"] = json.loads(data.get("pptk") or "{}")
+    data["jalur_hadir_docx"] = layanan_spt.jalur_berkas_aman(data["folder"], data.get("hadir_docx"))
+    data["jalur_hadir_pdf"] = layanan_spt.jalur_berkas_aman(data["folder"], data.get("hadir_pdf"))
     data["jalur_docx"] = layanan_spt.jalur_berkas_aman(data["folder"], data["nama_docx"])
     data["jalur_pdf"] = layanan_spt.jalur_berkas_aman(data["folder"], data["nama_pdf"])
     return data
+
+
+def pptk_terakhir(pengguna_id):
+    """PPTK yang terakhir dipakai pengguna ini (pilihan bawaan di formulir SPT baru), atau None."""
+    baris = ambil_db().execute(
+        "SELECT sb.pptk_id FROM spt_buat sb JOIN spt_penandatangan t ON t.id = sb.pptk_id "
+        "WHERE sb.pengguna_id = ? ORDER BY sb.diubah DESC, sb.id DESC LIMIT 1", (pengguna_id,)).fetchone()
+    return baris["pptk_id"] if baris else None
 
 
 def daftar(pengguna_id, q=""):
@@ -94,24 +119,54 @@ def cuplikan(isian):
     return teks.kalimat(isian) + (f"\nPetugas: {nama}" if nama else "")
 
 
+def _pangkat_petugas(petugas):
+    """Pangkat untuk Daftar Hadir: dari salinan baris SPT, atau (SPT lama tanpa pangkat) dari daftar petugas."""
+    hasil = []
+    for o in petugas:
+        pangkat = o.get("pangkat")
+        if pangkat is None and o.get("petugas_id"):
+            baris = ambil_db().execute("SELECT pangkat FROM spt_petugas WHERE id = ?", (o["petugas_id"],)).fetchone()
+            pangkat = baris["pangkat"] if baris else ""
+        hasil.append({**o, "pangkat": pangkat or ""})
+    return hasil
+
+
+def nilai_hadir(isian):
+    """Nilai penanda templat Daftar Hadir: penanda SPT + PPTK."""
+    pptk = isian.get("pptk") or {}
+    return {**teks.nilai_penanda(isian, isian["penandatangan"]),
+            "pptk_nama": teks.nama_rapi(pptk.get("nama", "")), "pptk_pangkat": pptk.get("pangkat", ""),
+            "pptk_nip": pptk.get("nip", "")}
+
+
 def _buat_berkas(isian, kerja):
-    """Word (+ PDF) di folder kerja. Mengembalikan (nama_docx|None, nama_pdf|None, status, catatan)."""
+    """Word (+ PDF) SPT — dan Daftar Hadir bila dipilih — di folder kerja.
+    Mengembalikan dict {docx, pdf, hadir_docx, hadir_pdf (nama|None), status, catatan}."""
     nama = bersihkan(isian["nomor"])
     jalur_docx = kerja / f"{nama}.docx"
     petugas = [{**o, "nama": teks.nama_rapi(o.get("nama", ""))} for o in isian["petugas"]]   # penjaga nama kapital
     dokumen.buat_word(jalur_templat(), jalur_docx, teks.nilai_penanda(isian, isian["penandatangan"]), petugas)
-    nama_docx, nama_pdf, status, catatan = jalur_docx.name, None, "sukses", None
+    word = [jalur_docx]
+    if isian.get("daftar_hadir"):
+        jalur_hadir = kerja / f"{nama}{AKHIRAN_HADIR}.docx"
+        dokumen.buat_word(jalur_templat_hadir(), jalur_hadir, nilai_hadir(isian), _pangkat_petugas(petugas))
+        word.append(jalur_hadir)
+    hasil = {"docx": None, "pdf": None, "hadir_docx": None, "hadir_pdf": None, "status": "sukses", "catatan": None}
+    kunci = ("docx", "hadir_docx")
+    for k, j in zip(kunci, word):
+        hasil[k] = j.name
     if isian["format_keluaran"] in ("pdf", "keduanya"):
-        hasil = pdf.konversi_ke_pdf([jalur_docx], kerja)
-        if (kerja / f"{nama}.pdf").is_file():
-            nama_pdf = f"{nama}.pdf"
-            if isian["format_keluaran"] == "pdf":
-                jalur_docx.unlink()
-                nama_docx = None
-        else:
-            status = "sebagian"
-            catatan = (hasil.galat or "PDF tidak dapat dibuat.") + " Hasil tersedia dalam bentuk Word."
-    return nama_docx, nama_pdf, status, catatan
+        konversi = pdf.konversi_ke_pdf(word, kerja)
+        for k, j in zip(kunci, word):
+            if (kerja / f"{j.stem}.pdf").is_file():
+                hasil[k.replace("docx", "pdf")] = f"{j.stem}.pdf"
+                if isian["format_keluaran"] == "pdf":
+                    j.unlink()
+                    hasil[k] = None
+            else:
+                hasil["status"] = "sebagian"
+                hasil["catatan"] = (konversi.galat or "PDF tidak dapat dibuat.") + " Hasil tersedia dalam bentuk Word."
+    return hasil
 
 
 def _ganti_isi_folder(folder, kerja):
@@ -155,7 +210,8 @@ def simpan_dan_buat(spt_buat_id, isian, pengguna_id):
     db = ambil_db()
     kerja = _folder_kerja()
     try:
-        nama_docx, nama_pdf, status, catatan = _buat_berkas(isian, kerja)
+        berkas = _buat_berkas(isian, kerja)
+        nama_docx, nama_pdf, status, catatan = berkas["docx"], berkas["pdf"], berkas["status"], berkas["catatan"]
         lama = ambil(spt_buat_id, pengguna_id) if spt_buat_id else None
         batch = lama and lama["batch_id"] and db.execute(
             "SELECT * FROM spt_batch WHERE id = ? AND jenis = 'buat'", (lama["batch_id"],)).fetchone()
@@ -171,18 +227,22 @@ def simpan_dan_buat(spt_buat_id, isian, pengguna_id):
         nilai = (isian["nomor"], isian["tokoh"], isian["sebutan"], isian["tanggal"], isian["jam_mulai"],
                  isian["jam_selesai"], isian["kegiatan"], isian["tempat"], isian["tanggal_penetapan"],
                  isian["penandatangan_id"], json.dumps(isian["penandatangan"], ensure_ascii=False),
-                 json.dumps(isian["petugas"], ensure_ascii=False), isian["format_keluaran"], batch_id)
+                 json.dumps(isian["petugas"], ensure_ascii=False), isian["format_keluaran"], batch_id,
+                 1 if isian.get("daftar_hadir") else 0, isian.get("pptk_id"),
+                 json.dumps(isian.get("pptk") or {}, ensure_ascii=False), berkas["hadir_docx"], berkas["hadir_pdf"])
         if lama:
             db.execute("UPDATE spt_buat SET nomor = ?, tokoh = ?, sebutan = ?, tanggal = ?, jam_mulai = ?, "
                        "jam_selesai = ?, kegiatan = ?, tempat = ?, tanggal_penetapan = ?, penandatangan_id = ?, "
-                       "penandatangan = ?, petugas = ?, format_keluaran = ?, batch_id = ?, "
+                       "penandatangan = ?, petugas = ?, format_keluaran = ?, batch_id = ?, daftar_hadir = ?, "
+                       "pptk_id = ?, pptk = ?, hadir_docx = ?, hadir_pdf = ?, "
                        "diubah = datetime('now', 'localtime') WHERE id = ?", (*nilai, lama["id"]))
             spt_buat_id = lama["id"]
         else:
             spt_buat_id = db.execute(
                 "INSERT INTO spt_buat (nomor, tokoh, sebutan, tanggal, jam_mulai, jam_selesai, kegiatan, tempat, "
-                "tanggal_penetapan, penandatangan_id, penandatangan, petugas, format_keluaran, batch_id, pengguna_id) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (*nilai, pengguna_id)).lastrowid
+                "tanggal_penetapan, penandatangan_id, penandatangan, petugas, format_keluaran, batch_id, "
+                "daftar_hadir, pptk_id, pptk, hadir_docx, hadir_pdf, pengguna_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (*nilai, pengguna_id)).lastrowid
 
         ada_spt = db.execute("SELECT id FROM spt WHERE batch_id = ?", (batch_id,)).fetchone()
         nilai_spt = (isian["nomor"], nama_docx, nama_pdf, cuplikan(isian), status, catatan)

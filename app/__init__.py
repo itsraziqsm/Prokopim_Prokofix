@@ -71,6 +71,7 @@ def create_app(konfigurasi=None, instance_path=None):
     app.register_blueprint(pemecah_spt.bp)
     app.register_blueprint(arsip_liputan.bp)
     app.register_blueprint(buat_spt.bp)
+    app.register_blueprint(buat_spt.bp_hadir)    # Daftar Hadir Lembur (kartu sendiri, data dari Buat SPT)
     app.register_blueprint(seragamkan_berkas.bp)
     for bp in data_podcast.SEMUA_BLUEPRINT + protokol.SEMUA_BLUEPRINT + utilitas.SEMUA_BLUEPRINT:   # induk + fitur anaknya
         app.register_blueprint(bp)

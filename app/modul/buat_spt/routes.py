@@ -43,6 +43,7 @@ def _baris_petugas(form):
         terdaftar = terdaftar or pengaturan.cari_petugas(nama)
         if terdaftar is not None:
             baris.update(petugas_id=terdaftar["id"], nama=terdaftar["nama"], nip=terdaftar["nip"],
+                         pangkat=terdaftar["pangkat"],   # untuk Daftar Hadir Lembur (tidak dicetak di SPT)
                          jabatan=jabatan or terdaftar["jabatan"], uraian=uraian or pengaturan.tugas_bawaan(terdaftar))
         hasil.append(baris)
     return hasil, galat
@@ -66,6 +67,9 @@ def _baca_form():
         "penandatangan_id": int(f["penandatangan_id"]) if f.get("penandatangan_id", "").isdigit() else None,
         "penandatangan": {},
         "format_keluaran": f.get("format", "word"),
+        "daftar_hadir": f.get("daftar_hadir") == "1",
+        "pptk_id": int(f["pptk_id"]) if f.get("pptk_id", "").isdigit() else None,
+        "pptk": {},
     }
     isian["petugas"], galat_baris = _baris_petugas(f)
     galat = {}
@@ -91,6 +95,14 @@ def _baca_form():
                                      else "Belum ada penandatangan. Tambahkan di Pengaturan.")
     else:
         isian["penandatangan"] = pengaturan.salinan_penandatangan(ttd)
+    pptk = pengaturan.ambil_penandatangan(isian["pptk_id"]) if isian["pptk_id"] else None
+    if pptk is not None:
+        isian["pptk"] = pengaturan.salinan_penandatangan(pptk)
+    else:
+        isian["pptk_id"] = None
+        if isian["daftar_hadir"]:
+            galat["pptk_id"] = ("Pilih pejabat pelaksana teknis untuk daftar hadir." if pengaturan.daftar_penandatangan()
+                                else "Belum ada penandatangan. Tambahkan di Pengaturan.")
     if isian["format_keluaran"] not in layanan.FORMAT_LABEL:
         isian["format_keluaran"] = "word"
     if not any(b["nama"] for b in isian["petugas"]):
@@ -106,11 +118,15 @@ def _isian_baru():
     ttd = pengaturan.penandatangan_bawaan()
     return {"nomor": "", "tokoh": "", "tanggal": "", "jam_mulai": "", "jam_selesai": "", "kegiatan": "", "tempat": "",
             "tanggal_penetapan": date.today().isoformat(), "penandatangan_id": ttd["id"] if ttd else None,
-            "format_keluaran": "word", "petugas": pengaturan.petugas_selalu_ikut()}
+            "format_keluaran": "word", "petugas": pengaturan.petugas_selalu_ikut(),
+            "daftar_hadir": request.args.get("daftar_hadir") == "1", "pptk_id": layanan.pptk_terakhir(g.pengguna["id"])}
 
 
 def _render_form(rekaman=None, isian=None, galat=None, galat_baris=None, status_kode=200):
     isian = dict(isian or rekaman or _isian_baru())
+    if rekaman and not galat and request.args.get("daftar_hadir") == "1":   # dari halaman Daftar Hadir Lembur
+        isian["daftar_hadir"] = True
+        isian["pptk_id"] = isian.get("pptk_id") or layanan.pptk_terakhir(g.pengguna["id"])
     nomor_sama = []
     if rekaman and not galat:
         nomor_sama = layanan.nomor_terpakai(rekaman["nomor"], kecuali_batch=rekaman["batch_id"])
@@ -164,12 +180,14 @@ def _proses(rekaman):
     log_proses.catat(ID_MODUL, "Buat ulang SPT" if rekaman else "Buat SPT",
                      status="gagal" if hasil["status_batch"] == "gagal" else "sukses",
                      detail=f"{isian['nomor']} · {len(isian['petugas'])} petugas · "
-                            f"{layanan.FORMAT_LABEL[isian['format_keluaran']]}",
+                            f"{layanan.FORMAT_LABEL[isian['format_keluaran']]}"
+                            + (" · dengan daftar hadir" if isian["daftar_hadir"] else ""),
                      lokasi=str(folder) if folder else None)
     if hasil["status_batch"] == "sebagian":
         flash(f"SPT dibuat sebagai Word saja. {hasil['catatan'] or ''}".strip(), "info")
     else:
-        flash("SPT dibuat ulang." if rekaman else "SPT dibuat.", "sukses")
+        dh = " dan daftar hadir" if isian["daftar_hadir"] else ""
+        flash(f"SPT{dh} dibuat ulang." if rekaman else f"SPT{dh} dibuat.", "sukses")
     if layanan.nomor_terpakai(isian["nomor"], kecuali_batch=hasil["batch_id"]):
         flash("Nomor ini sudah dipakai SPT lain; periksa kembali nomornya.", "info")
     return redirect(url_for(".detail", spt_buat_id=spt_buat_id) + "#hasil")
@@ -247,6 +265,28 @@ def buka(spt_buat_id, jenis):
     asli = data["jalur_docx" if jenis == "docx" else "jalur_pdf"] if data["spt_id"] else None
     return buka_dokumen.buka(asli, jenis, "spt", data["spt_id"], ID_MODUL,
                              url_for(".detail", spt_buat_id=spt_buat_id) + "#hasil", "Buat ulang SPT.")
+
+
+# ---------- Daftar Hadir Lembur (dokumen kedua dari SPT yang sama) ----------
+@bp.route("/<int:spt_buat_id>/daftar-hadir/unduh/<jenis>")
+def unduh_hadir(spt_buat_id, jenis):
+    if jenis not in ("docx", "pdf"):
+        abort(404)
+    jalur = _milik_atau_404(spt_buat_id)["jalur_hadir_docx" if jenis == "docx" else "jalur_hadir_pdf"]
+    if jalur is None:
+        abort(404)
+    return send_file(jalur, as_attachment=True, download_name=jalur.name)
+
+
+@bp.route("/<int:spt_buat_id>/daftar-hadir/buka/<jenis>", methods=["POST"])
+def buka_hadir(spt_buat_id, jenis):
+    """Salinan read-only Daftar Hadir (folder salinan "dh<id spt_buat>-<heksa>")."""
+    if jenis not in buka_dokumen.JENIS_BERKAS or not buka_dokumen.boleh_buka():
+        abort(404)
+    data = _milik_atau_404(spt_buat_id)
+    return buka_dokumen.buka(data["jalur_hadir_docx" if jenis == "docx" else "jalur_hadir_pdf"], jenis, "dh",
+                             data["id"], "daftar_hadir", url_for(".detail", spt_buat_id=spt_buat_id) + "#hasil-hadir",
+                             "Buat ulang SPT dengan daftar hadir.")
 
 
 @bp.route("/cek-nomor")
