@@ -16,11 +16,13 @@
   </div>
   <p class="mb-8">{{ modul.tujuan }}</p>
 
+  {% if modul.rencana %}
   <section aria-labelledby="judul-rencana">
     <h2 id="judul-rencana" class="mb-3">Rencana fitur</h2>
     <ul class="grid list-disc gap-2 pl-5 marker:text-redup">
       {% for butir in modul.rencana %}<li>{{ butir }}</li>{% endfor %}
     </ul>
   </section>
+  {% endif %}
 </article>
 {% endblock %}

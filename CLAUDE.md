@@ -65,7 +65,9 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), "Protokol" (id protokol:
-                               Penggantian Boarding Pass), dan "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas); kelompok_alat(), modul_utama(), anak_dari()
+                               Penggantian Boarding Pass), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
+                               /alat#kepegawaian tanpa blueprint: Laporan Presensi Mandiri [id presensi_mandiri, status "pengembangan"
+                               -> /modul/presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
                                asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=

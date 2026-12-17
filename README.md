@@ -5,6 +5,7 @@ Python + Flask + python-docx + Pillow + Jinja2, tampilan dengan **Tailwind CSS v
 
 > Status: **Lembur › Buat SPT**, **Lembur › Daftar Hadir Lembur**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Lembur › Seragamkan Berkas**, **Fitur 3 Podcast › Materi Podcast**,
 > **Protokol › Penggantian Boarding Pass**, dan **Fitur 4 Utilitas › Gabungkan PDF & Perkecil Berkas** siap.
+> **Kepegawaian › Laporan Presensi Mandiri** masih dalam pengembangan.
 
 ## Cadangan
 Halaman **Cadangan** (Pengaturan › Cadangan; dilindungi kata sandi cadangan tersendiri): buat cadangan "Semua data dan hasil" atau

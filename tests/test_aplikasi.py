@@ -153,6 +153,17 @@ class UjiHalaman(DasarUji):
         self.assertEqual(r.status_code, 302)
         self.assertTrue(r.location.endswith("/spt"))
 
+    def test_kepegawaian_presensi_mandiri_dalam_pengembangan(self):
+        alat = self.klien.get("/alat").get_data(as_text=True)
+        self.assertIn('id="kepegawaian"', alat)                                  # judul kelompok
+        self.assertIn("Laporan Presensi Mandiri", alat)
+        self.assertIn('href="/modul/presensi_mandiri"', alat)
+        r = self.klien.get("/modul/presensi_mandiri")
+        self.assertEqual(r.status_code, 200)
+        teks = r.get_data(as_text=True)
+        self.assertIn("Dalam pengembangan", teks)
+        self.assertNotIn("Rencana fitur", teks)                                  # rencana kosong -> tanpa judul kosong
+
     def test_modul_tidak_ada_404(self):
         r = self.klien.get("/modul/tidak-ada")
         self.assertEqual(r.status_code, 404)
@@ -187,10 +198,14 @@ class UjiHalaman(DasarUji):
         self.assertLess(html.index('aria-label="Navigasi utama"'), tombol)       # di dalam nav samping
         self.assertLess(tombol, html.index('href="/pengaturan"'))               # tepat sebelum bagian bawah
 
-    def test_lencana_disembunyikan_bila_semua_modul_siap(self):
+    def test_lencana_hanya_pada_modul_yang_belum_siap(self):
+        from app.modules_registry import anak_dari, semua_modul
+        kartu = [m for m in semua_modul() if not anak_dari(m["id"])]
         html = self.klien.get("/alat").get_data(as_text=True)
-        self.assertNotIn("lencana-pengembangan", html)
         self.assertIn("Pemecah SPT", html)
+        self.assertNotIn("lencana-siap", html)                                   # modul siap tanpa lencana
+        self.assertEqual(html.count("lencana-pengembangan"),
+                         sum(m["status"] == "pengembangan" for m in kartu))
 
     def test_sidebar_profil_menu_dan_pengaturan(self):
         html = self.klien.get("/").get_data(as_text=True)

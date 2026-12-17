@@ -266,6 +266,32 @@ MODUL = [
             "Riwayat surat: edit ulang, duplikat, hapus",
         ],
     },
+    {
+        # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /alat#kepegawaian
+        "id": "kepegawaian",
+        "nama": "Kepegawaian",
+        "deskripsi": "Alat untuk urusan kepegawaian.",
+        "tujuan": "Kelompok alat untuk urusan kepegawaian.",
+        "ikon": "pengguna",
+        "status": "siap",
+        "url": "/alat#kepegawaian",
+        "urutan": 5,
+        "induk": None,
+        "rencana": [],
+    },
+    {
+        # Masih dalam pengembangan: kartu membuka /modul/presensi_mandiri (modul_dev.html)
+        "id": "presensi_mandiri",
+        "nama": "Laporan Presensi Mandiri",
+        "deskripsi": "Laporan presensi mandiri pegawai.",
+        "tujuan": "Menyusun laporan presensi mandiri pegawai.",
+        "ikon": "daftar-centang",
+        "status": "pengembangan",
+        "url": None,
+        "urutan": 1,
+        "induk": "kepegawaian",
+        "rencana": [],
+    },
 ]
 
 
