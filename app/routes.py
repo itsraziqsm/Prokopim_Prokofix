@@ -195,7 +195,10 @@ def log():
 @bp.route("/log/<int:log_id>/buka", methods=["POST"])
 def buka_lokasi(log_id):
     """Membuka lokasi simpan sebuah log di penjelajah file komputer ini.
-    Lokasi diambil dari database milik pengguna (bukan isian bebas), jadi aman."""
+    Lokasi diambil dari database milik pengguna (bukan isian bebas), jadi aman.
+    Mati (404) bila IZINKAN_BUKA_FOLDER False: di server, penjelajah file akan terbuka di mesin SERVER."""
+    if not current_app.config.get("IZINKAN_BUKA_FOLDER", True):
+        abort(404)
     baris = log_proses.ambil(g.pengguna["id"], log_id)
     if baris is None or not baris["lokasi"]:
         abort(404)

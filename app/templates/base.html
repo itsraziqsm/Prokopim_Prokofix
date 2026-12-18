@@ -7,7 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block judul %}{{ nama_aplikasi }}{% endblock %}</title>
   <meta name="color-scheme" content="light dark">
-  <script>
+  <script nonce="{{ csp_nonce() }}">
     // Dijalankan sebelum halaman tampil agar tidak "berkedip":
     // 1) tema pilihan (Pengaturan) atau ikuti sistem, 2) sidebar ringkas/lebar.
     (function () {

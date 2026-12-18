@@ -874,8 +874,22 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 Semua urusan server (systemd + gunicorn + nginx, `requirements-server.txt`, mode `SUPERAPP_SERVER`/`SUPERAPP_HTTPS`,
 panduan `deploy/README.md`, pembersihan server `deploy/BERSIHKAN.md`) HANYA di branch `Deploy`. Jangan menambah berkas
 deploy ke `main`. Saat deploy dilanjutkan: gabungkan `main` terbaru ke `Deploy` (bukan sebaliknya) kecuali pengguna
-meminta lain. Catatan yang belum ditangani di sana: multi-pengguna (hanya /siapkan untuk akun pertama), pembatas
-percobaan login.
+meminta lain. Catatan yang belum ditangani di sana: multi-pengguna (hanya /siapkan untuk akun pertama).
+
+## Keamanan (OWASP Top 10) — app/keamanan.py
+- Header di SETIAP respons (`pasang_header_keamanan`, after_request): nosniff, X-Frame-Options SAMEORIGIN,
+  Referrer-Policy, Permissions-Policy, COOP/CORP; HSTS bila `SESSION_COOKIE_SECURE`. CSP hanya untuk text/html:
+  `script-src 'self' 'nonce-…'` → JANGAN menambah `<script>` inline / atribut `onclick=` / `<style>`; skrip baru
+  masuk app.js. Bila terpaksa inline: `<script nonce="{{ csp_nonce() }}">`. Atribut `style="…"` masih boleh.
+  Halaman HTML setelah masuk: `Cache-Control: no-store` (kecuali rute mengatur sendiri).
+- Pembatas percobaan masuk (memori proses; 1 worker): 5 gagal/nama pengguna, 20 gagal/IP per 15 menit → 429 +
+  Retry-After. IP asli dari CF-Connecting-IP/X-Forwarded-For HANYA bila `PERCAYA_PROXY=True` dan permintaan dari
+  127.0.0.1/::1. Nama pengguna tak terdaftar tetap menghitung hash tiruan (anti-enumerasi lewat waktu).
+- Kebijakan sandi `cek_sandi_baru(sandi, konfirmasi, nama_pengguna)`: 8–256 karakter, bukan sandi umum
+  (`SANDI_UMUM`), ≥3 karakter berbeda, tidak sama dengan nama pengguna. Dipakai /siapkan, /akun, reset-sandi.
+- `instance/secret_key` dibuat 0600 (izin longgar diperbaiki saat start). Rute `/log/<id>/buka` 404 bila
+  `IZINKAN_BUKA_FOLDER` False.
+- Uji: tests/test_keamanan.py.
 
 ## Verifikasi sebelum selesai
 1. `npm run build:css` bila ada kelas Tailwind baru.

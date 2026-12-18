@@ -19,6 +19,15 @@ from .db import ambil_db
 bp = Blueprint("auth", __name__)
 
 PANJANG_SANDI_MIN = 8
+# Batas atas: hash scrypt untuk teks sangat panjang memakan CPU (bisa dipakai membebani server)
+PANJANG_SANDI_MAKS = 256
+# Kata sandi yang paling sering ditebak lebih dulu oleh penyerang; ditolak walau panjangnya cukup
+SANDI_UMUM = {
+    "12345678", "123456789", "1234567890", "password", "password1", "password123", "qwertyuiop", "qwerty123",
+    "11111111", "00000000", "87654321", "iloveyou", "admin123", "administrator", "katasandi",
+    "bismillah", "indonesia", "sayangku", "abcd1234", "1q2w3e4r", "passw0rd", "welcome1", "superapp",
+    "prokopim", "prokofix",
+}
 # Halaman yang boleh dibuka tanpa masuk
 ENDPOINT_PUBLIK = {"auth.masuk", "auth.siapkan", "static"}
 
@@ -43,10 +52,16 @@ def ada_pengguna():
     return ambil_db().execute("SELECT 1 FROM pengguna LIMIT 1").fetchone() is not None
 
 
-def cek_sandi_baru(sandi, konfirmasi):
+def cek_sandi_baru(sandi, konfirmasi, nama_pengguna=""):
     """Mengembalikan pesan galat, atau None bila sandi valid."""
     if len(sandi) < PANJANG_SANDI_MIN:
         return f"Kata sandi minimal {PANJANG_SANDI_MIN} karakter."
+    if len(sandi) > PANJANG_SANDI_MAKS:
+        return f"Kata sandi maksimal {PANJANG_SANDI_MAKS} karakter."
+    if sandi.lower() in SANDI_UMUM or len(set(sandi)) < 3:
+        return "Kata sandi terlalu mudah ditebak. Gunakan gabungan kata, angka, atau simbol lain."
+    if nama_pengguna and sandi.lower() == nama_pengguna.lower():
+        return "Kata sandi tidak boleh sama dengan nama pengguna."
     if sandi != konfirmasi:
         return "Konfirmasi kata sandi tidak sama."
     return None
@@ -57,6 +72,16 @@ def tujuan_aman(tujuan):
     if tujuan and tujuan.startswith("/") and not tujuan.startswith("//") and not urlparse(tujuan).netloc:
         return tujuan
     return url_for("utama.dashboard")
+
+
+_HASH_TIRUAN = []
+
+
+def _hash_tiruan():
+    """Hash kata sandi acak (dibuat sekali) untuk menyamakan lama pemeriksaan bila nama pengguna tidak ada."""
+    if not _HASH_TIRUAN:
+        _HASH_TIRUAN.append(generate_password_hash(secrets.token_hex(16)))
+    return _HASH_TIRUAN[0]
 
 
 def masukkan_ke_sesi(pengguna, ingat=False):
@@ -108,7 +133,7 @@ def siapkan():
             galat["nama_lengkap"] = "Nama lengkap wajib diisi."
         if not isian["nama_pengguna"].replace(".", "").replace("_", "").isalnum():
             galat["nama_pengguna"] = "Gunakan huruf, angka, titik, atau garis bawah tanpa spasi."
-        pesan = cek_sandi_baru(sandi, request.form.get("konfirmasi", ""))
+        pesan = cek_sandi_baru(sandi, request.form.get("konfirmasi", ""), isian["nama_pengguna"])
         if pesan:
             galat["sandi"] = pesan
 
@@ -142,19 +167,40 @@ def masuk():
     nama_pengguna, pesan_galat = "", None
 
     if request.method == "POST":
-        nama_pengguna = request.form.get("nama_pengguna", "").strip()
+        nama_pengguna = request.form.get("nama_pengguna", "").strip()[:150]
         sandi = request.form.get("sandi", "")
+        pembatas, ip = keamanan.pembatas_masuk(), keamanan.ip_klien()
+
+        # Terlalu banyak percobaan gagal -> tolak sebelum memeriksa sandi (OWASP A07, brute force)
+        tunggu = pembatas.sisa_tunggu(nama_pengguna, ip)
+        if tunggu:
+            menit = max(1, -(-tunggu // 60))
+            current_app.logger.warning("Masuk ditahan sementara: pengguna=%r ip=%s", nama_pengguna, ip)
+            flash(f"Terlalu banyak percobaan masuk yang gagal. Coba lagi dalam {menit} menit.", "galat")
+            respons = current_app.make_response((render_template(
+                "auth/masuk.html", nama_pengguna=nama_pengguna, tujuan=tujuan), 429))
+            respons.headers["Retry-After"] = str(tunggu)
+            return respons
+
         db = ambil_db()
         pengguna = db.execute("SELECT * FROM pengguna WHERE nama_pengguna = ?", (nama_pengguna,)).fetchone()
-        if pengguna and check_password_hash(pengguna["sandi_hash"], sandi):
+        # Selalu hitung satu hash (juga bila nama pengguna tidak ada) agar lama respons tidak membocorkan
+        # nama pengguna mana yang terdaftar
+        sandi_cocok = len(sandi) <= PANJANG_SANDI_MAKS and check_password_hash(
+            pengguna["sandi_hash"] if pengguna else _hash_tiruan(), sandi)
+        if pengguna and sandi_cocok:
+            pembatas.catat_berhasil(nama_pengguna)
             db.execute("UPDATE pengguna SET login_terakhir = datetime('now', 'localtime') WHERE id = ?",
                        (pengguna["id"],))
             db.commit()
             masukkan_ke_sesi(pengguna, ingat=request.form.get("ingat") == "1")
             log_proses.catat("akun", "Masuk ke aplikasi", pengguna_id=pengguna["id"])
             return redirect(tujuan_aman(tujuan))
+        pembatas.catat_gagal(nama_pengguna, ip)
+        current_app.logger.warning("Percobaan masuk gagal: pengguna=%r ip=%s", nama_pengguna, ip)
         if pengguna:  # dicatat agar pemilik akun tahu ada percobaan salah sandi
-            log_proses.catat("akun", "Percobaan masuk gagal (kata sandi salah)",
+            asal = f" dari {ip}" if current_app.config.get("PERCAYA_PROXY") else ""
+            log_proses.catat("akun", f"Percobaan masuk gagal (kata sandi salah){asal}",
                              status="gagal", pengguna_id=pengguna["id"])
         pesan_galat = "Nama pengguna atau kata sandi salah."
 
@@ -178,7 +224,8 @@ def akun():
     if request.method == "POST":
         if not check_password_hash(g.pengguna["sandi_hash"], request.form.get("sandi_lama", "")):
             galat["sandi_lama"] = "Kata sandi saat ini salah."
-        pesan = cek_sandi_baru(request.form.get("sandi_baru", ""), request.form.get("konfirmasi", ""))
+        pesan = cek_sandi_baru(request.form.get("sandi_baru", ""), request.form.get("konfirmasi", ""),
+                               g.pengguna["nama_pengguna"])
         if pesan:
             galat["sandi_baru"] = pesan
         if galat:
@@ -206,8 +253,9 @@ def reset_sandi(nama_pengguna):
     if not pengguna:
         raise click.ClickException(f"Pengguna '{nama_pengguna}' tidak ditemukan.")
     sandi = click.prompt("Kata sandi baru", hide_input=True, confirmation_prompt="Ulangi kata sandi")
-    if len(sandi) < PANJANG_SANDI_MIN:
-        raise click.ClickException(f"Kata sandi minimal {PANJANG_SANDI_MIN} karakter.")
+    pesan = cek_sandi_baru(sandi, sandi, nama_pengguna)
+    if pesan:
+        raise click.ClickException(pesan)
     db.execute("UPDATE pengguna SET sandi_hash = ?, sesi_token = ? WHERE id = ?",
                (generate_password_hash(sandi), secrets.token_hex(16), pengguna["id"]))
     db.commit()

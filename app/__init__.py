@@ -17,8 +17,11 @@ def _kunci_rahasia(folder):
     """Kunci untuk menandatangani cookie sesi. Dibuat sekali, disimpan di instance/secret_key."""
     lokasi = os.path.join(folder, "secret_key")
     if not os.path.exists(lokasi):
-        with open(lokasi, "w", encoding="utf-8") as f:
+        # 0o600 = hanya pemilik berkas yang bisa membaca/menulis (di Windows diabaikan)
+        with os.fdopen(os.open(lokasi, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
             f.write(secrets.token_hex(32))
+    elif os.name != "nt" and os.stat(lokasi).st_mode & 0o077:
+        os.chmod(lokasi, 0o600)  # kunci lama yang terlanjur bisa dibaca pengguna lain
     with open(lokasi, encoding="utf-8") as f:
         return f.read().strip()
 
@@ -36,6 +39,9 @@ def create_app(konfigurasi=None, instance_path=None):
         SESSION_COOKIE_SAMESITE="Lax",
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),  # berlaku bila "Ingat saya" dicentang
         MAX_CONTENT_LENGTH=30 * 1024 * 1024,   # batas unggahan (berkas SPT maks. 25 MB + formulir)
+        # True HANYA bila aplikasi di belakang proxy di mesin yang sama (Cloudflare Tunnel/nginx): IP asli
+        # pengunjung untuk pembatas percobaan masuk dibaca dari header proxy (lihat keamanan.ip_klien)
+        PERCAYA_PROXY=False,
     )
     # Folder templat Word (ikut dicadangkan); bisa diganti lewat konfigurasi (dipakai uji)
     app.config["FOLDER_TEMPLAT"] = os.path.join(app.root_path, "templat_docx")
@@ -78,11 +84,14 @@ def create_app(konfigurasi=None, instance_path=None):
         app.register_blueprint(bp)
 
     # Tersedia otomatis di SEMUA template Jinja
-    from .keamanan import csrf_field
+    from .keamanan import csp_nonce, csrf_field, pasang_header_keamanan
 
     @app.context_processor
     def variabel_global():
-        return {"nama_aplikasi": NAMA_APLIKASI, "csrf_field": csrf_field}
+        return {"nama_aplikasi": NAMA_APLIKASI, "csrf_field": csrf_field, "csp_nonce": csp_nonce}
+
+    # Header keamanan HTTP (CSP, anti-clickjacking, nosniff, HSTS, ...) di setiap respons; lihat keamanan.py
+    app.after_request(pasang_header_keamanan)
 
     # Halaman galat (400, 404, dst.) yang senada dengan desain, bukan error mentah
     @app.errorhandler(HTTPException)
