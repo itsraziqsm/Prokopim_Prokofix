@@ -116,8 +116,12 @@ Membuat Surat Perintah Tugas (kertas F4, format sama dengan SPT kantor yang dice
 formulir dengan templat kantor (`app/templat_docx/spt.docx`).
 1. Sekali saja, di **Pengaturan**: isi **Daftar petugas** (nama, NIP & pangkat opsional, jabatan, uraian tugas — satu isian
    per tugas lewat **Tambah tugas**, tugas pertama terisi otomatis di SPT —, "Selalu ikut"; daftar tampil sebagai tabel yang bisa dicari, disaring status/jabatan & diurutkan
-   abjad, dibagi per halaman 10/25/50/semua; petugas ditambah & diubah lewat jendela pop-up)
-   dan **Penandatangan SPT** (jabatan beberapa baris, nama, pangkat/golongan, NIP; satu bawaan). Di **Daftar tokoh**,
+   abjad, dibagi per halaman 10/25/50/semua; petugas ditambah & diubah lewat jendela pop-up; **Impor Excel** membaca
+   lembar pertama .xlsx/CSV — format daftar absensi kantor dikenali: kolom "NAMA/NIP" dipisah di "/", baris judul bagian
+   dilewati, beberapa tugas dalam satu sel dipisah "/"; nama yang sudah ada dilewati atau diperbarui; ada **Unduh templat**
+   dengan kolom NIP berformat Teks — NIP yang diketik sebagai angka di Excel kehilangan digit terakhir dan dikosongkan)
+   dan **Penandatangan SPT** (jabatan beberapa baris, nama, pangkat/golongan, NIP; satu bawaan; **Ambil dari daftar
+   petugas** mengisi nama, NIP, pangkat, dan jabatan sekaligus). Di **Daftar tokoh**,
    isi **Sebutan di SPT** (mis. `Wakil Walikota Medan`); bila kosong, nama tokoh yang dipakai.
 2. **Buat SPT → SPT baru**: nomor surat, tokoh (saran Tab seperti di Arsip Lembur), tanggal kegiatan, jam mulai & selesai
    (kosong = "s.d. selesai"), kegiatan, tempat (opsional), tabel petugas, tanggal penetapan (bawaan hari ini),

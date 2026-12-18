@@ -104,6 +104,12 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                lekat [sel-lekat], NIP, Pangkat, Jabatan, Uraian Tugas 1..n [n = maks(2, tugas terbanyak) lewat
                                _data_petugas(), juga pilihan_jabatan], aksi lekat kanan md ke atas), POST /pengaturan/penandatangan (+ /<id>
                                aksi=simpan|bawaan|hapus; kolom _ttd_<id> / _ttd_baru) → /pengaturan/penandatangan
+                               (isian_ttd: select "Ambil dari daftar petugas" name dari_petugas<akhiran> [data-isi-dari-petugas,
+                               app.js bagian 35 mengisi kolom & melepas name; tanpa JS pengaturan.baca_penandatangan mengisi
+                               kolom KOSONG dari petugas itu]), POST /pengaturan/petugas/impor (multipart berkas + bila_ada=
+                               lewati|perbarui; BATAS_IMPOR_PETUGAS 5 MB di batas_khusus; dibaca di memori, TIDAK disimpan; galat
+                               berkas -> flash + ?impor=1 [dialog-impor-petugas terbuka]; ringkasan + rincian RINCIAN_IMPOR_MAKS
+                               baris di flash; catat "Impor petugas" tanpa lokasi), GET /pengaturan/petugas/templat.xlsx
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
                                Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
@@ -141,7 +147,8 @@ app/db.py                      koneksi SQLite per request + SKEMA (pengguna, log
 app/log_proses.py              catat(), per_halaman(), lokasi_terakhir(), buka_di_penjelajah()
 app/waktu.py                   sapaan, tanggal_indonesia, waktu_singkat
 app/nama.py                    nama_rapi(): penjaga nama HURUF BESAR SEMUA -> Kapital Di Awal (GELAR, SINGKATAN, KATA_KECIL);
-                               dipakai Buat SPT (petugas, penandatangan) & Arsip Lembur (tokoh, sebutan)
+                               dipakai Buat SPT (petugas, penandatangan, impor) & Arsip Lembur (tokoh, sebutan); yang dinilai
+                               HANYA bagian sebelum koma pertama ("SRI HANDAYANI, S.Sos." tetap dibakukan)
 app/modul/pemecah_spt/         Fitur 1 — blueprint "pemecah_spt" di /spt:
   pemecah.py                     logika murni tanpa Flask: validasi .docx, deteksi judul, nomor, pecah_satu().
                                  Rentang SPT dimulai di AWAL HALAMAN judulnya agar kop yang diketik di badan
@@ -189,12 +196,22 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  Dipasang di 3 titik: baca_petugas/baca_penandatangan (simpan), nama sekali pakai di
                                  formulir, dan layanan._buat_berkas + nilai_penanda (penjaga data lama saat Word dibuat).
                                  Jabatan/uraian TIDAK diubah
+  impor_excel.py                 IMPOR DAFTAR PETUGAS (murni, TANPA paket baru): .xlsx = zipfile + lxml (parser tanpa entitas/
+                                 DTD/jaringan; MAKS_XML, MAKS_ENTRI), HANYA lembar pertama (workbook.xml + rels), sharedStrings
+                                 (rich text, tanpa rPh) + inlineStr + angka (_angka: bulat utuh; notasi E > 15 digit dibiarkan ->
+                                 nip_rusak -> NIP dikosongkan + catatan); .csv (utf-8-sig/cp1252, Sniffer , ; tab); .xls ditolak.
+                                 petakan_kolom: baris judul di BARIS_JUDUL_MAKS 10 baris pertama, perlu Nama|Nama/NIP + Jabatan;
+                                 baris_petugas: pisah_nama_nip (NIP = angka setelah "/" terakhir), pisah_tugas ("/" = tugas
+                                 berikutnya, juga beberapa kolom tugas), baris tanpa nama & jabatan (judul bagian "PROTOKOL")
+                                 dilewati diam-diam, maks. BARIS_MAKS 1000. templat_xlsx() = XML tulisan tangan, kolom NIP numFmt 49
+                                 (Teks). FORMAT ACUAN = daftar absensi Bagian Prokopim (berisi nama/NIP asli, TIDAK di-commit;
+                                 uji memakai salinan fiktif tests/test_impor_petugas.py BARIS_ABSENSI)
   pengaturan.py                  spt_petugas (nama UNIK bentuk normal = tokoh.normal; jabatan wajib; pangkat opsional [KOLOM_SUSULAN;
                                  belum dicetak di SPT]; uraian = BEBERAPA TUGAS satu per baris [formulir: satu isian per tugas
                                  name "tugas_pt_<id|baru>" berulang + "Tambah tugas" (app.js bagian 33); rapikan_tugas, maks. TUGAS_MAKS 10,
                                  kembar dibuang; daftar_tugas()], tugas_bawaan() = baris pertama untuk formulir SPT [data_untuk_formulir() juga
                                  membawa "tugas" = semua tugas → menu panah [data-menu-tugas] di kolom Uraian bila > 1 tugas; teks bebas tetap boleh]; selalu_ikut, aktif,
-                                 urutan) & spt_penandatangan (jabatan beberapa baris, bawaan satu; hapus bawaan -> yang
+                                 urutan; impor_petugas(baris, perbarui) satu transaksi: nama ada -> dilewati/diperbarui kolom terisi saja) & spt_penandatangan (pilihan_petugas_ttd() untuk "Ambil dari daftar petugas"; jabatan beberapa baris, bawaan satu; hapus bawaan -> yang
                                  pertama jadi bawaan). Formulir SPT TIDAK PERNAH menambah/mengubah petugas
   layanan.py                     tiap SPT = SATU spt_batch (jenis 'buat', folder instance/data/spt/<id>) + SATU baris spt
                                  (cuplikan = kalimat + nama petugas, untuk Cari). spt_buat menyimpan isian + SALINAN JSON
@@ -616,6 +633,9 @@ tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari conto
 tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
                                galat isian 422, tanpa pengonversi 409 + folder dibersihkan, PDF inline no-store, token milik
                                sendiri/kedaluwarsa/tak sah, saklar; konversi PDF di-mock)
+tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fiktif dibangun sendiri: NAMA/NIP, judul bagian, rich
+                               text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
+                               + "Ambil dari daftar petugas" di Penandatangan
 tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas milik/terlihat, cari, pohon Direktori + kunci tak sah,
                                pohon sampai folder bulan + /arsip?bulan=, Buat baru per halaman, pin/lepas + kembali aman, kunjungan hanya GET html halaman alat, Arsip, Panduan, tabel di Cadangan)
 ```
@@ -773,7 +793,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   (bagian 34: halaman tabel di browser — select[data-ukuran-halaman] (0 = semua), [data-halaman-sebelum|berikut],
   [data-halaman-info] "1–10 dari 23"; mengikuti saringan & urutan (event "terurut"), jangkar/?fokus= membuka halaman barisnya;
   data-pilih-semua hanya mencentang baris yang TAMPIL),
-  `[data-tombol-cetak]` (bagian 29: tombol
+  `select[data-isi-dari-petugas]` (bagian 35: isi nama/NIP/pangkat/jabatan penandatangan dari petugas), `[data-tombol-cetak]` (bagian 29: tombol
   yang menjalankan alur Ctrl+P, tidak bergantung pada saklar), `[data-editor-penerbangan]` (bagian 26: tambah/hapus baris
   tabel Boarding Pass dari `<template id="cetakan-penerbangan">`, nomor & aria-label diperbarui, baris terakhir dikosongkan
   bukan dihapus, event "ubah-daftar"), `[data-editor-isi]` + `form[data-simpan-otomatis]` (bagian 25: Salin/Potong/Hapus pada seleksi atau

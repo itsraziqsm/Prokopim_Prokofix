@@ -5,6 +5,20 @@
 {% macro isian_ttd(akhiran, t) -%}
 {% set kj, kn, kp, ki = "jabatan" ~ akhiran, "nama" ~ akhiran, "pangkat" ~ akhiran, "nip" ~ akhiran %}
 {% set ada = kn in isian %}
+{% if petugas_pilihan %}
+{#- Pembantu isian: dengan JS memilih petugas langsung mengisi kolom di bawah (app.js bagian 35, name dilepas); tanpa
+    JS server mengisi kolom yang KOSONG dari petugas terpilih (pengaturan.baca_penandatangan). -#}
+<div class="sm:col-span-2">
+  <label for="f-dari_petugas{{ akhiran }}" class="label">Ambil dari daftar petugas (opsional)</label>
+  <select id="f-dari_petugas{{ akhiran }}" name="dari_petugas{{ akhiran }}" class="input" data-isi-dari-petugas="{{ akhiran }}">
+    <option value="">Pilih petugas…</option>
+    {% for p in petugas_pilihan %}
+    <option value="{{ p.id }}" data-nama="{{ p.nama }}" data-nip="{{ p.nip or '' }}" data-pangkat="{{ p.pangkat or '' }}"
+            data-jabatan="{{ p.jabatan }}">{{ p.nama }} — {{ p.jabatan }}</option>
+    {% endfor %}
+  </select>
+</div>
+{% endif %}
 <div class="sm:col-span-2">
   <label for="f-{{ kj }}" class="label">Jabatan</label>
   <textarea id="f-{{ kj }}" name="{{ kj }}" rows="3" class="input min-h-24" placeholder="Satu baris per baris cetak, mis.&#10;Kepala Bagian&#10;Protokol dan Komunikasi Pimpinan"

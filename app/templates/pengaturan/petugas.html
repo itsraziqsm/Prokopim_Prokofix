@@ -106,7 +106,9 @@
       <option value="turun">Nama Z–A</option>
     </select>
     {% endif %}
-    <a href="{{ url_for('utama.pengaturan_petugas', tambah=1) }}" class="tombol tombol-primer ml-auto min-h-10"
+    <a href="{{ url_for('utama.pengaturan_petugas', impor=1) }}" class="tombol tombol-sekunder ml-auto min-h-10"
+       data-buka-dialog="#dialog-impor-petugas">{{ ikon("unggah", "size-4") }}<span>Impor Excel</span></a>
+    <a href="{{ url_for('utama.pengaturan_petugas', tambah=1) }}" class="tombol tombol-primer min-h-10"
        data-buka-dialog="#dialog-tambah-petugas">{{ ikon("plus", "size-4") }}<span>Tambah petugas</span></a>
   </div>
 
@@ -216,6 +218,35 @@
   <p class="px-5 pb-5 text-sm text-redup">Belum ada petugas terdaftar.</p>
   {% endif %}
 </section>
+
+{#- Impor dari Excel/CSV (lembar pertama). Tanpa JS: ?impor=1 merender dialog terbuka. -#}
+<dialog id="dialog-impor-petugas" aria-labelledby="judul-dialog-impor-petugas" {% if request.args.get("impor") %}open data-dialog-awal{% endif %}
+        class="m-auto w-11/12 max-w-xl overflow-y-auto rounded-xl border border-garis bg-permukaan p-0 text-teks shadow-angkat backdrop:bg-tirai">
+  <form method="post" action="{{ url_for('utama.impor_petugas') }}" enctype="multipart/form-data" class="grid gap-4 p-6"
+        data-kirim-sekali data-teks-proses="Mengimpor…">
+    {{ csrf_field() }}
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="judul-dialog-impor-petugas" class="text-lg">Impor dari Excel</h2>
+      <button type="submit" formmethod="dialog" formnovalidate class="-m-1 grid size-8 cursor-pointer place-items-center rounded-md text-redup hover:bg-permukaan-2 hover:text-teks" aria-label="Tutup">{{ ikon("silang", "size-4") }}</button>
+    </div>
+    <div>
+      <label for="f-berkas-impor" class="label">Berkas Excel (.xlsx) atau CSV</label>
+      <input id="f-berkas-impor" name="berkas" type="file" accept=".xlsx,.csv" required class="input py-2" aria-describedby="p-berkas-impor">
+      <p id="p-berkas-impor" class="petunjuk">Lembar pertama dibaca. Kolom yang dikenali: Nama (atau Nama/NIP), NIP, Pangkat, Jabatan,
+        Uraian Tugas; beberapa tugas dalam satu sel dipisah “/”.
+        <a href="{{ url_for('utama.templat_petugas') }}" class="font-medium text-aksen">Unduh templat</a></p>
+    </div>
+    <fieldset class="grid gap-2">
+      <legend class="label">Nama yang sudah ada di daftar</legend>
+      <label class="inline-flex items-center gap-2.5 text-sm"><input type="radio" name="bila_ada" value="lewati" checked class="size-4 accent-aksen"> Lewati</label>
+      <label class="inline-flex items-center gap-2.5 text-sm"><input type="radio" name="bila_ada" value="perbarui" class="size-4 accent-aksen"> Perbarui NIP, pangkat, jabatan, dan tugas</label>
+    </fieldset>
+    <div class="flex flex-wrap justify-end gap-3 pt-2">
+      <button type="submit" formmethod="dialog" formnovalidate class="tombol tombol-sekunder">Batal</button>
+      <button type="submit" class="tombol tombol-primer">{{ ikon("unggah", "size-4") }}<span>Impor</span></button>
+    </div>
+  </form>
+</dialog>
 
 {{ modal_petugas("dialog-tambah-petugas", "Tambah petugas", url_for("utama.tambah_petugas"), "_pt_baru", None, buka_tambah, "Tambah") }}
 {% if p_ubah %}

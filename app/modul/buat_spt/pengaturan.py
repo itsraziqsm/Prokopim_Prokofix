@@ -132,6 +132,60 @@ def ubah_petugas(petugas_id, data):
     db.commit()
 
 
+def impor_petugas(baris, perbarui=False):
+    """Masukkan baris hasil impor_excel.baris_petugas() ke daftar petugas dalam SATU transaksi.
+
+    Nama dicocokkan dengan bentuk normal (sama dengan isian manual). Nama yang sudah terdaftar: dilewati, atau bila
+    `perbarui` NIP/pangkat/jabatan/tugas diganti dengan nilai berkas YANG TERISI (nama, "selalu ikut", dan status
+    aktif tidak diubah). Petugas baru: aktif, tidak "selalu ikut", di urutan paling bawah.
+    -> {"ditambah": [nama], "diperbarui": [nama], "dilewati": [(no baris, alasan)], "catatan": [(no baris, teks)]}"""
+    from .impor_excel import nip_rusak
+    db = ambil_db()
+    terdaftar = {normal(b["nama"]): b for b in daftar_petugas()}
+    dari_berkas = {}                  # normal -> no baris pertama di berkas
+    urutan = db.execute("SELECT COALESCE(MAX(urutan), 0) FROM spt_petugas").fetchone()[0]
+    hasil = {"ditambah": [], "diperbarui": [], "dilewati": [], "catatan": []}
+    for b in baris:
+        no = b["baris"]
+        nama = nama_rapi(rapikan(b["nama"], NAMA_MAKS))
+        jabatan = rapikan(b["jabatan"], JABATAN_MAKS)
+        nip = rapikan(b["nip"], NIP_MAKS)
+        if nip_rusak(nip):
+            hasil["catatan"].append((no, "NIP tersimpan sebagai angka di Excel sehingga digit terakhirnya hilang; "
+                                         "NIP dikosongkan. Ubah format kolom NIP menjadi Teks lalu ketik ulang."))
+            nip = ""
+        data = {"nama": nama, "nip": nip, "pangkat": rapikan(b["pangkat"], PANGKAT_MAKS), "jabatan": jabatan,
+                "uraian": rapikan_tugas("\n".join(b["tugas"]))}
+        n = normal(nama)
+        if not n:
+            hasil["dilewati"].append((no, "nama kosong"))
+            continue
+        if n in dari_berkas:
+            hasil["dilewati"].append((no, f"nama sama dengan baris {dari_berkas[n]}"))
+            continue
+        dari_berkas[n] = no
+        lama = terdaftar.get(n)
+        if lama is not None:
+            if not perbarui:
+                hasil["dilewati"].append((no, f"“{lama['nama']}” sudah ada"))
+                continue
+            baru = {k: (data[k] or lama[k]) for k in ("nip", "pangkat", "jabatan", "uraian")}
+            db.execute("UPDATE spt_petugas SET nip = ?, pangkat = ?, jabatan = ?, uraian = ? WHERE id = ?",
+                       (baru["nip"], baru["pangkat"], baru["jabatan"], baru["uraian"], lama["id"]))
+            hasil["diperbarui"].append(lama["nama"])
+            continue
+        if not jabatan:
+            hasil["dilewati"].append((no, "jabatan kosong"))
+            continue
+        urutan += 1
+        db.execute("INSERT INTO spt_petugas (nama, nip, pangkat, jabatan, uraian, selalu_ikut, aktif, urutan) "
+                   "VALUES (?, ?, ?, ?, ?, 0, 1, ?)",
+                   (nama, data["nip"], data["pangkat"], jabatan, data["uraian"], urutan))
+        hasil["ditambah"].append(nama)
+    db.commit()
+    return hasil
+
+
 def _geser(tabel, baris_id, arah):
     """Tukar urutan dengan tetangga (arah -1 naik, +1 turun). Urutan dinomori ulang dulu agar selalu rapat."""
     db = ambil_db()
@@ -185,13 +239,27 @@ def salinan_penandatangan(baris):
     return {"jabatan": baris["jabatan"], "nama": baris["nama"], "pangkat": baris["pangkat"], "nip": baris["nip"]}
 
 
+def pilihan_petugas_ttd():
+    """Petugas (semua, urut nama) untuk "Ambil dari daftar petugas" di formulir penandatangan."""
+    return sorted(daftar_petugas(), key=lambda b: b["nama"].casefold())
+
+
 def baca_penandatangan(form, akhiran=""):
-    return {
+    """Isian penandatangan. dari_petugas<akhiran> = id petugas: kolom yang KOSONG diisi dari petugas itu (tanpa JS;
+    dengan JS app.js bagian 35 sudah mengisinya di browser, dan isian yang diketik tetap menang)."""
+    data = {
         "jabatan": rapikan_baris(form.get("jabatan" + akhiran, "")),
         "nama": nama_rapi(rapikan(form.get("nama" + akhiran, ""), NAMA_MAKS)),
         "pangkat": rapikan(form.get("pangkat" + akhiran, ""), NAMA_MAKS),
         "nip": rapikan(form.get("nip" + akhiran, ""), NIP_MAKS),
     }
+    pid = form.get("dari_petugas" + akhiran, "")
+    sumber = ambil_petugas(int(pid)) if pid.isdigit() else None
+    if sumber is not None:
+        for kolom in data:
+            if not data[kolom]:
+                data[kolom] = nama_rapi(sumber[kolom]) if kolom == "nama" else (sumber[kolom] or "")
+    return data
 
 
 def _periksa_penandatangan(data):

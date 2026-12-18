@@ -54,12 +54,14 @@ def _gelar_rapi(gelar):
 def nama_rapi(nama):
     """Nama orang untuk SPT. Hanya bila diketik SELURUHNYA huruf besar (atau seluruhnya huruf kecil) penulisannya
     dibakukan: 'M. TAUFIQ RIZAL, S.KOM, M.SI' -> 'M. Taufiq Rizal, S.Kom, M.Si'. Nama yang sudah campuran besar-kecil
-    dianggap sengaja dan tidak diubah (mis. 'Budi Santoso, MAP')."""
+    dianggap sengaja dan tidak diubah (mis. 'Budi Santoso, MAP'); yang dinilai hanya bagian sebelum koma pertama."""
     nama = rapikan(nama)
-    huruf = "".join(_SEGMEN_HURUF.findall(nama))
+    inti, *gelar = [b.strip() for b in nama.split(",")]
+    # Yang menentukan = bagian NAMA (sebelum koma pertama): "SRI HANDAYANI, S.Sos." tetap dibakukan walau gelarnya
+    # sudah campuran (format daftar absensi kantor); gelar campuran yang tak dikenal dibiarkan apa adanya.
+    huruf = "".join(_SEGMEN_HURUF.findall(inti))
     if not huruf or (not huruf.isupper() and not huruf.islower()):
         return nama
-    inti, *gelar = [b.strip() for b in nama.split(",")]
     depan = []
     for kata in inti.split(" "):
         kunci = kata.replace(".", "").upper()

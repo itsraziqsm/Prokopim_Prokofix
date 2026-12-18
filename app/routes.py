@@ -2,6 +2,7 @@
 
 Blueprint = kumpulan route yang dikelompokkan, lalu didaftarkan di create_app().
 """
+import io
 import math
 from datetime import datetime
 
@@ -12,7 +13,7 @@ from markupsafe import Markup, escape
 from . import alat_pengguna, berkas as berkas_hasil, cetak, log_proses
 from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
-from .modul.buat_spt import pengaturan as pengaturan_spt
+from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
 from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul, kelompok_alat
 from .ringkasan import perlu_cadangan
 from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
@@ -246,7 +247,8 @@ SUB_PENGATURAN = {
     "tokoh": ("Daftar tokoh", "pengaturan/tokoh.html", lambda: {"tokoh": daftar_tokoh.data_untuk_pengaturan()}),
     "petugas": ("Daftar petugas", "pengaturan/petugas.html", lambda: _data_petugas()),
     "penandatangan": ("Penandatangan SPT", "pengaturan/penandatangan.html",
-                      lambda: {"penandatangan": pengaturan_spt.daftar_penandatangan()}),
+                      lambda: {"penandatangan": pengaturan_spt.daftar_penandatangan(),
+                               "petugas_pilihan": pengaturan_spt.pilihan_petugas_ttd()}),
 }
 
 
@@ -481,6 +483,53 @@ def tambah_petugas():
     log_proses.catat("buat_spt", "Tambah petugas", detail=data["nama"])
     flash(f"“{data['nama']}” ditambahkan ke daftar petugas.", "sukses")
     return _ke(".pengaturan_petugas")
+
+
+BATAS_IMPOR_PETUGAS = 5 * 1024 * 1024       # berkas Excel/CSV daftar petugas (dipasang di create_app: batas_khusus)
+RINCIAN_IMPOR_MAKS = 5                       # baris dilewati/catatan yang disebut di notifikasi
+
+
+def _rincian(daftar):
+    """[(no baris, alasan)] -> "baris 5 (jabatan kosong); baris 9 (...) dan 3 lainnya"."""
+    teks = "; ".join(f"baris {no} ({alasan})" for no, alasan in daftar[:RINCIAN_IMPOR_MAKS])
+    sisa = len(daftar) - RINCIAN_IMPOR_MAKS
+    return teks + (f" dan {sisa} lainnya" if sisa > 0 else "")
+
+
+@bp.route("/pengaturan/petugas/impor", methods=["POST"])
+def impor_petugas():
+    """Impor Daftar petugas dari Excel (.xlsx) / CSV (lembar pertama). Nama yang sudah ada dilewati, atau diperbarui
+    bila bila_ada=perbarui. Berkas tidak disimpan (dibaca di memori)."""
+    berkas = request.files.get("berkas")
+    kembali = url_for(".pengaturan_petugas", impor=1)
+    if berkas is None or not berkas.filename:
+        flash("Pilih berkas Excel (.xlsx) atau CSV.", "galat")
+        return redirect(kembali)
+    try:
+        tabel = impor_excel.baca_tabel(berkas.read(BATAS_IMPOR_PETUGAS + 1), berkas.filename)
+        baris = impor_excel.baris_petugas(tabel)
+    except impor_excel.GalatImpor as e:
+        flash(str(e), "galat")
+        return redirect(kembali)
+    hasil = pengaturan_spt.impor_petugas(baris, perbarui=request.form.get("bila_ada") == "perbarui")
+    ringkas = f"{len(hasil['ditambah'])} ditambah · {len(hasil['diperbarui'])} diperbarui · {len(hasil['dilewati'])} dilewati"
+    log_proses.catat("buat_spt", "Impor petugas", detail=ringkas)
+    berubah = hasil["ditambah"] or hasil["diperbarui"]
+    flash(("Impor selesai: " if berubah else "Tidak ada petugas yang berubah: ") + ringkas + ".",
+          "sukses" if berubah else "info")
+    if hasil["dilewati"]:
+        flash("Dilewati: " + _rincian(hasil["dilewati"]) + ".", "info")
+    if hasil["catatan"]:
+        flash("Periksa NIP: " + _rincian(hasil["catatan"]), "info")
+    return _ke(".pengaturan_petugas")
+
+
+@bp.route("/pengaturan/petugas/templat.xlsx")
+def templat_petugas():
+    """Templat Excel kosong untuk impor (kolom NIP berformat Teks)."""
+    return send_file(io.BytesIO(impor_excel.templat_xlsx()), as_attachment=True,
+                     download_name="Templat daftar petugas.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @bp.route("/pengaturan/petugas/hapus", methods=["POST"])

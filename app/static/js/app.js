@@ -2826,7 +2826,7 @@
 
   /* ---------- 32. Dialog formulir: [data-buka-dialog="#id"] membuka <dialog> sebagai modal ----------
      Tanpa JS tautannya memuat halaman yang merender dialog terbuka. <dialog open data-dialog-awal> (dibuka server:
-     ?tambah=1, ?ubah=<id>, atau isian ditolak) diubah jadi modal; ditutup -> ?tambah/?ubah dibuang dari alamat. */
+     ?tambah=1, ?ubah=<id>, ?impor=1, atau isian ditolak) diubah jadi modal; ditutup -> ?tambah/?ubah dibuang dari alamat. */
   Array.prototype.forEach.call(document.querySelectorAll("[data-buka-dialog]"), function (pemicu) {
     var dialog = document.querySelector(pemicu.dataset.bukaDialog);
     if (!dialog || !dialog.showModal) return;
@@ -2846,6 +2846,7 @@
         var u = new URL(location.href);
         u.searchParams.delete("tambah");
         u.searchParams.delete("ubah");
+        u.searchParams.delete("impor");
         history.replaceState(null, "", u.pathname + u.search + u.hash);
       } catch (e) {}
     }, { once: true });
@@ -2989,5 +2990,26 @@
       halaman = Math.floor(urut.indexOf(barisTarget) / ukuranAwal) + 1;
       terapkan();
     }
+  });
+
+  /* ---------- 35. Penandatangan dari daftar petugas: select[data-isi-dari-petugas="<akhiran>"] ----------
+     Memilih petugas langsung mengisi Nama, NIP, Pangkat, dan Jabatan formulir yang sama (kolom bernama
+     <kolom><akhiran>; isian yang sudah diketik ditimpa karena pengguna memilih dengan sengaja). Name select dilepas
+     agar server tidak mengisi ulang kolom yang sengaja dikosongkan setelahnya (tanpa JS server yang mengisi). */
+  Array.prototype.forEach.call(document.querySelectorAll("select[data-isi-dari-petugas]"), function (pilih) {
+    var akhiran = pilih.dataset.isiDariPetugas;
+    var form = pilih.form;
+    if (!form) return;
+    pilih.removeAttribute("name");
+    pilih.addEventListener("change", function () {
+      var opsi = pilih.options[pilih.selectedIndex];
+      if (!opsi || !opsi.value) return;
+      ["nama", "nip", "pangkat", "jabatan"].forEach(function (kolom) {
+        var isian = form.elements[kolom + akhiran];
+        if (!isian) return;
+        isian.value = opsi.getAttribute("data-" + kolom) || "";
+        isian.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    });
   });
 })();

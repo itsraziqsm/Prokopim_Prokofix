@@ -57,6 +57,7 @@ def create_app(konfigurasi=None, instance_path=None):
         "gabung_dokumen.tambah": utilitas.gabung_dokumen.routes.BATAS_UNGGAH,
         "perkecil_berkas.unggah": utilitas.perkecil_berkas.routes.BATAS_UNGGAH,
         "seragamkan_berkas.unggah": seragamkan_berkas.routes.BATAS_UNGGAH,
+        "utama.impor_petugas": routes.BATAS_IMPOR_PETUGAS,
     }
 
     @app.before_request
