@@ -871,10 +871,16 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 - Pemulihan bisa lintas OS: jalur Windows di database otomatis diubah ke jalur instance tujuan.
 
 ## Deploy
-Semua urusan server (systemd + gunicorn + nginx, `requirements-server.txt`, mode `SUPERAPP_SERVER`/`SUPERAPP_HTTPS`,
-panduan `deploy/README.md`, pembersihan server `deploy/BERSIHKAN.md`) HANYA di branch `Deploy`. Jangan menambah berkas
-deploy ke `main`. Saat deploy dilanjutkan: gabungkan `main` terbaru ke `Deploy` (bukan sebaliknya) kecuali pengguna
-meminta lain. Catatan yang belum ditangani di sana: multi-pengguna (hanya /siapkan untuk akun pertama).
+Semua urusan server (systemd + gunicorn + nginx/Cloudflare Tunnel, `requirements-server.txt`, mode
+`SUPERAPP_SERVER`/`SUPERAPP_HTTPS`/`SUPERAPP_PERCAYA_PROXY`, panduan `deploy/README.md`, pembersihan server
+`deploy/BERSIHKAN.md`) HANYA di branch `Deploy`. Jangan menambah berkas deploy ke `main`. Alur: kerjakan di `main` →
+gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree deploy → restart layanan.
+- Website live `prokofix.warkophajisobirin.fun` (Cloudflare Tunnel → `http://localhost:8000`) menjalankan branch
+  `Deploy` dari **worktree terpisah** `/run/media/jiboziqma/Projects/Prokofix-deploy` (venv & `instance/` sendiri =
+  DATA ASLI), lewat layanan systemd pengguna `prokofix` (`deploy/prokofix-laptop.service`). Folder repo utama
+  (`main`) hanya untuk pengembangan; `instance/`-nya data uji, bukan data live.
+- Branch Deploy pernah ditimpa dari main (2026-12-18); versi lama di tag `Deploy-lama`.
+- Cloudflare Access hanya untuk hostname publik (branch Deploy); folder pengembangan tidak dibuka lewat tunnel. Catatan yang belum ditangani di sana: multi-pengguna (hanya /siapkan untuk akun pertama).
 
 ## Keamanan (OWASP Top 10) — app/keamanan.py
 - Header di SETIAP respons (`pasang_header_keamanan`, after_request): nosniff, X-Frame-Options SAMEORIGIN,
