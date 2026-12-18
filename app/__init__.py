@@ -26,6 +26,11 @@ def _kunci_rahasia(folder):
         return f.read().strip()
 
 
+def _bendera(nama):
+    """True bila variabel lingkungan bernilai 1/true/ya (dipakai untuk mode server)."""
+    return os.environ.get(nama, "").strip().lower() in ("1", "true", "ya", "yes")
+
+
 def create_app(konfigurasi=None, instance_path=None):
     """konfigurasi: dict tambahan; instance_path: folder data lain (dipakai saat pengujian)."""
     # Folder "instance/" (di samping folder app/) menyimpan database & kunci rahasia
@@ -45,6 +50,23 @@ def create_app(konfigurasi=None, instance_path=None):
     )
     # Folder templat Word (ikut dicadangkan); bisa diganti lewat konfigurasi (dipakai uji)
     app.config["FOLDER_TEMPLAT"] = os.path.join(app.root_path, "templat_docx")
+
+    # Mode server (KHUSUS branch Deploy; lihat deploy/README.md). Diatur lewat variabel lingkungan di berkas
+    # layanan systemd, sehingga "python run.py" di komputer sendiri tidak berubah perilakunya:
+    #   SUPERAPP_SERVER=1         -> tombol "Buka folder"/"Buka dokumen" dimatikan (di server, tombol itu membuka
+    #                                folder di mesin SERVER, bukan di komputer pengguna)
+    #   SUPERAPP_HTTPS=1          -> cookie sesi hanya lewat HTTPS (nama __Host-session) + HSTS; aktifkan bila situs
+    #                                dibuka lewat https:// (Cloudflare Tunnel atau sertifikat di nginx)
+    #   SUPERAPP_PERCAYA_PROXY=1  -> IP asli pengunjung dibaca dari header proxy (CF-Connecting-IP / X-Forwarded-For)
+    #                                untuk pembatas percobaan masuk; hanya bila proxy berjalan di mesin yang sama
+    # Skema http/https dari proxy dibaca gunicorn sendiri (forwarded_allow_ips di deploy/gunicorn.conf.py).
+    if _bendera("SUPERAPP_SERVER"):
+        app.config.update(MODE_SERVER=True, IZINKAN_BUKA_FOLDER=False)
+    if _bendera("SUPERAPP_HTTPS"):
+        app.config.update(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_NAME="__Host-session",
+                          PREFERRED_URL_SCHEME="https")
+    if _bendera("SUPERAPP_PERCAYA_PROXY"):
+        app.config["PERCAYA_PROXY"] = True
     if konfigurasi:
         app.config.update(konfigurasi)
 

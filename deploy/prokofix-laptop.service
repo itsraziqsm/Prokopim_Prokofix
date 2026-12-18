@@ -1,0 +1,29 @@
+# Layanan systemd PENGGUNA (bukan root) yang menjalankan prokofix.warkophajisobirin.fun dari laptop pengembang,
+# di belakang Cloudflare Tunnel (cloudflared -> http://localhost:8000). Lihat deploy/README.md bagian
+# "Alternatif: laptop + Cloudflare Tunnel". Pasang:
+#   cp deploy/prokofix-laptop.service ~/.config/systemd/user/prokofix.service
+#   systemctl --user daemon-reload && systemctl --user enable --now prokofix
+# Jalur di bawah = worktree branch Deploy di laptop; sesuaikan bila berbeda.
+[Unit]
+Description=Super App Prokopim (gunicorn :8000, branch Deploy)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/run/media/jiboziqma/Projects/Prokofix-deploy
+# Tunggu sampai drive Projects ter-mount
+ExecStartPre=/usr/bin/test -f /run/media/jiboziqma/Projects/Prokofix-deploy/run.py
+ExecStart=/run/media/jiboziqma/Projects/Prokofix-deploy/.venv/bin/gunicorn --config deploy/gunicorn.conf.py run:app
+Environment=SUPERAPP_SERVER=1
+Environment=SUPERAPP_HTTPS=1
+Environment=SUPERAPP_PERCAYA_PROXY=1
+Environment=PYTHONUNBUFFERED=1
+# Berkas baru (database, hasil, cadangan) hanya bisa dibaca pemiliknya
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
