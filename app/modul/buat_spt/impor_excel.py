@@ -30,7 +30,7 @@ BARIS_MAKS = 1000               # baris data per impor
 MAKS_XML = 30 * 1024 * 1024     # satu bagian XML setelah dibuka (cegah bom ZIP)
 MAKS_ENTRI = 2000               # entri di dalam .xlsx
 EKSTENSI = (".xlsx", ".csv")
-JUDUL_TEMPLAT = ("No", "Nama", "NIP", "Pangkat", "Jabatan", "Uraian Tugas 1", "Uraian Tugas 2", "Uraian Tugas 3")
+JUDUL_TEMPLAT = ("No", "Nama", "NIP", "Pangkat", "Jabatan", "Uraian Tugas 1", "Uraian Tugas 2")
 
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _NS_R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -260,11 +260,14 @@ def baris_petugas(tabel):
 
 # ---------- Templat .xlsx (kolom NIP berformat Teks) ----------
 def templat_xlsx():
-    """Berkas .xlsx kecil berisi baris judul JUDUL_TEMPLAT; kolom NIP (C) berformat Teks ("@") agar NIP 18 digit
-    tidak berubah jadi angka. Dibangun langsung dari XML (tanpa paket tambahan)."""
+    """Berkas .xlsx kecil berisi baris judul JUDUL_TEMPLAT, tampilannya sama dengan "Daftar Petugas" yang dikirim ke
+    pengguna: judul tebal putih di atas biru tua, garis tipis abu-abu, teks turun baris, kolom No & Nama + baris judul
+    dibekukan (sel C2), saringan di baris judul. Kolom NIP (C) berformat Teks ("@") agar NIP 18 digit tidak berubah jadi
+    angka. Tugas ketiga dst. = tambah kolom "Uraian Tugas 3" sendiri. Dibangun langsung dari XML (tanpa paket tambahan)."""
+    akhir = chr(64 + len(JUDUL_TEMPLAT))                 # huruf kolom terakhir (G)
     sel = "".join(f'<c r="{chr(65 + i)}1" t="inlineStr" s="1"><is><t>{escape(j)}</t></is></c>'
                   for i, j in enumerate(JUDUL_TEMPLAT))
-    lebar = [6, 32, 24, 22, 36, 30, 30, 30]
+    lebar = [5, 38, 22, 24, 34] + [34] * (len(JUDUL_TEMPLAT) - 5)
     gaya_teks = ' style="2"'                         # kolom NIP (C) berformat Teks
     kolom = "".join(f'<col min="{i}" max="{i}" width="{w}" customWidth="1"{gaya_teks if i == 3 else ""}/>'
                     for i, w in enumerate(lebar, start=1))
@@ -301,21 +304,28 @@ def templat_xlsx():
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>'
-            '<font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
-            '<fills count="2"><fill><patternFill patternType="none"/></fill>'
-            '<fill><patternFill patternType="gray125"/></fill></fills>'
-            '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+            '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>'
+            '<fills count="3"><fill><patternFill patternType="none"/></fill>'
+            '<fill><patternFill patternType="gray125"/></fill>'
+            '<fill><patternFill patternType="solid"><fgColor rgb="FF1F3A5F"/><bgColor indexed="64"/></patternFill>'
+            '</fill></fills>'
+            '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
+            + '<border>' + ''.join(f'<{s} style="thin"><color rgb="FFBFBFBF"/></{s}>'
+                                   for s in ("left", "right", "top", "bottom")) + '<diagonal/></border></borders>'
             '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
             '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-            '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+            '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" '
+            'applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>'
             '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>'
+            '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
             '</styleSheet>'),
         "xl/worksheets/sheet1.xml": (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" '
-            f'state="frozen"/></sheetView></sheetViews><cols>{kolom}</cols>'
-            f'<sheetData><row r="1">{sel}</row></sheetData></worksheet>'),
+            '<sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="1" topLeftCell="C2" '
+            'activePane="bottomRight" state="frozen"/></sheetView></sheetViews>'
+            f'<cols>{kolom}</cols><sheetData><row r="1">{sel}</row></sheetData>'
+            f'<autoFilter ref="A1:{akhir}1"/></worksheet>'),
     }
     keluaran = io.BytesIO()
     with zipfile.ZipFile(keluaran, "w", zipfile.ZIP_DEFLATED) as z:

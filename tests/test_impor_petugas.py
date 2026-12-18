@@ -169,7 +169,7 @@ class UjiPembacaExcel(unittest.TestCase):
         tabel = ie.baca_tabel(ie.templat_xlsx(), "Templat.xlsx")
         self.assertEqual(tabel, [list(ie.JUDUL_TEMPLAT)])
         _, peta = ie.petakan_kolom(tabel)
-        self.assertEqual((peta["nama"], peta["nip"], peta["jabatan"], peta["tugas"]), (1, 2, 4, [5, 6, 7]))
+        self.assertEqual((peta["nama"], peta["nip"], peta["jabatan"], peta["tugas"]), (1, 2, 4, [5, 6]))
         with zipfile.ZipFile(io.BytesIO(ie.templat_xlsx())) as z:
             self.assertIn('numFmtId="49"', z.read("xl/styles.xml").decode())   # kolom NIP berformat Teks
 

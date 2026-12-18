@@ -204,7 +204,8 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  baris_petugas: pisah_nama_nip (NIP = angka setelah "/" terakhir), pisah_tugas ("/" = tugas
                                  berikutnya, juga beberapa kolom tugas), baris tanpa nama & jabatan (judul bagian "PROTOKOL")
                                  dilewati diam-diam, maks. BARIS_MAKS 1000. templat_xlsx() = XML tulisan tangan, kolom NIP numFmt 49
-                                 (Teks). FORMAT ACUAN = daftar absensi Bagian Prokopim (berisi nama/NIP asli, TIDAK di-commit;
+                                 (Teks), tampilan sama dengan Excel "Daftar Petugas" (No|Nama|NIP|Pangkat|Jabatan|Uraian Tugas 1-2,
+                                 judul biru tua, garis tipis, beku C2, saringan). FORMAT ACUAN = daftar absensi Bagian Prokopim (berisi nama/NIP asli, TIDAK di-commit;
                                  uji memakai salinan fiktif tests/test_impor_petugas.py BARIS_ABSENSI)
   pengaturan.py                  spt_petugas (nama UNIK bentuk normal = tokoh.normal; jabatan wajib; pangkat opsional [KOLOM_SUSULAN;
                                  belum dicetak di SPT]; uraian = BEBERAPA TUGAS satu per baris [formulir: satu isian per tugas
