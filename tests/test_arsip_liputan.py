@@ -215,6 +215,42 @@ class UjiDokumen(unittest.TestCase):
         self.assertNotIn("Sumber:", xml)
         self.assertTrue(all(tr.find(f"{W}trPr/{W}cantSplit") is not None for tr in doc.element.body.iter(f"{W}tr")))
 
+    def test_foto_di_word_dikecilkan_seukuran_cetak(self):
+        """Foto di Word = JPEG ±1200 px untuk bagian yang tampil; foto asli di folder tidak berubah."""
+        import hashlib
+        from PIL import Image
+        foto = self.foto_siap([("besar.jpg", fl.foto(2400, 1600, derau=True))])
+        asli = foto[0]["jalur"].read_bytes()
+        sidik = hashlib.sha256(asli).hexdigest()
+        tujuan = self.folder / "kecil.docx"
+        ekspor.buat_dokumen({"judul": "J", "isi": "Isi", "foto_per_lembar": 3}, foto, tujuan)
+        self.assertEqual(hashlib.sha256(foto[0]["jalur"].read_bytes()).hexdigest(), sidik)
+        with zipfile.ZipFile(tujuan) as z:
+            media = [n for n in z.namelist() if n.startswith("word/media/")]
+            self.assertEqual(len(media), 1)
+            data = z.read(media[0])
+        self.assertTrue(media[0].endswith((".jpg", ".jpeg")))
+        self.assertLess(len(data), len(asli))
+        with Image.open(io.BytesIO(data)) as g:
+            self.assertEqual(g.size, (ekspor.SISI_WORD_PX, ekspor.SISI_WORD_PX * 2 // 3))
+
+    def test_foto_word_skala_dari_bagian_tampil(self):
+        """Foto sangat lebar dipotong ke 3:2: yang dihitung tinggi x 1,5, bukan lebar total."""
+        from PIL import Image
+        jalur = self.folder / "panorama.jpg"
+        jalur.write_bytes(fl.foto(4000, 1000, derau=True))
+        hasil = ekspor.foto_untuk_word(jalur)
+        with Image.open(hasil) as g:
+            self.assertEqual(g.size, (3200, 800))     # bagian tampil 1500 px -> 1200 px
+
+    def test_foto_word_pakai_asli_bila_tidak_lebih_kecil_atau_rusak(self):
+        jalur = self.folder / "polos.png"
+        jalur.write_bytes(fl.foto(300, 200, format_="PNG"))
+        self.assertEqual(ekspor.foto_untuk_word(jalur), str(jalur))
+        rusak = self.folder / "rusak.jpg"
+        rusak.write_bytes(b"bukan gambar")
+        self.assertEqual(ekspor.foto_untuk_word(rusak), str(rusak))
+
     def test_lembar_baru_tanpa_page_break_manual(self):
         """Regresi halaman kosong di Microsoft Word: lembar pertama mulai lewat section break, lembar berikutnya
         lewat 'Page break before' di baris pertama tabel — bukan page break manual di paragraf terpisah."""

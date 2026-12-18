@@ -310,7 +310,9 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  tebal garis; cantSplit; tcMar & tblCellMar 0; wp:inline dist* = 0 — tanpanya LibreOffice
                                  menggeser foto ±0,3 cm); hanya GARIS POTONG putus-putus di tepi tiap foto, TANPA kotak garis lurus dan TANPA keterangan/sumber (tetap tersimpan di
                                  aplikasi). Proporsi beda → dipotong tengah agar penuh lewat a:srcRect (potongan_isi; berkas
-                                 foto tidak diubah, bisa digeser di Word). bagi_lembar() menghormati "Mulai lembar baru".
+                                 foto tidak diubah, bisa digeser di Word). FOTO DI WORD = salinan JPEG seukuran cetak di memori
+                                 (foto_untuk_word: bagian tampil SISI_WORD_PX 1200 px, KUALITAS_WORD 80; tidak lebih kecil/gagal -> asli;
+                                 foto/ TIDAK diubah). bagi_lembar() menghormati "Mulai lembar baru".
                                  Lembar pertama mulai lewat section break; lembar berikutnya = "Page break before" di baris
                                  pertama tabel, JANGAN page break manual (di Word memicu halaman kosong);
                                  paragraf pemisah/penutup 1 pt

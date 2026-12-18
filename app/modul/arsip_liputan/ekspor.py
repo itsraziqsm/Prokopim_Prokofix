@@ -15,11 +15,17 @@ keterangan/sumber (keduanya tetap tersimpan di aplikasi). Margin atas/bawah bagi
 antar foto 0,5 cm (JEDA_FOTO_CM), sisa ±1,2 cm. Foto yang proporsinya bukan 3:2 dipotong di tengah agar penuh (seperti object-fit: cover)
 lewat a:srcRect — berkas foto tidak diubah, potongan masih bisa digeser di Word (Format Gambar > Pangkas).
 
+FOTO DI WORD DIKECILKAN SEUKURAN CETAK (foto_untuk_word): bagian yang tampil dibuat ±SISI_WORD_PX 1200 px lebar
+(±210 dpi pada 14,25 cm), JPEG kualitas KUALITAS_WORD 80, di memori. Foto asli di folder foto/ TIDAK diubah. Hasil
+yang tidak lebih kecil, atau foto yang gagal dibaca, -> foto asli dipakai apa adanya. Rasio tetap, jadi a:srcRect
+(persentase) tetap tepat.
+
 >>> TEMPLAT SEMENTARA <<<
 Bila berkas templat belum ada di repo, templat_sementara() membuat dokumen dengan spesifikasi yang sama
 (F4 11907x18711 twip, margin 1440, Title Segoe UI 18 pt tebal rata tengah, Normal Calibri 16 pt warna
 0C1014, jarak setelah 8 pt, spasi 1,08). Ganti dengan berkas asli begitu tersedia.
 """
+import io
 from pathlib import Path
 
 from docx import Document
@@ -30,6 +36,9 @@ from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor, Twips
+from PIL import Image, UnidentifiedImageError
+
+from .foto import _ke_rgb
 
 from .teks import paragraf_berita
 
@@ -43,6 +52,8 @@ UKURAN_JUDUL_PT, UKURAN_ISI_PT = 20, 14      # sesuai dokumen berita yang disetu
 BARIS_TEMPAT = "Medan (\t\t\t)"           # baris tempat/sumber berita, diisi manual di Word
 LONGGAR_CM = 0.1              # sel 1 mm lebih besar dari foto: tebal garis tepi (1 pt x 2) mengurangi ruang isi;
                               # tanpa kelonggaran ini LibreOffice mengecilkan foto ±3% agar muat
+SISI_WORD_PX = 1200           # lebar bagian foto yang TAMPIL di Word (14,25 cm -> ±210 dpi, tajam saat dicetak)
+KUALITAS_WORD = 80            # kualitas JPEG foto di dalam Word
 GARIS_POTONG = {"val": "dashed", "sz": "8", "space": "0", "color": "7F7F7F"}   # garis gunting di tepi foto
 
 # ---------- Templat ----------
@@ -205,6 +216,32 @@ def potongan_isi(lebar_px, tinggi_px, rasio=FOTO_LEBAR_CM / FOTO_TINGGI_CM):
     return 0, 0, 0, 0
 
 
+def foto_untuk_word(jalur, rasio=FOTO_LEBAR_CM / FOTO_TINGGI_CM):
+    """Foto yang dimasukkan ke Word: salinan JPEG seukuran cetak (BytesIO) bila lebih kecil dari aslinya,
+    selain itu jalur asli (str). Skala dihitung dari bagian yang TAMPIL setelah dipotong ke rasio 3:2, agar foto
+    panjang/tinggi tetap tajam. Berkas asli tidak pernah diubah."""
+    jalur = Path(jalur)
+    try:
+        ukuran_asli = jalur.stat().st_size
+        with Image.open(jalur) as gambar:
+            gambar.seek(0)                            # GIF/WebP animasi: bingkai pertama
+            lebar, tinggi = gambar.size
+            tampil = min(lebar, tinggi * rasio)       # lebar bagian yang tampil di bingkai 3:2
+            skala = min(1.0, SISI_WORD_PX / tampil) if tampil else 1.0
+            kecil = _ke_rgb(gambar)
+            if skala < 1.0:
+                kecil = kecil.resize((max(1, round(lebar * skala)), max(1, round(tinggi * skala))),
+                                     Image.Resampling.LANCZOS)
+            hasil = io.BytesIO()
+            kecil.save(hasil, "JPEG", quality=KUALITAS_WORD, optimize=True, progressive=False)
+    except (OSError, UnidentifiedImageError, ValueError, Image.DecompressionBombError):
+        return str(jalur)
+    if hasil.tell() >= ukuran_asli:
+        return str(jalur)
+    hasil.seek(0)
+    return hasil
+
+
 def _pasang_potongan(run, potongan):
     """Tambahkan <a:srcRect> ke gambar terakhir di run (urutan skema: a:blip, a:srcRect, a:stretch)."""
     if not any(potongan):
@@ -265,7 +302,7 @@ def _tabel_lembar(doc, isi_lembar, halaman_baru):
             p.paragraph_format.page_break_before = True
         run = p.add_run()
         run.font.size = Pt(1)   # tinggi baris = tinggi gambar (huruf 1 pt -> nyaris tanpa ruang di bawah gambar)
-        run.add_picture(str(foto["jalur"]), width=Cm(FOTO_LEBAR_CM), height=Cm(FOTO_TINGGI_CM))
+        run.add_picture(foto_untuk_word(foto["jalur"]), width=Cm(FOTO_LEBAR_CM), height=Cm(FOTO_TINGGI_CM))
         _pasang_potongan(run, potongan_isi(foto["lebar"], foto["tinggi"]))
         # Jarak teks di sekitar gambar = 0 (tanpa atribut ini LibreOffice memberi ±0,3 cm & menggeser foto)
         inline = run._r.findall(".//" + qn("wp:inline"))[-1]
