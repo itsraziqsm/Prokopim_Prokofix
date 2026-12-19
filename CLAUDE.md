@@ -59,7 +59,9 @@ buat/periksa/pulihkan; tidak dipakai reset-sandi). Jangan menaruh variabel itu d
 ```
 run.py                         titik masuk; pemilihan port
 package.json                   skrip build Tailwind
-app/__init__.py                create_app(): config, secret key di instance/, blueprint, halaman galat
+app/__init__.py                create_app(): config, secret key di instance/, blueprint, halaman galat; _pasang_cache_statis(): url_for('static')
+                               otomatis + ?v=<sidik isi 10 heksa> dan alamat bervers SAAT INI dikirim max-age 1 tahun (tanpa/beda versi =
+                               tanya ulang) — JANGAN menulis alamat /static/... manual di templat; selalu url_for
 app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url_baru (+ nama_baru) = tujuan Alt+Shift+N di halaman
                                alat itu; DIALOG_BUAT_BARU = pilihan dialog di halaman lain (Lembur, Materi Podcast, Seragamkan); field `induk` (None = tingkat atas). Modul yang
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
@@ -639,6 +641,7 @@ tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: 
 tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fiktif dibangun sendiri: NAMA/NIP, judul bagian, rich
                                text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
                                + "Ambil dari daftar petugas" di Penandatangan
+tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (versi berubah bila isi berubah)
 tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas milik/terlihat, cari, pohon Direktori + kunci tak sah,
                                pohon sampai folder bulan + /arsip?bulan=, Buat baru per halaman, pin/lepas + kembali aman, kunjungan hanya GET html halaman alat, Arsip, Panduan, tabel di Cadangan)
 ```

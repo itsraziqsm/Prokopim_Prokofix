@@ -26,9 +26,56 @@ def _kunci_rahasia(folder):
         return f.read().strip()
 
 
+<<<<<<< HEAD
 def _bendera(nama):
     """True bila variabel lingkungan bernilai 1/true/ya (dipakai untuk mode server)."""
     return os.environ.get(nama, "").strip().lower() in ("1", "true", "ya", "yes")
+=======
+UMUR_CACHE_STATIS = 365 * 24 * 3600   # berkas statis bertanda versi (?v=...) boleh disimpan browser/CDN 1 tahun
+
+
+def _pasang_cache_statis(app):
+    """CSS/JS/gambar di app/static diberi tanda versi otomatis di alamatnya (url_for -> "app.css?v=1a2b3c4d") =
+    potongan sidik isi berkas. Alamat bertanda versi dikirim dengan Cache-Control max-age 1 tahun, sehingga
+    browser (dan Cloudflare) TIDAK menanyakan ulang berkas itu di setiap pindah halaman — di server lewat
+    Cloudflare Tunnel, tiap tanya-ulang = satu perjalanan pulang-pergi ke laptop yang menahan tampilnya halaman.
+    Begitu berkas berubah (build CSS baru, app.js diedit), sidiknya berubah -> alamat baru -> browser mengambil
+    versi baru. Sidik dihitung ulang hanya bila waktu ubah/ukuran berkas berubah."""
+    import hashlib
+
+    from flask import request as permintaan
+
+    sidik = {}
+
+    def versi(nama):
+        jalur = os.path.join(app.static_folder, nama)
+        try:
+            st = os.stat(jalur)
+        except OSError:
+            return None
+        kunci = (nama, st.st_mtime_ns, st.st_size)
+        if kunci not in sidik:
+            with open(jalur, "rb") as f:
+                sidik[kunci] = hashlib.sha256(f.read()).hexdigest()[:10]
+        return sidik[kunci]
+
+    @app.url_defaults
+    def tanda_versi_statis(endpoint, nilai):
+        if endpoint == "static" and "filename" in nilai and "v" not in nilai:
+            v = versi(nilai["filename"])
+            if v:
+                nilai["v"] = v
+
+    umur_bawaan = app.get_send_file_max_age
+
+    def umur_cache(nama):
+        # Hanya alamat yang membawa versi SAAT INI yang boleh disimpan lama; tanpa/beda versi = tanya ulang
+        if nama and permintaan.args.get("v") and permintaan.args.get("v") == versi(nama):
+            return UMUR_CACHE_STATIS
+        return umur_bawaan(nama)
+
+    app.get_send_file_max_age = umur_cache
+>>>>>>> main
 
 
 def create_app(konfigurasi=None, instance_path=None):
@@ -69,6 +116,8 @@ def create_app(konfigurasi=None, instance_path=None):
         app.config["PERCAYA_PROXY"] = True
     if konfigurasi:
         app.config.update(konfigurasi)
+
+    _pasang_cache_statis(app)
 
     from . import db
     db.siapkan_db(app)
