@@ -26,11 +26,11 @@ def _kunci_rahasia(folder):
         return f.read().strip()
 
 
-<<<<<<< HEAD
 def _bendera(nama):
     """True bila variabel lingkungan bernilai 1/true/ya (dipakai untuk mode server)."""
     return os.environ.get(nama, "").strip().lower() in ("1", "true", "ya", "yes")
-=======
+
+
 UMUR_CACHE_STATIS = 365 * 24 * 3600   # berkas statis bertanda versi (?v=...) boleh disimpan browser/CDN 1 tahun
 
 
@@ -75,7 +75,6 @@ def _pasang_cache_statis(app):
         return umur_bawaan(nama)
 
     app.get_send_file_max_age = umur_cache
->>>>>>> main
 
 
 def create_app(konfigurasi=None, instance_path=None):

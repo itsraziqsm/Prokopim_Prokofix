@@ -29,3 +29,7 @@ forwarded_allow_ips = "127.0.0.1"
 accesslog = "-"
 errorlog = "-"
 loglevel = "info"
+# Format log akses + LAMA PROSES di server dalam milidetik (angka terakhir, "ms"). Untuk membedakan lambat di
+# server vs lambat di jaringan (Cloudflare Tunnel): angka ms kecil (puluhan) = server cepat, lambatnya di jaringan.
+#   journalctl --user -u prokofix -f      (laptop)   |   journalctl -u superapp -f   (server)
+access_log_format = '%(h)s "%(r)s" %(s)s %(b)s %(M)sms'
