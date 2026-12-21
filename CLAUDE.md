@@ -859,7 +859,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 - Manifest: versi_format, dibuat (ISO+zona), jenis, skema, hitungan, berkas (jalur/ukuran/SHA-256), kdf (scrypt + salt),
   tanda = HMAC-SHA256(JSON kanonik terurut tanpa "tanda"), kunci = scrypt(sandi, salt). Parameter KDF dari manifest
   dibatasi (cegah DoS). Bandingkan dengan hmac.compare_digest.
-- Pemulihan (pulihkan.py) berurutan: aplikasi mati (BEGIN EXCLUSIVE) + kunci -> tanda -> struktur (daftar putih, tolak
+- Pemulihan (pulihkan.py) berurutan: aplikasi mati (locking_mode=EXCLUSIVE + BEGIN EXCLUSIVE: menangkap koneksi penjaga WAL aplikasi yang menganggur; hanya membaca kunci) + kunci -> tanda -> struktur (daftar putih, tolak
   jalur absolut/../huruf drive/backslash/NUL/symlink/terenkripsi/nama ganda case-insensitive/tidak di manifest/hilang;
   batas MAKS_ENTRI, MAKS_TOTAL_BYTE, MAKS_RASIO) -> bongkar ke staging (jalur dihitung sendiri) sambil cek SHA-256 ->
   validasi DB (trusted_schema=OFF, integrity, foreign_key_check, skema ⊆ SKEMA+KOLOM_SUSULAN, tanpa trigger/view/
