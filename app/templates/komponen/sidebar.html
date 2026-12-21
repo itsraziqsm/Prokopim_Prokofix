@@ -60,7 +60,7 @@
     </ul>
 
     {# Disematkan + Direktori: hanya saat menu lebar (md ke atas). Ponsel menyusul. #}
-    <div class="sidebar-lebar-saja mt-3 hidden min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-t border-garis pt-3 md:flex" data-direktori>
+    <div class="sidebar-lebar-saja mt-3 hidden min-h-0 flex-1 flex-col gap-4 overflow-y-auto border-t border-garis pt-3 md:flex" data-direktori data-pengguna="{{ g.pengguna.id }}">
       {% set sematan = sematan_sidebar() %}
       <section aria-labelledby="judul-sematan">
         <h2 id="judul-sematan" class="mb-1 px-2 text-xs font-semibold text-redup">Disematkan</h2>
