@@ -260,6 +260,10 @@ def ambil_db():
         g.db = sqlite3.connect(current_app.config["DATABASE"])
         g.db.row_factory = sqlite3.Row  # hasil query bisa diakses seperti dict: baris["nama"]
         g.db.execute("PRAGMA foreign_keys = ON")
+        # WAL (diaktifkan di siapkan_db) + NORMAL: commit tidak menunggu fsync; fsync hanya saat checkpoint.
+        # Di HDD server satu commit kecil (mis. catat_kunjungan) turun dari ~84 ms ke beberapa ms. Risiko: bila
+        # listrik padam mendadak, transaksi beberapa detik terakhir bisa hilang, tetapi database tidak rusak.
+        g.db.execute("PRAGMA synchronous = NORMAL")
     return g.db
 
 
@@ -330,6 +334,10 @@ def siapkan_db(app):
     app.teardown_appcontext(tutup_db)   # daftar dulu, agar koneksi di bawah juga ikut ditutup
     with app.app_context():
         db = ambil_db()
+        # Mode jurnal WAL tersimpan di berkas database (cukup sekali; aman diulang). Berkas superapp.db-wal dan
+        # -shm muncul di sampingnya selama aplikasi berjalan: JANGAN dihapus manual. Cadangan memakai backup API
+        # (cadangan/basisdata.py, ~/backup/backup-server.sh) sehingga isi -wal ikut tersalin.
+        db.execute("PRAGMA journal_mode = WAL")
         db.executescript(SKEMA)
         _tambah_kolom_susulan(db)
         # Proses latar tidak bertahan bila aplikasi dimatikan; tandai batch yang tertinggal
