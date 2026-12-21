@@ -31,14 +31,20 @@ class GalatPulihkan(Exception):
 
 # ---------- Langkah 1 ----------
 def pastikan_tidak_berjalan(db_hidup):
-    """Gagal bila database sedang dipakai (aplikasi berjalan / ada transaksi). Database belum ada = boleh."""
+    """Gagal bila database sedang dipakai (aplikasi berjalan / ada transaksi). Database belum ada = boleh.
+
+    BEGIN EXCLUSIVE biasa tidak cukup di mode WAL: aplikasi web yang menganggur tetap membiarkan satu koneksi
+    penjaga terbuka (db._jaga_wal_tetap_terbuka) tanpa memegang kunci, dan BEGIN EXCLUSIVE lolos. Dengan
+    locking_mode=EXCLUSIVE, SQLite meminta kunci berkas eksklusif yang ditolak selama ada koneksi WAL lain yang
+    terbuka. Hanya membaca kunci: berkas database tidak berubah."""
     if not Path(db_hidup).exists():
         return
     try:
-        koneksi = sqlite3.connect(str(db_hidup), timeout=0.5)
+        koneksi = sqlite3.connect(str(db_hidup), timeout=0.5, isolation_level=None)
         try:
+            koneksi.execute("PRAGMA locking_mode = EXCLUSIVE")
             koneksi.execute("BEGIN EXCLUSIVE")
-            koneksi.rollback()
+            koneksi.execute("ROLLBACK")
         finally:
             koneksi.close()
     except sqlite3.OperationalError:

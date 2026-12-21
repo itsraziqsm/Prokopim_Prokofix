@@ -580,7 +580,8 @@ app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; ju
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
 app/templates/                 dashboard (Beranda), arsip, panduan, alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
-app/static/src/input.css       SUMBER CSS (edit ini)
+app/static/src/input.css       SUMBER CSS (edit ini); transisi antarhalaman = @view-transition CSS (sidebar & nav-ponsel diam,
+                               ::view-transition berlatar --latar, mati saat reduced-motion; JANGAN view-transition-name ganda)
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)
 app/static/img/                logo.png (logo Prokopim polos, latar transparan; sidebar & halaman masuk), logo-teks.png
                                (logo + tulisan PROKOPIM; panel kanan halaman masuk di atas alas --latar-logo karena
@@ -859,7 +860,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 - Manifest: versi_format, dibuat (ISO+zona), jenis, skema, hitungan, berkas (jalur/ukuran/SHA-256), kdf (scrypt + salt),
   tanda = HMAC-SHA256(JSON kanonik terurut tanpa "tanda"), kunci = scrypt(sandi, salt). Parameter KDF dari manifest
   dibatasi (cegah DoS). Bandingkan dengan hmac.compare_digest.
-- Pemulihan (pulihkan.py) berurutan: aplikasi mati (BEGIN EXCLUSIVE) + kunci -> tanda -> struktur (daftar putih, tolak
+- Pemulihan (pulihkan.py) berurutan: aplikasi mati (locking_mode=EXCLUSIVE + BEGIN EXCLUSIVE: menangkap koneksi penjaga WAL aplikasi yang menganggur; hanya membaca kunci) + kunci -> tanda -> struktur (daftar putih, tolak
   jalur absolut/../huruf drive/backslash/NUL/symlink/terenkripsi/nama ganda case-insensitive/tidak di manifest/hilang;
   batas MAKS_ENTRI, MAKS_TOTAL_BYTE, MAKS_RASIO) -> bongkar ke staging (jalur dihitung sendiri) sambil cek SHA-256 ->
   validasi DB (trusted_schema=OFF, integrity, foreign_key_check, skema ⊆ SKEMA+KOLOM_SUSULAN, tanpa trigger/view/
@@ -878,6 +879,11 @@ Semua urusan server (systemd + gunicorn + nginx/Cloudflare Tunnel, `requirements
 `SUPERAPP_SERVER`/`SUPERAPP_HTTPS`/`SUPERAPP_PERCAYA_PROXY`, panduan `deploy/README.md`, pembersihan server
 `deploy/BERSIHKAN.md`) HANYA di branch `Deploy`. Jangan menambah berkas deploy ke `main`. Alur: kerjakan di `main` →
 gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree deploy → restart layanan.
+- **BELUM DIGABUNG KE `Deploy` (tertunda atas permintaan pengguna)** — `dc0572a` (2026-12-21) pemulihan cadangan
+  menolak saat aplikasi web menganggur (mode WAL). Selama tertunda, pemulihan di server harus didahului
+  `systemctl --user stop prokofix`. WAJIB MENGINGATKAN pengguna (sekali per sesi, di awal jawaban) bila: sudah
+  > 7 hari sejak tanggal di atas, ATAU pekerjaan menyentuh `app/cadangan/`, `app/db.py`, mode WAL/koneksi penjaga, atau
+  branch `Deploy`. Setelah digabung & dipasang di server, hapus butir ini.
 - Website live `prokofix.warkophajisobirin.fun` (Cloudflare Tunnel → `http://localhost:8000`) menjalankan branch
   `Deploy` dari **worktree terpisah** `/run/media/jiboziqma/Projects/Prokofix-deploy` (venv & `instance/` sendiri =
   DATA ASLI), lewat layanan systemd pengguna `prokofix` (`deploy/prokofix-laptop.service`). Folder repo utama

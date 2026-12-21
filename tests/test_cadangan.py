@@ -512,9 +512,11 @@ class UjiPemulihan(DasarCadangan):
     def test_pulihkan_lengkap_ke_instance_lain(self):
         cadangan = self.buat_cadangan()["jalur"]
         tujuan, templat_b, app_b, klien_b = self.instance_lain()
-        with sqlite3.connect(tujuan / "superapp.db") as d:     # data b lebih banyak -> pratinjau menunjukkan selisih
+        d = sqlite3.connect(tujuan / "superapp.db")      # data b lebih banyak -> pratinjau menunjukkan selisih
+        with d:                                          # "with" hanya commit; koneksi ditutup sendiri di bawah
             for i in range(7):
                 d.execute("INSERT INTO log_proses (pengguna_id, modul, aksi) VALUES (1, 'sistem', ?)", (f"b{i}",))
+        d.close()
         kunci_b = (tujuan / "secret_key").read_bytes()
         self.assertEqual(klien_b.get("/").status_code, 200)                  # sesi b masih berlaku
         with self.assertRaises(pulihkan.GalatPulihkan):                      # konfirmasi salah -> batal
@@ -597,6 +599,30 @@ class UjiPemulihan(DasarCadangan):
         finally:
             kunci.rollback()
             kunci.close()
+
+    def test_tolak_saat_aplikasi_berjalan_menganggur_mode_wal(self):
+        # Aplikasi web yang menganggur: hanya koneksi penjaga WAL yang terbuka, tanpa transaksi/kunci
+        cadangan = self.buat_cadangan()["jalur"]
+        tujuan, templat_b, _, _ = self.instance_lain()
+        db_tujuan = tujuan / "superapp.db"
+        penjaga = sqlite3.connect(db_tujuan)
+        penjaga.execute("PRAGMA journal_mode = WAL")
+        penjaga.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
+        sebelum = db_tujuan.read_bytes()
+        try:
+            with self.assertRaisesRegex(pulihkan.GalatPulihkan, "Matikan aplikasi"):
+                self.pulihkan_ke(tujuan, templat_b, cadangan)
+            self.assertEqual(db_tujuan.read_bytes(), sebelum)   # pemeriksaan tidak mengubah berkas
+        finally:
+            penjaga.close()
+        self.assertFalse(list(tujuan.glob("superapp.db.lama-*")))
+        # Setelah aplikasi mati pemulihan boleh berjalan; database mode WAL tidak menghalangi
+        pulihkan.pastikan_tidak_berjalan(db_tujuan)
+        koneksi = sqlite3.connect(db_tujuan)
+        try:
+            self.assertEqual(koneksi.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+        finally:
+            koneksi.close()
 
 
 # ====================== Perintah terminal ======================
