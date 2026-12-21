@@ -20,6 +20,7 @@ from app.modul.utilitas.gabung_dokumen import layanan, penggabung
 from app.modules_registry import kelompok_alat
 from app.waktu import tanggal_tanpa_hari
 from tests import fixture_pdf as fp
+from tests.test_aplikasi import jadikan_pengguna_biasa
 
 SANDI = "rahasia123"
 
@@ -311,6 +312,7 @@ class UjiKeamanan(DasarWeb):
         return folder
 
     def test_sesi_dan_hasil_pengguna_lain_ditolak(self):
+        jadikan_pengguna_biasa(self.app)     # Admin melihat milik semua
         _, token = self.unggah([("a.pdf", fp.pdf(1))])
         jalur = self.folder / "tmp" / "gabung_dokumen" / token / "sesi.json"
         sesi = json.loads(jalur.read_text(encoding="utf-8"))

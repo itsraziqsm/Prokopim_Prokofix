@@ -13,6 +13,7 @@ from pathlib import Path
 
 from flask import current_app, g
 
+from ... import akses
 from ...db import ambil_db
 
 FORMAT_LABEL = {"word": "Word", "pdf": "PDF", "keduanya": "Word + PDF"}
@@ -161,14 +162,14 @@ def selesaikan_batch(batch_id, jumlah, status, catatan):
 # Batch Pemecah SPT saja (jenis "pecah"); batch "buat" milik Buat SPT dikelola modulnya sendiri.
 def daftar_batch(pengguna_id, batas=10):
     return ambil_db().execute(
-        "SELECT * FROM spt_batch WHERE pengguna_id = ? AND jenis = 'pecah' ORDER BY id DESC LIMIT ?",
-        (pengguna_id, batas)).fetchall()
+        f"SELECT * FROM spt_batch WHERE {_milik('pengguna_id', pengguna_id)[0]} AND jenis = 'pecah' "
+        "ORDER BY id DESC LIMIT ?", (*_milik("pengguna_id", pengguna_id)[1], batas)).fetchall()
 
 
 def ambil_batch(pengguna_id, batch_id):
     return ambil_db().execute(
-        "SELECT * FROM spt_batch WHERE id = ? AND pengguna_id = ? AND jenis = 'pecah'",
-        (batch_id, pengguna_id)).fetchone()
+        f"SELECT * FROM spt_batch WHERE id = ? AND {_milik('pengguna_id', pengguna_id)[0]} AND jenis = 'pecah'",
+        (batch_id, *_milik("pengguna_id", pengguna_id)[1])).fetchone()
 
 
 def spt_dalam_batch(batch_id):
@@ -228,21 +229,32 @@ def _ke_dict(baris):
     return data
 
 
+def _milik(kolom, pengguna_id):
+    """Data pribadi: milik pengguna_id; Admin yang masuk melihat milik semua (app/akses.py)."""
+    return akses.syarat_milik(kolom, pengguna_id)
+
+
 _PILIH_SPT = """
     SELECT spt.*, b.folder, b.nama_berkas_asli, b.dibuat AS dibuat_batch, b.pengguna_id
     FROM spt JOIN spt_batch b ON b.id = spt.batch_id
 """
 
 
-def daftar_spt(pengguna_id=None, batch_id=None, hanya_berhasil=True, semua_pengguna=False, cari=""):
+def daftar_spt(pengguna_id=None, batch_id=None, hanya_berhasil=True, semua_pengguna=False, cari="", per_tim=False):
     """SPT hasil pecahan milik pengguna (default: pengguna yang sedang masuk), terbaru dulu.
     semua_pengguna=True: SPT semua pengguna (dipakai Arsip Liputan yang dilihat semua pengguna).
+    per_tim=True (bersama semua_pengguna): hanya SPT buatan anggota tim yang terlihat (Admin: semua).
     cari: saring berdasarkan nomor SPT. Tiap item berisi kolom tabel spt + folder, jalur_docx, jalur_pdf."""
     if semua_pengguna:
         sql, param = _PILIH_SPT + " WHERE 1 = 1", []
+        if per_tim:
+            syarat, p_tim = akses.syarat_tim("peran", "arsip_liputan")
+            sql += f" AND b.pengguna_id IN (SELECT id FROM pengguna WHERE {syarat})"
+            param += p_tim
     else:
         pengguna_id = pengguna_id if pengguna_id is not None else g.pengguna["id"]
-        sql, param = _PILIH_SPT + " WHERE b.pengguna_id = ?", [pengguna_id]
+        syarat, param = _milik("b.pengguna_id", pengguna_id)
+        sql = _PILIH_SPT + f" WHERE {syarat}"
     if cari:
         sql += " AND spt.nomor LIKE ?"
         param.append(f"%{cari}%")
@@ -255,12 +267,21 @@ def daftar_spt(pengguna_id=None, batch_id=None, hanya_berhasil=True, semua_pengg
     return [_ke_dict(b) for b in ambil_db().execute(sql, param).fetchall()]
 
 
+def spt_tim_terlihat(spt):
+    """SPT (dict dari ambil_spt) dibuat anggota tim yang terlihat oleh pengguna yang masuk? (Admin: selalu)."""
+    boleh = akses.tim_terlihat("arsip_liputan")
+    if boleh is None:
+        return True
+    baris = ambil_db().execute("SELECT peran FROM pengguna WHERE id = ?", (spt["pengguna_id"],)).fetchone()
+    return bool(baris) and baris["peran"] in boleh
+
+
 def ambil_spt(spt_id, pengguna_id=None, semua_pengguna=False):
     """Satu SPT milik pengguna (atau milik siapa pun bila semua_pengguna=True) beserta jalur berkasnya."""
     if semua_pengguna:
         baris = ambil_db().execute(_PILIH_SPT + " WHERE spt.id = ?", (spt_id,)).fetchone()
         return _ke_dict(baris) if baris else None
     pengguna_id = pengguna_id if pengguna_id is not None else g.pengguna["id"]
-    baris = ambil_db().execute(_PILIH_SPT + " WHERE spt.id = ? AND b.pengguna_id = ?",
-                               (spt_id, pengguna_id)).fetchone()
+    syarat, param = _milik("b.pengguna_id", pengguna_id)
+    baris = ambil_db().execute(_PILIH_SPT + f" WHERE spt.id = ? AND {syarat}", (spt_id, *param)).fetchone()
     return _ke_dict(baris) if baris else None

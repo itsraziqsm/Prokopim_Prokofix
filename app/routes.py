@@ -15,7 +15,7 @@ from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
 from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul, kelompok_alat
-from .peran import adalah_admin, label as label_peran
+from .peran import PERAN, adalah_admin, label as label_peran
 from .ringkasan import perlu_cadangan
 from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
 
@@ -284,7 +284,8 @@ def remah_pengaturan(bagian):
 @bp.app_context_processor
 def pembantu_pengaturan():
     """remah_pengaturan() tersedia di SEMUA template (sub-halaman, Log, Cadangan)."""
-    return {"remah_pengaturan": remah_pengaturan, "adalah_admin": adalah_admin}
+    return {"remah_pengaturan": remah_pengaturan, "adalah_admin": adalah_admin,
+            "pilihan_tim": list(PERAN.items())}
 
 
 @bp.app_template_filter("label_peran")

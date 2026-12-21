@@ -9,7 +9,8 @@ from pathlib import Path
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file,
                    url_for)
 
-from ... import cetak, log_proses
+from ... import akses, cetak, log_proses, peran
+from ...db import ambil_db
 from ...waktu import BULAN, tanggal_tanpa_hari
 from ..pemecah_spt import layanan as layanan_spt
 from . import buat_ulang, buka_word as salinan_word, cari_berita, layanan, tokoh as daftar_tokoh
@@ -65,9 +66,33 @@ def tanggal_id(teks):
 
 
 # ---------- Bantuan ----------
+def _spt_terlihat(spt_id):
+    """SPT untuk Arsip Lembur: buatan anggota tim sendiri (Admin: semua), ATAU sudah tertaut ke kegiatan yang
+    boleh dilihat (kegiatan bisa dipindah tim setelah SPT-nya dipilih). Selain itu None."""
+    spt = layanan_spt.ambil_spt(spt_id, semua_pengguna=True)
+    if spt is None or layanan_spt.spt_tim_terlihat(spt):
+        return spt
+    syarat, param = akses.syarat_tim("tim", ID_MODUL)
+    tertaut = ambil_db().execute(f"SELECT 1 FROM liputan WHERE spt_id = ? AND {syarat} LIMIT 1",
+                                 [spt_id, *param]).fetchone()
+    return spt if tertaut else None
+
+
+def _pilihan_spt(spt_terpilih):
+    """Daftar pemilih SPT (tim sendiri); SPT yang sedang tertaut tetap dicantumkan walau dari tim lain."""
+    daftar = layanan_spt.daftar_spt(semua_pengguna=True, per_tim=True)[:300]
+    spt_terpilih = int(spt_terpilih) if str(spt_terpilih or "").isdigit() else None
+    if spt_terpilih and all(s["id"] != spt_terpilih for s in daftar):
+        spt = _spt_terlihat(spt_terpilih)
+        if spt is not None:
+            daftar.insert(0, spt)
+    return daftar
+
+
 def _liputan_atau_404(liputan_id):
+    """Kegiatan yang boleh dilihat pengguna (tim sendiri; Admin semua). Tim lain = 404 (tidak membocorkan ada)."""
     data = layanan.ambil(liputan_id)
-    if data is None:
+    if not akses.boleh_tim(data, ID_MODUL):
         abort(404)
     return data
 
@@ -108,7 +133,7 @@ def _baca_form():
     if data["pakai_spt"] == "ya":
         if not spt.isdigit():
             galat["spt_id"] = "Pilih SPT dari daftar, atau pilih Tanpa SPT."
-        elif layanan_spt.ambil_spt(int(spt), semua_pengguna=True) is None:
+        elif _spt_terlihat(int(spt)) is None:
             galat["spt_id"] = "SPT yang dipilih tidak ditemukan."
         else:
             data["spt_id"] = int(spt)
@@ -162,7 +187,7 @@ def _render_form(liputan=None, isian=None, galat=None, status_kode=200):
         galat=galat or {},
         foto=foto,
         lembar_ke=lembar_ke,
-        daftar_spt=layanan_spt.daftar_spt(semua_pengguna=True)[:300],
+        daftar_spt=_pilihan_spt(isian.get("spt_id")),
         status=layanan.STATUS,
         foto_maks=layanan.FOTO_MAKS,
         ukuran_maks_mb=UKURAN_MAKS // (1024 * 1024),
@@ -192,7 +217,9 @@ def index():
     tahun = tahun if tahun.isdigit() else ""
     bulan = bulan if bulan.isdigit() and 1 <= int(bulan) <= 12 else ""
     halaman = max(request.args.get("hal", 1, type=int), 1)
-    daftar, total, per_bulan = layanan.cari(q, tahun, bulan, status, halaman, tokoh=tokoh)
+    tim = request.args.get("tim", "") if peran.adalah_admin() else ""
+    tim = tim if tim in peran.PERAN else ""
+    daftar, total, per_bulan = layanan.cari(q, tahun, bulan, status, halaman, tokoh=tokoh, tim=tim)
     # Kelompokkan baris halaman ini per bulan kegiatan (urutan sudah dari tanggal terbaru)
     kelompok = []
     for baris in daftar:
@@ -205,7 +232,7 @@ def index():
     return render_template(
         "arsip_liputan/index.html", kelompok=kelompok, daftar=daftar, total=total, halaman=halaman,
         jumlah_halaman=max(math.ceil(total / layanan.PER_HALAMAN), 1),
-        q=q, tahun=tahun, bulan=bulan, status_pilih=status, daftar_tahun=layanan.daftar_tahun(),
+        q=q, tahun=tahun, bulan=bulan, status_pilih=status, tim_pilih=tim, pilihan_tim=akses.pilihan_tim(), daftar_tahun=layanan.daftar_tahun(),
         tokoh_pilih=tokoh, pilihan_tokoh=[b["nama"] for b in daftar_tokoh.daftar("nama")],
         status=layanan.STATUS)
 
@@ -226,7 +253,7 @@ def baru():
     except ValueError:
         pass
     spt = a.get("spt_id", "")
-    if spt.isdigit() and layanan_spt.ambil_spt(int(spt), semua_pengguna=True) is not None:
+    if spt.isdigit() and _spt_terlihat(int(spt)) is not None:
         isian.update(spt_id=int(spt), pakai_spt="ya")
     return _render_form(isian=isian)
 
@@ -457,7 +484,7 @@ def unduh_zip():
     paket, dilewati = [], 0
     for liputan_id in ids:
         liputan = layanan.ambil(liputan_id)
-        if liputan is None:
+        if not akses.boleh_tim(liputan, ID_MODUL):
             continue
         word = layanan.jalur_ekspor(liputan)
         if word is None:
@@ -484,6 +511,30 @@ def unduh_zip():
                      download_name=f"Arsip Lembur {tanggal_tanpa_hari()}.zip")
 
 
+# ---------- Pindahkan ke tim (Admin) ----------
+@bp.route("/pindah-tim", methods=["POST"])
+def pindah_tim():
+    """Admin: pindahkan kegiatan yang dicentang ke tim lain (data lama awalnya milik tim Admin)."""
+    peran.tolak_bukan_admin()
+    tim = request.form.get("tim_tujuan", "")
+    ids = _id_terpilih()
+    # kembali=detail: formulir "Tim pemilik" di halaman satu kegiatan
+    kembali = (url_for(".detail", liputan_id=ids[0]) if request.form.get("kembali") == "detail" and len(ids) == 1
+               else url_for(".index"))
+    if tim not in peran.PERAN:
+        flash("Pilih tim tujuan dulu.", "galat")
+        return redirect(kembali)
+    if not ids:
+        flash("Pilih dulu kegiatan yang akan dipindahkan.", "galat")
+        return redirect(kembali)
+    n = layanan.pindahkan_tim(ids, tim)
+    if n:
+        log_proses.catat(ID_MODUL, "Pindahkan ke tim", detail=f"{n} kegiatan → {peran.label(tim)}")
+    flash(f"{n} kegiatan dipindahkan ke tim {peran.label(tim)}." if n else
+          f"Kegiatan sudah berada di tim {peran.label(tim)}.", "sukses" if n else "info")
+    return redirect(kembali)
+
+
 # ---------- Buat ulang Word massal ----------
 @bp.route("/buat-ulang", methods=["POST"])
 def buat_ulang_massal():
@@ -495,6 +546,8 @@ def buat_ulang_massal():
     if len(ids) > buat_ulang.MAKS_KEGIATAN:
         flash(f"Pilih paling banyak {buat_ulang.MAKS_KEGIATAN} kegiatan sekaligus.", "galat")
         return redirect(url_for(".index"))
+    # Kegiatan tim lain dibuang diam-diam; id yang tidak ada tetap diteruskan (dilaporkan "sudah dihapus")
+    ids = [i for i in ids if (b := layanan.ambil(i)) is None or akses.boleh_tim(b, ID_MODUL)]
     token = buat_ulang.mulai(current_app._get_current_object(), ids, g.pengguna["id"])
     return redirect(url_for(".buat_ulang_hasil", token=token))
 
@@ -583,6 +636,8 @@ def unggah_foto(liputan_id):
 @bp.route("/<int:liputan_id>/foto/<int:foto_id>")
 def tampil_foto(liputan_id, foto_id):
     """Foto ditampilkan lewat rute yang wajib login, bukan dari folder statis."""
+    if not akses.boleh_tim(layanan.ambil(liputan_id), ID_MODUL):
+        abort(404)
     foto = layanan.ambil_foto(liputan_id, foto_id)
     jalur = layanan.jalur_aman(liputan_id, "foto", foto["nama_berkas"]) if foto else None
     if jalur is None:
@@ -650,7 +705,7 @@ def unduh_spt(spt_id, jenis):
     """Unduh berkas SPT (hasil Pemecah SPT) dari pemilih SPT; jalur divalidasi oleh layanan SPT."""
     if jenis not in ("docx", "pdf"):
         abort(404)
-    spt = layanan_spt.ambil_spt(spt_id, semua_pengguna=True)
+    spt = _spt_terlihat(spt_id)
     jalur = spt and spt["jalur_docx" if jenis == "docx" else "jalur_pdf"]
     if not jalur:
         abort(404)

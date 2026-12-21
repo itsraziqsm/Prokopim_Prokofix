@@ -124,6 +124,20 @@
         <button type="submit" class="tombol tombol-teks w-full justify-start text-bahaya-teks">{{ ikon("hapus", "size-4") }}<span>Hapus materi</span></button>
       </form>
     </section>
+
+    {% if adalah_admin() %}
+    {# Admin: pindahkan materi ke tim lain (data lama awalnya milik tim Admin) #}
+    <form method="post" action="{{ url_for('materi_podcast.pindah_tim', materi_id=materi.id) }}" class="panel grid gap-3 p-5!"
+          data-konfirmasi="Pindahkan materi ini ke tim lain? Anggota tim lama tidak akan melihatnya lagi."
+          data-konfirmasi-judul="Pindahkan ke tim" data-konfirmasi-tombol="Pindahkan">
+      {{ csrf_field() }}
+      <label for="tim-tujuan" class="label">Tim pemilik</label>
+      <select id="tim-tujuan" name="tim_tujuan" class="input">
+        {% for kode, label in pilihan_tim %}<option value="{{ kode }}" {% if kode == materi.tim %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="tombol tombol-sekunder justify-self-start">Pindahkan</button>
+    </form>
+    {% endif %}
   </aside>
 </div>
 {% endblock %}

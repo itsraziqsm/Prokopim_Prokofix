@@ -21,6 +21,7 @@ from app import create_app
 from app.modul.arsip_liputan import buka_word as bw
 from tests import fixture_liputan as fl
 from tests import test_arsip_liputan as tal
+from tests.test_aplikasi import jadikan_pengguna_biasa
 
 
 def sidik(jalur):
@@ -433,6 +434,7 @@ class UjiBukaWordSpt(unittest.TestCase):
             bw.siapkan_salinan(self.akar, 1, asli, jenis="../x")
 
     def test_milik_pengguna_lain_csrf_dan_tidak_ada(self):
+        jadikan_pengguna_biasa(self.app)     # Admin melihat milik semua
         self.assertEqual(self.klien.post("/spt/buka-word/999", data={"csrf_token": self.token(self.batch_url)}).status_code, 404)
         self.assertNotEqual(self.klien.post(f"/spt/buka-word/{self.spt_id}").status_code, 302)
         self.assertEqual(self.klien.get(f"/spt/buka-word/{self.spt_id}").status_code, 405)

@@ -12,6 +12,7 @@ from contextlib import closing
 from app.cari import kueri as kq
 from app.cari.registri import PENDAFTAR, cari_semua, semua_penyedia
 from tests.test_cari_berita import AKAR, NODE, DasarWeb
+from tests.test_aplikasi import jadikan_pengguna_biasa
 
 
 # ====================== Kueri (murni) ======================
@@ -187,6 +188,7 @@ class UjiPenyedia(DasarCari):
         self.assertEqual(self.kelompok("november 2026 wali")["kegiatan"]["total"], 1)
 
     def test_spt_hanya_milik_pengguna(self):
+        jadikan_pengguna_biasa(self.app)     # Admin melihat milik semua
         k = self.kelompok("binjai")
         self.assertEqual([h["judul"] for h in k["spt"]["hasil"]], ["800/111/SPT/2026"])
         self.assertNotIn("spt", self.kelompok("rahasia") or {})
@@ -194,6 +196,7 @@ class UjiPenyedia(DasarCari):
             "SELECT id FROM spt WHERE nomor = '800/111/SPT/2026'")[0][0]))
 
     def test_gabung_dan_log_hanya_milik_pengguna(self):
+        jadikan_pengguna_biasa(self.app)     # Admin melihat milik semua
         semua = self.kelompok("rahasia")
         self.assertNotIn("gabung", semua)
         self.assertNotIn("log", semua)

@@ -24,6 +24,7 @@ from app.modul.pemecah_spt import pdf
 from app.modul.protokol.boarding_pass import dokumen
 from tests.test_cadangan import SANDI, DasarCadangan
 from tests.test_cari_berita import AKAR, DasarWeb
+from tests.test_aplikasi import jadikan_pengguna_biasa
 
 TEMPLAT = AKAR / "app/templat_docx/boarding_pass.docx"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -193,6 +194,7 @@ class UjiBukaCetakBp(DasarBp):
                          [("Buka Word", None), ("Buka PDF", None)])
 
     def test_tanpa_pdf_mode_server_dan_milik_lain(self):
+        jadikan_pengguna_biasa(self.app)     # Admin melihat milik semua
         sid = self.buat()
         self.buka(sid, "pdf")
         self.pembuka.assert_not_called()
@@ -297,6 +299,7 @@ class UjiAlurBp(DasarBp):
         self.assertFalse(self.folder_surat(sid).exists())
 
     def test_milik_pengguna_lain(self):
+        jadikan_pengguna_biasa(self.app)     # Admin melihat milik semua
         self.sql("INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token) VALUES ('Lain', 'lain', 'x', 'y')")
         lain = self.sql("SELECT id FROM pengguna WHERE nama_pengguna = 'lain'")[0][0]
         self.sql("INSERT INTO boarding_pass (pengguna_id, nomor, tanggal_surat, kepada) VALUES (?, '1/2', '2025-01-01', 'GM')",

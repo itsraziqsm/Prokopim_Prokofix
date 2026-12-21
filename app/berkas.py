@@ -4,9 +4,10 @@ Tidak ada tabel baru: semua berkas dibaca dari tabel modul masing-masing lewat S
 Setiap baris = satu dokumen hasil (Word dan/atau PDF), dengan tautan unduh & halaman detail milik modulnya
 (jadi pemeriksaan hak akses & keamanan jalur tetap di rute modul itu sendiri).
 
-Hak lihat:
-  - Arsip Lembur & Materi Podcast = arsip BERSAMA (semua pengguna melihat semua).
+Hak lihat (app/akses.py):
+  - Arsip Lembur & Materi Podcast = data TIM (anggota tim yang tercatat di kolom tim).
   - Buat SPT (+ Daftar Hadir Lembur), Pemecah SPT, Boarding Pass, Gabungkan PDF = HANYA milik pengguna yang masuk.
+  - Admin melihat semuanya (kecuali mode "milik").
   - mode "milik" (Histori berkas di Beranda) = hanya berkas yang DIBUAT pengguna ini, di semua alat.
 Hasil Perkecil Berkas tidak dimasukkan (sementara, dihapus setelah 24 jam).
 """
@@ -15,12 +16,13 @@ from dataclasses import dataclass
 
 from flask import url_for
 
+from . import akses
 from .cari import kueri as modul_kueri
 from .db import ambil_db
 from .modules_registry import cari_modul
 from .waktu import BULAN
 
-# Alat yang berkasnya dibagi bersama semua pengguna
+# Alat yang berkasnya dibagi bersama satu tim (kolom tim)
 ALAT_BERSAMA = ("arsip_liputan", "materi_podcast")
 
 # Urutan alat di pohon Direktori & filter Arsip (id modul registry)
@@ -28,28 +30,29 @@ ALAT_BERKAS = ("arsip_liputan", "buat_spt", "daftar_hadir", "pemecah_spt", "mate
 
 # Satu SELECT per alat. Kolom seragam: alat, ref (id rekaman untuk rute), grup (id pengelompokan, mis. batch),
 # nama (nama berkas tampilan), word/pdf (0/1), waktu (YYYY-MM-DD HH:MM:SS), tanggal (tanggal kegiatan/surat bila ada),
-# pengguna_id (pembuat). Semua teks di sini TEPERCAYA (kode), bukan dari pengguna.
+# pengguna_id (pembuat), tim (data tim; NULL untuk data pribadi). Semua teks di sini TEPERCAYA (kode), bukan dari pengguna.
 _SUMBER = {
     "arsip_liputan": """SELECT 'arsip_liputan' AS alat, l.id AS ref, NULL AS grup, l.berkas_ekspor AS nama,
-        1 AS word, 0 AS pdf, COALESCE(l.diekspor, l.diubah) AS waktu, l.tanggal AS tanggal, l.pengguna_id AS pengguna_id
+        1 AS word, 0 AS pdf, COALESCE(l.diekspor, l.diubah) AS waktu, l.tanggal AS tanggal, l.pengguna_id AS pengguna_id,
+        l.tim AS tim
         FROM liputan l WHERE l.berkas_ekspor IS NOT NULL AND l.berkas_ekspor != ''""",
     "materi_podcast": """SELECT 'materi_podcast', m.id, NULL, m.berkas_ekspor, 1, 0, COALESCE(m.diekspor, m.diubah),
-        NULL, m.pengguna_id FROM materi_podcast m WHERE m.berkas_ekspor IS NOT NULL AND m.berkas_ekspor != ''""",
+        NULL, m.pengguna_id, m.tim FROM materi_podcast m WHERE m.berkas_ekspor IS NOT NULL AND m.berkas_ekspor != ''""",
     "buat_spt": """SELECT 'buat_spt', sb.id, NULL, COALESCE(s.nama_docx, s.nama_pdf), s.nama_docx IS NOT NULL,
-        s.nama_pdf IS NOT NULL, sb.diubah, sb.tanggal, sb.pengguna_id
+        s.nama_pdf IS NOT NULL, sb.diubah, sb.tanggal, sb.pengguna_id, NULL
         FROM spt_buat sb JOIN spt s ON s.batch_id = sb.batch_id
         WHERE s.status != 'gagal' AND COALESCE(s.nama_docx, s.nama_pdf) IS NOT NULL""",
     "daftar_hadir": """SELECT 'daftar_hadir', sb.id, NULL, COALESCE(sb.hadir_docx, sb.hadir_pdf),
-        sb.hadir_docx IS NOT NULL, sb.hadir_pdf IS NOT NULL, sb.diubah, sb.tanggal, sb.pengguna_id
+        sb.hadir_docx IS NOT NULL, sb.hadir_pdf IS NOT NULL, sb.diubah, sb.tanggal, sb.pengguna_id, NULL
         FROM spt_buat sb WHERE sb.daftar_hadir = 1 AND COALESCE(sb.hadir_docx, sb.hadir_pdf) IS NOT NULL""",
     "pemecah_spt": """SELECT 'pemecah_spt', s.id, b.id, COALESCE(s.nama_docx, s.nama_pdf), s.nama_docx IS NOT NULL,
-        s.nama_pdf IS NOT NULL, b.dibuat, NULL, b.pengguna_id
+        s.nama_pdf IS NOT NULL, b.dibuat, NULL, b.pengguna_id, NULL
         FROM spt s JOIN spt_batch b ON b.id = s.batch_id
         WHERE b.jenis = 'pecah' AND s.status != 'gagal' AND COALESCE(s.nama_docx, s.nama_pdf) IS NOT NULL""",
     "boarding_pass": """SELECT 'boarding_pass', bp.id, NULL, COALESCE(bp.nama_docx, bp.nama_pdf), bp.nama_docx IS NOT NULL,
-        bp.nama_pdf IS NOT NULL, bp.diubah, bp.tanggal_surat, bp.pengguna_id
+        bp.nama_pdf IS NOT NULL, bp.diubah, bp.tanggal_surat, bp.pengguna_id, NULL
         FROM boarding_pass bp WHERE COALESCE(bp.nama_docx, bp.nama_pdf) IS NOT NULL""",
-    "gabung_dokumen": """SELECT 'gabung_dokumen', g.id, NULL, g.nama_berkas, 0, 1, g.dibuat, NULL, g.pengguna_id
+    "gabung_dokumen": """SELECT 'gabung_dokumen', g.id, NULL, g.nama_berkas, 0, 1, g.dibuat, NULL, g.pengguna_id, NULL
         FROM gabung_hasil g""",
 }
 
@@ -98,7 +101,7 @@ def _ke_berkas(b):
 
 # Nama kolom UNION diambil dari SELECT pertama saja; pembungkus ini memberi nama yang sama untuk SETIAP sumber,
 # juga bila hanya satu alat yang dibaca (filter Arsip, pohon Direktori).
-_KOLOM = "alat, ref, grup, nama, word, pdf, waktu, tanggal, pengguna_id"
+_KOLOM = "alat, ref, grup, nama, word, pdf, waktu, tanggal, pengguna_id, tim"
 
 
 def _sumber(alat):
@@ -115,7 +118,11 @@ def _syarat_lihat(pengguna_id, mode):
     if mode == "milik":
         return "pengguna_id = ?", [pengguna_id]
     bersama = ", ".join(f"'{a}'" for a in ALAT_BERSAMA)
-    return f"(alat IN ({bersama}) OR pengguna_id = ?)", [pengguna_id]
+    if akses.admin_masuk():         # Admin melihat semua
+        return "1 = 1", []
+    s_tim, p_tim = akses.syarat_tim("tim")
+    return (f"((alat IN ({bersama}) AND {s_tim}) OR (alat NOT IN ({bersama}) AND pengguna_id = ?))",
+            [*p_tim, pengguna_id])
 
 
 def daftar(pengguna_id, mode="terlihat", q="", alat=None, batas=10, mulai=0, bulan=None):
@@ -171,8 +178,9 @@ def anak_pohon(pengguna_id, kunci):
     if not cocok or cocok["alat"] not in _SUMBER:
         return None
     alat, tahun = cocok["alat"], cocok["tahun"]
-    if alat == "arsip_liputan":     # semua kegiatan (arsip bersama), menurut tanggal kegiatan
-        dari, kolom, param = "liputan", "tanggal", []
+    if alat == "arsip_liputan":     # semua kegiatan tim (data tim), menurut tanggal kegiatan
+        s_tim, param = akses.syarat_tim("tim", alat)
+        dari, kolom = f"(SELECT * FROM liputan WHERE {s_tim})", "tanggal"
     else:                           # berkas hasil yang boleh dilihat, menurut waktu dibuat
         syarat, param = _syarat_lihat(pengguna_id, "terlihat")
         dari, kolom = f"(SELECT * FROM ({_sumber(alat)}) WHERE {syarat})", "waktu"

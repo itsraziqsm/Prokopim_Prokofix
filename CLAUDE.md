@@ -117,7 +117,7 @@ app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUM
                                Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
                                (_KOLOM; dibungkus _sumber() agar nama kolom sama walau hanya satu alat) -> UNION ALL. daftar(uid,
                                mode="milik"|"terlihat", q, alat, batas, mulai) -> (total, [Berkas]); "milik" = Histori berkas Beranda
-                               (hanya buatan pengguna), "terlihat" = Arsip (ALAT_BERSAMA Lembur & Materi Podcast milik semua + sisanya
+                               (hanya buatan pengguna), "terlihat" = Arsip (ALAT_BERSAMA Lembur & Materi Podcast milik tim [kolom tim] + sisanya
                                milik sendiri). Cari lewat cari/kueri.syarat_sql. Unduh/detail = rute MODUL (hak akses & jalur di sana).
                                daftar(bulan="YYYY-MM", POLA_BULAN) = saring waktu dibuat. Pohon Direktori: akar_pohon() (satu
                                folder per ALAT_BERKAS), anak_pohon(uid, kunci) dengan POLA_SIMPUL "alat[:YYYY]" -> tahun lalu
@@ -144,10 +144,21 @@ app/auth.py                    blueprint "auth": /siapkan (akun pertama = Admin)
                                periksa_isian_akun() dipakai /siapkan & Pengguna
 app/peran.py                   MULTI AKUN: PERAN (dokpim, kompim, protokol, admin, penilai; kunci huruf kecil di pengguna.peran),
                                label(), adalah_admin() (peran dibaca dari DB tiap permintaan lewat g.pengguna, BUKAN session),
-                               tolak_bukan_admin() -> 403 "Khusus Admin", @wajib_admin. Tahap 1: semua peran memakai semua fitur;
+                               tolak_bukan_admin() -> 403 "Khusus Admin", @wajib_admin. Semua peran memakai semua fitur;
                                KHUSUS ADMIN = Pengaturan › Sistem › Pengguna dan Cadangan (gerbang + kartu + hasil Cari + peringatan
-                               cadangan Beranda). Rencana berikutnya: data per tim, jejak dibuat/diubah oleh, akses tambahan per
-                               akun, pengaturan bersama hanya diubah Admin
+                               cadangan Beranda). Rencana berikutnya: jejak dibuat/diubah oleh, akses tambahan per akun, pengaturan
+                               bersama hanya diubah Admin
+app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM. DATA TIM (Arsip Lembur + foto, Materi Podcast):
+                               kolom tim (KOLOM_SUSULAN, bawaan 'admin' = data lama) = tim_pembuat(pengguna_id) saat dibuat (dibaca
+                               dari DB, aman di thread); syarat_tim(kolom, modul, tim) -> (sql, param) / boleh_tim(baris); tim lain =
+                               404. DATA PRIBADI (Buat SPT, Daftar Hadir, Pemecah SPT, Boarding Pass, Gabungkan PDF): syarat_milik(kolom,
+                               uid) -> pembuat saja. ADMIN MELIHAT & MENGUBAH SEMUA (kecuali Histori berkas Beranda = buatan
+                               sendiri; Log tetap per pengguna). Tanpa g.pengguna (CLI) = konteks sistem (semua). Tahap 4 cukup
+                               mengubah tim_terlihat(). Admin: saringan ?tim= di /liputan & /podcast/materi, "Pindahkan ke tim…"
+                               (POST /liputan/pindah-tim [id=.., tim_tujuan, kembali=detail] dari daftar & panel kegiatan; POST
+                               /podcast/materi/<id>/pindah-tim), keterangan "Tim X" di daftar. Materi: before_request blueprint
+                               memeriksa setiap rute ber-<materi_id>. Pemilih SPT Lembur = daftar_spt(per_tim=True) (SPT buatan
+                               anggota tim) + _spt_terlihat() (juga SPT yang sudah tertaut ke kegiatan yang terlihat)
 app/kelola_akun.py             blueprint "kelola_akun" /pengaturan/pengguna (before_request = Admin saja): POST "" tambah akun (sandi
                                sementara -> wajib_ganti_sandi=1), POST /<uid> aksi=simpan [nama_<uid>, peran_<uid>]|nonaktif|aktif|
                                sandi [sandi_<uid>, konfirmasi_<uid>; jadi sementara + sesi_token diputar]; lainnya 400. Akun TIDAK
@@ -157,7 +168,7 @@ app/keamanan.py                CSRF (csrf_field)
 app/db.py                      koneksi SQLite per request (journal WAL + synchronous NORMAL; -wal/-shm jangan dihapus) + SKEMA (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
                                liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh
                                [sebutan], spt_petugas, spt_penandatangan, spt_buat, pengguna [peran, aktif, wajib_ganti_sandi
-                               lewat KOLOM_SUSULAN; data lama -> peran 'admin'], alat_sematan & alat_kunjungan
+                               lewat KOLOM_SUSULAN; data lama -> peran 'admin'], liputan.tim & materi_podcast.tim [KOLOM_SUSULAN], alat_sematan & alat_kunjungan
                                [per pengguna; ikut Cadangan], pengaturan [nama/nilai;
                                JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan()/simpan_pengaturan();
                                PRAGMA foreign_keys=ON di setiap koneksi
@@ -269,7 +280,7 @@ app/templates/buat_spt/        index (riwayat: centang + Hapus terpilih, Word/PD
                                daftar hadir dibuat; Buka dokumen (Word bawaan; bila Word & PDF ada, panah <details data-menu> = Buka Word/Buka PDF),
                                Cetak dokumen ([data-tombol-cetak] = alur Ctrl+P, tampil hanya dengan JS), unduh, Buat kegiatan Lembur, Duplikat, Hapus])
 app/templates/komponen/tokoh.html  makro combobox_tokoh() — dipakai formulir Arsip Lembur & Buat SPT
-app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_liputan / /liputan) — blueprint "arsip_liputan" di /liputan (semua pengguna melihat seluruh arsip):
+app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_liputan / /liputan) — blueprint "arsip_liputan" di /liputan (data TIM: anggota tim + Admin, app/akses.py):
   teks.py                        paragraf_berita() (normalisasi saat ekspor; DB tetap apa adanya), nama_ekspor()
                                  "13 Oktober Wali - Zoom Meeting" (tokoh kosong: "13 Oktober - Zoom Meeting"),
                                  rapikan_tautan() (kolom liputan.tautan_sumber: satu per baris, trim, tanpa duplikat, hanya
@@ -410,8 +421,8 @@ app/modul/data_podcast/        Fitur 3 — INDUK "Podcast" (id data_podcast) = j
                                "data_podcast" hanya mengalihkan /podcast ke /alat#data-podcast, cli_group "podcast"
                                (flask --app run podcast contoh = materi contoh FIKTIF), SEMUA_BLUEPRINT didaftarkan di create_app.
                                Fitur anak baru = sub-paket baru di sini + modul registry dengan "induk": "data_podcast".
-  materi/                        Fitur anak "Materi Podcast" — blueprint "materi_podcast" di /podcast/materi (semua pengguna
-                                 melihat semua materi). Tabel materi_podcast → materi_instansi → materi_pertanyaan (CASCADE).
+  materi/                        Fitur anak "Materi Podcast" — blueprint "materi_podcast" di /podcast/materi (data TIM:
+                                 anggota tim + Admin). Tabel materi_podcast → materi_instansi → materi_pertanyaan (CASCADE).
     pengurai.py                    logika murni: urai(teks) → blok (paragraf/judul/daftar{bernomor,butir[{isi,anak}]}/tabel),
                                    html(teks) → HTML AMAN (semua teks di-escape, HTML dibangun sendiri), teks_polos(),
                                    rapikan()/ada_isi(). Dipakai BERSAMA oleh web (filter jawaban_html, /pratinjau) & Word.
@@ -658,8 +669,10 @@ tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fikti
                                text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
                                + "Ambil dari daftar petugas" di Penandatangan
 tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (versi berubah bila isi berubah)
-tests/test_multi_akun.py       uji multi akun tahap 1 (akun pertama Admin, DB lama -> admin, tambah/ubah/nonaktif/atur ulang sandi,
-                               wajib ganti sandi, minimal satu Admin, 403 non-admin di Pengguna & Cadangan, kartu & Cari tersembunyi)
+tests/test_multi_akun.py       uji multi akun (akun pertama Admin, DB lama -> admin, tambah/ubah/nonaktif/atur ulang sandi,
+                               wajib ganti sandi, minimal satu Admin, 403 non-admin di Pengguna & Cadangan, kartu & Cari tersembunyi;
+                               UjiDataTim: kegiatan/materi per tim [daftar, rute 404, Cari, Direktori], saringan Tim, pindah tim,
+                               data pribadi pembuat + Admin, pemilih SPT per tim)
 tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas milik/terlihat, cari, pohon Direktori + kunci tak sah,
                                pohon sampai folder bulan + /arsip?bulan=, Buat baru per halaman, pin/lepas + kembali aman, kunjungan hanya GET html halaman alat, Arsip, Panduan, tabel di Cadangan)
 ```

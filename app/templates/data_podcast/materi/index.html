@@ -16,8 +16,17 @@
     <label for="f-q" class="label">Cari judul</label>
     <input id="f-q" name="q" type="search" value="{{ q }}" class="input" placeholder="Mis. Mitigasi Bencana">
   </div>
+  {% if adalah_admin() %}
+  <div>
+    <label for="f-tim" class="label">Tim</label>
+    <select id="f-tim" name="tim" class="input w-auto">
+      <option value="">Semua</option>
+      {% for kode, label in pilihan_tim %}<option value="{{ kode }}" {% if kode == tim_pilih %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
   <button type="submit" class="tombol tombol-sekunder">{{ ikon("cari", "size-4") }}<span>Cari</span></button>
-  {% if q %}<a href="{{ url_for('materi_podcast.index') }}" class="tombol tombol-teks">Atur ulang</a>{% endif %}
+  {% if q or tim_pilih %}<a href="{{ url_for('materi_podcast.index') }}" class="tombol tombol-teks">Atur ulang</a>{% endif %}
 </form>
 
 {% if daftar %}
@@ -38,6 +47,7 @@
           <td class="px-4 py-3">
             <a href="{{ url_for('materi_podcast.detail', materi_id=m.id) }}" class="font-medium wrap-break-word">{{ m.judul }}</a>
             {% if m.keterangan %}<p class="text-redup">{{ m.keterangan }}</p>{% endif %}
+            {% if adalah_admin() %}<p class="mt-0.5 text-xs text-redup">Tim {{ m.tim|label_peran }}</p>{% endif %}
           </td>
           <td class="px-4 py-3">{{ m.jumlah_instansi }}</td>
           <td class="whitespace-nowrap px-4 py-3">{{ m.jumlah_terjawab }} dari {{ m.jumlah_pertanyaan }} pertanyaan</td>
@@ -48,8 +58,8 @@
     </table>
   </div>
 </div>
-{% elif q %}
-<p class="text-redup">Tidak ada materi dengan judul “{{ q }}”.</p>
+{% elif q or tim_pilih %}
+<p class="text-redup">Tidak ada materi yang cocok.</p>
 {% else %}
 <p class="text-redup">Belum ada materi. <a href="{{ url_for('materi_podcast.baru') }}">Buat materi baru</a></p>
 {% endif %}

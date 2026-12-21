@@ -16,6 +16,7 @@ from pathlib import Path
 
 from flask import current_app
 
+from ... import akses
 from ...db import ambil_db
 from ..pemecah_spt import layanan as layanan_spt, pdf
 from ..pemecah_spt.penamaan import bersihkan
@@ -75,7 +76,8 @@ def pptk_terakhir(pengguna_id):
 
 def daftar(pengguna_id, q=""):
     """Riwayat SPT buatan milik pengguna, terbaru dulu. q menyaring nomor, kegiatan, tokoh, dan tempat."""
-    sql, param = _PILIH + " WHERE sb.pengguna_id = ?", [pengguna_id]
+    syarat, param = akses.syarat_milik("sb.pengguna_id", pengguna_id)     # milik sendiri; Admin semua
+    sql = _PILIH + f" WHERE {syarat}"
     if q:
         pola = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         sql += (" AND (sb.nomor LIKE ? ESCAPE '\\' OR sb.kegiatan LIKE ? ESCAPE '\\' "
@@ -87,8 +89,8 @@ def daftar(pengguna_id, q=""):
 
 
 def ambil(spt_buat_id, pengguna_id):
-    baris = ambil_db().execute(_PILIH + " WHERE sb.id = ? AND sb.pengguna_id = ?",
-                               (spt_buat_id, pengguna_id)).fetchone()
+    syarat, param = akses.syarat_milik("sb.pengguna_id", pengguna_id)
+    baris = ambil_db().execute(_PILIH + f" WHERE sb.id = ? AND {syarat}", (spt_buat_id, *param)).fetchone()
     return _ke_dict(baris) if baris else None
 
 

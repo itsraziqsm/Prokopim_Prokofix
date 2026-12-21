@@ -13,6 +13,7 @@ from pathlib import Path
 
 from flask import current_app
 
+from .... import akses
 from ....db import ambil_db
 from ....waktu import tanggal_tanpa_hari
 from . import penggabung
@@ -250,13 +251,15 @@ def gabungkan(token, sesi, pengguna_id, pilihan):
 
 
 def daftar_hasil(pengguna_id, batas=50):
-    return ambil_db().execute("SELECT * FROM gabung_hasil WHERE pengguna_id = ? ORDER BY id DESC LIMIT ?",
-                              (pengguna_id, batas)).fetchall()
+    syarat, param = akses.syarat_milik("pengguna_id", pengguna_id)     # milik sendiri; Admin semua
+    return ambil_db().execute(f"SELECT * FROM gabung_hasil WHERE {syarat} ORDER BY id DESC LIMIT ?",
+                              (*param, batas)).fetchall()
 
 
 def ambil_hasil(pengguna_id, hasil_id):
-    return ambil_db().execute("SELECT * FROM gabung_hasil WHERE id = ? AND pengguna_id = ?",
-                              (hasil_id, pengguna_id)).fetchone()
+    syarat, param = akses.syarat_milik("pengguna_id", pengguna_id)
+    return ambil_db().execute(f"SELECT * FROM gabung_hasil WHERE id = ? AND {syarat}",
+                              (hasil_id, *param)).fetchone()
 
 
 def folder_hasil_aman(hasil):

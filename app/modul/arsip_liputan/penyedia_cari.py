@@ -1,9 +1,10 @@
-"""Penyedia Cari global untuk Arsip Lembur: satu hasil per kegiatan (semua pengguna melihat seluruh arsip).
+"""Penyedia Cari global untuk Arsip Lembur: satu hasil per kegiatan (kegiatan tim sendiri; Admin semua).
 Dicari di judul, tokoh, kegiatan, isi berita, tautan sumber, keterangan & sumber foto, nomor SPT terkait, dan tanggal."""
 from datetime import date
 
 from flask import url_for
 
+from ... import akses
 from ...cari import kueri as modul_kueri
 from ...cari.registri import Penyedia, buat_hasil, jalankan, rangkum, url_hasil
 from ...db import ambil_db
@@ -23,6 +24,7 @@ def _tanggal(teks):
 
 def _cari(kueri, pengguna_id, batas, mulai=0):
     syarat, p_syarat = modul_kueri.syarat_sql(kueri, "q.teks_cari", ["q.tanggal"])
+    s_tim, p_tim = akses.syarat_tim("l.tim", "arsip_liputan")      # hanya kegiatan tim sendiri (Admin: semua)
     skor, p_skor = modul_kueri.skor_sql(kueri, "q.judul")
     # Foto digabung lewat subquery berkorelasi di DALAM satu pernyataan SQL (bukan query per kegiatan)
     sql = f"""
@@ -36,8 +38,9 @@ def _cari(kueri, pengguna_id, batas, mulai=0):
             LEFT JOIN spt ON spt.id = l.spt_id
             LEFT JOIN (SELECT liputan_id, group_concat(keterangan || ' ' || sumber, char(10)) AS foto_teks
                        FROM liputan_foto GROUP BY liputan_id) f ON f.liputan_id = l.id
+            WHERE {s_tim}
         ) q WHERE {syarat} ORDER BY skor DESC, q.tanggal DESC, q.id DESC"""
-    total, baris = jalankan(ambil_db(), sql, [*p_skor, *p_syarat], batas, mulai)
+    total, baris = jalankan(ambil_db(), sql, [*p_skor, *p_tim, *p_syarat], batas, mulai)
     hasil = []
     for b in baris:
         ditemukan, seg = rangkum(kueri, b["judul"], [

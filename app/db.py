@@ -329,6 +329,10 @@ KOLOM_SUSULAN = {
     },
     "liputan": {
         "tautan_sumber": "TEXT NOT NULL DEFAULT ''",   # tautan berita asli, satu per baris (tidak masuk Word)
+        "tim": "TEXT NOT NULL DEFAULT 'admin'",          # tim pemilik data (app/akses.py); data lama = Admin
+    },
+    "materi_podcast": {
+        "tim": "TEXT NOT NULL DEFAULT 'admin'",          # tim pemilik data (app/akses.py); data lama = Admin
     },
     "sumber_cari": {
         "centang_bawaan": "INTEGER NOT NULL DEFAULT 0",   # 1 = chip sumber dicentang bawaan di formulir kegiatan

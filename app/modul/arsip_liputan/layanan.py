@@ -6,6 +6,7 @@ from pathlib import Path
 
 from flask import current_app
 
+from ... import akses
 from ...db import ambil_db, ambil_pengaturan, simpan_pengaturan
 from . import ekspor as ekspor_word
 from .foto import olah_foto
@@ -16,6 +17,7 @@ from ...waktu import BULAN
 FOTO_MAKS = 40
 STATUS = {"draf": "Draf", "final": "Final"}
 PER_HALAMAN = 20
+ID_MODUL = "arsip_liputan"
 # Pengaturan > Arsip Lembur: "Simpan otomatis" formulir kegiatan. GLOBAL (tabel pengaturan, ikut Cadangan), bawaan MATI.
 PENGATURAN_SIMPAN_OTOMATIS = "lembur_simpan_otomatis"
 
@@ -117,11 +119,13 @@ _PILIH = """
 """
 
 
-def cari(teks="", tahun="", bulan="", status="", halaman=1, tokoh=""):
+def cari(teks="", tahun="", bulan="", status="", halaman=1, tokoh="", tim=None):
     """(daftar, total, jumlah_per_bulan) arsip yang cocok, urut tanggal kegiatan terbaru.
     Pencarian di judul, tokoh, kegiatan, isi, dan nomor SPT. jumlah_per_bulan: {"2026-10": 5, ...}.
-    tokoh: filter tokoh persis, dibandingkan tanpa huruf besar-kecil, spasi, dan titik (seperti daftar tokoh)."""
-    syarat, param = [], []
+    tokoh: filter tokoh persis, dibandingkan tanpa huruf besar-kecil, spasi, dan titik (seperti daftar tokoh).
+    Hanya kegiatan tim yang boleh dilihat pengguna (akses.syarat_tim); tim = saringan "Tim" Admin."""
+    s_tim, p_tim = akses.syarat_tim("l.tim", ID_MODUL, tim)
+    syarat, param = [s_tim], list(p_tim)
     if tokoh:
         syarat.append("lower(replace(replace(replace(l.tokoh, ' ', ''), char(160), ''), '.', '')) = ?")
         param.append(normal_tokoh(tokoh))
@@ -137,7 +141,7 @@ def cari(teks="", tahun="", bulan="", status="", halaman=1, tokoh=""):
     if status in STATUS:
         syarat.append("l.status = ?")
         param.append(status)
-    where = (" WHERE " + " AND ".join(syarat)) if syarat else ""
+    where = " WHERE " + " AND ".join(syarat)
     db = ambil_db()
     total = db.execute("SELECT COUNT(*) FROM liputan l LEFT JOIN spt ON spt.id = l.spt_id" + where, param).fetchone()[0]
     daftar = db.execute(_PILIH + where + " ORDER BY l.tanggal DESC, l.id DESC LIMIT ? OFFSET ?",
@@ -148,12 +152,25 @@ def cari(teks="", tahun="", bulan="", status="", halaman=1, tokoh=""):
 
 
 def daftar_tahun():
+    syarat, param = akses.syarat_tim("tim", ID_MODUL)
     return [b[0] for b in ambil_db().execute(
-        "SELECT DISTINCT substr(tanggal, 1, 4) FROM liputan ORDER BY 1 DESC").fetchall()]
+        f"SELECT DISTINCT substr(tanggal, 1, 4) FROM liputan WHERE {syarat} ORDER BY 1 DESC", param).fetchall()]
 
 
 def ambil(liputan_id):
+    """Kegiatan TANPA pemeriksaan hak (dipakai juga thread latar). Rute memeriksa akses.boleh_tim."""
     return ambil_db().execute(_PILIH + " WHERE l.id = ?", (liputan_id,)).fetchone()
+
+
+def pindahkan_tim(ids, tim):
+    """Admin: ganti tim kegiatan terpilih. Mengembalikan jumlah yang dipindah."""
+    if not ids:
+        return 0
+    db = ambil_db()
+    n = db.execute(f"UPDATE liputan SET tim = ? WHERE tim != ? AND id IN ({', '.join('?' * len(ids))})",
+                   [tim, tim, *ids]).rowcount
+    db.commit()
+    return n
 
 
 def simpan(liputan_id, data, pengguna_id):
@@ -162,8 +179,9 @@ def simpan(liputan_id, data, pengguna_id):
     kolom = ("tanggal", "tokoh", "kegiatan", "judul", "isi", "spt_id", "foto_per_lembar", "status", "tautan_sumber")
     nilai = [data[k] for k in kolom]
     if liputan_id is None:
-        cur = db.execute(f"INSERT INTO liputan (pengguna_id, {', '.join(kolom)}) VALUES (?{', ?' * len(kolom)})",
-                         [pengguna_id] + nilai)
+        # Tim = peran pembuat (akses.tim_pembuat; juga benar di thread Seragamkan Berkas)
+        cur = db.execute(f"INSERT INTO liputan (pengguna_id, tim, {', '.join(kolom)}) VALUES (?, ?{', ?' * len(kolom)})",
+                         [pengguna_id, akses.tim_pembuat(pengguna_id)] + nilai)
         liputan_id = cur.lastrowid
     else:
         # Tanggal pindah bulan -> folder berkas ikut pindah. Bila gagal (berkas sedang dibuka),
