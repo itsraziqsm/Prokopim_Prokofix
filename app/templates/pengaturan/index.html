@@ -94,7 +94,10 @@
     {% if tab_sub.log == tab %}
     {{ kartu("Log proses", url_for('utama.log'), "riwayat", "Riwayat pekerjaan setiap alat beserta lokasi berkasnya.") }}
     {% endif %}
-    {% if tab_sub.cadangan == tab %}
+    {% if tab_sub.pengguna == tab and adalah_admin() %}
+    {{ kartu("Pengguna", url_for('kelola_akun.index'), "pengguna", "Akun pegawai, perannya, dan kata sandi sementara.") }}
+    {% endif %}
+    {% if tab_sub.cadangan == tab and adalah_admin() %}
     {{ kartu("Cadangan", url_for('cadangan.index'), "cadangan", "Buat, unduh, dan uji cadangan data aplikasi.",
              "Belum ada cadangan dalam 7 hari" if perlu_cadangan else None, peringatan=true) }}
     {% endif %}

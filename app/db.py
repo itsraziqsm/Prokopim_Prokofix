@@ -347,6 +347,12 @@ KOLOM_SUSULAN = {
         "hadir_docx": "TEXT",
         "hadir_pdf": "TEXT",
     },
+    "pengguna": {
+        # Peran = tim (app/peran.py). Akun yang sudah ada sebelum multi-akun (akun pertama) menjadi Admin.
+        "peran": "TEXT NOT NULL DEFAULT 'admin'",
+        "aktif": "INTEGER NOT NULL DEFAULT 1",               # 0 = dinonaktifkan Admin (tidak bisa masuk)
+        "wajib_ganti_sandi": "INTEGER NOT NULL DEFAULT 0",   # 1 = sandi sementara dari Admin; wajib diganti
+    },
     "tokoh": {
         "sebutan": "TEXT NOT NULL DEFAULT ''",   # "Sebutan di SPT", mis. "Wakil Walikota Medan" (kosong = nama)
     },

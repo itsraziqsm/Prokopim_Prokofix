@@ -13,7 +13,7 @@ import click
 from flask import Blueprint, current_app, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import keamanan, log_proses
+from . import keamanan, log_proses, peran
 from .db import ambil_db
 
 bp = Blueprint("auth", __name__)
@@ -30,6 +30,8 @@ SANDI_UMUM = {
 }
 # Halaman yang boleh dibuka tanpa masuk
 ENDPOINT_PUBLIK = {"auth.masuk", "auth.siapkan", "static"}
+# Satu-satunya halaman yang boleh dibuka selama akun masih memakai kata sandi sementara dari Admin
+ENDPOINT_GANTI_SANDI = {"auth.akun", "auth.keluar"}
 
 
 # ---------- Gambar sisi kanan halaman masuk ----------
@@ -65,6 +67,20 @@ def cek_sandi_baru(sandi, konfirmasi, nama_pengguna=""):
     if sandi != konfirmasi:
         return "Konfirmasi kata sandi tidak sama."
     return None
+
+
+def periksa_isian_akun(nama_lengkap, nama_pengguna):
+    """Galat per kolom untuk nama lengkap & nama pengguna akun baru (dipakai /siapkan dan halaman Pengguna)."""
+    galat = {}
+    if not nama_lengkap:
+        galat["nama_lengkap"] = "Nama lengkap wajib diisi."
+    elif len(nama_lengkap) > 150:
+        galat["nama_lengkap"] = "Nama lengkap maksimal 150 karakter."
+    if not nama_pengguna.replace(".", "").replace("_", "").isalnum() or len(nama_pengguna) > 64:
+        galat["nama_pengguna"] = "Gunakan huruf, angka, titik, atau garis bawah tanpa spasi (maks. 64 karakter)."
+    elif ambil_db().execute("SELECT 1 FROM pengguna WHERE nama_pengguna = ?", (nama_pengguna,)).fetchone():
+        galat["nama_pengguna"] = "Nama pengguna ini sudah dipakai akun lain."
+    return galat
 
 
 def tujuan_aman(tujuan):
@@ -105,6 +121,11 @@ def jaga_halaman():
             g.pengguna = baris
         else:
             session.clear()  # akun dihapus atau sandi diganti di tempat lain
+        if g.pengguna is not None and not g.pengguna["aktif"]:
+            # Dinonaktifkan Admin saat sedang masuk: keluarkan pada permintaan berikutnya
+            session.clear()
+            g.pengguna = None
+            flash("Akun Anda dinonaktifkan. Hubungi Admin.", "galat")
 
     if request.endpoint in ENDPOINT_PUBLIK:
         return None
@@ -113,6 +134,9 @@ def jaga_halaman():
     if g.pengguna is None:
         tujuan = request.full_path.rstrip("?")
         return redirect(url_for("auth.masuk", next=tujuan if tujuan != "/" else None))
+    if g.pengguna["wajib_ganti_sandi"] and request.endpoint not in ENDPOINT_GANTI_SANDI:
+        # Kata sandi sementara dari Admin: wajib diganti dulu sebelum membuka halaman lain
+        return redirect(url_for("auth.akun"))
     return None
 
 
@@ -129,10 +153,7 @@ def siapkan():
             "nama_pengguna": request.form.get("nama_pengguna", "").strip(),
         }
         sandi = request.form.get("sandi", "")
-        if not isian["nama_lengkap"]:
-            galat["nama_lengkap"] = "Nama lengkap wajib diisi."
-        if not isian["nama_pengguna"].replace(".", "").replace("_", "").isalnum():
-            galat["nama_pengguna"] = "Gunakan huruf, angka, titik, atau garis bawah tanpa spasi."
+        galat.update(periksa_isian_akun(isian["nama_lengkap"], isian["nama_pengguna"]))
         pesan = cek_sandi_baru(sandi, request.form.get("konfirmasi", ""), isian["nama_pengguna"])
         if pesan:
             galat["sandi"] = pesan
@@ -140,9 +161,10 @@ def siapkan():
         if not galat:
             db = ambil_db()
             cur = db.execute(
-                "INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token) VALUES (?, ?, ?, ?)",
+                "INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token, peran) "
+                "VALUES (?, ?, ?, ?, ?)",   # akun pertama selalu Admin (mengelola akun lain)
                 (isian["nama_lengkap"], isian["nama_pengguna"],
-                 generate_password_hash(sandi), secrets.token_hex(16)),
+                 generate_password_hash(sandi), secrets.token_hex(16), peran.PERAN_ADMIN),
             )
             db.commit()
             pengguna = db.execute("SELECT * FROM pengguna WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -188,6 +210,10 @@ def masuk():
         # nama pengguna mana yang terdaftar
         sandi_cocok = len(sandi) <= PANJANG_SANDI_MAKS and check_password_hash(
             pengguna["sandi_hash"] if pengguna else _hash_tiruan(), sandi)
+        if pengguna and sandi_cocok and not pengguna["aktif"]:
+            pembatas.catat_berhasil(nama_pengguna)
+            flash("Akun ini dinonaktifkan. Hubungi Admin untuk mengaktifkannya kembali.", "galat")
+            return render_template("auth/masuk.html", nama_pengguna=nama_pengguna, tujuan=tujuan), 403
         if pengguna and sandi_cocok:
             pembatas.catat_berhasil(nama_pengguna)
             db.execute("UPDATE pengguna SET login_terakhir = datetime('now', 'localtime') WHERE id = ?",
@@ -228,17 +254,21 @@ def akun():
                                g.pengguna["nama_pengguna"])
         if pesan:
             galat["sandi_baru"] = pesan
+        elif g.pengguna["wajib_ganti_sandi"] and request.form.get("sandi_baru") == request.form.get("sandi_lama"):
+            galat["sandi_baru"] = "Gunakan kata sandi yang berbeda dari kata sandi sementara."
         if galat:
             flash("Kata sandi belum diganti. Periksa isian yang ditandai.", "galat")
         else:
             token_baru = secrets.token_hex(16)  # sesi lain di browser/perangkat lain otomatis keluar
             db = ambil_db()
-            db.execute("UPDATE pengguna SET sandi_hash = ?, sesi_token = ? WHERE id = ?",
+            db.execute("UPDATE pengguna SET sandi_hash = ?, sesi_token = ?, wajib_ganti_sandi = 0 WHERE id = ?",
                        (generate_password_hash(request.form["sandi_baru"]), token_baru, g.pengguna["id"]))
             db.commit()
             session["token"] = token_baru  # sesi ini tetap masuk
             log_proses.catat("akun", "Kata sandi diganti")
             flash("Kata sandi berhasil diganti.", "sukses")
+            if g.pengguna["wajib_ganti_sandi"]:
+                return redirect(url_for("utama.dashboard"))
             return redirect(url_for("auth.akun"))
     return render_template("auth/akun.html", galat=galat), (400 if galat else 200)
 
@@ -256,7 +286,7 @@ def reset_sandi(nama_pengguna):
     pesan = cek_sandi_baru(sandi, sandi, nama_pengguna)
     if pesan:
         raise click.ClickException(pesan)
-    db.execute("UPDATE pengguna SET sandi_hash = ?, sesi_token = ? WHERE id = ?",
+    db.execute("UPDATE pengguna SET sandi_hash = ?, sesi_token = ?, wajib_ganti_sandi = 0 WHERE id = ?",
                (generate_password_hash(sandi), secrets.token_hex(16), pengguna["id"]))
     db.commit()
     click.echo("Kata sandi berhasil diatur ulang.")

@@ -99,7 +99,7 @@ def create_app(konfigurasi=None, instance_path=None):
     from . import db
     db.siapkan_db(app)
 
-    from . import auth, cadangan, routes
+    from . import auth, cadangan, kelola_akun, peran, routes
     from .cari import routes as cari_routes
     from .modul import arsip_liputan, buat_spt, data_podcast, pemecah_spt, protokol, seragamkan_berkas, utilitas
 
@@ -120,6 +120,7 @@ def create_app(konfigurasi=None, instance_path=None):
             request.max_content_length = batas_khusus[request.endpoint]
 
     app.register_blueprint(auth.bp)
+    app.register_blueprint(kelola_akun.bp)       # Pengaturan › Sistem › Pengguna (Admin saja)
     app.register_blueprint(routes.bp)
     app.register_blueprint(cadangan.bp)          # halaman sistem (sidebar), bukan modul registry
     app.register_blueprint(cari_routes.bp)       # pencarian global (sidebar + Ctrl+F/Ctrl+K)
@@ -144,9 +145,10 @@ def create_app(konfigurasi=None, instance_path=None):
     # Halaman galat (400, 404, dst.) yang senada dengan desain, bukan error mentah
     @app.errorhandler(HTTPException)
     def halaman_galat(e):
-        judul = {404: "Halaman tidak ditemukan", 400: "Permintaan tidak valid",
+        judul = {404: "Halaman tidak ditemukan", 400: "Permintaan tidak valid", 403: "Khusus Admin",
                  405: "Metode tidak diizinkan", 413: "Berkas terlalu besar"}.get(e.code, e.name)
         pesan = {404: "Alamat yang Anda buka tidak tersedia, atau modul tersebut belum terdaftar.",
+                 403: "Halaman ini hanya bisa dibuka akun Admin.",
                  413: "Ukuran unggahan melebihi batas (berkas SPT maks. 25 MB, foto maks. 15 MB per berkas, "
                       "PDF untuk digabung maks. 200 MB per penggabungan)."
                  }.get(e.code, e.description)

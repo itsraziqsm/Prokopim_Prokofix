@@ -138,11 +138,26 @@ app/buka_dokumen.py            "BUKA DOKUMEN" bersama (Buat SPT, Boarding Pass):
 app/alat_pengguna.py           alat DISEMATKAN (tabel alat_sematan) & TERAKHIR DIPAKAI (alat_kunjungan, satu baris per pengguna+alat):
                                bisa_disematkan() = kartu registry (bukan judul kelompok); catat_kunjungan() = after_request: GET +
                                200 + text/html pada blueprint yang id-nya kartu modul; MAKS_PRATINJAU 5
-app/auth.py                    blueprint "auth": /siapkan, /masuk, /keluar, /akun, CLI reset-sandi, penjaga login
+app/auth.py                    blueprint "auth": /siapkan (akun pertama = Admin), /masuk (akun nonaktif + sandi benar -> 403 "Hubungi
+                               Admin"; sandi salah = pesan umum), /keluar, /akun, CLI reset-sandi, penjaga login (akun nonaktif ->
+                               sesi dibuang; wajib_ganti_sandi -> semua halaman selain ENDPOINT_GANTI_SANDI dialihkan ke /akun);
+                               periksa_isian_akun() dipakai /siapkan & Pengguna
+app/peran.py                   MULTI AKUN: PERAN (dokpim, kompim, protokol, admin, penilai; kunci huruf kecil di pengguna.peran),
+                               label(), adalah_admin() (peran dibaca dari DB tiap permintaan lewat g.pengguna, BUKAN session),
+                               tolak_bukan_admin() -> 403 "Khusus Admin", @wajib_admin. Tahap 1: semua peran memakai semua fitur;
+                               KHUSUS ADMIN = Pengaturan › Sistem › Pengguna dan Cadangan (gerbang + kartu + hasil Cari + peringatan
+                               cadangan Beranda). Rencana berikutnya: data per tim, jejak dibuat/diubah oleh, akses tambahan per
+                               akun, pengaturan bersama hanya diubah Admin
+app/kelola_akun.py             blueprint "kelola_akun" /pengaturan/pengguna (before_request = Admin saja): POST "" tambah akun (sandi
+                               sementara -> wajib_ganti_sandi=1), POST /<uid> aksi=simpan [nama_<uid>, peran_<uid>]|nonaktif|aktif|
+                               sandi [sandi_<uid>, konfirmasi_<uid>; jadi sementara + sesi_token diputar]; lainnya 400. Akun TIDAK
+                               PERNAH dihapus (ON DELETE CASCADE data) -> nonaktifkan. Admin tidak bisa menurunkan/menonaktifkan diri
+                               sendiri & minimal satu Admin aktif. Templat pengaturan/pengguna.html; TAB_SUB "pengguna": "sistem"
 app/keamanan.py                CSRF (csrf_field)
 app/db.py                      koneksi SQLite per request (journal WAL + synchronous NORMAL; -wal/-shm jangan dihapus) + SKEMA (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
                                liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh
-                               [sebutan], spt_petugas, spt_penandatangan, spt_buat, alat_sematan & alat_kunjungan
+                               [sebutan], spt_petugas, spt_penandatangan, spt_buat, pengguna [peran, aktif, wajib_ganti_sandi
+                               lewat KOLOM_SUSULAN; data lama -> peran 'admin'], alat_sematan & alat_kunjungan
                                [per pengguna; ikut Cadangan], pengaturan [nama/nilai;
                                JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan()/simpan_pengaturan();
                                PRAGMA foreign_keys=ON di setiap koneksi
@@ -643,6 +658,8 @@ tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fikti
                                text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
                                + "Ambil dari daftar petugas" di Penandatangan
 tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (versi berubah bila isi berubah)
+tests/test_multi_akun.py       uji multi akun tahap 1 (akun pertama Admin, DB lama -> admin, tambah/ubah/nonaktif/atur ulang sandi,
+                               wajib ganti sandi, minimal satu Admin, 403 non-admin di Pengguna & Cadangan, kartu & Cari tersembunyi)
 tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas milik/terlihat, cari, pohon Direktori + kunci tak sah,
                                pohon sampai folder bulan + /arsip?bulan=, Buat baru per halaman, pin/lepas + kembali aman, kunjungan hanya GET html halaman alat, Arsip, Panduan, tabel di Cadangan)
 ```
@@ -828,7 +845,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   `localStorage["direktori-terbuka"]`); folder bulan = tautan: Arsip Lembur -> /liputan?tahun=&bulan= (semua kegiatan menurut
   tanggal kegiatan), alat lain -> /arsip?alat=&bulan=YYYY-MM (berkas menurut waktu dibuat); folder bulan halaman ini aria-current; tombol "Lebarkan/Ciutkan menu" (`#tombol-sidebar`, hanya md ke atas); bawah = HANYA Pengaturan. SEMUA hal teknis
   (Log, Cadangan, daftar, tampilan) masuk Pengaturan: tab "Sistem", breadcrumb "Pengaturan › Sistem › Log proses/Cadangan" (TANPA sub-sidebar), menu
-  Pengaturan aktif untuk /pengaturan*, /log*, blueprint cadangan. Bawaan menu **tertutup** (ringkas) kecuali
+  Pengaturan aktif untuk /pengaturan*, /log*, blueprint cadangan & kelola_akun (blueprint non-modul baru WAJIB ditambahkan ke pengecualian "Alat" di sidebar.html & nav_ponsel.html). Bawaan menu **tertutup** (ringkas) kecuali
   `localStorage["sidebar"] == "lebar"`. PONSEL (< md): sidebar disembunyikan, gantinya
   `komponen/nav_ponsel.html` = kapsul mengambang di tengah bawah (`.nav-ponsel`, jarak bawah ikut safe-area; viewport-fit=cover)
   berisi IKON SAJA (aria-label) Beranda, Alat, Pengaturan (aturan aktif sama dengan sidebar); konten diberi pb-28 di bawah md agar tidak tertutup;

@@ -9,7 +9,7 @@ from pathlib import Path
 from flask import abort, current_app, flash, g, redirect, render_template, request, send_file, session, url_for
 from werkzeug.security import check_password_hash
 
-from .. import log_proses
+from .. import log_proses, peran
 from ..db import ambil_db
 from . import arsip, audit, bp, sandi as sandi_mod
 
@@ -73,7 +73,9 @@ def _terbuka():
 # ---------- Gerbang ----------
 @bp.before_request
 def gerbang():
-    """Penjaga login (auth) sudah berjalan lebih dulu. Di sini: wajib sandi cadangan dibuat & sesi cadangan berlaku."""
+    """Penjaga login (auth) sudah berjalan lebih dulu. Di sini: HANYA Admin, lalu wajib sandi cadangan dibuat &
+    sesi cadangan berlaku."""
+    peran.tolak_bukan_admin()
     if not sandi_mod.ada_sandi(folder_cadangan()):
         if request.endpoint != "cadangan.sandi_baru":
             return redirect(url_for("cadangan.sandi_baru"))

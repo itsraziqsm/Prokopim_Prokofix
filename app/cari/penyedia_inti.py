@@ -6,6 +6,7 @@ from flask import url_for
 
 from ..db import ambil_db
 from ..modules_registry import cari_modul, semua_modul
+from ..peran import adalah_admin
 from ..waktu import waktu_singkat
 from . import kueri as modul_kueri
 from .registri import Penyedia, buat_hasil, jalankan, rangkum, url_hasil
@@ -36,9 +37,12 @@ def _halaman_tetap():
         ("Pengaturan › Penandatangan SPT", "Pejabat penanda tangan SPT dan bawaannya", "spt ttd tanda tangan",
          url_for("utama.pengaturan_penandatangan"), "pengaturan"),
         ("Akun", "Nama, kata sandi, dan keluar", "profil sandi password", url_for("auth.akun"), "pengguna"),
-        ("Cadangan", "Buat dan unduh cadangan data", "backup", url_for("cadangan.index"), "cadangan"),
         ("Kegiatan baru", "Arsip Lembur: tambah kegiatan", "liputan berita", url_for("arsip_liputan.baru"), "plus"),
-    ]
+    ] + ([   # halaman khusus Admin hanya ditawarkan kepada Admin
+        ("Cadangan", "Buat dan unduh cadangan data", "backup", url_for("cadangan.index"), "cadangan"),
+        ("Pengaturan › Pengguna", "Akun pegawai, peran, kata sandi sementara", "akun user role peran admin",
+         url_for("kelola_akun.index"), "pengguna"),
+    ] if adalah_admin() else [])
 
 
 def _cari_halaman(kueri, pengguna_id, batas, mulai=0):

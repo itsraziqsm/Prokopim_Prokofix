@@ -20,9 +20,9 @@
 
 {% set nama = g.pengguna.nama_lengkap or g.pengguna.nama_pengguna %}
 {% set inisial = (nama.split()[:2]|map('first')|join)|upper %}
-{% set peran = "User" %}{# Peran masih tetap; diatur dari server nanti #}
+{% set peran = g.pengguna.peran|label_peran %}
 {% set di_teknis = request.path.startswith(url_for('utama.pengaturan')) or request.path.startswith(url_for('utama.log'))
-                   or request.blueprint == "cadangan" %}
+                   or request.blueprint in ("cadangan", "kelola_akun") %}
 
 <aside id="sidebar" class="sidebar sticky top-0 z-30 hidden h-dvh w-16 md:flex shrink-0 flex-col border-r border-garis bg-permukaan md:w-64">
   {# Profil: nama + peran, ke pengaturan akun #}
@@ -54,7 +54,7 @@
       {{ item_nav("Beranda", url_for('utama.dashboard'), "rumah", request.endpoint == "utama.dashboard") }}
       {{ item_nav("Alat", url_for('utama.alat'), "kotak-empat",
                   request.endpoint in ("utama.alat", "utama.modul")
-                  or request.blueprint not in (None, "utama", "auth", "cadangan", "cari")) }}
+                  or request.blueprint not in (None, "utama", "auth", "cadangan", "kelola_akun", "cari")) }}
       {{ item_nav("Arsip", url_for('utama.arsip'), "arsip", request.endpoint == "utama.arsip") }}
       {{ item_nav("Panduan", url_for('utama.panduan'), "buku", request.endpoint == "utama.panduan") }}
     </ul>
