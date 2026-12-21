@@ -536,7 +536,12 @@ class UjiPemulihan(DasarCadangan):
         self.assertEqual((tujuan / "data" / "spt" / "1" / "SPT-1.docx").read_bytes(), b"PK\x03\x04spt")
         self.assertEqual((templat_b / "berita.docx").read_bytes(), b"PK\x03\x04templat-a")
         self.assertEqual(len(list(templat_b.glob("berita.docx.lama-*"))), 1)
-        self.assertEqual(len(list(tujuan.glob("superapp.db.lama-*"))), 1)
+        # Tepat satu database lama; -wal/-shm (mode WAL, bila masih ada) ikut disingkirkan dengan stempel yang sama
+        lama = sorted(tujuan.glob("superapp.db.lama-*"))
+        utama = [p for p in lama if not p.name.endswith(("-wal", "-shm"))]
+        self.assertEqual(len(utama), 1)
+        self.assertTrue(all(p.name.startswith(utama[0].name) for p in lama))
+        self.assertFalse(list(tujuan.glob("superapp.db-wal.lama-*")))
         self.assertTrue((next(tujuan.glob("data.lama-*")) / "liputan" / "lama.jpg").is_file())
         sebelum = arsip.daftar_cadangan(tujuan / "cadangan" / "berkas")
         self.assertEqual([c["jenis"] for c in sebelum], ["sebelum-pulihkan"])

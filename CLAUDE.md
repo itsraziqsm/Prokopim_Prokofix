@@ -140,7 +140,7 @@ app/alat_pengguna.py           alat DISEMATKAN (tabel alat_sematan) & TERAKHIR D
                                200 + text/html pada blueprint yang id-nya kartu modul; MAKS_PRATINJAU 5
 app/auth.py                    blueprint "auth": /siapkan, /masuk, /keluar, /akun, CLI reset-sandi, penjaga login
 app/keamanan.py                CSRF (csrf_field)
-app/db.py                      koneksi SQLite per request + SKEMA (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
+app/db.py                      koneksi SQLite per request (journal WAL + synchronous NORMAL; -wal/-shm jangan dihapus) + SKEMA (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
                                liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh
                                [sebutan], spt_petugas, spt_penandatangan, spt_buat, alat_sematan & alat_kunjungan
                                [per pengguna; ikut Cadangan], pengaturan [nama/nilai;

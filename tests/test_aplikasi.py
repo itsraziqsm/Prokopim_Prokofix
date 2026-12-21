@@ -81,6 +81,15 @@ class UjiPenyiapan(DasarUji):
         self.assertNotIn(SANDI, h)
 
 
+class UjiModeDatabase(DasarUji):
+    def test_wal_dan_synchronous_normal(self):
+        with self.app.app_context():
+            from app.db import ambil_db
+            db = ambil_db()
+            self.assertEqual(db.execute("PRAGMA journal_mode").fetchone()[0], "wal")
+            self.assertEqual(db.execute("PRAGMA synchronous").fetchone()[0], 1)   # 1 = NORMAL
+
+
 class UjiMasuk(DasarUji):
     def setUp(self):
         super().setUp()
