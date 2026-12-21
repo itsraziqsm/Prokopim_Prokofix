@@ -146,15 +146,18 @@ app/peran.py                   MULTI AKUN: PERAN (dokpim, kompim, protokol, admi
                                label(), adalah_admin() (peran dibaca dari DB tiap permintaan lewat g.pengguna, BUKAN session),
                                tolak_bukan_admin() -> 403 "Khusus Admin", @wajib_admin. Semua peran memakai semua fitur;
                                KHUSUS ADMIN = Pengaturan › Sistem › Pengguna dan Cadangan (gerbang + kartu + hasil Cari + peringatan
-                               cadangan Beranda). Rencana berikutnya: jejak dibuat/diubah oleh, akses tambahan per akun, pengaturan
-                               bersama hanya diubah Admin
+                               cadangan Beranda). Rencana berikutnya: pengaturan bersama hanya diubah Admin (tahap 5)
 app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM. DATA TIM (Arsip Lembur + foto, Materi Podcast):
                                kolom tim (KOLOM_SUSULAN, bawaan 'admin' = data lama) = tim_pembuat(pengguna_id) saat dibuat (dibaca
                                dari DB, aman di thread); syarat_tim(kolom, modul, tim) -> (sql, param) / boleh_tim(baris); tim lain =
                                404. DATA PRIBADI (Buat SPT, Daftar Hadir, Pemecah SPT, Boarding Pass, Gabungkan PDF): syarat_milik(kolom,
                                uid) -> pembuat saja. ADMIN MELIHAT & MENGUBAH SEMUA (kecuali Histori berkas Beranda = buatan
-                               sendiri; Log tetap per pengguna). Tanpa g.pengguna (CLI) = konteks sistem (semua). Tahap 4 cukup
-                               mengubah tim_terlihat(). JEJAK (tahap 3): kolom diubah_oleh (KOLOM_SUSULAN) di liputan, materi_podcast, spt_buat, boarding_pass diisi akses.pengubah() di SETIAP UPDATE yang memajukan diubah (COALESCE: thread/CLI tanpa pengguna tidak menghapusnya; simpan Lembur tanpa perubahan tidak mengubahnya); makro jejak(r) di ui.html + filter |nama_pengguna (akses.nama_pengguna, semua nama dimuat sekali per permintaan) = "Dibuat oleh X · waktu" + "Diubah terakhir oleh Y · waktu" (data lama tanpa nama); Pemecah SPT & Gabungkan PDF: "oleh X". Admin: saringan ?tim= di /liputan & /podcast/materi, "Pindahkan ke tim…"
+                               sendiri; Log tetap per pengguna). Tanpa g.pengguna (CLI) = konteks sistem (semua). AKSES TAMBAHAN (tahap 4): tabel
+                               akses_tambahan (pengguna_id, modul ∈ MODUL_TIM [arsip_liputan, materi_podcast], tim; ikut Cadangan
+                               TABEL_UTAMA) -> tim_terlihat(modul) = tim sendiri + tambahan (lihat & ubah seperti anggota; disimpan
+                               per permintaan di g); SELALU kirim modul ke syarat_tim (berkas._syarat_lihat per alat). Admin mengatur di
+                               Pengguna (aksi=akses, centang akses_<uid>="modul:tim"; akun Admin ditolak). pilihan_tim_lihat(modul) =
+                               saringan ?tim= & "Tim X" di daftar, tampil bila > 1 tim (juga bukan Admin). JEJAK (tahap 3): kolom diubah_oleh (KOLOM_SUSULAN) di liputan, materi_podcast, spt_buat, boarding_pass diisi akses.pengubah() di SETIAP UPDATE yang memajukan diubah (COALESCE: thread/CLI tanpa pengguna tidak menghapusnya; simpan Lembur tanpa perubahan tidak mengubahnya); makro jejak(r) di ui.html + filter |nama_pengguna (akses.nama_pengguna, semua nama dimuat sekali per permintaan) = "Dibuat oleh X · waktu" + "Diubah terakhir oleh Y · waktu" (data lama tanpa nama); Pemecah SPT & Gabungkan PDF: "oleh X". Admin: saringan ?tim= di /liputan & /podcast/materi, "Pindahkan ke tim…"
                                (POST /liputan/pindah-tim [id=.., tim_tujuan, kembali=detail] dari daftar & panel kegiatan; POST
                                /podcast/materi/<id>/pindah-tim), keterangan "Tim X" di daftar. Materi: before_request blueprint
                                memeriksa setiap rute ber-<materi_id>. Pemilih SPT Lembur = daftar_spt(per_tim=True) (SPT buatan
@@ -672,7 +675,7 @@ tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (ve
 tests/test_multi_akun.py       uji multi akun (akun pertama Admin, DB lama -> admin, tambah/ubah/nonaktif/atur ulang sandi,
                                wajib ganti sandi, minimal satu Admin, 403 non-admin di Pengguna & Cadangan, kartu & Cari tersembunyi;
                                UjiDataTim: kegiatan/materi per tim [daftar, rute 404, Cari, Direktori], saringan Tim, pindah tim,
-                               data pribadi pembuat + Admin, pemilih SPT per tim)
+                               data pribadi pembuat + Admin, pemilih SPT per tim; UjiJejak; UjiAksesTambahan)
 tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas milik/terlihat, cari, pohon Direktori + kunci tak sah,
                                pohon sampai folder bulan + /arsip?bulan=, Buat baru per halaman, pin/lepas + kembali aman, kunjungan hanya GET html halaman alat, Arsip, Panduan, tabel di Cadangan)
 ```

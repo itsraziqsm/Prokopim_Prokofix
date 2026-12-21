@@ -4,6 +4,8 @@
 - Ubah nama & peran, nonaktifkan/aktifkan, atur ulang kata sandi (sementara lagi).
 - Akun TIDAK pernah dihapus: banyak tabel memakai ON DELETE CASCADE ke pengguna, jadi menghapus akun bisa ikut
   menghapus SPT, surat, dan lognya. Akun yang tidak dipakai lagi cukup dinonaktifkan.
+- Akses tambahan (tahap 4): akun boleh melihat & mengubah data tim lain per modul data tim (akses.MODUL_TIM);
+  tidak berlaku untuk Admin (Admin sudah melihat semua).
 - Selalu tersisa minimal satu Admin aktif; Admin tidak bisa menonaktifkan/menurunkan dirinya sendiri.
 """
 import secrets
@@ -11,7 +13,7 @@ import secrets
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 
-from . import log_proses, peran
+from . import akses, log_proses, peran
 from .auth import cek_sandi_baru, periksa_isian_akun
 from .db import ambil_db
 
@@ -29,9 +31,18 @@ def _daftar():
         "FROM pengguna ORDER BY aktif DESC, nama_lengkap COLLATE NOCASE").fetchall()
 
 
+def _akses_semua():
+    """{pengguna_id: {(modul, tim), ...}} akses tambahan semua akun (satu query)."""
+    hasil = {}
+    for b in ambil_db().execute("SELECT pengguna_id, modul, tim FROM akses_tambahan"):
+        hasil.setdefault(b["pengguna_id"], set()).add((b["modul"], b["tim"]))
+    return hasil
+
+
 def _halaman(galat=None, isian=None, status_kode=200):
     return render_template("pengaturan/pengguna.html", judul_sub="Pengguna", bagian_sub="pengguna",
                            pengguna=_daftar(), pilihan_peran=list(peran.PERAN.items()),
+                           akses_tambahan=_akses_semua(), modul_tim=akses.MODUL_TIM,
                            galat=galat or {}, isian=isian or {}), status_kode
 
 
@@ -108,6 +119,21 @@ def aksi(uid):
         log_proses.catat("akun", "Ubah akun",
                          detail=f"{akun['nama_pengguna']} ({peran.label(isian[kp])})")
         flash(f"Akun {akun['nama_pengguna']} disimpan.", "sukses")
+
+    elif aksi == "akses":
+        if akun["peran"] == peran.PERAN_ADMIN:
+            flash("Admin sudah melihat data semua tim; akses tambahan tidak diperlukan.", "info")
+            return redirect(url_for("kelola_akun.index", fokus=f"akun-{uid}"))
+        pasangan = []
+        for nilai in request.form.getlist(f"akses_{uid}"):
+            modul, _, tim = nilai.partition(":")
+            if modul in akses.MODUL_TIM and tim in peran.PERAN and tim != akun["peran"]:
+                pasangan.append((modul, tim))
+        akses.atur_akses_tambahan(uid, pasangan)
+        db.commit()
+        rincian = ", ".join(f"{akses.MODUL_TIM[m]} – {peran.label(t)}" for m, t in sorted(set(pasangan))) or "tidak ada"
+        log_proses.catat("akun", "Ubah akses tambahan", detail=f"{akun['nama_pengguna']}: {rincian}")
+        flash(f"Akses tambahan {akun['nama_pengguna']} disimpan.", "sukses")
 
     elif aksi in ("nonaktif", "aktif"):
         if aksi == "nonaktif":

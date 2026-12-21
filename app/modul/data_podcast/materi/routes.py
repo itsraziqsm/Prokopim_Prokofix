@@ -60,10 +60,11 @@ def _perlu_ekspor_ulang(materi):
 @bp.route("")
 def index():
     q = request.args.get("q", "").strip()[:100]
-    tim = request.args.get("tim", "") if peran.adalah_admin() else ""
-    tim = tim if tim in peran.PERAN else ""
+    tim = request.args.get("tim", "")      # disaring akses.syarat_tim: hanya tim yang boleh dilihat
+    tim_lihat = akses.pilihan_tim_lihat(ID_MODUL)
+    tim = tim if tim in dict(tim_lihat) else ""
     return render_template("data_podcast/materi/index.html", daftar=layanan.daftar_materi(q, tim), q=q,
-                           tim_pilih=tim, pilihan_tim=akses.pilihan_tim())
+                           tim_pilih=tim, tim_lihat=tim_lihat, pilihan_tim=akses.pilihan_tim())
 
 
 @bp.route("/<int:materi_id>/pindah-tim", methods=["POST"])

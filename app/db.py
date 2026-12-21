@@ -246,6 +246,15 @@ CREATE TABLE IF NOT EXISTS alat_kunjungan (
     PRIMARY KEY (pengguna_id, modul_id)
 );
 
+-- Multi akun tahap 4: AKSES TAMBAHAN per akun = akun boleh melihat & mengubah data tim lain pada satu modul
+-- data tim (modul = id di akses.MODUL_TIM, tim = kunci peran). Diatur Admin di Pengaturan › Sistem › Pengguna.
+CREATE TABLE IF NOT EXISTS akses_tambahan (
+    pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    modul        TEXT NOT NULL,
+    tim          TEXT NOT NULL,
+    PRIMARY KEY (pengguna_id, modul, tim)
+);
+
 -- Pengaturan aplikasi sederhana (nama -> nilai), mis. akun Instagram Prokopim.
 -- (Jangan menamai kolom "kunci": uji Cadangan memastikan tak ada kunci/sandi cadangan di database.)
 CREATE TABLE IF NOT EXISTS pengaturan (
