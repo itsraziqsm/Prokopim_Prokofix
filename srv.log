@@ -1,0 +1,26 @@
+ * Serving Flask app 'app'
+ * Debug mode: off
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:5077
+Press CTRL+C to quit
+127.0.0.1 - - [21/Dec/2026 14:15:18] "GET /siapkan HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:18] "GET /static/css/app.css?v=44e31a0c37 HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:18] "GET /static/img/logo-teks.png?v=e4f56db7e2 HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:18] "GET /static/js/app.js?v=10452a57a7 HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:18] "GET /static/img/logo.png?v=5c67a94624 HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:18] "POST /siapkan HTTP/1.1" 302 -
+127.0.0.1 - - [21/Dec/2026 14:15:18] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:18] "GET /pengaturan/petugas?tambah=1 HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:18] "POST /pengaturan/petugas HTTP/1.1" 302 -
+127.0.0.1 - - [21/Dec/2026 14:15:18] "GET /pengaturan/petugas HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:18] "GET /pengaturan/pengguna HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:19] "POST /pengaturan/pengguna HTTP/1.1" 302 -
+127.0.0.1 - - [21/Dec/2026 14:15:19] "GET /pengaturan/pengguna HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:19] "GET /masuk HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:19] "GET /static/css/app.css?v=44e31a0c37 HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:19] "GET /static/img/logo-teks.png?v=e4f56db7e2 HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:19] "GET /static/img/logo.png?v=5c67a94624 HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:19] "GET /static/js/app.js?v=10452a57a7 HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 14:15:19] "POST /masuk HTTP/1.1" 302 -
+127.0.0.1 - - [21/Dec/2026 14:15:19] "GET / HTTP/1.1" 302 -
+127.0.0.1 - - [21/Dec/2026 14:15:19] "GET /akun HTTP/1.1" 200 -

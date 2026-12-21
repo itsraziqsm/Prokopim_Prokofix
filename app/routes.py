@@ -15,7 +15,7 @@ from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
 from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul, kelompok_alat
-from .peran import PERAN, adalah_admin, label as label_peran
+from .peran import PERAN, adalah_admin, label as label_peran, tolak_bukan_admin
 from .ringkasan import perlu_cadangan
 from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
 
@@ -299,11 +299,26 @@ def _filter_label_peran(kunci):
     return label_peran(kunci)
 
 
+# Multi akun tahap 5: PENGATURAN BERSAMA (berlaku untuk semua akun) hanya diubah Admin. Akun lain melihat
+# sub-halamannya baca-saja (boleh_ubah False). Tampilan = per peramban (localStorage), tetap bebas.
+BAGIAN_BEBAS = {"tampilan"}
+
+
+@bp.before_app_request
+def _jaga_pengaturan_bersama():
+    """Semua POST /pengaturan/... milik blueprint ini (petugas, penandatangan, tokoh, sumber & akun Cari berita,
+    impor petugas, toggle Arsip Lembur) = khusus Admin -> 403. Pendaftaran tokoh otomatis dari formulir kegiatan
+    tetap jalan (bukan rute Pengaturan). Pengguna (kelola_akun) punya penjaganya sendiri."""
+    if (request.method == "POST" and request.blueprint == bp.name and request.path.startswith("/pengaturan/")
+            and getattr(g, "pengguna", None) is not None):
+        tolak_bukan_admin()
+
+
 def _halaman_sub(bagian, galat=None, isian=None, status_kode=200):
     """Render satu sub-halaman Pengaturan (juga dipakai ulang saat isian ditolak: galat inline, status 400)."""
     judul, templat, data = SUB_PENGATURAN[bagian]
     return render_template(templat, judul_sub=judul, bagian_sub=bagian, galat=galat or {}, isian=isian or {},
-                           **data()), status_kode
+                           boleh_ubah=bagian in BAGIAN_BEBAS or adalah_admin(), **data()), status_kode
 
 
 def _ke(endpoint, fokus=None):

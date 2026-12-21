@@ -34,6 +34,7 @@
 {% block keterangan %}<p class="text-redup">Penandatangan bawaan terpilih otomatis di SPT baru dan bisa diganti per SPT.</p>{% endblock %}
 
 {% block isi_sub %}
+{% if boleh_ubah %}
 <section class="panel max-w-4xl" aria-labelledby="judul-tambah-ttd">
   <form method="post" action="{{ url_for('utama.tambah_penandatangan') }}" class="grid gap-3 sm:grid-cols-2">
     {{ csrf_field() }}
@@ -42,8 +43,9 @@
     <div class="self-end"><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah penandatangan</span></button></div>
   </form>
 </section>
+{% endif %}
 
-<section id="daftar-penandatangan" class="panel mt-6 grid max-w-4xl gap-4" aria-labelledby="judul-penandatangan">
+<section id="daftar-penandatangan" class="panel {{ 'mt-6' if boleh_ubah }} grid max-w-4xl gap-4" aria-labelledby="judul-penandatangan">
   {{ kepala_daftar("penandatangan", "Penandatangan terdaftar", penandatangan|length, "Cari nama atau jabatan") }}
   {% if penandatangan|length %}
   <div id="wadah-penandatangan">
@@ -58,6 +60,7 @@
           <p class="text-sm whitespace-pre-line text-redup wrap-break-word">{{ t.jabatan }}</p>
           {% if t.pangkat or t.nip %}<p class="text-sm text-redup">{{ t.pangkat }}{% if t.pangkat and t.nip %} · {% endif %}{% if t.nip %}NIP {{ t.nip }}{% endif %}</p>{% endif %}
         </div>
+        {% if boleh_ubah %}
         <form method="post" action="{{ url_for('utama.aksi_penandatangan', ttd_id=t.id) }}" class="flex flex-wrap gap-1">
           {{ csrf_field() }}
           {% if not t.bawaan %}
@@ -68,7 +71,9 @@
                   data-konfirmasi="Hapus &quot;{{ t.nama }}&quot; dari daftar penandatangan? SPT yang sudah dibuat tidak berubah."
                   data-konfirmasi-judul="Hapus penandatangan" data-konfirmasi-tombol="Hapus">{{ ikon("hapus", "size-4") }}</button>
         </form>
+        {% endif %}
       </div>
+      {% if boleh_ubah %}
       <details class="mt-1" {% if galat.ttd == t.id %}open{% endif %}>
         <summary class="w-fit cursor-pointer text-sm font-medium text-aksen">Ubah</summary>
         <form method="post" action="{{ url_for('utama.aksi_penandatangan', ttd_id=t.id) }}" class="mt-3 grid gap-3 sm:grid-cols-2">
@@ -77,6 +82,7 @@
           <div class="self-end"><button type="submit" name="aksi" value="simpan" class="tombol tombol-sekunder">Simpan</button></div>
         </form>
       </details>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>

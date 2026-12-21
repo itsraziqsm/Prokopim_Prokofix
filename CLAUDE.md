@@ -146,7 +146,11 @@ app/peran.py                   MULTI AKUN: PERAN (dokpim, kompim, protokol, admi
                                label(), adalah_admin() (peran dibaca dari DB tiap permintaan lewat g.pengguna, BUKAN session),
                                tolak_bukan_admin() -> 403 "Khusus Admin", @wajib_admin. Semua peran memakai semua fitur;
                                KHUSUS ADMIN = Pengaturan › Sistem › Pengguna dan Cadangan (gerbang + kartu + hasil Cari + peringatan
-                               cadangan Beranda). Rencana berikutnya: pengaturan bersama hanya diubah Admin (tahap 5)
+                               cadangan Beranda). PENGATURAN BERSAMA (tahap 5): before_app_request routes._jaga_pengaturan_bersama = SEMUA POST
+                               /pengaturan/... blueprint utama -> Admin saja (403); _halaman_sub mengirim boleh_ubah (False untuk
+                               bukan Admin kecuali BAGIAN_BEBAS {tampilan}) -> templat tanpa formulir/tombol + alert di _sub.html;
+                               toggle Arsip Lembur di halaman depan hanya Admin. Tokoh baru dari formulir kegiatan/SPT tetap terdaftar.
+                               Sub-halaman pengaturan bersama BARU wajib ikut pola boleh_ubah
 app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM. DATA TIM (Arsip Lembur + foto, Materi Podcast):
                                kolom tim (KOLOM_SUSULAN, bawaan 'admin' = data lama) = tim_pembuat(pengguna_id) saat dibuat (dibaca
                                dari DB, aman di thread); syarat_tim(kolom, modul, tim) -> (sql, param) / boleh_tim(baris); tim lain =
@@ -675,7 +679,7 @@ tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (ve
 tests/test_multi_akun.py       uji multi akun (akun pertama Admin, DB lama -> admin, tambah/ubah/nonaktif/atur ulang sandi,
                                wajib ganti sandi, minimal satu Admin, 403 non-admin di Pengguna & Cadangan, kartu & Cari tersembunyi;
                                UjiDataTim: kegiatan/materi per tim [daftar, rute 404, Cari, Direktori], saringan Tim, pindah tim,
-                               data pribadi pembuat + Admin, pemilih SPT per tim; UjiJejak; UjiAksesTambahan)
+                               data pribadi pembuat + Admin, pemilih SPT per tim; UjiJejak; UjiAksesTambahan; UjiPengaturanBersama)
 tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas milik/terlihat, cari, pohon Direktori + kunci tak sah,
                                pohon sampai folder bulan + /arsip?bulan=, Buat baru per halaman, pin/lepas + kembali aman, kunjungan hanya GET html halaman alat, Arsip, Panduan, tabel di Cadangan)
 ```

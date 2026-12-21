@@ -1,11 +1,14 @@
 {#- Kerangka sub-halaman Pengaturan: breadcrumb "Pengaturan › <Tab> › <judul_sub>" (tab dari routes.TAB_SUB) + judul. Isi di blok isi_sub. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import breadcrumb %}
+{% from "komponen/ui.html" import breadcrumb, alert %}
 {% block judul %}{{ judul_sub }} · Pengaturan · {{ nama_aplikasi }}{% endblock %}
 
 {% block konten %}
 <div class="mb-6">{{ breadcrumb(remah_pengaturan(bagian_sub) + [(judul_sub, None)]) }}</div>
 <h1 class="mb-2">{{ judul_sub }}</h1>
 {% block keterangan %}{% endblock %}
+{% if boleh_ubah is defined and not boleh_ubah %}
+<div class="mt-4 max-w-4xl">{{ alert("Pengaturan ini berlaku untuk semua akun dan hanya dapat diubah Admin.", "info") }}</div>
+{% endif %}
 <div class="mt-6">{% block isi_sub %}{% endblock %}</div>
 {% endblock %}

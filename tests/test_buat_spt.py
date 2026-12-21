@@ -524,7 +524,7 @@ class UjiAlurSpt(DasarSpt):
         self.sql("UPDATE spt_buat SET pengguna_id = 99")
         for url in (f"/buat-spt/{sid}", f"/buat-spt/{sid}/unduh/docx", f"/buat-spt/baru?salin={sid}"):
             self.assertEqual(self.klien.get(url).status_code, 404, url)
-        self.post("/buat-spt/hapus", spt=str(sid))
+        self.klien.post("/buat-spt/hapus", data={"csrf_token": self.token("/buat-spt/baru"), "spt": str(sid)})
         self.assertEqual(self.sql("SELECT COUNT(*) FROM spt_buat")[0][0], 1)
 
     def test_cari_global(self):

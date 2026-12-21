@@ -51,6 +51,12 @@
     {% endif %}
 
     {% if tab_sub.arsip_lembur == tab %}
+    {% if not adalah_admin() %}
+    {#- Bukan Admin: pengaturan bersama hanya dilihat, tanpa toggle -#}
+    {{ kartu("Arsip Lembur", url_for('utama.pengaturan_arsip_lembur'), "dokumen-tulis",
+             "Perilaku formulir kegiatan, mis. simpan otomatis.",
+             "Simpan otomatis aktif" if simpan_otomatis else "Simpan otomatis mati") }}
+    {% else %}
     {% call kartu("Arsip Lembur", url_for('utama.pengaturan_arsip_lembur'), "dokumen-tulis",
                   "Perilaku formulir kegiatan, mis. simpan otomatis.",
                   "Simpan otomatis aktif" if simpan_otomatis else "Simpan otomatis mati") %}
@@ -68,6 +74,7 @@
       </button>
     </form>
     {% endcall %}
+    {% endif %}
     {% endif %}
     {% if tab_sub.cari_berita == tab %}
     {{ kartu("Cari berita", url_for('utama.pengaturan_cari_berita'), "cari",

@@ -405,3 +405,46 @@ class UjiAksesTambahan(DasarTim):
             f"akses_{self.uid('dedi')}": "arsip_liputan:dokpim"}).status_code, 403)
         self.atur("budi", "arsip_liputan:dokpim")      # akun Admin: tidak disimpan
         self.assertEqual(self.db("SELECT COUNT(*) FROM akses_tambahan"), [(0,)])
+
+
+class UjiPengaturanBersama(DasarTim):
+    """Tahap 5: pengaturan bersama hanya diubah Admin; akun lain melihat baca-saja."""
+
+    POST = ("/pengaturan/tokoh", "/pengaturan/tokoh/1", "/pengaturan/petugas", "/pengaturan/petugas/1",
+            "/pengaturan/petugas/hapus", "/pengaturan/petugas/impor", "/pengaturan/penandatangan",
+            "/pengaturan/penandatangan/1", "/pengaturan/sumber-cari", "/pengaturan/sumber-cari/1",
+            "/pengaturan/cari-berita", "/pengaturan/arsip-lembur")
+
+    def test_post_bukan_admin_ditolak(self):
+        token = self.token(self.citra, "/liputan/baru")
+        jumlah = self.db("SELECT COUNT(*) FROM tokoh")
+        for url in self.POST:
+            r = self.citra.post(url, data={"csrf_token": token, "tokoh_baru": "Tokoh Baru", "aksi": "hapus",
+                                           "simpan_otomatis": "1"})
+            self.assertEqual(r.status_code, 403, url)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tokoh"), jumlah)
+        # Admin tetap bisa
+        r = self.klien.post("/pengaturan/tokoh", data={"csrf_token": self.token(self.klien, "/pengaturan/tokoh"),
+                                                       "tokoh_baru": "Tokoh Baru"})
+        self.assertEqual(r.status_code, 302)
+
+    def test_halaman_baca_saja(self):
+        self.klien.post("/pengaturan/tokoh", data={"csrf_token": self.token(self.klien, "/pengaturan/tokoh"),
+                                                   "tokoh_baru": "Wali Kota"})
+        for url in ("/pengaturan/tokoh", "/pengaturan/petugas", "/pengaturan/penandatangan",
+                    "/pengaturan/cari-berita", "/pengaturan/arsip-lembur", "/pengaturan?tab=lembur"):
+            html = self.citra.get(url).get_data(as_text=True)
+            self.assertNotIn('method="post" action="/pengaturan/', html, url)
+            if url != "/pengaturan?tab=lembur":
+                self.assertIn("hanya dapat diubah Admin", html, url)
+        self.assertIn("Wali Kota", self.citra.get("/pengaturan/tokoh").get_data(as_text=True))
+        self.assertIn('action="/pengaturan/tokoh"', self.klien.get("/pengaturan/tokoh").get_data(as_text=True))
+        self.assertNotIn("hanya dapat diubah Admin", self.citra.get("/pengaturan/tampilan").get_data(as_text=True))
+
+    def test_tokoh_baru_dari_kegiatan_tetap_terdaftar(self):
+        r = self.citra.post("/liputan/baru", data={
+            "csrf_token": self.token(self.citra, "/liputan/baru"), "tanggal": "2026-10-13", "tokoh": "Kepala Dinas",
+            "tokoh_tambah": "Kepala Dinas", "kegiatan": "Rapat", "judul": "Judul", "isi": "Isi.",
+            "foto_per_lembar": "3", "status": "draf", "pakai_spt": "tidak"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM tokoh WHERE nama = 'Kepala Dinas'"), [(1,)])
