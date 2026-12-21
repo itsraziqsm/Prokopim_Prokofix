@@ -5,6 +5,7 @@ Jalankan dari folder proyek:
 
 Setiap uji memakai folder data sementara, jadi database asli di instance/ tidak tersentuh.
 """
+import os
 import re
 import shutil
 import sqlite3
@@ -88,6 +89,22 @@ class UjiModeDatabase(DasarUji):
             db = ambil_db()
             self.assertEqual(db.execute("PRAGMA journal_mode").fetchone()[0], "wal")
             self.assertEqual(db.execute("PRAGMA synchronous").fetchone()[0], 1)   # 1 = NORMAL
+
+    def test_penjaga_wal_hanya_di_mode_server(self):
+        from app import db as modul_db
+        jalur = self.app.config["DATABASE"]
+        self.klien.get("/siapkan")
+        self.assertNotIn(jalur, modul_db._penjaga)                 # TESTING: tanpa penjaga
+        self.app.testing = False
+        try:
+            self.klien.get("/siapkan")
+            self.klien.get("/siapkan")
+            self.assertIn(jalur, modul_db._penjaga)                # dibuka sekali saat request pertama
+            self.assertTrue(os.path.exists(jalur + "-wal"))         # -wal tidak dihapus di antara request
+        finally:
+            self.app.testing = True
+            modul_db.tutup_penjaga(jalur)
+        self.assertNotIn(jalur, modul_db._penjaga)
 
 
 class UjiMasuk(DasarUji):
