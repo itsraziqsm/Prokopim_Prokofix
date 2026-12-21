@@ -103,6 +103,21 @@
     {% endfor %}
   </section>
 
+  {% if liputan and adalah_admin() %}
+  {# Admin: tim pemilik kegiatan (data lama awalnya milik tim Admin) #}
+  <form method="post" action="{{ url_for('arsip_liputan.pindah_tim') }}" class="panel grid gap-3 p-5!"
+        data-konfirmasi="Pindahkan kegiatan ini ke tim lain? Anggota tim lama tidak akan melihatnya lagi."
+        data-konfirmasi-judul="Pindahkan ke tim" data-konfirmasi-tombol="Pindahkan">
+    {{ csrf_field() }}
+    <input type="hidden" name="id" value="{{ liputan.id }}">
+    <input type="hidden" name="kembali" value="detail">
+    <label for="tim-tujuan" class="label">Tim pemilik</label>
+    <select id="tim-tujuan" name="tim_tujuan" class="input">
+      {% for kode, label in pilihan_tim %}<option value="{{ kode }}" {% if kode == liputan.tim %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="tombol tombol-sekunder justify-self-start">Pindahkan</button>
+  </form>
+  {% endif %}
 </aside>
 
 <div class="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">

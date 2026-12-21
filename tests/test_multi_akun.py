@@ -1,0 +1,318 @@
+"""Uji multi-akun tahap 1: peran, halaman Pengguna (Admin), sandi sementara, akun nonaktif, halaman khusus Admin."""
+import re
+import sqlite3
+from contextlib import closing
+
+from tests.test_aplikasi import SANDI, DasarUji
+
+SANDI_SEMENTARA = "sementara-77x"
+SANDI_BARU = "milik-sendiri-55q"
+
+
+class DasarMultiAkun(DasarUji):
+    def setUp(self):
+        super().setUp()
+        self.buat_akun()          # budi = akun pertama = Admin (klien self.klien sudah masuk)
+
+    def db(self, sql, *arg):
+        with closing(sqlite3.connect(f"{self.folder}/superapp.db")) as d:
+            hasil = d.execute(sql, arg).fetchall()
+            d.commit()
+            return hasil
+
+    def tambah(self, nama="citra", peran="dokpim", sandi=SANDI_SEMENTARA, **lain):
+        data = {"csrf_token": self.token(self.klien, "/pengaturan/pengguna"), "nama_lengkap": nama.title(),
+                "nama_pengguna": nama, "peran": peran, "sandi": sandi, "konfirmasi": sandi, **lain}
+        return self.klien.post("/pengaturan/pengguna", data=data)
+
+    def uid(self, nama):
+        return self.db("SELECT id FROM pengguna WHERE nama_pengguna = ?", nama)[0][0]
+
+    def aksi(self, nama, **data):
+        return self.klien.post(f"/pengaturan/pengguna/{self.uid(nama)}",
+                               data={"csrf_token": self.token(self.klien, "/pengaturan/pengguna"), **data})
+
+    def klien_baru(self, nama="citra", sandi=SANDI_SEMENTARA, ganti=True):
+        """Klien lain yang masuk sebagai akun `nama` (dan mengganti sandi sementara bila ganti=True)."""
+        k = self.app.test_client()
+        self.masuk(k, sandi=sandi, nama=nama)
+        if ganti:
+            k.post("/akun", data={"csrf_token": self.token(k, "/akun"), "sandi_lama": sandi,
+                                  "sandi_baru": SANDI_BARU, "konfirmasi": SANDI_BARU})
+        return k
+
+
+class UjiPeranDasar(DasarMultiAkun):
+    def test_akun_pertama_admin_dan_tampil_di_sidebar(self):
+        self.assertEqual(self.db("SELECT peran, aktif, wajib_ganti_sandi FROM pengguna"), [("admin", 1, 0)])
+        teks = self.klien.get("/").get_data(as_text=True)
+        self.assertIn("Budi Santoso, Admin", teks)
+        self.assertNotIn(">User<", teks)
+
+    def test_akun_lama_tanpa_kolom_peran_jadi_admin(self):
+        # Database versi lama: kolom peran belum ada -> ditambah KOLOM_SUSULAN dengan bawaan admin
+        with closing(sqlite3.connect(f"{self.folder}/superapp.db")) as d:
+            d.execute("ALTER TABLE pengguna DROP COLUMN peran")
+            d.commit()
+        from app import create_app
+        create_app({"TESTING": True}, instance_path=self.folder)
+        self.assertEqual(self.db("SELECT peran FROM pengguna"), [("admin",)])
+
+
+class UjiKelolaAkun(DasarMultiAkun):
+    def test_tambah_akun_lalu_wajib_ganti_sandi(self):
+        r = self.tambah()
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.db("SELECT peran, aktif, wajib_ganti_sandi FROM pengguna WHERE nama_pengguna='citra'"),
+                         [("dokpim", 1, 1)])
+        k = self.app.test_client()
+        self.masuk(k, sandi=SANDI_SEMENTARA, nama="citra")
+        for url in ("/", "/alat", "/liputan", "/pengaturan"):          # semua halaman -> /akun
+            self.assertTrue(k.get(url).location.endswith("/akun"), url)
+        teks = k.get("/akun").get_data(as_text=True)
+        self.assertIn("kata sandi sementara dari Admin", teks)
+        # sandi baru sama dengan sementara ditolak
+        r = k.post("/akun", data={"csrf_token": self.token(k, "/akun"), "sandi_lama": SANDI_SEMENTARA,
+                                  "sandi_baru": SANDI_SEMENTARA, "konfirmasi": SANDI_SEMENTARA})
+        self.assertEqual(r.status_code, 400)
+        r = k.post("/akun", data={"csrf_token": self.token(k, "/akun"), "sandi_lama": SANDI_SEMENTARA,
+                                  "sandi_baru": SANDI_BARU, "konfirmasi": SANDI_BARU})
+        self.assertTrue(r.location.endswith("/"))
+        self.assertEqual(k.get("/alat").status_code, 200)
+        self.assertEqual(self.db("SELECT wajib_ganti_sandi FROM pengguna WHERE nama_pengguna='citra'"), [(0,)])
+        self.assertIn("Citra, Dokpim", k.get("/").get_data(as_text=True))
+
+    def test_validasi_tambah(self):
+        self.tambah()
+        r = self.tambah()                                                 # nama pengguna kembar
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("sudah dipakai", r.get_data(as_text=True))
+        r = self.tambah(nama="dodi", peran="raja")                        # peran tak dikenal
+        self.assertIn("Pilih peran akun", r.get_data(as_text=True))
+        r = self.tambah(nama="dodi", sandi="123")                         # sandi lemah
+        self.assertEqual(r.status_code, 400)
+        r = self.tambah(nama="ada spasi")
+        self.assertIn("tanpa spasi", r.get_data(as_text=True))
+        self.assertEqual(self.db("SELECT COUNT(*) FROM pengguna")[0][0], 2)
+
+    def test_ubah_peran_dan_nama(self):
+        self.tambah()
+        uid = self.uid("citra")
+        r = self.aksi("citra", aksi="simpan", **{f"nama_{uid}": "Citra Lestari", f"peran_{uid}": "kompim"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.db("SELECT nama_lengkap, peran FROM pengguna WHERE id=?", uid),
+                         [("Citra Lestari", "kompim")])
+
+    def test_admin_tidak_bisa_menurunkan_atau_menonaktifkan_diri(self):
+        uid = self.uid("budi")
+        r = self.aksi("budi", aksi="simpan", **{f"nama_{uid}": "Budi", f"peran_{uid}": "dokpim"})
+        self.assertEqual(r.status_code, 400)
+        self.aksi("budi", aksi="nonaktif")
+        self.assertEqual(self.db("SELECT peran, aktif FROM pengguna WHERE id=?", uid), [("admin", 1)])
+
+    def test_minimal_satu_admin_aktif(self):
+        self.tambah(nama="admin2", peran="admin")
+        uid = self.uid("admin2")
+        # admin2 boleh diturunkan karena budi tetap Admin aktif
+        self.aksi("admin2", aksi="simpan", **{f"nama_{uid}": "A2", f"peran_{uid}": "dokpim"})
+        self.assertEqual(self.db("SELECT peran FROM pengguna WHERE id=?", uid), [("dokpim",)])
+
+    def test_nonaktif_langsung_keluar_dan_tidak_bisa_masuk(self):
+        self.tambah()
+        k = self.klien_baru()
+        self.assertEqual(k.get("/alat").status_code, 200)
+        self.aksi("citra", aksi="nonaktif")
+        r = k.get("/alat")
+        self.assertIn("/masuk", r.location)                                # sesi berakhir
+        k2 = self.app.test_client()
+        r = self.masuk(k2, sandi=SANDI_BARU, nama="citra")
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("dinonaktifkan", r.get_data(as_text=True))
+        r = self.masuk(k2, sandi="salah-sekali-9", nama="citra")         # sandi salah: pesan umum
+        self.assertNotIn("dinonaktifkan", r.get_data(as_text=True))
+        self.aksi("citra", aksi="aktif")
+        self.assertEqual(self.masuk(k2, sandi=SANDI_BARU, nama="citra").status_code, 302)
+
+    def test_atur_ulang_sandi_jadi_sementara(self):
+        self.tambah()
+        k = self.klien_baru()
+        uid = self.uid("citra")
+        r = self.aksi("citra", aksi="sandi", **{f"sandi_{uid}": "reset-baru-31k", f"konfirmasi_{uid}": "reset-baru-31k"})
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("/masuk", k.get("/alat").location)                  # sesi lama berakhir
+        k2 = self.klien_baru(sandi="reset-baru-31k", ganti=False)
+        self.assertTrue(k2.get("/alat").location.endswith("/akun"))
+        r = self.aksi("citra", aksi="sandi", **{f"sandi_{uid}": "1", f"konfirmasi_{uid}": "1"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_akun_tidak_bisa_dihapus(self):
+        self.tambah()
+        r = self.aksi("citra", aksi="hapus")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM pengguna")[0][0], 2)
+
+
+class UjiKhususAdmin(DasarMultiAkun):
+    def test_bukan_admin_ditolak(self):
+        self.tambah()
+        k = self.klien_baru()
+        for url in ("/pengaturan/pengguna", "/cadangan", "/cadangan/sandi-baru", "/cadangan/kunci"):
+            self.assertEqual(k.get(url).status_code, 403, url)
+        r = k.post("/pengaturan/pengguna", data={"csrf_token": self.token(k, "/akun"), "nama_lengkap": "X",
+                                                  "nama_pengguna": "x", "peran": "admin", "sandi": SANDI,
+                                                  "konfirmasi": SANDI})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM pengguna")[0][0], 2)
+        teks = k.get("/pengaturan?tab=sistem").get_data(as_text=True)
+        self.assertNotIn('href="/pengaturan/pengguna"', teks)
+        self.assertNotIn('href="/cadangan"', teks)
+        self.assertNotIn("Belum ada cadangan", k.get("/").get_data(as_text=True))
+        data = k.get("/cari/saran?q=cadangan").get_json()
+        self.assertFalse([h for kel in data["kelompok"] for h in kel["hasil"] if "/cadangan" in h["url"]])
+
+    def test_admin_melihat_kartu_dan_halaman(self):
+        teks = self.klien.get("/pengaturan?tab=sistem").get_data(as_text=True)
+        self.assertIn('href="/pengaturan/pengguna"', teks)
+        self.assertIn('href="/cadangan"', teks)
+        teks = self.klien.get("/pengaturan/pengguna").get_data(as_text=True)
+        self.assertRegex(teks, r"(?s)Pengaturan.*Sistem.*Pengguna")
+        self.assertIn("(Anda)", teks)
+        self.assertEqual(len(re.findall(r'<option value="(dokpim|kompim|protokol|admin|penilai)"', teks)), 10)   # formulir tambah + satu akun
+        # Menu aktif = Pengaturan saja (bukan Alat), di sidebar & navigasi ponsel
+        self.assertNotRegex(teks, r'href="/alat"[^>]*aria-current="page"')
+        self.assertRegex(teks, r'href="/pengaturan"[^>]*aria-current="page"')
+
+    def test_halaman_masuk_lupa_sandi(self):
+        self.keluar(self.klien)
+        self.assertIn("Hubungi Admin", self.klien.get("/masuk").get_data(as_text=True))
+
+
+class UjiDataTim(DasarMultiAkun):
+    """Tahap 2: data tim (Arsip Lembur, Materi Podcast) & data pribadi; Admin melihat semua."""
+
+    def setUp(self):
+        super().setUp()
+        self.tambah("citra", "dokpim")
+        self.tambah("eka", "dokpim")
+        self.tambah("dedi", "kompim")
+        self.citra, self.eka, self.dedi = (self.klien_baru(n) for n in ("citra", "eka", "dedi"))
+
+    def kegiatan(self, k, judul="Rapat Koordinasi Banjir"):
+        r = k.post("/liputan/baru", data={
+            "csrf_token": self.token(k, "/liputan/baru"), "tanggal": "2026-10-13", "tokoh": "Wali", "kegiatan": "Rapat",
+            "judul": judul, "isi": "Isi berita.", "foto_per_lembar": "3", "status": "draf", "pakai_spt": "tidak"})
+        self.assertEqual(r.status_code, 302)
+        return int(r.location.split("/liputan/")[1].split("#")[0])
+
+    def materi(self, k, judul="Materi Mitigasi"):
+        r = k.post("/podcast/materi/baru", data={"csrf_token": self.token(k, "/podcast/materi/baru"),
+                                                   "judul": judul, "keterangan": ""})
+        self.assertEqual(r.status_code, 302)
+        return int(r.location.rstrip("/").split("/")[-1])
+
+    def test_kegiatan_lembur_hanya_untuk_tim_dan_admin(self):
+        lid = self.kegiatan(self.citra)
+        self.assertEqual(self.db("SELECT tim FROM liputan WHERE id = ?", lid), [("dokpim",)])
+        # Tim lain: tidak ada di daftar, Cari, Direktori; semua rute kegiatan 404
+        self.assertNotIn("Rapat Koordinasi Banjir", self.dedi.get("/liputan").get_data(as_text=True))
+        for url in (f"/liputan/{lid}", f"/liputan/{lid}/unduh", f"/liputan/{lid}/paket", f"/liputan/{lid}/foto/1"):
+            self.assertEqual(self.dedi.get(url).status_code, 404, url)
+        r = self.dedi.post(f"/liputan/{lid}/hapus", data={"csrf_token": self.token(self.dedi, "/liputan/baru")})
+        self.assertEqual(r.status_code, 404)
+        saran = self.dedi.get("/cari/saran?q=koordinasi banjir").get_json()
+        self.assertFalse(any(k["id"] == "kegiatan" and k["total"] for k in saran["kelompok"]))
+        self.assertNotIn("2026", self.dedi.get("/arsip/pohon?simpul=arsip_liputan").get_data(as_text=True))
+        # Anggota tim yang sama melihat & mengubah
+        self.assertIn("Rapat Koordinasi Banjir", self.eka.get("/liputan").get_data(as_text=True))
+        self.assertEqual(self.eka.get(f"/liputan/{lid}").status_code, 200)
+        saran = self.eka.get("/cari/saran?q=koordinasi banjir").get_json()
+        self.assertTrue(any(k["id"] == "kegiatan" and k["total"] for k in saran["kelompok"]))
+        # Admin melihat semua, dengan keterangan tim
+        teks = self.klien.get("/liputan").get_data(as_text=True)
+        self.assertIn("Rapat Koordinasi Banjir", teks)
+        self.assertIn("Tim Dokpim", teks)
+        self.assertNotIn("Tim Dokpim", self.eka.get("/liputan").get_data(as_text=True))
+
+    def test_saringan_tim_hanya_admin(self):
+        self.kegiatan(self.citra, "Kegiatan Dokpim")
+        self.kegiatan(self.dedi, "Kegiatan Kompim")
+        teks = self.klien.get("/liputan?tim=kompim").get_data(as_text=True)
+        self.assertIn("Kegiatan Kompim", teks)
+        self.assertNotIn("Kegiatan Dokpim", teks)
+        self.assertIn('id="f-tim"', teks)
+        teks = self.citra.get("/liputan?tim=kompim").get_data(as_text=True)      # bukan Admin: diabaikan
+        self.assertIn("Kegiatan Dokpim", teks)
+        self.assertNotIn("Kegiatan Kompim", teks)
+        self.assertNotIn('id="f-tim"', teks)
+
+    def test_data_lama_milik_admin_lalu_dipindah_ke_tim(self):
+        lid = self.kegiatan(self.klien, "Kegiatan Lama")
+        mid = self.materi(self.klien, "Materi Lama")
+        self.assertEqual(self.db("SELECT tim FROM liputan"), [("admin",)])
+        self.assertEqual(self.citra.get(f"/liputan/{lid}").status_code, 404)
+        self.assertEqual(self.citra.get(f"/podcast/materi/{mid}").status_code, 404)
+        # Bukan Admin tidak boleh memindahkan
+        r = self.citra.post("/liputan/pindah-tim", data={"csrf_token": self.token(self.citra, "/liputan/baru"),
+                                                          "id": str(lid), "tim_tujuan": "dokpim"})
+        self.assertEqual(r.status_code, 403)
+        # Admin memindahkan (massal dari daftar & satu materi)
+        r = self.klien.post("/liputan/pindah-tim", data={"csrf_token": self.token(self.klien, "/liputan/baru"),
+                                                         "id": str(lid), "tim_tujuan": "dokpim"})
+        self.assertEqual(r.status_code, 302)
+        r = self.klien.post(f"/podcast/materi/{mid}/pindah-tim", data={
+            "csrf_token": self.token(self.klien, "/podcast/materi/baru"), "tim_tujuan": "dokpim"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.citra.get(f"/liputan/{lid}").status_code, 200)
+        self.assertEqual(self.citra.get(f"/podcast/materi/{mid}").status_code, 200)
+        self.assertEqual(self.dedi.get(f"/liputan/{lid}").status_code, 404)
+        # Tim tak dikenal ditolak
+        r = self.klien.post(f"/podcast/materi/{mid}/pindah-tim", data={
+            "csrf_token": self.token(self.klien, "/podcast/materi/baru"), "tim_tujuan": "rahasia"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_materi_podcast_per_tim(self):
+        mid = self.materi(self.citra)
+        self.assertEqual(self.db("SELECT tim FROM materi_podcast"), [("dokpim",)])
+        self.assertNotIn("Materi Mitigasi", self.dedi.get("/podcast/materi").get_data(as_text=True))
+        for url in (f"/podcast/materi/{mid}", f"/podcast/materi/{mid}/baca", f"/podcast/materi/{mid}/unduh"):
+            self.assertEqual(self.dedi.get(url).status_code, 404, url)
+        r = self.dedi.post(f"/podcast/materi/{mid}/instansi", data={
+            "csrf_token": self.token(self.dedi, "/podcast/materi/baru"), "nama": "Dinas X"})
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(self.eka.get(f"/podcast/materi/{mid}/baca").status_code, 200)
+        self.assertIn("Materi Mitigasi", self.klien.get("/podcast/materi").get_data(as_text=True))
+
+    def test_data_pribadi_hanya_pembuat_dan_admin(self):
+        uid = self.uid("citra")
+        self.db("INSERT INTO gabung_hasil (pengguna_id, nama_berkas, jumlah_berkas) VALUES (?, 'Gabungan Citra.pdf', 2)",
+                uid)
+        hid = self.db("SELECT id FROM gabung_hasil")[0][0]
+        self.assertEqual(self.citra.get(f"/utilitas/gabung/hasil/{hid}").status_code, 200)
+        self.assertEqual(self.eka.get(f"/utilitas/gabung/hasil/{hid}").status_code, 404)      # tim sama pun tidak
+        self.assertEqual(self.klien.get(f"/utilitas/gabung/hasil/{hid}").status_code, 200)    # Admin
+        self.assertIn("Gabungan Citra.pdf", self.klien.get("/utilitas/gabung").get_data(as_text=True))
+        self.assertNotIn("Gabungan Citra.pdf", self.eka.get("/utilitas/gabung").get_data(as_text=True))
+        self.assertIn("Gabungan Citra.pdf", self.klien.get("/arsip").get_data(as_text=True))
+        self.assertNotIn("Gabungan Citra.pdf", self.eka.get("/arsip").get_data(as_text=True))
+        # Histori berkas Beranda Admin tetap hanya buatan sendiri
+        self.assertNotIn("Gabungan Citra.pdf", self.klien.get("/").get_data(as_text=True))
+
+    def test_pilihan_spt_lembur_per_tim(self):
+        self.db("INSERT INTO spt_batch (pengguna_id, nama_berkas_asli, format_keluaran) VALUES (?, 'a.docx', 'word')",
+                self.uid("citra"))
+        bid = self.db("SELECT id FROM spt_batch")[0][0]
+        self.db("INSERT INTO spt (batch_id, urutan, nomor) VALUES (?, 1, '800/77/SPT-UJI')", bid)
+        sid = self.db("SELECT id FROM spt")[0][0]
+        self.assertIn("800/77/SPT-UJI", self.eka.get("/liputan/baru").get_data(as_text=True))       # tim sama
+        self.assertNotIn("800/77/SPT-UJI", self.dedi.get("/liputan/baru").get_data(as_text=True))   # tim lain
+        self.assertEqual(self.dedi.get(f"/liputan/spt/{sid}/docx").status_code, 404)
+        # Kegiatan tim Kompim yang (oleh Admin) ditautkan ke SPT itu tetap menampilkan & menyimpan SPT-nya
+        lid = self.kegiatan(self.dedi, "Kegiatan Kompim")
+        self.db("UPDATE liputan SET spt_id = ? WHERE id = ?", sid, lid)
+        self.assertIn("800/77/SPT-UJI", self.dedi.get(f"/liputan/{lid}").get_data(as_text=True))
+        r = self.dedi.post(f"/liputan/{lid}/simpan", data={
+            "csrf_token": self.token(self.dedi, "/liputan/baru"), "tanggal": "2026-10-13", "tokoh": "Wali",
+            "kegiatan": "Rapat", "judul": "Kegiatan Kompim", "isi": "Isi.", "foto_per_lembar": "3", "status": "draf",
+            "pakai_spt": "ya", "spt_id": str(sid)})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.db("SELECT spt_id FROM liputan WHERE id = ?", lid), [(sid,)])

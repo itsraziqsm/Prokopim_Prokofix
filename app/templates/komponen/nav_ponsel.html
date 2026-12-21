@@ -4,9 +4,9 @@
 
 {% set di_beranda = request.endpoint == "utama.dashboard" %}
 {% set di_alat = request.endpoint in ("utama.alat", "utama.modul")
-                 or request.blueprint not in (None, "utama", "auth", "cadangan", "cari") %}
+                 or request.blueprint not in (None, "utama", "auth", "cadangan", "kelola_akun", "cari") %}
 {% set di_teknis = request.path.startswith(url_for('utama.pengaturan')) or request.path.startswith(url_for('utama.log'))
-                   or request.blueprint == "cadangan" %}
+                   or request.blueprint in ("cadangan", "kelola_akun") %}
 
 {% macro item(label, url, nama_ikon, aktif) -%}
 <li>

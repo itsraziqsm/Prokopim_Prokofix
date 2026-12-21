@@ -11,7 +11,7 @@
 </div>
 
 <form method="get" action="{{ url_for('arsip_liputan.index') }}" class="panel mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end" role="search">
-  <div class="sm:col-span-2">
+  <div class="sm:col-span-2 {{ 'lg:col-span-1' if adalah_admin() }}">
     <label for="f-q" class="label">Cari</label>
     <input id="f-q" name="q" type="search" value="{{ q }}" class="input" placeholder="Judul, tokoh, kegiatan, isi, atau nomor SPT">
   </div>
@@ -44,10 +44,19 @@
       {% for kode, label in status.items() %}<option value="{{ kode }}" {% if kode == status_pilih %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </div>
+  {% if adalah_admin() %}
+  <div>
+    <label for="f-tim" class="label">Tim</label>
+    <select id="f-tim" name="tim" class="input">
+      <option value="">Semua</option>
+      {% for kode, label in pilihan_tim %}<option value="{{ kode }}" {% if kode == tim_pilih %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  {% endif %}
   <div class="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-6">
     <button type="submit" class="tombol tombol-sekunder">{{ ikon("cari", "size-4") }}<span>Cari</span></button>
-    {% if q or tokoh_pilih or tahun or bulan or status_pilih %}<a href="{{ url_for('arsip_liputan.index') }}" class="tombol tombol-teks">Atur ulang</a>{% endif %}
-    {% if q or tokoh_pilih or tahun or bulan or status_pilih %}<p class="text-sm text-redup">{{ total }} kegiatan cocok</p>{% endif %}
+    {% if q or tokoh_pilih or tahun or bulan or status_pilih or tim_pilih %}<a href="{{ url_for('arsip_liputan.index') }}" class="tombol tombol-teks">Atur ulang</a>{% endif %}
+    {% if q or tokoh_pilih or tahun or bulan or status_pilih or tim_pilih %}<p class="text-sm text-redup">{{ total }} kegiatan cocok</p>{% endif %}
   </div>
 </form>
 
@@ -64,6 +73,19 @@
   <button type="submit" class="tombol tombol-sekunder" data-perlu-pilihan>{{ ikon("unduh", "size-4") }}<span>Unduh terpilih (ZIP)</span></button>
   <button type="submit" class="tombol tombol-sekunder" formaction="{{ url_for('arsip_liputan.buat_ulang_massal') }}"
           data-perlu-pilihan data-tombol-progres="Menyiapkan…">{{ ikon("dokumen-pecah", "size-4") }}<span>Buat ulang Word terpilih</span></button>
+  {% if adalah_admin() %}
+  {# Admin: pindahkan kegiatan terpilih ke tim lain (data lama awalnya milik tim Admin) #}
+  <div class="flex items-center gap-2">
+    <label for="tim-tujuan" class="sr-only">Tim tujuan</label>
+    <select id="tim-tujuan" name="tim_tujuan" class="input w-auto">
+      <option value="">Pindahkan ke tim…</option>
+      {% for kode, label in pilihan_tim %}<option value="{{ kode }}">{{ label }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="tombol tombol-sekunder" formaction="{{ url_for('arsip_liputan.pindah_tim') }}"
+            data-perlu-pilihan data-konfirmasi="Pindahkan {n} kegiatan terpilih ke tim lain? Anggota tim lama tidak akan melihatnya lagi."
+            data-konfirmasi-judul="Pindahkan ke tim" data-konfirmasi-tombol="Pindahkan">Pindahkan</button>
+  </div>
+  {% endif %}
   <p class="text-sm text-redup" aria-live="polite"><span data-jumlah-dipilih>0</span> dipilih</p>
 </div>
 <div class="grid grid-cols-1 gap-8">
@@ -98,7 +120,8 @@
               </td>
               <td class="px-4 py-3">{{ l.tanggal|tanggal_id }}</td>
               <td class="px-4 py-3">{{ l.tokoh }}{% if l.tokoh and l.kegiatan %} – {% endif %}{{ l.kegiatan }}</td>
-              <td class="px-4 py-3"><a href="{{ url_for('arsip_liputan.detail', liputan_id=l.id) }}" class="font-medium">{{ l.judul }}</a></td>
+              <td class="px-4 py-3"><a href="{{ url_for('arsip_liputan.detail', liputan_id=l.id) }}" class="font-medium">{{ l.judul }}</a>
+                {% if adalah_admin() %}<p class="mt-0.5 text-xs text-redup">Tim {{ l.tim|label_peran }}</p>{% endif %}</td>
               <td class="px-4 py-3 wrap-break-word">{{ (l.nomor_spt|jalur) if l.nomor_spt else "–" }}</td>
               <td class="px-4 py-3">{{ l.jumlah_foto }}</td>
               <td class="px-4 py-3">{% if l.status == "draf" %}<span class="lencana lencana-pengembangan">Draf</span>{% else %}Final{% endif %}</td>
@@ -115,14 +138,14 @@
 </form>
 
 {% if jumlah_halaman > 1 %}
-{% set filter = {"q": q, "tokoh": tokoh_pilih, "tahun": tahun, "bulan": bulan, "status": status_pilih} %}
+{% set filter = {"q": q, "tokoh": tokoh_pilih, "tahun": tahun, "bulan": bulan, "status": status_pilih, "tim": tim_pilih} %}
 <nav aria-label="Halaman arsip" class="mt-6 flex items-center justify-between gap-3 text-sm">
   {% if halaman > 1 %}<a class="tombol tombol-sekunder" href="{{ url_for('arsip_liputan.index', hal=halaman - 1, **filter) }}">Sebelumnya</a>{% else %}<span></span>{% endif %}
   <span class="text-redup">Halaman {{ halaman }} dari {{ jumlah_halaman }}</span>
   {% if halaman < jumlah_halaman %}<a class="tombol tombol-sekunder" href="{{ url_for('arsip_liputan.index', hal=halaman + 1, **filter) }}">Berikutnya</a>{% else %}<span></span>{% endif %}
 </nav>
 {% endif %}
-{% elif q or tokoh_pilih or tahun or bulan or status_pilih %}
+{% elif q or tokoh_pilih or tahun or bulan or status_pilih or tim_pilih %}
 <p class="text-redup">Tidak ada kegiatan yang cocok dengan pencarian.</p>
 {% else %}
 <p class="text-redup">Belum ada kegiatan di arsip.</p>

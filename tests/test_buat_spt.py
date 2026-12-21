@@ -26,6 +26,7 @@ from app.modul.buat_spt import dokumen, teks
 from app.modul.pemecah_spt import pdf
 from tests.test_cadangan import SANDI, DasarCadangan
 from tests.test_cari_berita import AKAR, NODE, DasarWeb
+from tests.test_aplikasi import jadikan_pengguna_biasa
 
 TEMPLAT = AKAR / "app/templat_docx/spt.docx"
 W = dokumen.W
@@ -518,6 +519,7 @@ class UjiAlurSpt(DasarSpt):
         self.assertNotIn("kemarin", teks_)
 
     def test_milik_pengguna_lain(self):
+        jadikan_pengguna_biasa(self.app)     # Admin melihat milik semua
         sid = self.buat()
         self.sql("UPDATE spt_buat SET pengguna_id = 99")
         for url in (f"/buat-spt/{sid}", f"/buat-spt/{sid}/unduh/docx", f"/buat-spt/baru?salin={sid}"):
@@ -643,6 +645,7 @@ class UjiDaftarHadir(DasarSpt):
         r.close()
 
     def test_milik_pengguna_lain(self):
+        jadikan_pengguna_biasa(self.app)     # Admin melihat milik semua
         sid = self.buat(daftar_hadir="1", pptk_id=str(self.pptk))
         self.sql("UPDATE spt_buat SET pengguna_id = 99")
         self.assertEqual(self.klien.get(f"/buat-spt/{sid}/daftar-hadir/unduh/docx").status_code, 404)
@@ -718,6 +721,7 @@ class UjiBukaCetakSpt(DasarSpt):
         self.assertEqual(self.buka(sid, "exe").status_code, 404)
 
     def test_milik_lain_dan_mode_server(self):
+        jadikan_pengguna_biasa(self.app)     # Admin melihat milik semua
         sid = self.buat()
         self.app.config["IZINKAN_BUKA_FOLDER"] = False
         self.assertEqual(self.buka(sid, "docx").status_code, 404)

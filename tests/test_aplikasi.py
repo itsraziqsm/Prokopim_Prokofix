@@ -21,6 +21,16 @@ from app.db import ambil_db
 SANDI = "rahasia123"
 
 
+def jadikan_pengguna_biasa(app, nama="budi", tim="dokpim"):
+    """Akun pertama = Admin (melihat semua). Uji "milik pengguna lain" memakai pengguna BIASA: ubah peran, dan
+    pindahkan data tim (Lembur, Materi) yang sudah ada ke tim yang sama agar tetap terlihat seperti sebelumnya."""
+    with closing(sqlite3.connect(f"{app.instance_path}/superapp.db")) as db:
+        db.execute("UPDATE pengguna SET peran = ? WHERE nama_pengguna = ?", (tim, nama))
+        db.execute("UPDATE liputan SET tim = ?", (tim,))
+        db.execute("UPDATE materi_podcast SET tim = ?", (tim,))
+        db.commit()
+
+
 class DasarUji(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.mkdtemp()
@@ -46,6 +56,9 @@ class DasarUji(unittest.TestCase):
 
     def keluar(self, klien):
         return klien.post("/keluar", data={"csrf_token": self.token(klien, "/akun")})
+
+    def jadikan_pengguna_biasa(self, nama="budi", tim="dokpim"):
+        jadikan_pengguna_biasa(self.app, nama, tim)
 
     def log_db(self):
         with closing(sqlite3.connect(f"{self.folder}/superapp.db")) as db:

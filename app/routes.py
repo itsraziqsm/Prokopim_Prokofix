@@ -15,6 +15,7 @@ from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
 from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul, kelompok_alat
+from .peran import PERAN, adalah_admin, label as label_peran
 from .ringkasan import perlu_cadangan
 from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
 
@@ -75,7 +76,7 @@ def dashboard():
         # Server berjalan di komputer pengguna, jadi jam server = jam pengguna
         sapaan=sapaan(sekarang.hour),
         tanggal=tanggal_indonesia(sekarang),
-        perlu_cadangan=perlu_cadangan(sekarang),
+        perlu_cadangan=adalah_admin() and perlu_cadangan(sekarang),
         disematkan=alat_pengguna.disematkan(uid),
         terakhir=alat_pengguna.terakhir_dipakai(uid),
         maks_pratinjau=alat_pengguna.MAKS_PRATINJAU,
@@ -264,7 +265,7 @@ TAB_SUB = {
     "tampilan": "umum", "akun": "umum",
     "arsip_lembur": "lembur", "cari_berita": "lembur",
     "tokoh": "spt", "petugas": "spt", "penandatangan": "spt",
-    "log": "sistem", "cadangan": "sistem",
+    "log": "sistem", "pengguna": "sistem", "cadangan": "sistem",
 }
 KUNCI_TAB_SESI = "tab_pengaturan"   # tab terakhir yang dibuka (cookie sesi Flask; bukan data rahasia)
 
@@ -283,7 +284,13 @@ def remah_pengaturan(bagian):
 @bp.app_context_processor
 def pembantu_pengaturan():
     """remah_pengaturan() tersedia di SEMUA template (sub-halaman, Log, Cadangan)."""
-    return {"remah_pengaturan": remah_pengaturan}
+    return {"remah_pengaturan": remah_pengaturan, "adalah_admin": adalah_admin,
+            "pilihan_tim": list(PERAN.items())}
+
+
+@bp.app_template_filter("label_peran")
+def _filter_label_peran(kunci):
+    return label_peran(kunci)
 
 
 def _halaman_sub(bagian, galat=None, isian=None, status_kode=200):
@@ -317,7 +324,7 @@ def pengaturan():
                 "petugas": hitung("SELECT COUNT(*) FROM spt_petugas WHERE aktif = 1"),
                 "penandatangan": hitung("SELECT COUNT(*) FROM spt_penandatangan")},
         simpan_otomatis=layanan_lembur.simpan_otomatis_aktif(),
-        perlu_cadangan=perlu_cadangan(datetime.now()))
+        perlu_cadangan=adalah_admin() and perlu_cadangan(datetime.now()))
 
 
 @bp.route("/pengaturan/tampilan")

@@ -1,7 +1,7 @@
-"""Halaman web Materi Podcast (alamat diawali /podcast/materi). Semua pengguna yang masuk melihat semua materi."""
+"""Halaman web Materi Podcast (alamat diawali /podcast/materi). Data TIM: anggota tim pembuat + Admin (app/akses.py)."""
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 
-from .... import log_proses
+from .... import akses, log_proses, peran
 from . import layanan
 from .pengurai import PANJANG_MAKS, ada_isi, html as jawaban_html, rapikan
 
@@ -16,9 +16,17 @@ def _filter_jawaban(teks):
 
 
 # ---------- Bantuan ----------
+@bp.before_request
+def _jaga_tim():
+    """Setiap rute ber-<materi_id> (termasuk instansi, unduh, ekspor): materi tim lain = 404."""
+    materi_id = (request.view_args or {}).get("materi_id")
+    if materi_id is not None:
+        _materi_atau_404(materi_id)
+
+
 def _materi_atau_404(materi_id):
     materi = layanan.ambil_materi(materi_id)
-    if materi is None:
+    if not akses.boleh_tim(materi, ID_MODUL):
         abort(404)
     return materi
 
@@ -52,7 +60,25 @@ def _perlu_ekspor_ulang(materi):
 @bp.route("")
 def index():
     q = request.args.get("q", "").strip()[:100]
-    return render_template("data_podcast/materi/index.html", daftar=layanan.daftar_materi(q), q=q)
+    tim = request.args.get("tim", "") if peran.adalah_admin() else ""
+    tim = tim if tim in peran.PERAN else ""
+    return render_template("data_podcast/materi/index.html", daftar=layanan.daftar_materi(q, tim), q=q,
+                           tim_pilih=tim, pilihan_tim=akses.pilihan_tim())
+
+
+@bp.route("/<int:materi_id>/pindah-tim", methods=["POST"])
+def pindah_tim(materi_id):
+    """Admin: pindahkan satu materi ke tim lain."""
+    peran.tolak_bukan_admin()
+    materi = _materi_atau_404(materi_id)
+    tim = request.form.get("tim_tujuan", "")
+    if tim not in peran.PERAN:
+        abort(400)
+    if tim != materi["tim"]:
+        layanan.pindahkan_tim(materi_id, tim)
+        log_proses.catat(ID_MODUL, "Pindahkan ke tim", detail=f"{materi['judul']} → {peran.label(tim)}")
+    flash(f"Materi kini milik tim {peran.label(tim)}.", "sukses")
+    return redirect(url_for(".detail", materi_id=materi_id))
 
 
 @bp.route("/baru")

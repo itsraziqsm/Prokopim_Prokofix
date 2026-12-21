@@ -12,6 +12,7 @@ from pathlib import Path
 
 from flask import current_app
 
+from .... import akses
 from ....db import ambil_db
 from ....waktu import BULAN
 from ...pemecah_spt import pdf
@@ -91,7 +92,8 @@ def _ke_dict(baris):
 
 def daftar(pengguna_id, q=""):
     """Riwayat milik pengguna, terbaru dulu. q menyaring nomor, tujuan, dan isi tabel (nama, tiket, rute)."""
-    sql, param = "SELECT * FROM boarding_pass WHERE pengguna_id = ?", [pengguna_id]
+    syarat, param = akses.syarat_milik("pengguna_id", pengguna_id)     # milik sendiri; Admin semua
+    sql = f"SELECT * FROM boarding_pass WHERE {syarat}"
     if q:
         pola = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         sql += " AND (nomor LIKE ? ESCAPE '\\' OR kepada LIKE ? ESCAPE '\\' OR penerbangan LIKE ? ESCAPE '\\')"
@@ -102,8 +104,9 @@ def daftar(pengguna_id, q=""):
 
 
 def ambil(surat_id, pengguna_id):
-    baris = ambil_db().execute("SELECT * FROM boarding_pass WHERE id = ? AND pengguna_id = ?",
-                               (surat_id, pengguna_id)).fetchone()
+    syarat, param = akses.syarat_milik("pengguna_id", pengguna_id)
+    baris = ambil_db().execute(f"SELECT * FROM boarding_pass WHERE id = ? AND {syarat}",
+                               (surat_id, *param)).fetchone()
     return _ke_dict(baris) if baris else None
 
 
@@ -187,8 +190,9 @@ def simpan_dan_buat(surat_id, isian, pengguna_id):
             folder = folder_surat(surat_id)
             db.execute("UPDATE boarding_pass SET nomor = ?, tanggal_surat = ?, kepada = ?, maskapai = ?, penerbangan = ?, ukuran = ?, "
                        "format_keluaran = ?, nama_docx = ?, nama_pdf = ?, status = ?, catatan = ?, "
-                       "diubah = datetime('now', 'localtime') WHERE id = ? AND pengguna_id = ?",
-                       (*nilai, surat_id, pengguna_id))
+                       "diubah = datetime('now', 'localtime') WHERE id = ? AND "
+                       + akses.syarat_milik("pengguna_id", pengguna_id)[0],
+                       (*nilai, surat_id, *akses.syarat_milik("pengguna_id", pengguna_id)[1]))
         if folder is None:
             raise GalatBerkas("Folder berkas surat ini tidak valid.")
         _ganti_isi_folder(folder, kerja)

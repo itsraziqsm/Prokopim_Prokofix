@@ -9,6 +9,7 @@ from pathlib import Path
 
 from flask import current_app
 
+from .... import akses
 from ....db import ambil_db
 from . import ekspor as ekspor_word
 from .pengurai import PANJANG_MAKS, ada_isi, rapikan
@@ -80,13 +81,15 @@ _RINGKAS_MATERI = """
 """
 
 
-def daftar_materi(cari=""):
-    """Semua materi (terbaru diubah di atas) beserta hitungan pertanyaan terjawab. Satu query."""
-    sql, param = _RINGKAS_MATERI, []
+def daftar_materi(cari="", tim=None):
+    """Materi tim yang terlihat (terbaru diubah di atas) beserta hitungan pertanyaan terjawab. Satu query.
+    tim = saringan "Tim" Admin."""
+    syarat, param = akses.syarat_tim("m.tim", "materi_podcast", tim)
+    sql = _RINGKAS_MATERI + f" WHERE {syarat}"
     if cari:
-        sql += " WHERE m.judul LIKE ? ESCAPE '\\' OR m.keterangan LIKE ? ESCAPE '\\'"
+        sql += " AND (m.judul LIKE ? ESCAPE '\\' OR m.keterangan LIKE ? ESCAPE '\\')"
         pola = "%" + re.sub(r"([\\%_])", r"\\\1", cari) + "%"
-        param = [pola, pola]
+        param += [pola, pola]
     sql += " ORDER BY m.diubah DESC, m.id DESC"
     return _db().execute(sql, param).fetchall()
 
@@ -97,8 +100,8 @@ def ambil_materi(materi_id):
 
 def buat_materi(judul, keterangan, pengguna_id):
     db = ambil_db()
-    kursor = db.execute("INSERT INTO materi_podcast (pengguna_id, judul, keterangan) VALUES (?, ?, ?)",
-                        (pengguna_id, judul, keterangan))
+    kursor = db.execute("INSERT INTO materi_podcast (pengguna_id, tim, judul, keterangan) VALUES (?, ?, ?, ?)",
+                        (pengguna_id, akses.tim_pembuat(pengguna_id), judul, keterangan))
     db.commit()
     return kursor.lastrowid
 
@@ -107,6 +110,12 @@ def ubah_materi(materi_id, judul, keterangan):
     db = ambil_db()
     db.execute("UPDATE materi_podcast SET judul = ?, keterangan = ?, diubah = datetime('now', 'localtime') "
                "WHERE id = ?", (judul, keterangan, materi_id))
+    db.commit()
+
+
+def pindahkan_tim(materi_id, tim):
+    db = ambil_db()
+    db.execute("UPDATE materi_podcast SET tim = ? WHERE id = ?", (tim, materi_id))
     db.commit()
 
 
@@ -133,8 +142,8 @@ def duplikat_materi(materi_id, pengguna_id):
     db = ambil_db()
     asal = db.execute("SELECT * FROM materi_podcast WHERE id = ?", (materi_id,)).fetchone()
     judul = f"{asal['judul']} (salinan)"[:PANJANG["judul"] + 10]
-    baru = db.execute("INSERT INTO materi_podcast (pengguna_id, judul, keterangan) VALUES (?, ?, ?)",
-                      (pengguna_id, judul, asal["keterangan"])).lastrowid
+    baru = db.execute("INSERT INTO materi_podcast (pengguna_id, tim, judul, keterangan) VALUES (?, ?, ?, ?)",
+                      (pengguna_id, akses.tim_pembuat(pengguna_id), judul, asal["keterangan"])).lastrowid
     for ins in db.execute("SELECT * FROM materi_instansi WHERE materi_id = ? ORDER BY urutan, id",
                           (materi_id,)).fetchall():
         iid = db.execute("INSERT INTO materi_instansi (materi_id, urutan, nama, selesai) VALUES (?, ?, ?, ?)",

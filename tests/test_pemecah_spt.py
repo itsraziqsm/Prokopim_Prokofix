@@ -557,8 +557,8 @@ class UjiAlurWeb(DasarBerkas):
     def test_batch_milik_orang_lain_tidak_terhapus(self):
         batch_id, folder = self.batch_jadi()
         db = self.db()
-        db.execute("INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token) "
-                   "VALUES ('Lain', 'lain', (SELECT sandi_hash FROM pengguna WHERE id = 1), 'x')")
+        db.execute("INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token, peran) "   # bukan Admin
+                   "VALUES ('Lain', 'lain', (SELECT sandi_hash FROM pengguna WHERE id = 1), 'x', 'dokpim')")
         db.commit()
         lain = self.app.test_client()
         lain.post("/masuk", data={"csrf_token": self.token("/masuk", lain), "nama_pengguna": "lain", "sandi": "rahasia123"})

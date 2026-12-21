@@ -30,6 +30,7 @@ class DasarBeranda(DasarUji):
             db.execute("INSERT INTO gabung_hasil (pengguna_id, nama_berkas, dibuat) VALUES "
                        "(1, 'Gabungan Saya.pdf', '2026-12-02 08:00:00')")
             db.commit()
+        self.jadikan_pengguna_biasa()     # budi = pengguna biasa (Admin melihat milik semua)
 
 
 class UjiDataBerkas(DasarBeranda):

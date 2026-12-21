@@ -1,10 +1,13 @@
 {% extends "base.html" %}
-{% from "komponen/ui.html" import field, breadcrumb %}
+{% from "komponen/ui.html" import alert, field, breadcrumb %}
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Akun saya · {{ nama_aplikasi }}{% endblock %}
 {% block konten %}
 <div class="mb-4">{{ breadcrumb(remah_pengaturan("akun") + [("Akun saya", None)]) }}</div>
 <h1 class="mb-6">Akun saya</h1>
+{% if g.pengguna.wajib_ganti_sandi %}
+<div class="mb-6 max-w-3xl">{{ alert("Anda masih memakai kata sandi sementara dari Admin. Ganti dulu untuk membuka halaman lain.", "peringatan") }}</div>
+{% endif %}
 
 <div class="grid items-start gap-6 lg:grid-cols-5">
   <section class="panel lg:col-span-2" aria-labelledby="judul-profil">
@@ -12,6 +15,7 @@
     <dl class="grid gap-3">
       <div><dt class="text-sm text-redup">Nama lengkap</dt><dd class="font-semibold">{{ g.pengguna.nama_lengkap }}</dd></div>
       <div><dt class="text-sm text-redup">Nama pengguna</dt><dd class="font-semibold">{{ g.pengguna.nama_pengguna }}</dd></div>
+      <div><dt class="text-sm text-redup">Peran</dt><dd class="font-semibold">{{ g.pengguna.peran|label_peran }}</dd></div>
       <div><dt class="text-sm text-redup">Masuk terakhir</dt><dd>{{ g.pengguna.login_terakhir or "—" }}</dd></div>
     </dl>
     <form method="post" action="{{ url_for('auth.keluar') }}" class="mt-6 border-t border-garis pt-5">
@@ -25,7 +29,7 @@
     <p class="mb-5 text-sm text-redup">Setelah diganti, sesi di browser atau perangkat lain akan otomatis keluar.</p>
     <form method="post" action="{{ url_for('auth.akun') }}" class="grid gap-5" novalidate>
       {{ csrf_field() }}
-      {{ field("sandi_lama", "Kata sandi saat ini", tipe="password", galat=galat.sandi_lama, autocomplete="current-password") }}
+      {{ field("sandi_lama", "Kata sandi sementara" if g.pengguna.wajib_ganti_sandi else "Kata sandi saat ini", tipe="password", galat=galat.sandi_lama, autocomplete="current-password") }}
       {{ field("sandi_baru", "Kata sandi baru", tipe="password", galat=galat.sandi_baru, petunjuk="Minimal 8 karakter.", autocomplete="new-password") }}
       {{ field("konfirmasi", "Ulangi kata sandi baru", tipe="password", autocomplete="new-password") }}
       <div><button type="submit" class="tombol tombol-primer">Simpan kata sandi</button></div>

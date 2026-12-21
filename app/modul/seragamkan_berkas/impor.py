@@ -6,7 +6,7 @@ diolah olah_foto, tokoh dicatat) -> Word dibuat bila butir wajib lengkap. Satu b
 import shutil
 import threading
 
-from ... import log_proses
+from ... import akses, log_proses
 from ...db import ambil_db
 from ..arsip_liputan import layanan as layanan_arsip, tokoh as daftar_tokoh
 from ..arsip_liputan.foto import GalatFoto
@@ -19,10 +19,11 @@ ID_MODUL = "seragamkan_berkas"
 def cari_duplikat(judul, tanggal="", kegiatan=""):
     """Kegiatan Arsip Lembur yang judulnya sama, ATAU tanggal + nama kegiatannya sama (abaikan huruf besar-kecil &
     spasi tepi), atau None."""
+    syarat, p_tim = akses.syarat_tim("tim", "arsip_liputan")      # hanya arsip yang terlihat (tim sendiri)
     baris = ambil_db().execute(
-        "SELECT id, judul, tanggal FROM liputan WHERE lower(trim(judul)) = lower(trim(?)) "
-        "OR (tanggal = ? AND ? <> '' AND lower(trim(kegiatan)) = lower(trim(?))) ORDER BY id LIMIT 1",
-        (judul or "", tanggal or "", (kegiatan or "").strip(), kegiatan or "")).fetchone()
+        f"SELECT id, judul, tanggal FROM liputan WHERE {syarat} AND (lower(trim(judul)) = lower(trim(?)) "
+        "OR (tanggal = ? AND ? <> '' AND lower(trim(kegiatan)) = lower(trim(?)))) ORDER BY id LIMIT 1",
+        (*p_tim, judul or "", tanggal or "", (kegiatan or "").strip(), kegiatan or "")).fetchone()
     return dict(baris) if baris else None
 
 

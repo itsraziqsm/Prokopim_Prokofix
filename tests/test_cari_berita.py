@@ -245,7 +245,7 @@ class UjiTabPengaturan(DasarWeb):
     URL_KARTU = {"tampilan": "/pengaturan/tampilan", "akun": "/akun", "arsip_lembur": "/pengaturan/arsip-lembur",
                  "cari_berita": "/pengaturan/cari-berita", "tokoh": "/pengaturan/tokoh",
                  "petugas": "/pengaturan/petugas", "penandatangan": "/pengaturan/penandatangan",
-                 "log": "/log", "cadangan": "/cadangan"}
+                 "log": "/log", "pengguna": "/pengaturan/pengguna", "cadangan": "/cadangan"}
 
     def grid(self, url):
         teks = self.klien.get(url).get_data(as_text=True)
