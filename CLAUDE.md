@@ -878,6 +878,11 @@ Semua urusan server (systemd + gunicorn + nginx/Cloudflare Tunnel, `requirements
 `SUPERAPP_SERVER`/`SUPERAPP_HTTPS`/`SUPERAPP_PERCAYA_PROXY`, panduan `deploy/README.md`, pembersihan server
 `deploy/BERSIHKAN.md`) HANYA di branch `Deploy`. Jangan menambah berkas deploy ke `main`. Alur: kerjakan di `main` →
 gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree deploy → restart layanan.
+- **BELUM DIGABUNG KE `Deploy` (tertunda atas permintaan pengguna)** — `dc0572a` (2026-12-21) pemulihan cadangan
+  menolak saat aplikasi web menganggur (mode WAL). Selama tertunda, pemulihan di server harus didahului
+  `systemctl --user stop prokofix`. WAJIB MENGINGATKAN pengguna (sekali per sesi, di awal jawaban) bila: sudah
+  > 7 hari sejak tanggal di atas, ATAU pekerjaan menyentuh `app/cadangan/`, `app/db.py`, mode WAL/koneksi penjaga, atau
+  branch `Deploy`. Setelah digabung & dipasang di server, hapus butir ini.
 - Website live `prokofix.warkophajisobirin.fun` (Cloudflare Tunnel → `http://localhost:8000`) menjalankan branch
   `Deploy` dari **worktree terpisah** `/run/media/jiboziqma/Projects/Prokofix-deploy` (venv & `instance/` sendiri =
   DATA ASLI), lewat layanan systemd pengguna `prokofix` (`deploy/prokofix-laptop.service`). Folder repo utama
