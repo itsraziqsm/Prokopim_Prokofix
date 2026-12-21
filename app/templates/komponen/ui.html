@@ -2,6 +2,16 @@
     Impor: {% from "komponen/ui.html" import lencana, kartu_modul, ... %} -#}
 {% from "komponen/ikon.html" import ikon %}
 
+{# Jejak "Dibuat oleh … · Diubah terakhir oleh …" untuk rekaman berkolom pengguna_id, dibuat, diubah, diubah_oleh.
+   Data lama tanpa diubah_oleh: baris kedua tanpa nama, hanya bila diubah berbeda dari dibuat. #}
+{% macro jejak(r, kelas="text-sm text-redup") -%}
+<p class="{{ kelas }}" data-jejak>
+  Dibuat oleh {{ r.pengguna_id|nama_pengguna }} · {{ r.dibuat|waktu_singkat }}
+  {%- if r.diubah_oleh %}<br>Diubah terakhir oleh {{ r.diubah_oleh|nama_pengguna }} · {{ r.diubah|waktu_singkat }}
+  {%- elif r.diubah and r.diubah != r.dibuat %}<br>Diubah terakhir {{ r.diubah|waktu_singkat }}{% endif %}
+</p>
+{%- endmacro %}
+
 {# Lencana status: "siap", "pengembangan", "gagal", "peringatan" #}
 {% macro lencana(status, label) -%}
 <span class="lencana lencana-{{ status }}">{{ label }}</span>

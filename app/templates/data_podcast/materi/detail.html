@@ -1,7 +1,7 @@
 {#- Halaman kerja satu materi: ringkasan instansi (urut ulang naik/turun), tambah instansi,
     ubah judul/keterangan, Word (ekspor & unduh), duplikat, hapus. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import kembali, field, alert %}
+{% from "komponen/ui.html" import kembali, field, alert, jejak %}
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}{{ materi.judul }} · Materi Podcast · {{ nama_aplikasi }}{% endblock %}
 
@@ -16,6 +16,7 @@
       <span class="font-semibold">{{ materi.jumlah_terjawab }} dari {{ materi.jumlah_pertanyaan }} pertanyaan terjawab</span>
       <span class="text-redup">· {{ selesai }} dari {{ instansi|length }} instansi selesai</span>
     </p>
+    {{ jejak(materi, "mt-1 text-sm text-redup") }}
   </div>
   <a href="{{ url_for('materi_podcast.baca', materi_id=materi.id) }}" class="tombol tombol-sekunder">{{ ikon("buku", "size-4") }}<span>Mode baca</span></a>
 </div>

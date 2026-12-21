@@ -154,7 +154,7 @@ app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM.
                                404. DATA PRIBADI (Buat SPT, Daftar Hadir, Pemecah SPT, Boarding Pass, Gabungkan PDF): syarat_milik(kolom,
                                uid) -> pembuat saja. ADMIN MELIHAT & MENGUBAH SEMUA (kecuali Histori berkas Beranda = buatan
                                sendiri; Log tetap per pengguna). Tanpa g.pengguna (CLI) = konteks sistem (semua). Tahap 4 cukup
-                               mengubah tim_terlihat(). Admin: saringan ?tim= di /liputan & /podcast/materi, "Pindahkan ke tim…"
+                               mengubah tim_terlihat(). JEJAK (tahap 3): kolom diubah_oleh (KOLOM_SUSULAN) di liputan, materi_podcast, spt_buat, boarding_pass diisi akses.pengubah() di SETIAP UPDATE yang memajukan diubah (COALESCE: thread/CLI tanpa pengguna tidak menghapusnya; simpan Lembur tanpa perubahan tidak mengubahnya); makro jejak(r) di ui.html + filter |nama_pengguna (akses.nama_pengguna, semua nama dimuat sekali per permintaan) = "Dibuat oleh X · waktu" + "Diubah terakhir oleh Y · waktu" (data lama tanpa nama); Pemecah SPT & Gabungkan PDF: "oleh X". Admin: saringan ?tim= di /liputan & /podcast/materi, "Pindahkan ke tim…"
                                (POST /liputan/pindah-tim [id=.., tim_tujuan, kembali=detail] dari daftar & panel kegiatan; POST
                                /podcast/materi/<id>/pindah-tim), keterangan "Tim X" di daftar. Materi: before_request blueprint
                                memeriksa setiap rute ber-<materi_id>. Pemilih SPT Lembur = daftar_spt(per_tim=True) (SPT buatan

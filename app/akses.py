@@ -84,6 +84,27 @@ def syarat_milik(kolom, pengguna_id):
     return f"{kolom} = ?", [pengguna_id]
 
 
+# ---------- Jejak dibuat/diubah oleh (tahap 3) ----------
+def pengubah():
+    """Id pengguna yang sedang mengubah data (untuk kolom diubah_oleh); None di thread latar/CLI."""
+    p = _pengguna()
+    return p["id"] if p else None
+
+
+def nama_pengguna(pengguna_id):
+    """Nama lengkap untuk penanda "Dibuat/Diubah oleh". Semua akun dibaca SEKALI per permintaan (tabel kecil).
+    None/tak dikenal -> None (templat menulis "tidak tercatat")."""
+    if pengguna_id is None:
+        return None
+    try:
+        peta = g.get("_nama_pengguna")
+        if peta is None:
+            peta = g._nama_pengguna = dict(ambil_db().execute("SELECT id, nama_lengkap FROM pengguna").fetchall())
+    except RuntimeError:
+        return None
+    return peta.get(pengguna_id)
+
+
 def pilihan_tim():
     """[(kunci, label)] untuk saringan & "Pindahkan ke tim" Admin."""
     return list(peran.PERAN.items())

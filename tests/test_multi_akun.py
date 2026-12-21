@@ -316,3 +316,49 @@ class UjiDataTim(DasarMultiAkun):
             "pakai_spt": "ya", "spt_id": str(sid)})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.db("SELECT spt_id FROM liputan WHERE id = ?", lid), [(sid,)])
+
+
+class UjiJejak(UjiDataTim):
+    """Tahap 3: penanda "Dibuat oleh … · Diubah terakhir oleh …"."""
+
+    def simpan_kegiatan(self, k, lid, judul):
+        return k.post(f"/liputan/{lid}/simpan", data={
+            "csrf_token": self.token(k, f"/liputan/{lid}"), "tanggal": "2026-10-13", "tokoh": "Wali",
+            "kegiatan": "Rapat", "judul": judul, "isi": "Isi berita.", "foto_per_lembar": "3", "status": "draf",
+            "pakai_spt": "tidak"})
+
+    def test_kegiatan_dibuat_lalu_diubah_anggota_tim(self):
+        lid = self.kegiatan(self.citra)
+        html = self.eka.get(f"/liputan/{lid}").get_data(as_text=True)
+        self.assertIn("Dibuat oleh Citra", html)
+        self.assertNotIn("Diubah terakhir", html)
+        self.assertEqual(self.simpan_kegiatan(self.eka, lid, "Judul Baru").status_code, 302)
+        self.assertEqual(self.db("SELECT diubah_oleh FROM liputan WHERE id = ?", lid), [(self.uid("eka"),)])
+        self.assertIn("Diubah terakhir oleh Eka", self.citra.get(f"/liputan/{lid}").get_data(as_text=True))
+        # Simpan tanpa perubahan tidak menimpa pengubah terakhir
+        self.simpan_kegiatan(self.citra, lid, "Judul Baru")
+        self.assertEqual(self.db("SELECT diubah_oleh FROM liputan WHERE id = ?", lid), [(self.uid("eka"),)])
+
+    def test_data_lama_hanya_dibuat_oleh(self):
+        lid = self.kegiatan(self.citra)
+        self.db("UPDATE liputan SET diubah_oleh = NULL, diubah = dibuat WHERE id = ?", lid)
+        html = self.citra.get(f"/liputan/{lid}").get_data(as_text=True)
+        self.assertIn("Dibuat oleh Citra", html)
+        self.assertNotIn("Diubah terakhir", html)
+
+    def test_materi_diubah_anggota_tim(self):
+        mid = self.materi(self.citra)
+        self.assertIn("Dibuat oleh Citra", self.eka.get(f"/podcast/materi/{mid}").get_data(as_text=True))
+        r = self.eka.post(f"/podcast/materi/{mid}/instansi", data={
+            "csrf_token": self.token(self.eka, f"/podcast/materi/{mid}"), "nama": "Dinas Kesehatan"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.db("SELECT diubah_oleh FROM materi_podcast WHERE id = ?", mid), [(self.uid("eka"),)])
+        self.assertIn("Diubah terakhir oleh Eka", self.citra.get(f"/podcast/materi/{mid}").get_data(as_text=True))
+
+    def test_tanpa_pengguna_tidak_menghapus_pengubah(self):
+        lid = self.kegiatan(self.citra)
+        self.simpan_kegiatan(self.eka, lid, "Judul Lain")
+        from app.modul.arsip_liputan import layanan
+        with self.app.app_context():          # konteks thread latar: tanpa g.pengguna
+            layanan.tandai_diubah(lid)
+        self.assertEqual(self.db("SELECT diubah_oleh FROM liputan WHERE id = ?", lid), [(self.uid("eka"),)])

@@ -10,7 +10,7 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect, render_tem
                    url_for)
 from markupsafe import Markup, escape
 
-from . import alat_pengguna, berkas as berkas_hasil, cetak, log_proses
+from . import akses, alat_pengguna, berkas as berkas_hasil, cetak, log_proses
 from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
@@ -286,6 +286,12 @@ def pembantu_pengaturan():
     """remah_pengaturan() tersedia di SEMUA template (sub-halaman, Log, Cadangan)."""
     return {"remah_pengaturan": remah_pengaturan, "adalah_admin": adalah_admin,
             "pilihan_tim": list(PERAN.items())}
+
+
+@bp.app_template_filter("nama_pengguna")
+def _filter_nama_pengguna(pengguna_id):
+    """Nama akun untuk jejak "Dibuat/Diubah oleh"; akun tak dikenal -> "akun tak dikenal"."""
+    return akses.nama_pengguna(pengguna_id) or "akun tak dikenal"
 
 
 @bp.app_template_filter("label_peran")

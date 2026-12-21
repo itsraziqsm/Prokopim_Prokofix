@@ -15,7 +15,8 @@
     <div><dt class="text-sm text-redup">File digabung</dt><dd class="text-lg font-semibold">{{ hasil.jumlah_berkas }}</dd></div>
     <div><dt class="text-sm text-redup">Halaman</dt><dd class="text-lg font-semibold">{{ hasil.jumlah_halaman }}</dd></div>
     <div><dt class="text-sm text-redup">Ukuran</dt><dd class="text-lg font-semibold">{{ hasil.ukuran|ukuran_berkas }}</dd></div>
-    <div><dt class="text-sm text-redup">Dibuat</dt><dd class="text-lg font-semibold">{{ hasil.dibuat|waktu_singkat }}</dd></div>
+    <div><dt class="text-sm text-redup">Dibuat</dt><dd class="text-lg font-semibold">{{ hasil.dibuat|waktu_singkat }}</dd>
+      <dd class="text-sm text-redup">oleh {{ hasil.pengguna_id|nama_pengguna }}</dd></div>
   </dl>
   {% if not ada_berkas %}{{ alert("Berkas hasil tidak ditemukan di penyimpanan. Gabungkan ulang file sumbernya.", "galat") }}{% endif %}
   <div class="flex flex-wrap gap-3">

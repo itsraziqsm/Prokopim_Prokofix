@@ -289,6 +289,9 @@ class UjiHalaman(DasarWeb):
             return jumlah[0]
 
         mid = self.contoh()
+        # Satu perubahan lewat web dulu: jejak "Diubah terakhir oleh" memuat nama akun (satu query, tetap)
+        self.simpan_instansi(mid, self.tambah_instansi(mid, "Instansi awal"), [(None, "Tanya?", "Jawab.")],
+                             nama="Instansi awal")
         awal = {u: hitung(u) for u in (f"/podcast/materi/{mid}", f"/podcast/materi/{mid}/baca")}
         for n in range(6):
             iid = self.tambah_instansi(mid, f"Instansi {n}")

@@ -237,7 +237,8 @@ def simpan_dan_buat(spt_buat_id, isian, pengguna_id):
                        "jam_selesai = ?, kegiatan = ?, tempat = ?, tanggal_penetapan = ?, penandatangan_id = ?, "
                        "penandatangan = ?, petugas = ?, format_keluaran = ?, batch_id = ?, daftar_hadir = ?, "
                        "pptk_id = ?, pptk = ?, hadir_docx = ?, hadir_pdf = ?, "
-                       "diubah = datetime('now', 'localtime') WHERE id = ?", (*nilai, lama["id"]))
+                       "diubah = datetime('now', 'localtime'), diubah_oleh = COALESCE(?, diubah_oleh) WHERE id = ?",
+                       (*nilai, akses.pengubah() or pengguna_id, lama["id"]))
             spt_buat_id = lama["id"]
         else:
             spt_buat_id = db.execute(

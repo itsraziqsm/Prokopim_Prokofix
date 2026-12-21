@@ -190,9 +190,9 @@ def simpan_dan_buat(surat_id, isian, pengguna_id):
             folder = folder_surat(surat_id)
             db.execute("UPDATE boarding_pass SET nomor = ?, tanggal_surat = ?, kepada = ?, maskapai = ?, penerbangan = ?, ukuran = ?, "
                        "format_keluaran = ?, nama_docx = ?, nama_pdf = ?, status = ?, catatan = ?, "
-                       "diubah = datetime('now', 'localtime') WHERE id = ? AND "
+                       "diubah = datetime('now', 'localtime'), diubah_oleh = COALESCE(?, diubah_oleh) WHERE id = ? AND "
                        + akses.syarat_milik("pengguna_id", pengguna_id)[0],
-                       (*nilai, surat_id, *akses.syarat_milik("pengguna_id", pengguna_id)[1]))
+                       (*nilai, akses.pengubah() or pengguna_id, surat_id, *akses.syarat_milik("pengguna_id", pengguna_id)[1]))
         if folder is None:
             raise GalatBerkas("Folder berkas surat ini tidak valid.")
         _ganti_isi_folder(folder, kerja)

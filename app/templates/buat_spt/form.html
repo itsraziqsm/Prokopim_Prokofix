@@ -1,6 +1,6 @@
 {#- Formulir SPT baru / SPT tersimpan (edit ulang). Kiri: isian; kanan: keluaran, tombol Buat, dan hasil. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak with context %}
+{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak with context %}
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/tokoh.html" import combobox_tokoh %}
 {% set judul_halaman = ("SPT " ~ rekaman.nomor) if rekaman else "SPT baru" %}
@@ -97,7 +97,7 @@
   {% if rekaman %}
   <section class="panel grid gap-3 p-5!" aria-labelledby="judul-hasil">
     <h2 id="judul-hasil" class="text-lg">Hasil</h2>
-    <p class="text-sm text-redup">Dibuat {{ rekaman.diubah|waktu_singkat }}</p>
+    {{ jejak(rekaman) }}
     {% if rekaman.status_batch == "sebagian" and rekaman.catatan %}{{ alert(rekaman.catatan, "peringatan") }}{% endif %}
     {% if nomor_sama %}{{ alert("Nomor ini juga dipakai " ~ nomor_sama|length ~ " SPT lain. Nama berkasnya sama.", "peringatan") }}{% endif %}
     {% if boleh_buka %}{{ tombol_buka_dokumen(

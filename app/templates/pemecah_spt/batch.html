@@ -16,7 +16,7 @@
 {% else %}
 <h1 class="mb-1">Hasil pemecahan</h1>
 <p class="mb-6 text-redup">
-  <span class="wrap-anywhere">{{ batch.nama_berkas_asli }}</span> · {{ batch.dibuat|waktu_singkat }} · {{ batch.jumlah }} SPT · Keluaran {{ label_format(batch.format_keluaran) }}
+  <span class="wrap-anywhere">{{ batch.nama_berkas_asli }}</span> · {{ batch.dibuat|waktu_singkat }} oleh {{ batch.pengguna_id|nama_pengguna }} · {{ batch.jumlah }} SPT · Keluaran {{ label_format(batch.format_keluaran) }}
 </p>
 
 {% if batch.catatan %}
