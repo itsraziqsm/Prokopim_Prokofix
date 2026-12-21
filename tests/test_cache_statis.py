@@ -3,6 +3,8 @@ import os
 import re
 import shutil
 import tempfile
+import unittest
+from pathlib import Path
 
 from tests.test_aplikasi import DasarUji
 
@@ -54,3 +56,14 @@ class UjiCacheStatis(DasarUji):
             kedua = url_for("static", filename="css/uji.css")
         self.assertNotEqual(pertama, kedua)
         self.assertRegex(kedua, r"\?v=[0-9a-f]{10}$")
+
+
+class UjiTransisiHalaman(unittest.TestCase):
+    """Transisi antarhalaman = View Transitions CSS; sidebar diam, mati saat reduced-motion."""
+
+    def test_css_transisi(self):
+        css = (Path(__file__).resolve().parent.parent / "app" / "static" / "css" / "app.css").read_text(encoding="utf-8")
+        self.assertIn("@view-transition{navigation:auto}", css)
+        self.assertRegex(css, r"prefers-reduced-motion:\s*reduce\)\{[^@]*@view-transition\{navigation:none\}")
+        self.assertIn("view-transition-name:sidebar", css)
+        self.assertIn("view-transition-name:nav-ponsel", css)

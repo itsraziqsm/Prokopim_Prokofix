@@ -580,7 +580,8 @@ app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; ju
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
 app/templates/                 dashboard (Beranda), arsip, panduan, alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
-app/static/src/input.css       SUMBER CSS (edit ini)
+app/static/src/input.css       SUMBER CSS (edit ini); transisi antarhalaman = @view-transition CSS (sidebar & nav-ponsel diam,
+                               ::view-transition berlatar --latar, mati saat reduced-motion; JANGAN view-transition-name ganda)
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)
 app/static/img/                logo.png (logo Prokopim polos, latar transparan; sidebar & halaman masuk), logo-teks.png
                                (logo + tulisan PROKOPIM; panel kanan halaman masuk di atas alas --latar-logo karena

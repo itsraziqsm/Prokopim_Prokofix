@@ -314,6 +314,25 @@ mark { background: var(--tanda-latar); color: var(--tanda-teks); border-radius: 
 [data-ef-badan][data-tanpa-pratinjau] .editor-fokus-pemisah { display: none; }
 [data-ef-badan][data-menyeret] { cursor: col-resize; user-select: none; }
 
+/* ---------- Transisi antarhalaman ----------
+   View Transitions lintas dokumen (CSS saja, tanpa JS): saat pindah halaman di aplikasi ini, konten lama memudar
+   lalu konten baru muncul dengan sedikit naik. Sidebar & navigasi ponsel diberi nama sendiri sehingga diam di
+   tempat (tidak ikut memudar). Transisi baru dimulai SETELAH halaman baru siap, jadi tidak menambah waktu tunggu.
+   Browser yang belum mendukung (atau reduced-motion) berpindah halaman seperti biasa. */
+@view-transition { navigation: auto; }
+.sidebar { view-transition-name: sidebar; }
+.nav-ponsel { view-transition-name: nav-ponsel; }
+::view-transition { background: var(--latar); }   /* di antara pudar & muncul: latar tema, bukan kedipan */
+::view-transition-group(sidebar),
+::view-transition-group(nav-ponsel) { animation-duration: 0s; }
+::view-transition-old(root) { animation: 90ms ease-in both transisi-keluar; }
+::view-transition-new(root) { animation: 180ms ease-out 70ms both transisi-masuk; }
+@keyframes transisi-keluar { to { opacity: 0; } }
+@keyframes transisi-masuk { from { opacity: 0; transform: translateY(0.375rem); } }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
+
 /* ---------- Cetak ---------- */
 @media print {
   /* Cetak selalu dengan warna tema terang, apa pun tema layar */
