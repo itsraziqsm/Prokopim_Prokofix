@@ -115,7 +115,7 @@ class UjiDokumen(unittest.TestCase):
         for n, u in enumerate(ukuran * 2):
             jalur = self.folder / f"{n}.jpg"
             jalur.write_bytes(gambar(*u))
-            daftar.append((jalur, ("Andi Contoh, S.Kom", "Zoë (Uji) \\ Contoh", "Nama Sangat Panjang " * 6)[n % 3]))
+            daftar.append((jalur, ("Andi Contoh, S.Kom", "Zoë (Uji) \\ Contoh", "Nama Sangat Panjang " * 12)[n % 3]))
         margin = foto_pdf.MARGIN - 0.1
         self.assertAlmostEqual(foto_pdf.MARGIN / 72 * 2.54, 0.8)
         for per, jumlah in ((2, [2, 2, 2]), (3, [3, 3]), (4, [4, 2])):
@@ -140,6 +140,12 @@ class UjiDokumen(unittest.TestCase):
             for nama in ("Andi Contoh, S.Kom", "Zoë (Uji) \\ Contoh", "Nama Sangat Panjang"):
                 self.assertEqual(isi.count(nama) >= 2, True, (per, nama, isi))
             self.assertIn("...", isi)                                                    # terlalu panjang -> dipotong
+
+    def test_nama_tidak_terpotong_di_bawah_foto_sempit(self):
+        (self.folder / "s.jpg").write_bytes(gambar(100, 1600))
+        for per in foto_pdf.TATA_LETAK:
+            foto_pdf.buat_pdf([(self.folder / "s.jpg", "Nama Pegawai Contoh, S.Kom")], self.folder / "s.pdf", "Foto", per)
+            self.assertEqual(PdfReader(self.folder / "s.pdf").pages[0].extract_text().strip(), "Nama Pegawai Contoh, S.Kom")
 
     def test_nomor_sk_nota_dinas(self):
         isi = semua_teks(TEMPLAT["nota"])

@@ -62,12 +62,16 @@ def ukuran_halaman(per_halaman):
     return A4[::-1] if TATA_LETAK[per_halaman][0] else A4
 
 
-def kotak_foto(posisi, lebar, tinggi, per_halaman=PER_HALAMAN):
-    """(x, y, lebar, tinggi) poin untuk foto ke-`posisi` (kiri ke kanan, lalu ke bawah); foto + namanya di tengah kotak."""
+def _ukuran_kotak(per_halaman):
     _, kolom, baris = TATA_LETAK[per_halaman]
     lebar_hal, tinggi_hal = ukuran_halaman(per_halaman)
-    lebar_kotak = (lebar_hal - 2 * MARGIN - (kolom - 1) * JEDA) / kolom
-    tinggi_kotak = (tinggi_hal - 2 * MARGIN - (baris - 1) * JEDA) / baris
+    return (lebar_hal - 2 * MARGIN - (kolom - 1) * JEDA) / kolom, (tinggi_hal - 2 * MARGIN - (baris - 1) * JEDA) / baris
+
+
+def kotak_foto(posisi, lebar, tinggi, per_halaman=PER_HALAMAN):
+    """(x, y, lebar, tinggi) poin untuk foto ke-`posisi` (kiri ke kanan, lalu ke bawah); foto + namanya di tengah kotak."""
+    kolom, tinggi_hal = TATA_LETAK[per_halaman][1], ukuran_halaman(per_halaman)[1]
+    lebar_kotak, tinggi_kotak = _ukuran_kotak(per_halaman)
     skala = min(lebar_kotak / lebar, (tinggi_kotak - RUANG_NAMA) / tinggi)
     lb, tg = lebar * skala, tinggi * skala
     x = MARGIN + posisi % kolom * (lebar_kotak + JEDA) + (lebar_kotak - lb) / 2
@@ -79,15 +83,15 @@ def lebar_teks(isi, ukuran):
     return sum(LEBAR_HURUF[b - 32] if 32 <= b <= 126 else 556 for b in isi) * ukuran / 1000
 
 
-def _nama(nama, x, y, lebar):
-    """Perintah PDF: nama rata tengah tepat di bawah foto, tidak pernah lebih lebar dari fotonya."""
+def _nama(nama, tengah, y, lebar):
+    """Perintah PDF: nama rata tengah tepat di bawah foto; boleh lebih lebar dari foto sempit, tidak pernah melewati kotaknya."""
     isi = " ".join(nama.split()).encode("cp1252", "replace")
     ukuran = max(HURUF_MIN, min(HURUF, HURUF * lebar / max(lebar_teks(isi, HURUF), 1)))
     if lebar_teks(isi, ukuran) > lebar + 0.01:
         while isi and lebar_teks(isi + b"...", ukuran) > lebar:
             isi = isi[:-1]
         isi = isi.rstrip() + b"..."
-    return (f"BT /H {ukuran:.2f} Tf {x + (lebar - lebar_teks(isi, ukuran)) / 2:.2f} {y - ukuran - 1.5:.2f} Td "
+    return (f"BT /H {ukuran:.2f} Tf {tengah - lebar_teks(isi, ukuran) / 2:.2f} {y - ukuran - 1.5:.2f} Td "
             f"<{isi.hex()}> Tj ET")
 
 
@@ -104,7 +108,8 @@ def buat_pdf(daftar_foto, tujuan, judul, per_halaman=PER_HALAMAN):
             objek, lebar, tinggi = _objek_gambar(jalur)
             gambar[NameObject(f"/F{posisi}")] = penulis._add_object(objek)
             x, y, lb, tg = kotak_foto(posisi, lebar, tinggi, per_halaman)
-            perintah += [f"q {lb:.2f} 0 0 {tg:.2f} {x:.2f} {y:.2f} cm /F{posisi} Do Q", _nama(nama, x, y, lb)]
+            perintah += [f"q {lb:.2f} 0 0 {tg:.2f} {x:.2f} {y:.2f} cm /F{posisi} Do Q",
+                         _nama(nama, x + lb / 2, y, _ukuran_kotak(per_halaman)[0])]
         isi = DecodedStreamObject()
         isi.set_data("\n".join(perintah).encode("ascii"))
         hal[NameObject("/Resources")] = DictionaryObject({
