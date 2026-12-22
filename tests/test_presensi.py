@@ -184,20 +184,27 @@ class UjiDokumen(unittest.TestCase):
         for jenis, t in TEMPLAT.items():
             jalur.append(self.folder / f"{jenis}.docx")
             dokumen.buat_word(t, jalur[-1], NILAI, banyak if jenis == "keterangan" else None)
+        # Server tanpa font Calibri/Carlito memakai font pengganti yang lebih lebar: tabel tetap harus muat
+        jalur.append(self.folder / "lebar.docx")
+        with zipfile.ZipFile(self.folder / "keterangan.docx") as asal, zipfile.ZipFile(jalur[-1], "w") as z:
+            for e in asal.infolist():
+                z.writestr(e, asal.read(e).replace(b"Calibri", b"Liberation Sans"))
         self.assertIsNone(pdf.konversi_ke_pdf(jalur, self.folder).galat)
         halaman = {j.stem: [h for h in subprocess.run(["pdftotext", "-layout", str(j.with_suffix(".pdf")), "-"], capture_output=True,
                             text=True, check=True).stdout.split("\f") if h.strip()] for j in jalur}
         self.assertEqual((len(halaman["nota"]), len(halaman["pengantar"])), (1, 1))
-        ket = halaman["keterangan"]
-        self.assertGreater(len(ket), 1)
-        for o in banyak:
-            hal = [h for h in ket if o["nama"] in h]
-            self.assertEqual(len(hal), 1)
-        for h in ket:                                     # jumlah tanggal di halaman = tanggal pegawai yang namanya di situ
-            harap = sum(len(o["tanggal"]) for o in banyak if o["nama"] in h)
-            self.assertEqual(len(re.findall(r"/ \d\d September 2026", h)), harap)
-            self.assertTrue(not harap or "JABATAN" in h)
-        self.assertEqual([("Rudi Pejabat" in h, "199001012012011001" in h) for h in ket][-1], (True, True))
+        for jenis in ("keterangan", "lebar"):
+            with self.subTest(jenis):
+                ket = halaman[jenis]
+                self.assertGreater(len(ket), 1)
+                for o in banyak:
+                    hal = [h for h in ket if o["nama"] in h]
+                    self.assertEqual(len(hal), 1)
+                for h in ket:                                     # jumlah tanggal di halaman = tanggal pegawai yang namanya di situ
+                    harap = sum(len(o["tanggal"]) for o in banyak if o["nama"] in h)
+                    self.assertEqual(len(re.findall(r"/ \d\d September 2026", h)), harap)
+                    self.assertTrue(not harap or ("JABATAN" in h and "PANGKAT/" in h))
+                self.assertEqual([("Rudi Pejabat" in h, "199001012012011001" in h) for h in ket][-1], (True, True))
 
 
 class DasarPresensi(DasarWeb):
