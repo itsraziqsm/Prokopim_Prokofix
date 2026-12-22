@@ -129,6 +129,14 @@ app/cetak.py                   CETAK LANGSUNG Ctrl+P: siapkan(sumber .docx|.pdf,
                                simpan-otomatis + wajib lengkap + ekspor), /buat-spt/<id>/cetak & /protokol/boarding-pass/<id>/cetak
                                (simpan_dan_buat; PDF hasil dipakai bila ada), /utilitas/gabung/hasil/<id>/cetak (PDF hasil);
                                GET /cetak/<token> (utama.cetak_pdf, INLINE). Pemecah SPT tidak memakai Ctrl+P
+app/progres.py                 PROGRES TOMBOL dalam SATU permintaan (memori proses, tanpa DB): kode modul memanggil progres.tahap("Membuat PDF…",
+                               90, langkah=3) / progres.maju(n) / `for x in progres.tiap(daftar, "Mengolah foto…", 95)`; di luar permintaan
+                               bertoken (CLI, thread, uji) tidak melakukan apa-apa. Batas langkah sungguhan; di dalam satu langkah merayap
+                               menurut lama rata-rata sebelumnya (_lama), tak pernah melewati batasnya. Token acak dari browser: isian
+                               `_progres` (formulir biasa) / header X-Progres (XHR/fetch); mulai() = before_request setelah penjaga login;
+                               ubah_respons() = after_request: untuk X-Progres, pengalihan & halaman HTML dititipkan lalu dijawab JSON
+                               {lanjut} -> GET /progres/<token>/lanjut (sekali pakai; flash tidak hilang); GET /progres/<token> =
+                               {persen|null, tahap, selesai}. Hanya pemilik token
 app/buka_dokumen.py            "BUKA DOKUMEN" bersama (Buat SPT, Boarding Pass): boleh_buka() (IZINKAN_BUKA_FOLDER; False -> rute 404 &
                                tombol tersembunyi), buka(asli dari rekaman DB, docx|pdf, jenis salinan, id, ...) -> salinan read-only
                                lewat arsip_liputan/buka_word.py lalu redirect + flash; Log tanpa lokasi. Templat: makro
@@ -713,6 +721,7 @@ tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: 
 tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fiktif dibangun sendiri: NAMA/NIP, judul bagian, rich
                                text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
                                + "Ambil dari daftar petugas" di Penandatangan
+tests/test_progres.py          uji progres tombol (persen & rayapan, kepemilikan token, titipan pengalihan/galat + CSP, tautan unduh wajib data-unduh)
 tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (versi berubah bila isi berubah)
 tests/test_multi_akun.py       uji multi akun (akun pertama Admin, DB lama -> admin, tambah/ubah/nonaktif/atur ulang sandi,
                                wajib ganti sandi, minimal satu Admin, 403 non-admin di Pengguna & Cadangan, kartu & Cari tersembunyi;
@@ -837,12 +846,16 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Teks panjang berisi garis miring (nomor surat, jalur) pakai filter `|jalur` + `wrap-break-word`.
   Tabel di dalam `grid`: pakai `grid-cols-1` (atau `min-w-0` pada item) agar lebar minimum tabel tidak melebarkan halaman.
 - **Tombol ekspor/proses WAJIB `data-tombol-progres="Membuat Word…"`** (pada `<button type="submit">`, juga yang memakai
-  `formaction`): saat diklik tombol itu sendiri berubah menjadi bilah progres berjalan (`.tombol-progres`, tak tentu karena
-  server memproses dalam satu permintaan; ukuran tombol tetap; tanpa animasi bila reduced-motion) dan formulirnya
-  terkunci — kiriman berikutnya (klik ganda, Enter, tombol lain) ditolak sampai halaman berganti. Berlaku untuk Word
-  liputan, Word materi, Analisis & Proses SPT, dan SEMUA ekspor baru; dijaga uji `UjiTombolProgres` (memindai templat:
-  form/formaction ke rute berisi "ekspor", "proses", "analisis"). Proses yang punya progres nyata (thread latar) tetap
-  memakai makro `progres` di halaman berikutnya.
+  `formaction`): saat diklik tombol itu sendiri, di tempat & ukuran yang sama, menjadi putih lalu TERISI BIRU dari kiri mengikuti
+  persentase ("Membuat PDF… 48%"; sempit → huruf kecil → hanya "48%"; `.tombol-progres`, app.js bagian 5 `progresTombol`) dan
+  formulirnya terkunci — kiriman berikutnya (klik ganda, Enter, tombol lain) ditolak sampai halaman berganti. Persen dari
+  app/progres.py: rute proses BARU yang lebih dari sekejap wajib melaporkan `progres.tahap/tiap` (teks tahap pendek, berakhiran "…").
+  Formulir berisi berkas dikirim lewat XHR (0–50% = byte terkirim). Dijaga uji `UjiTombolProgres` (memindai templat:
+  form/formaction ke rute berisi "ekspor", "proses", "analisis"). `data-kirim-sekali data-teks-proses` berperilaku sama. Proses di
+  thread latar tetap memakai makro `progres` di halaman berikutnya.
+- **Tombol unduh WAJIB `data-unduh`** (`<a data-unduh href>` atau `<button type="submit" data-unduh>` untuk ZIP lewat POST): diambil lewat
+  fetch, bilah = byte yang diterima, baru muncul setelah 250 ms; > 250 MB diserahkan ke pengunduh browser; tanpa JS = tautan biasa.
+  Dijaga uji `test_progres.UjiTemplat`.
 - **Perilaku JS siap pakai** (app.js): `<form data-kirim-sekali data-teks-proses="Memproses...">` (cegah kirim ganda untuk
   formulir biasa; tombol dinonaktifkan SETELAH formulir mulai terkirim agar name/value tombol pengirim — mis.
   aksi="naik:<id>" — tetap ikut; untuk ekspor pakai `data-tombol-progres`),

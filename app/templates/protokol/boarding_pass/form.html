@@ -86,10 +86,10 @@
          url_for('boarding_pass.buka', surat_id=rekaman.id, jenis='pdf') if rekaman.jalur_pdf) }}{% endif %}
     {% if rekaman.jalur_docx or rekaman.jalur_pdf %}{{ tombol_cetak() }}{% endif %}
     {% if rekaman.jalur_docx %}
-    <a href="{{ url_for('boarding_pass.unduh', surat_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    <a data-unduh href="{{ url_for('boarding_pass.unduh', surat_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
     {% endif %}
     {% if rekaman.jalur_pdf %}
-    <a href="{{ url_for('boarding_pass.unduh', surat_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF</span></a>
+    <a data-unduh href="{{ url_for('boarding_pass.unduh', surat_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF</span></a>
     {% endif %}
     {% if not rekaman.jalur_docx and not rekaman.jalur_pdf %}<p class="text-sm text-redup">Berkas tidak ditemukan. Buat ulang surat.</p>{% endif %}
     <div class="grid gap-1 border-t border-garis pt-3">

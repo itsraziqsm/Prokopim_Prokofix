@@ -99,7 +99,7 @@ def create_app(konfigurasi=None, instance_path=None):
     from . import db
     db.siapkan_db(app)
 
-    from . import auth, cadangan, kelola_akun, peran, routes
+    from . import auth, cadangan, kelola_akun, peran, progres, routes
     from .cari import routes as cari_routes
     from .modul import arsip_liputan, buat_spt, data_podcast, kepegawaian, pemecah_spt, protokol, seragamkan_berkas, utilitas
 
@@ -121,6 +121,8 @@ def create_app(konfigurasi=None, instance_path=None):
             request.max_content_length = batas_khusus[request.endpoint]
 
     app.register_blueprint(auth.bp)
+    app.before_request(progres.mulai)           # setelah penjaga login: progres tombol (app/progres.py)
+    app.register_blueprint(progres.bp)
     app.register_blueprint(kelola_akun.bp)       # Pengaturan › Sistem › Pengguna (Admin saja)
     app.register_blueprint(routes.bp)
     app.register_blueprint(cadangan.bp)          # halaman sistem (sidebar), bukan modul registry
@@ -141,6 +143,8 @@ def create_app(konfigurasi=None, instance_path=None):
     def variabel_global():
         return {"nama_aplikasi": NAMA_APLIKASI, "csrf_field": csrf_field, "csp_nonce": csp_nonce}
 
+    # Dipasang sebelum header keamanan = dijalankan SESUDAHNYA (halaman yang dititipkan sudah membawa CSP-nya)
+    app.after_request(progres.ubah_respons)
     # Header keamanan HTTP (CSP, anti-clickjacking, nosniff, HSTS, ...) di setiap respons; lihat keamanan.py
     app.after_request(pasang_header_keamanan)
 

@@ -66,7 +66,7 @@
               <td class="whitespace-nowrap px-4 py-3">{{ h.ukuran|ukuran_berkas }}</td>
               <td class="whitespace-nowrap px-4 py-3 text-redup">{{ h.dibuat|waktu_singkat }}</td>
               <td class="px-2 py-2 text-right">
-                <a href="{{ url_for('gabung_dokumen.unduh', hasil_id=h.id) }}" class="tombol tombol-teks min-h-9 px-2"
+                <a data-unduh href="{{ url_for('gabung_dokumen.unduh', hasil_id=h.id) }}" class="tombol tombol-teks min-h-9 px-2"
                    aria-label="Unduh {{ h.nama_berkas }}">{{ ikon("unduh", "size-4") }}<span>Unduh</span></a>
               </td>
             </tr>

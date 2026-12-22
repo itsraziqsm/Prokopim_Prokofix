@@ -99,7 +99,7 @@
           {{ ikon("dokumen-pecah", "size-4") }}<span>{{ "Ekspor ulang Word" if ada_ekspor else "Ekspor Word" }}</span></button>
       </form>
       {% if ada_ekspor %}
-      <a href="{{ url_for('materi_podcast.unduh', materi_id=materi.id) }}" class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+      <a data-unduh href="{{ url_for('materi_podcast.unduh', materi_id=materi.id) }}" class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
       {% endif %}
     </section>
 

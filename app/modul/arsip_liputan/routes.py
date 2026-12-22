@@ -9,7 +9,7 @@ from pathlib import Path
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file,
                    url_for)
 
-from ... import akses, cetak, log_proses, peran
+from ... import akses, cetak, log_proses, peran, progres
 from ...db import ambil_db
 from ...waktu import BULAN, tanggal_tanpa_hari
 from ..pemecah_spt import layanan as layanan_spt
@@ -498,7 +498,7 @@ def unduh_zip():
     penyangga = tempfile.TemporaryFile()          # dihapus otomatis setelah dikirim
     dipakai = set()
     with zipfile.ZipFile(penyangga, "w", zipfile.ZIP_STORED) as arsip:   # Word & PDF sudah terkompresi
-        for liputan, word in paket:
+        for liputan, word in progres.tiap(paket, "Menyiapkan ZIP…", 50):
             folder, n = word.stem, 1
             while folder.lower() in dipakai:
                 n += 1
@@ -608,7 +608,7 @@ def unggah_foto(liputan_id):
         return redirect(url_for(".detail", liputan_id=liputan_id) + "#bagian-foto")
     sisa = layanan.FOTO_MAKS - liputan["jumlah_foto"]
     ditolak, berhasil, diolah = [], 0, 0
-    for i, b in enumerate(berkas):
+    for i, b in enumerate(progres.tiap(berkas, "Mengolah foto…", 95)):
         nama = Path(b.filename.replace("\\", "/")).name[:200] or "foto"
         if i >= sisa:
             ditolak.append(f"{nama}: melebihi batas {layanan.FOTO_MAKS} foto per kegiatan")

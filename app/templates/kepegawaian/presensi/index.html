@@ -39,7 +39,7 @@
             <td class="whitespace-nowrap px-4 py-3 text-redup">{{ k.diubah|waktu_singkat }}</td>
             <td class="whitespace-nowrap px-4 py-2">
               {% if k.jumlah_berkas %}
-              <a href="{{ url_for('presensi_mandiri.unduh_zip', paket_id=k.id) }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh ZIP paket {{ periode }}">{{ ikon("unduh", "size-4") }}<span>ZIP</span></a>
+              <a data-unduh href="{{ url_for('presensi_mandiri.unduh_zip', paket_id=k.id) }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh ZIP paket {{ periode }}">{{ ikon("unduh", "size-4") }}<span>ZIP</span></a>
               {% if k.perlu_buat %}<span class="lencana lencana-peringatan ml-1">Perlu dibuat ulang</span>{% endif %}
               {% else %}<span class="text-redup">Belum dibuat</span>{% endif %}
             </td>

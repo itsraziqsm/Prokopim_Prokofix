@@ -12,7 +12,7 @@ from pathlib import Path
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request,
                    send_file, url_for)
 
-from ... import log_proses
+from ... import log_proses, progres
 from ..arsip_liputan import buka_word as salinan_word
 from . import layanan, pdf, pekerja
 from .pemecah import GalatBerkas, HasilAnalisis, analisis, rapikan, validasi_berkas
@@ -55,6 +55,7 @@ def analisis_berkas():
     meta = layanan.baca_sementara(token, g.pengguna["id"])
     try:
         validasi_berkas(meta["jalur"], nama_asli)
+        progres.tahap("Menganalisis…", 95)
         hasil = analisis(meta["jalur"])
     except GalatBerkas as e:
         layanan.hapus_sementara(token)
@@ -214,7 +215,7 @@ def unduh_zip(batch_id):
     penyangga = io.BytesIO()
     jumlah = 0
     with zipfile.ZipFile(penyangga, "w", zipfile.ZIP_DEFLATED) as arsip:
-        for baris in layanan.spt_dalam_batch(batch_id):
+        for baris in progres.tiap(layanan.spt_dalam_batch(batch_id), "Menyiapkan ZIP…", 50):
             for nama in (baris["nama_docx"], baris["nama_pdf"]):
                 jalur = layanan.jalur_berkas_aman(data["folder"], nama)
                 if jalur is not None:

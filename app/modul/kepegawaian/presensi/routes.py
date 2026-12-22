@@ -7,7 +7,7 @@ from datetime import date
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 
-from .... import log_proses
+from .... import log_proses, progres
 from ....db import ambil_db
 from ....waktu import BULAN
 from ...arsip_liputan.foto import UKURAN_MAKS, GalatFoto
@@ -195,7 +195,7 @@ def unduh_zip(paket_id):
         abort(404)
     penyangga = io.BytesIO()
     with zipfile.ZipFile(penyangga, "w", zipfile.ZIP_STORED) as z:
-        for j in jalur:
+        for j in progres.tiap(jalur, "Menyiapkan ZIP…", 40):
             z.write(j, j.name)
     penyangga.seek(0)
     return send_file(penyangga, mimetype="application/zip", as_attachment=True,
@@ -263,7 +263,7 @@ def simpan_pegawai(paket_id, pegawai_id):
     layanan.simpan_pegawai(orang, paket["bulan"], _tanggal_dicentang(), request.form.get("resign") == "1",
                            _pasangan_foto(orang), layanan.baca_manual(request.form))
     ditolak, masuk, berpasangan = [], 0, 0
-    for i, b in enumerate(b for b in request.files.getlist("foto") if b and b.filename):
+    for i, b in enumerate(progres.tiap([b for b in request.files.getlist("foto") if b and b.filename], "Mengolah foto…", 95)):
         nama = b.filename.replace("\\", "/").rsplit("/", 1)[-1][:200] or "foto"
         if len(orang["foto"]) + i >= layanan.FOTO_MAKS:
             ditolak.append(f"{nama}: melebihi batas {layanan.FOTO_MAKS} foto per pegawai")

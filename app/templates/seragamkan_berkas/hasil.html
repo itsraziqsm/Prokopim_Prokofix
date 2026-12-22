@@ -55,7 +55,7 @@
         <td class="px-4 py-3 whitespace-nowrap">{{ lencana(gaya_status.get(h.status, "netral"), label_status.get(h.status, h.status)) }}</td>
         <td class="min-w-48 px-4 py-3 wrap-anywhere">
           {% if h.status == "berhasil" %}
-          <a href="{{ url_for('arsip_liputan.unduh', liputan_id=h.liputan_id) }}" class="inline-flex items-center gap-1.5">{{ ikon("unduh", "size-4") }}<span>{{ h.keterangan }}</span></a>
+          <a data-unduh href="{{ url_for('arsip_liputan.unduh', liputan_id=h.liputan_id) }}" class="tombol tombol-teks -ml-2 min-h-8 px-2">{{ ikon("unduh", "size-4") }}<span>{{ h.keterangan }}</span></a>
           {% else %}<span class="text-redup">{{ h.keterangan }}</span>{% endif %}
         </td>
       </tr>

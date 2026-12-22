@@ -13,7 +13,7 @@ from pathlib import Path
 
 from flask import current_app
 
-from .... import akses
+from .... import akses, progres
 from ....db import ambil_db
 from ....nama import nama_rapi
 from ...arsip_liputan.foto import olah_foto
@@ -348,7 +348,7 @@ def buat_berkas(paket, pegawai):
     db = ambil_db()
     try:
         jalur_docx, catatan = [], None
-        for jenis in SURAT:
+        for jenis in progres.tiap(SURAT, "Menyusun surat…", 8):
             tujuan = kerja / f"{teks.nama_berkas(jenis, paket['bulan'])}.docx"
             tanggal = paket[f"{jenis}_tanggal"]
             nilai = {**umum, "nomor": paket[f"{jenis}_nomor"],
@@ -358,19 +358,23 @@ def buat_berkas(paket, pegawai):
                               pegawai if jenis == "keterangan" else None)
             jalur_docx.append(tujuan)
         if paket["format_keluaran"] in ("pdf", "keduanya"):
-            hasil = pdf.konversi_ke_pdf(jalur_docx, kerja)
+            progres.tahap("Membuat PDF…", 45, len(jalur_docx))
+            hasil = pdf.konversi_ke_pdf(jalur_docx, kerja, lambda n, _: progres.maju(n))
             if not all(j.with_suffix(".pdf").is_file() for j in jalur_docx):
                 catatan = (hasil.galat or "Sebagian PDF tidak dapat dibuat.") + " Hasil tersedia dalam bentuk Word."
         foto = _foto_terpakai(pegawai)
         if foto:
+            progres.tahap("Menyusun foto…", 60)
             nama = teks.nama_berkas("foto", paket["bulan"])
             foto_pdf.buat_pdf(foto, kerja / f"{nama}.pdf", nama[3:], paket["foto_per_halaman"])
         if paket["format_keluaran"] in ("pdf", "keduanya") and not catatan:
+            progres.tahap("Menggabungkan…", 95)
             nama = teks.nama_berkas("gabungan", paket["bulan"])
             isi = gabungan.buat([j.with_suffix(".pdf") for j in jalur_docx], foto, nama, paket["foto_per_halaman"])
             (kerja / f"{nama}.pdf").write_bytes(isi)
             if len(isi) > 1_000_000:
                 catatan = f"PDF gabungan melebihi 1 MB karena fotonya terlalu banyak ({len(foto)} foto)."
+        progres.tahap("Menyimpan…", 98)
         db.execute("DELETE FROM presensi_berkas WHERE paket_id = ?", (paket["id"],))
         for jenis in teks.JENIS:
             dasar = teks.nama_berkas(jenis, paket["bulan"])

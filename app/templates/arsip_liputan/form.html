@@ -57,10 +57,10 @@
       <button type="submit" title="Membuka salinan Word dengan aplikasi bawaan untuk .docx di komputer ini"
               class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("tautan-luar", "size-4") }}<span>Buka Word</span></button>
     </form>
-    <a href="{{ url_for('arsip_liputan.unduh', liputan_id=liputan.id) }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    <a data-unduh href="{{ url_for('arsip_liputan.unduh', liputan_id=liputan.id) }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
     {% elif ada_ekspor %}
-    <a href="{{ url_for('arsip_liputan.unduh', liputan_id=liputan.id) }}" class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
-    <a href="{{ url_for('arsip_liputan.paket', liputan_id=liputan.id) }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh paket ZIP{{ " (Word + SPT)" if liputan.spt_id else "" }}</span></a>
+    <a data-unduh href="{{ url_for('arsip_liputan.unduh', liputan_id=liputan.id) }}" class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    <a data-unduh href="{{ url_for('arsip_liputan.paket', liputan_id=liputan.id) }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh paket ZIP{{ " (Word + SPT)" if liputan.spt_id else "" }}</span></a>
     {% endif %}
     <p id="syarat-word" class="text-xs font-medium text-bahaya-teks" data-syarat-word {% if not wajib_kurang %}hidden{% endif %}>
       Lengkapi semua butir wajib di Kelengkapan untuk membuat Word.</p>
@@ -178,8 +178,8 @@
                 </span>
               </label>
               <span class="flex gap-1 pl-7 sm:pl-0">
-                {% if s.jalur_docx %}<a href="{{ url_for('arsip_liputan.unduh_spt', spt_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word SPT {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
-                {% if s.jalur_pdf %}<a href="{{ url_for('arsip_liputan.unduh_spt', spt_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF SPT {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
+                {% if s.jalur_docx %}<a data-unduh href="{{ url_for('arsip_liputan.unduh_spt', spt_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word SPT {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
+                {% if s.jalur_pdf %}<a data-unduh href="{{ url_for('arsip_liputan.unduh_spt', spt_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF SPT {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
               </span>
             </li>
             {% endfor %}
@@ -327,7 +327,7 @@
   {% else %}
   {% if foto|length < foto_maks %}
   <form method="post" action="{{ url_for('arsip_liputan.unggah_foto', liputan_id=liputan.id) }}" enctype="multipart/form-data"
-        class="panel grid gap-4" data-kirim-sekali data-teks-proses="Mengunggah...">
+        class="panel grid gap-4" data-kirim-sekali data-teks-proses="Mengunggah…">
     {{ csrf_field() }}
     <div data-zona-unggah data-maks-berkas="{{ ukuran_maks_mb * 1024 * 1024 }}" data-sisa="{{ foto_maks - foto|length }}"
          class="grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-garis-kuat px-4 py-8 text-center transition-colors data-seret:border-aksen data-seret:bg-aksen-lembut">

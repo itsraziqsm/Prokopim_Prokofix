@@ -105,10 +105,10 @@
          url_for('buat_spt.buka', spt_buat_id=rekaman.id, jenis='pdf') if rekaman.jalur_pdf) }}{% endif %}
     {% if rekaman.jalur_docx or rekaman.jalur_pdf %}{{ tombol_cetak() }}{% endif %}
     {% if rekaman.jalur_docx %}
-    <a href="{{ url_for('buat_spt.unduh', spt_buat_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    <a data-unduh href="{{ url_for('buat_spt.unduh', spt_buat_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
     {% endif %}
     {% if rekaman.jalur_pdf %}
-    <a href="{{ url_for('buat_spt.unduh', spt_buat_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF</span></a>
+    <a data-unduh href="{{ url_for('buat_spt.unduh', spt_buat_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF</span></a>
     {% endif %}
     {% if not rekaman.jalur_docx and not rekaman.jalur_pdf %}<p class="text-sm text-redup">Berkas tidak ditemukan. Buat ulang SPT.</p>{% endif %}
     {% if rekaman.daftar_hadir %}
@@ -119,10 +119,10 @@
            url_for('buat_spt.buka_hadir', spt_buat_id=rekaman.id, jenis='docx') if rekaman.jalur_hadir_docx,
            url_for('buat_spt.buka_hadir', spt_buat_id=rekaman.id, jenis='pdf') if rekaman.jalur_hadir_pdf) }}{% endif %}
       {% if rekaman.jalur_hadir_docx %}
-      <a href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word daftar hadir</span></a>
+      <a data-unduh href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word daftar hadir</span></a>
       {% endif %}
       {% if rekaman.jalur_hadir_pdf %}
-      <a href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF daftar hadir</span></a>
+      <a data-unduh href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF daftar hadir</span></a>
       {% endif %}
       {% else %}<p class="text-sm text-redup">Berkas tidak ditemukan. Buat ulang SPT.</p>{% endif %}
     </div>

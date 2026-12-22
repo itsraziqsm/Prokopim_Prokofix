@@ -12,7 +12,7 @@ from pathlib import Path
 
 from flask import current_app
 
-from .... import akses
+from .... import akses, progres
 from ....db import ambil_db
 from ....waktu import BULAN
 from ...pemecah_spt import pdf
@@ -130,9 +130,12 @@ def _buat_berkas(isian, kerja):
     """Word (+ PDF) di folder kerja. Mengembalikan (nama_docx|None, nama_pdf|None, status, catatan)."""
     nama = nama_berkas(isian["nomor"])
     jalur_docx = kerja / f"{nama}.docx"
+    dengan_pdf = isian["format_keluaran"] in ("pdf", "keduanya")
+    progres.tahap("Menyusun Word…", 20 if dengan_pdf else 90)
     dokumen.buat_word(jalur_templat(), jalur_docx, nilai_penanda(isian), baris_tabel(isian), isian["ukuran"])
     nama_docx, nama_pdf, status, catatan = jalur_docx.name, None, "sukses", None
-    if isian["format_keluaran"] in ("pdf", "keduanya"):
+    if dengan_pdf:
+        progres.tahap("Membuat PDF…", 92)
         hasil = pdf.konversi_ke_pdf([jalur_docx], kerja)
         if (kerja / f"{nama}.pdf").is_file():
             nama_pdf = f"{nama}.pdf"
@@ -177,6 +180,7 @@ def simpan_dan_buat(surat_id, isian, pengguna_id):
     folder_baru = None
     try:
         nama_docx, nama_pdf, status, catatan = _buat_berkas(isian, kerja)
+        progres.tahap("Menyimpan…", 98)
         nilai = (isian["nomor"], isian["tanggal_surat"], isian["kepada"], isian["maskapai"],
                  json.dumps(isian["penerbangan"], ensure_ascii=False), isian["ukuran"], isian["format_keluaran"],
                  nama_docx, nama_pdf, status, catatan)

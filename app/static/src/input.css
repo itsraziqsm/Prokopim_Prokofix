@@ -200,23 +200,23 @@
 .toast { animation: toast-masuk .22s ease-out; }
 .toast.toast-keluar { opacity: 0; transform: translateX(1.5rem); transition: opacity .2s ease, transform .2s ease; }
 
-/* Tombol yang sedang memproses (data-tombol-progres, app.js bagian 5): tombol menjadi bilah progres berjalan.
-   Ukuran tombol tidak berubah; tidak memudar seperti tombol nonaktif biasa. */
+/* Tombol yang sedang memproses (app.js bagian 5): tombol menjadi putih (permukaan) dan terisi warna aksen dari kiri
+   sebanyak --progres. Ukuran & letak tombol tidak berubah. Teksnya dua lapis yang persis bertumpuk: lapis dasar berwarna
+   aksen, lapis isi (latar aksen, teks terang) dipotong clip-path, jadi teks tetap terbaca di kedua sisi batas. */
 .tombol.tombol-progres {
-  position: relative; overflow: hidden; isolation: isolate; cursor: progress; opacity: 1;
-  background: var(--permukaan-2); color: var(--teks); border-color: var(--garis-kuat);
+  position: relative; overflow: hidden; max-width: 100%; padding: 0; cursor: progress; opacity: 1; text-decoration: none;
+  background: var(--permukaan); color: var(--warna-aksen); border-color: var(--warna-aksen);
 }
-.tombol-progres-bilah { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
-.tombol-progres-bilah::before {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 45%;
-  background: var(--warna-aksen-lembut); border-bottom: 3px solid var(--warna-aksen);
-  animation: tombol-progres-jalan 1.3s ease-in-out infinite;
+.tombol-progres-teks {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  padding-inline: .375rem; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-@keyframes tombol-progres-jalan { from { transform: translateX(-100%); } to { transform: translateX(225%); } }
-/* Tanpa animasi: bilah penuh diam, teks tetap memberi tahu bahwa proses berjalan */
-@media (prefers-reduced-motion: reduce) {
-  .tombol-progres-bilah::before { width: 100%; transform: none; }
+.tombol-progres-kecil .tombol-progres-teks { font-size: .75rem; padding-inline: .25rem; }
+.tombol-progres-isi {
+  background: var(--warna-aksen); color: var(--teks-pada-aksen);
+  clip-path: inset(0 calc(100% - var(--progres, 0%)) 0 0); transition: clip-path .25s linear;
 }
+@media (prefers-reduced-motion: reduce) { .tombol-progres-isi { transition: none; } }
 
 /* Saat tema berganti (app.js), matikan transisi agar warna berubah serentak */
 .ganti-tema *, .ganti-tema *::before, .ganti-tema *::after { transition: none !important; }
