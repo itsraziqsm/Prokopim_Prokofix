@@ -1,6 +1,6 @@
 """PDF foto timestamp (murni, pypdf + Pillow), urut seperti tabel; nama pegawai kecil tepat di bawah tiap fotonya.
 
-Tata letak (TATA_LETAK): 9 foto (3 x 3) atau 4 foto (2 x 2) di A4 tegak, atau 2/3 berdampingan di A4 mendatar; margin 0,8 cm.
+Tata letak (TATA_LETAK, dipilih per paket): 2x2, 2x3, atau 3x3 foto di A4 tegak; margin 0,8 cm.
 
 Foto ditaruh UTUH di tengah kotaknya dengan proporsi asli (tidak dipotong, tidak digepengkan) agar tulisan tanggal/jam di
 tepi foto tetap terbaca. PDF dibuat langsung tanpa Word/LibreOffice, jadi selalu tersedia. JPEG yang sudah kecil
@@ -13,10 +13,10 @@ from PIL import Image
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject, NumberObject, StreamObject
 
-A4 = (595.28, 841.89)               # poin
+LEBAR, TINGGI = 595.28, 841.89      # A4 tegak (poin)
 MARGIN = 0.8 / 2.54 * 72            # 0,8 cm
 JEDA = 14                           # jarak antarkotak foto
-TATA_LETAK = {2: (True, 2, 1), 3: (True, 3, 1), 4: (False, 2, 2), 9: (False, 3, 3)}       # foto per halaman: (mendatar?, kolom, baris)
+TATA_LETAK = {4: (2, 2), 6: (2, 3), 9: (3, 3)}       # foto per halaman: (kolom, baris)
 PER_HALAMAN = 9
 HURUF, HURUF_MIN = 9, 6             # ukuran nama (poin); nama panjang diperkecil dulu, baru dipotong
 RUANG_NAMA = 14                     # tinggi yang disisihkan di bawah foto untuk nama
@@ -68,24 +68,19 @@ def objek_gambar(data, lebar, tinggi, saringan, abu=False):
     return x, lebar, tinggi
 
 
-def ukuran_halaman(per_halaman):
-    return A4[::-1] if TATA_LETAK[per_halaman][0] else A4
-
-
 def _ukuran_kotak(per_halaman):
-    _, kolom, baris = TATA_LETAK[per_halaman]
-    lebar_hal, tinggi_hal = ukuran_halaman(per_halaman)
-    return (lebar_hal - 2 * MARGIN - (kolom - 1) * JEDA) / kolom, (tinggi_hal - 2 * MARGIN - (baris - 1) * JEDA) / baris
+    kolom, baris = TATA_LETAK[per_halaman]
+    return (LEBAR - 2 * MARGIN - (kolom - 1) * JEDA) / kolom, (TINGGI - 2 * MARGIN - (baris - 1) * JEDA) / baris
 
 
 def kotak_foto(posisi, lebar, tinggi, per_halaman=PER_HALAMAN):
     """(x, y, lebar, tinggi) poin untuk foto ke-`posisi` (kiri ke kanan, lalu ke bawah); foto + namanya di tengah kotak."""
-    kolom, tinggi_hal = TATA_LETAK[per_halaman][1], ukuran_halaman(per_halaman)[1]
+    kolom = TATA_LETAK[per_halaman][0]
     lebar_kotak, tinggi_kotak = _ukuran_kotak(per_halaman)
     skala = min(lebar_kotak / lebar, (tinggi_kotak - RUANG_NAMA) / tinggi)
     lb, tg = lebar * skala, tinggi * skala
     x = MARGIN + posisi % kolom * (lebar_kotak + JEDA) + (lebar_kotak - lb) / 2
-    dasar = tinggi_hal - MARGIN - posisi // kolom * (tinggi_kotak + JEDA) - tinggi_kotak
+    dasar = TINGGI - MARGIN - posisi // kolom * (tinggi_kotak + JEDA) - tinggi_kotak
     return x, dasar + (tinggi_kotak - RUANG_NAMA - tg) / 2 + RUANG_NAMA, lb, tg
 
 
@@ -112,7 +107,7 @@ def buat_pdf(daftar_foto, tujuan, judul, per_halaman=PER_HALAMAN, objek=_objek_j
         NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
         NameObject("/BaseFont"): NameObject("/Helvetica"), NameObject("/Encoding"): NameObject("/WinAnsiEncoding")}))
     for i in range(0, len(daftar_foto), per_halaman):
-        hal = penulis.add_blank_page(*ukuran_halaman(per_halaman))
+        hal = penulis.add_blank_page(LEBAR, TINGGI)
         gambar, perintah = DictionaryObject(), []
         for posisi, (sumber, nama) in enumerate(daftar_foto[i:i + per_halaman]):
             foto, lebar, tinggi = objek(sumber)

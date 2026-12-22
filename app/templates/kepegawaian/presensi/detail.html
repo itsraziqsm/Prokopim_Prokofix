@@ -120,6 +120,22 @@
         {% for nilai, l in format_label.items() %}{{ pilihan_format(nilai, l, isian.format_keluaran == nilai) }}{% endfor %}
       </div>
     </fieldset>
+    <fieldset>
+      <legend class="label">Foto per halaman</legend>
+      <ul role="list" class="grid gap-2 sm:grid-cols-3 xl:grid-cols-1">
+        {% for jumlah, (kolom, baris) in tata_letak.items() %}
+        <li class="flex items-center rounded-lg border border-garis bg-permukaan transition-colors hover:border-garis-kuat
+                   has-checked:border-aksen has-checked:bg-aksen-lembut">
+          <label class="flex grow cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 has-focus-visible:outline-3 has-focus-visible:outline-aksen">
+            <input type="radio" name="foto_per_halaman" value="{{ jumlah }}" form="form-paket" class="size-4 accent-aksen focus-visible:outline-none" {% if isian.foto_per_halaman == jumlah %}checked{% endif %}>
+            <span><span class="font-medium">{{ kolom }} × {{ baris }}</span> <span class="text-sm text-redup">{{ jumlah }} foto</span></span>
+          </label>
+          {% if ada_foto %}<a href="{{ url_for('presensi_mandiri.lembar_foto', paket_id=paket.id, per_halaman=jumlah) }}" target="_blank" rel="noopener"
+             class="tombol tombol-teks min-h-9 px-3 text-sm" aria-label="Lihat lembar foto {{ kolom }} × {{ baris }} (tab baru)">Lihat</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </fieldset>
     {% if not pengonversi %}{{ alert("Microsoft Word dan LibreOffice tidak ditemukan, jadi surat hanya bisa dibuat sebagai Word. Lembar foto tetap PDF.", "peringatan") }}{% endif %}
     {% if kekurangan %}
     <div class="rounded-lg bg-dev-latar px-4 py-3 text-sm text-dev-teks">

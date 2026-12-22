@@ -109,7 +109,7 @@ class UjiDokumen(unittest.TestCase):
         self.assertEqual([b[0] for b in baris[i:i + 5]], ["1", "", "", "2", "3"])
 
     def test_foto_utuh_dengan_nama_di_bawahnya(self):
-        """2/3 per halaman mendatar, 4 tegak (2 x 2): foto utuh, tidak tumpang tindih, nama muat di dalam margin 0,8 cm."""
+        """2x2, 2x3, 3x3 di A4 tegak: foto utuh, tidak tumpang tindih, nama muat di dalam margin 0,8 cm."""
         ukuran = [(600, 800), (1600, 900), (900, 1600)]
         daftar = []
         for n, u in enumerate(ukuran * 2):
@@ -118,8 +118,8 @@ class UjiDokumen(unittest.TestCase):
             daftar.append((jalur, ("Andi Contoh, S.Kom", "Zoë (Uji) \\ Contoh", "Nama Sangat Panjang " * 12)[n % 3]))
         margin = foto_pdf.MARGIN - 0.1
         self.assertAlmostEqual(foto_pdf.MARGIN / 72 * 2.54, 0.8)
-        for per, jumlah in ((2, [2, 2, 2]), (3, [3, 3]), (4, [4, 2]), (9, [6])):
-            lebar_hal, tinggi_hal = foto_pdf.ukuran_halaman(per)
+        for per, jumlah in ((4, [4, 2]), (6, [6]), (9, [6])):
+            lebar_hal, tinggi_hal = foto_pdf.LEBAR, foto_pdf.TINGGI
             for geser in range(3):
                 kotak = []
                 for n in range(per):
@@ -135,7 +135,7 @@ class UjiDokumen(unittest.TestCase):
             foto_pdf.buat_pdf(daftar, tujuan, "Foto", per)
             hal = PdfReader(tujuan).pages
             self.assertEqual([len(h.images) for h in hal], jumlah)
-            self.assertEqual(hal[0].mediabox.width > hal[0].mediabox.height, per < 4)
+            self.assertLess(hal[0].mediabox.width, hal[0].mediabox.height)                # tegak
             isi = "\n".join(h.extract_text() for h in hal)
             for nama in ("Andi Contoh, S.Kom", "Zoë (Uji) \\ Contoh", "Nama Sangat Panjang"):
                 self.assertEqual(isi.count(nama) >= 2, True, (per, nama, isi))
@@ -160,16 +160,16 @@ class UjiDokumen(unittest.TestCase):
             derau = Image.effect_noise((600, 800), 8 + n).convert("RGB")
             derau.save(self.folder / f"d{n}.jpg", quality=90)
             foto.append((self.folder / f"d{n}.jpg", f"Pegawai {n}"))
-        tujuan, batas = self.folder / "g.pdf", 400_000
-        ukuran = gabungan.buat(surat, foto, tujuan, "Paket", batas)
-        self.assertTrue(batas * 0.85 < ukuran <= batas, ukuran)
-        hal = PdfReader(tujuan).pages
+        batas = 400_000
+        isi = gabungan.buat(surat, foto, "Paket", batas=batas)
+        self.assertTrue(batas * 0.85 < len(isi) <= batas, len(isi))
+        hal = PdfReader(io.BytesIO(isi)).pages
         self.assertEqual([round(h.mediabox.width) for h in hal[:3]], [595, 596, 597])
         self.assertEqual([len(h.images) for h in hal[3:]], [9, 3])
         self.assertIn("Pegawai 11", hal[4].extract_text())
         self.assertEqual({o["/Filter"] for o in (x.get_object() for x in hal[3]["/Resources"]["/XObject"].values())}, {"/JPXDecode"})
-        self.assertGreater(gabungan.buat(surat, foto, tujuan, "Paket", 50_000), 50_000)      # mustahil -> yang terkecil, tidak gagal
-        self.assertLess(gabungan.buat(surat, [], tujuan, "Paket"), 10_000)                   # tanpa foto
+        self.assertGreater(len(gabungan.buat(surat, foto, "Paket", batas=50_000)), 50_000)      # mustahil -> yang terkecil, tidak gagal
+        self.assertLess(len(gabungan.buat(surat, [], "Paket")), 10_000)                   # tanpa foto
 
     def test_nomor_sk_nota_dinas(self):
         isi = semua_teks(TEMPLAT["nota"])
@@ -404,6 +404,28 @@ class UjiWeb(DasarPresensi):
         self.kirim(f"/{pid}/proses", format="word", penandatangan_id="1")
         self.assertEqual(self.sql("SELECT COUNT(*) FROM presensi_berkas WHERE jenis = 'gabungan'"), [(0,)])
 
+    def test_tata_letak_foto_dipilih_dan_dilihat(self):
+        pid = self.paket()
+        self.kirim(f"/{pid}/pegawai", petugas=self.petugas("Andi Pratama"))
+        self.assertNotIn("lembar-foto", self.teks(f"/{pid}"))                          # belum ada foto
+        self.assertEqual(self.klien.get(f"{self.URL}/{pid}/lembar-foto/9").status_code, 404)
+        self.isi(pid, hari=[f"2026-09-{h:02d}:masuk" for h in range(1, 6)],
+                 foto=[(f"2026-09-{h:02d} 08.00.jpg", gambar()) for h in range(1, 6)])
+        for per, halaman in ((4, [4, 1]), (6, [5]), (9, [5])):
+            r = self.klien.get(f"{self.URL}/{pid}/lembar-foto/{per}")
+            self.assertEqual((r.mimetype, r.headers["Cache-Control"]), ("application/pdf", "no-store"))
+            self.assertNotIn("attachment", r.headers.get("Content-Disposition", ""))
+            self.assertEqual([len(h.images) for h in PdfReader(io.BytesIO(r.data)).pages], halaman)
+        self.assertEqual(self.klien.get(f"{self.URL}/{pid}/lembar-foto/5").status_code, 404)
+        self.assertEqual(self.sql("SELECT foto_per_halaman FROM presensi_paket"), [(9,)])                 # melihat tidak menyimpan
+        self.kirim(f"/{pid}/proses", format="word", penandatangan_id="1", foto_per_halaman="4")
+        berkas = self.instance / "data/presensi" / str(pid) / "hasil" / (teks.nama_berkas("foto", "2026-09") + ".pdf")
+        self.assertEqual(len(PdfReader(berkas).pages), 2)
+        self.kirim(f"/{pid}/simpan", format="word", penandatangan_id="1", foto_per_halaman="7")           # tak dikenal -> tetap
+        self.assertEqual(self.sql("SELECT foto_per_halaman, perlu_buat FROM presensi_paket"), [(4, 0)])
+        self.kirim("/baru", tahun="2026", bulan="10")                                  # paket baru mengikuti yang terakhir
+        self.assertEqual(self.sql("SELECT foto_per_halaman FROM presensi_paket ORDER BY id"), [(4,), (4,)])
+
     def test_milik_pengguna_lain(self):
         pid = self.paket()
         self.kirim(f"/{pid}/pegawai", petugas=self.petugas("Andi Pratama"))
@@ -413,7 +435,7 @@ class UjiWeb(DasarPresensi):
         jadikan_pengguna_biasa(self.app)
         self.sql("INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token) VALUES ('Lain', 'lain', 'x', 'y')")
         self.sql("UPDATE presensi_paket SET pengguna_id = (SELECT id FROM pengguna WHERE nama_pengguna = 'lain')")
-        for url in (f"/{pid}", f"/{pid}/zip", f"/{pid}/foto/{fid}", f"/{pid}/pegawai/{self.orang()}", f"/unduh/{bid}/docx"):
+        for url in (f"/{pid}", f"/{pid}/zip", f"/{pid}/foto/{fid}", f"/{pid}/lembar-foto/9", f"/{pid}/pegawai/{self.orang()}", f"/unduh/{bid}/docx"):
             self.assertEqual(self.klien.get(self.URL + url).status_code, 404, url)
         for url in (f"/{pid}/simpan", f"/{pid}/proses", f"/{pid}/pegawai", f"/{pid}/pegawai/{self.orang()}",
                     f"/{pid}/pegawai/{self.orang()}/hapus"):

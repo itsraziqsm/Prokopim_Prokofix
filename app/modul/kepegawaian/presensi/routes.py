@@ -13,7 +13,7 @@ from ....waktu import BULAN
 from ...arsip_liputan.foto import UKURAN_MAKS, GalatFoto
 from ...buat_spt import pengaturan
 from ...pemecah_spt import pdf
-from . import dokumen, layanan, teks
+from . import dokumen, foto_pdf, layanan, teks
 
 bp = Blueprint("presensi_mandiri", __name__, url_prefix="/kepegawaian/presensi")
 ID_MODUL = "presensi_mandiri"
@@ -71,7 +71,8 @@ def _render_detail(paket, isian=None, galat=None, kode=200):
         "kepegawaian/presensi/detail.html", paket=paket, isian=isian or paket, galat=galat or {}, pegawai=pegawai,
         pilihan=layanan.pilihan_petugas(pegawai), kekurangan=layanan.kekurangan(paket, pegawai), ttd=ttd,
         berkas=layanan.daftar_berkas(paket["id"]), awalan=teks.AWALAN_NOMOR, label=teks.JENIS, sesi_label=teks.SESI,
-        format_label=layanan.FORMAT_LABEL, pengonversi=pdf.pengonversi_tersedia(), surat=layanan.SURAT), kode
+        format_label=layanan.FORMAT_LABEL, pengonversi=pdf.pengonversi_tersedia(), surat=layanan.SURAT, tata_letak=foto_pdf.TATA_LETAK,
+        ada_foto=any(f["tanggal_id"] for o in pegawai if not o["resign"] for f in o["foto"])), kode
 
 
 @bp.route("/<int:paket_id>")
@@ -95,6 +96,8 @@ def _baca_paket(paket):
     ttd = f.get("penandatangan_id", "")
     isian["penandatangan_id"] = int(ttd) if ttd.isdigit() else None
     isian["format_keluaran"] = f.get("format") if f.get("format") in layanan.FORMAT_LABEL else paket["format_keluaran"]
+    per = f.get("foto_per_halaman", "")
+    isian["foto_per_halaman"] = int(per) if per.isdigit() and int(per) in foto_pdf.TATA_LETAK else paket["foto_per_halaman"]
     return isian, galat
 
 
@@ -135,6 +138,24 @@ def proses(paket_id):
     flash(f"Berkas dibuat, dengan catatan: {catatan}" if catatan else "Berkas paket presensi dibuat.",
           "info" if catatan else "sukses")
     return redirect(url_for(".detail", paket_id=paket_id) + "#hasil")
+
+
+@bp.route("/<int:paket_id>/lembar-foto/<int:per_halaman>")
+def lembar_foto(paket_id, per_halaman):
+    """Lihat lembar foto dengan tata letak tertentu (PDF di tab baru), tanpa menyimpan atau membuat berkas paket."""
+    paket = _paket_atau_404(paket_id)
+    if per_halaman not in foto_pdf.TATA_LETAK:
+        abort(404)
+    try:
+        isi = layanan.pratinjau_foto(paket, layanan.daftar_pegawai(paket_id), per_halaman)
+    except layanan.GalatBerkas as e:
+        flash(str(e), "galat")
+        return redirect(url_for(".detail", paket_id=paket_id))
+    if isi is None:
+        abort(404)
+    r = send_file(io.BytesIO(isi), mimetype="application/pdf", download_name=f"Lembar foto {paket['periode']}.pdf")
+    r.headers["Cache-Control"] = "no-store"
+    return r
 
 
 @bp.route("/hapus", methods=["POST"])

@@ -246,6 +246,7 @@ CREATE TABLE IF NOT EXISTS presensi_paket (
     penandatangan_id    INTEGER REFERENCES spt_penandatangan(id) ON DELETE SET NULL,
     penandatangan       TEXT NOT NULL DEFAULT '{}',   -- JSON salinan {jabatan, nama, pangkat, nip}
     format_keluaran     TEXT NOT NULL DEFAULT 'word', -- word | pdf | keduanya (foto selalu PDF)
+    foto_per_halaman    INTEGER NOT NULL DEFAULT 9,   -- 4 (2x2) | 6 (2x3) | 9 (3x3)
     status              TEXT NOT NULL DEFAULT 'draf', -- draf | sukses | sebagian (PDF gagal, Word saja)
     catatan             TEXT,
     perlu_buat          INTEGER NOT NULL DEFAULT 1,   -- 1 = isian berubah setelah berkas terakhir dibuat
@@ -391,6 +392,7 @@ def tutup_db(_error=None):
 # Kolom yang ditambahkan setelah tabelnya pertama kali dibuat. CREATE TABLE IF NOT EXISTS tidak
 # menambah kolom ke tabel lama, jadi kolom ini ditambahkan lewat ALTER TABLE bila belum ada.
 KOLOM_SUSULAN = {
+    "presensi_paket": {"foto_per_halaman": "INTEGER NOT NULL DEFAULT 9"},
     "spt_batch": {
         "progres": "INTEGER NOT NULL DEFAULT 0",
         "total_langkah": "INTEGER NOT NULL DEFAULT 0",

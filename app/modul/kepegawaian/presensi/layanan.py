@@ -153,9 +153,11 @@ def buat_paket(bulan, pengguna_id, sertakan_resign):
     resign = resign_sebelumnya(pengguna_id) if sertakan_resign else []
     ttd = pengaturan.penandatangan_bawaan()
     paket_id = db.execute(
-        "INSERT INTO presensi_paket (pengguna_id, bulan, penandatangan_id, penandatangan) VALUES (?, ?, ?, ?)",
+        "INSERT INTO presensi_paket (pengguna_id, bulan, penandatangan_id, penandatangan, foto_per_halaman) "
+        "VALUES (?, ?, ?, ?, COALESCE((SELECT foto_per_halaman FROM presensi_paket WHERE pengguna_id = ? ORDER BY id DESC LIMIT 1), ?))",
         (pengguna_id, bulan, ttd["id"] if ttd else None,
-         json.dumps(pengaturan.salinan_penandatangan(ttd), ensure_ascii=False) if ttd else "{}")).lastrowid
+         json.dumps(pengaturan.salinan_penandatangan(ttd), ensure_ascii=False) if ttd else "{}",
+         pengguna_id, foto_pdf.PER_HALAMAN)).lastrowid           # tata letak foto mengikuti paket terakhir pengguna ini
     for o in resign:
         _sisipkan(paket_id, o["petugas_id"], o, resign=1)
     db.commit()
@@ -163,11 +165,11 @@ def buat_paket(bulan, pengguna_id, sertakan_resign):
 
 
 def simpan_paket(paket, isian):
-    """isian: KOLOM_SURAT + penandatangan_id + format_keluaran. perlu_buat hanya naik bila ada nilai yang berbeda."""
+    """isian: KOLOM_SURAT + penandatangan_id + format_keluaran + foto_per_halaman. perlu_buat hanya naik bila ada nilai yang berbeda."""
     ttd = pengaturan.ambil_penandatangan(isian["penandatangan_id"]) if isian["penandatangan_id"] else None
     # Penandatangan tetap yang lama (salinan) bila yang dipilih sudah dihapus dari Pengaturan
     salinan = pengaturan.salinan_penandatangan(ttd) if ttd else paket["penandatangan"]
-    baru = {k: isian[k] for k in (*KOLOM_SURAT, "format_keluaran")}
+    baru = {k: isian[k] for k in (*KOLOM_SURAT, "format_keluaran", "foto_per_halaman")}
     if all(paket[k] == v for k, v in baru.items()) and salinan == paket["penandatangan"]:
         return False
     kolom = ", ".join(f"{k} = ?" for k in baru)                 # nama kolom dari daftar tetap di atas
@@ -319,6 +321,21 @@ def hapus_foto(foto):
 
 
 # ---------- Buat berkas ----------
+def _foto_terpakai(pegawai):
+    """[(jalur, nama pegawai)] foto yang sudah berpasangan tanggal, urut seperti tabel."""
+    foto = [(jalur_foto(f), o["nama"]) for o in pegawai if not o["resign"] for f in o["foto"] if f["tanggal_id"]]
+    if any(jalur is None for jalur, _ in foto):
+        raise GalatBerkas("Ada berkas foto yang hilang dari folder data. Hapus lalu unggah ulang fotonya.")
+    return foto
+
+
+def pratinjau_foto(paket, pegawai, per_halaman):
+    """Byte PDF lembar foto saja, dengan mutu yang sama seperti di PDF gabungan; None bila belum ada foto. Tidak disimpan."""
+    foto = _foto_terpakai(pegawai)
+    return gabungan.buat([], foto, f"Lembar foto {paket['periode']}", per_halaman,
+                         gabungan.BATAS - gabungan.PERKIRAAN_SURAT) if foto else None
+
+
 def buat_berkas(paket, pegawai):
     """Buat ulang semua berkas paket. Berkas lama baru diganti setelah semuanya jadi; ada yang sedang dibuka ->
     GalatBerkas dan tidak ada yang berubah. Mengembalikan catatan (None = lengkap)."""
@@ -344,16 +361,15 @@ def buat_berkas(paket, pegawai):
             hasil = pdf.konversi_ke_pdf(jalur_docx, kerja)
             if not all(j.with_suffix(".pdf").is_file() for j in jalur_docx):
                 catatan = (hasil.galat or "Sebagian PDF tidak dapat dibuat.") + " Hasil tersedia dalam bentuk Word."
-        foto = [(jalur_foto(f), o["nama"]) for o in pegawai if not o["resign"] for f in o["foto"] if f["tanggal_id"]]
-        if any(jalur is None for jalur, _ in foto):
-            raise GalatBerkas("Ada berkas foto yang hilang dari folder data. Hapus lalu unggah ulang fotonya.")
+        foto = _foto_terpakai(pegawai)
         if foto:
             nama = teks.nama_berkas("foto", paket["bulan"])
-            foto_pdf.buat_pdf(foto, kerja / f"{nama}.pdf", nama[3:])
+            foto_pdf.buat_pdf(foto, kerja / f"{nama}.pdf", nama[3:], paket["foto_per_halaman"])
         if paket["format_keluaran"] in ("pdf", "keduanya") and not catatan:
             nama = teks.nama_berkas("gabungan", paket["bulan"])
-            ukuran = gabungan.buat([j.with_suffix(".pdf") for j in jalur_docx], foto, kerja / f"{nama}.pdf", nama)
-            if ukuran > 1_000_000:
+            isi = gabungan.buat([j.with_suffix(".pdf") for j in jalur_docx], foto, nama, paket["foto_per_halaman"])
+            (kerja / f"{nama}.pdf").write_bytes(isi)
+            if len(isi) > 1_000_000:
                 catatan = f"PDF gabungan melebihi 1 MB karena fotonya terlalu banyak ({len(foto)} foto)."
         db.execute("DELETE FROM presensi_berkas WHERE paket_id = ?", (paket["id"],))
         for jenis in teks.JENIS:

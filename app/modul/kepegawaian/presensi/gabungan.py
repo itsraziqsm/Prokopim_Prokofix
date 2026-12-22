@@ -21,6 +21,7 @@ MUTU_MIN, MUTU_MAKS = 28.0, 46.0    # dB (PSNR); 46 = tidak terlihat bedanya den
 DB_PER_E = 6.0                      # ukuran berkas naik ±2,7 kali setiap mutu naik 6 dB (diukur dari foto timestamp asli)
 CUKUP = 0.94                        # jatah terpakai >= 94% -> berhenti mencari
 PERCOBAAN = 7
+PERKIRAAN_SURAT = 150_000           # byte ketiga surat, untuk pratinjau lembar foto yang dibuat tanpa suratnya
 RUANG_FOTO = 600                    # perkiraan byte per foto di luar gambarnya (kamus objek, perintah halaman, nama)
 
 
@@ -79,19 +80,21 @@ def _pilih_mutu(jalur, sisa, kerja):
     return [(k, g.width, g.height) for k, g in zip(kode, gambar)]
 
 
-def buat(surat, daftar_foto, tujuan, judul, batas=BATAS):
-    """surat: [jalur PDF] berurutan; daftar_foto: [(jalur, nama)]. Mengembalikan ukuran berkas; bisa melebihi `batas` hanya bila
+def buat(surat, daftar_foto, judul, per_halaman=foto_pdf.PER_HALAMAN, batas=BATAS):
+    """surat: [jalur PDF] berurutan; daftar_foto: [(jalur, nama)]. Mengembalikan byte PDF; ukurannya bisa melebihi `batas` hanya bila
     suratnya sendiri terlalu besar atau fotonya terlalu banyak untuk mutu terendah."""
     dasar = _surat(surat)
     penulis = PdfWriter()
-    penulis.append(dasar, import_outline=False)
+    if surat:
+        penulis.append(dasar, import_outline=False)
     if daftar_foto:
         with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as kerja:
             hasil = _pilih_mutu([j for j, _ in daftar_foto], batas - dasar.tell() - RUANG_FOTO * len(daftar_foto), kerja)
         lembar = io.BytesIO()
-        foto_pdf.buat_pdf([(h, nama) for h, (_, nama) in zip(hasil, daftar_foto)], lembar, judul,
+        foto_pdf.buat_pdf([(h, nama) for h, (_, nama) in zip(hasil, daftar_foto)], lembar, judul, per_halaman,
                           objek=lambda h: foto_pdf.objek_gambar(*h, "/JPXDecode"))
         penulis.append(lembar, import_outline=False)
     penulis.add_metadata({"/Title": judul})
-    penulis.write(tujuan)
-    return tujuan.stat().st_size
+    hasil_pdf = io.BytesIO()
+    penulis.write(hasil_pdf)
+    return hasil_pdf.getvalue()

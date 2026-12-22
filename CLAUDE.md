@@ -553,7 +553,8 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
                                    Pangkat/Jabatan & alasan yang sama digabung tegak (vMerge), satu pegawai ditahan di satu halaman
                                    (keepNext), judul tabel berulang; RESIGN satu baris; "(Timestamp)" bila tanggal itu ada fotonya
     foto_pdf.py                    PDF foto langsung lewat pypdf: foto UTUH (tidak dipotong), nama pegawai kecil tepat di bawahnya, margin
-                                   0,8 cm; TATA_LETAK, dipakai = PER_HALAMAN 9 (3x3 A4 tegak; pilihan pengguna)
+                                   0,8 cm; TATA_LETAK 4|6|9 (2x2, 2x3, 3x3; A4 tegak) dipilih di halaman paket
+                                   (presensi_paket.foto_per_halaman; paket baru mengikuti paket terakhir, bawaan 9)
     gabungan.py                    PDF GABUNGAN keempat dokumen (jenis "gabungan"; hanya bila surat ikut dibuat PDF) DIJAGA < 1 MB (BATAS
                                    980.000 byte): foto JPEG 2000 dengan satu mutu dB tertinggi yang masih muat (sisi 1000 px, turun
                                    bila perlu); terlalu banyak foto -> status "sebagian" + catatan
@@ -564,7 +565,8 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
     routes.py                      "" (daftar), /baru (periode; bawaan bulan lalu; bawa RESIGN paket sebelumnya), /<id> (+ /simpan, /proses,
                                    /zip, POST /pegawai), /<id>/pegawai/<pid> (GET + POST aksi=simpan|berikut|unggah|hapus-foto:<fid>;
                                    SEMUA aksi menyimpan kalender hari="YYYY-MM-DD:masuk", pasangan foto_<fid>, dan foto baru), /hapus,
-                                   /<id>/foto/<fid>, /unduh/<berkas_id>/<docx|pdf>, POST /hapus (paket=<id>). Batas unggah di create_app
+                                   /<id>/foto/<fid>, /<id>/lembar-foto/<4|6|9> ("Lihat": PDF foto di tab baru, mutu = PDF gabungan, tidak
+                                   disimpan), /unduh/<berkas_id>/<docx|pdf>, POST /hapus (paket=<id>). Batas unggah di create_app
 app/templates/kepegawaian/presensi/ index, baru, detail (pegawai, surat, berkas; dialog Tambah pegawai), pegawai (kalender + foto; app.js
                                bagian 36 form[data-presensi]: tanggal tiap foto dipilih lewat TOMBOL + MODAL #dialog-pasangan, BUKAN dropdown
                                (permintaan pengguna); modal hanya memuat presensi yang dicentang & belum punya foto; satu presensi =
