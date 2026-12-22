@@ -28,11 +28,12 @@ PERIODE = re.compile(r"(?<=Bulan )(?:Januari|Februari|Maret|April|Mei|Juni|Juli|
 SK_PPPK = "800.1.13.2/1545.K tanggal 1 Oktober 2026"
 POLA_SK = re.compile(r"(?<=nomor: )\S+\s+tanggal\s+\d{1,2}\s+[A-Z][a-z]+\s+20\d\d")
 # Lebar kolom (twip; total = area tulis A4 margin 1,27 cm) & model baris: (penanda per paragraf, rata)
-KOLOM = ((500, ("{no}",), "center"), (2050, ("{nama}", "{nip}"), "left"), (1080, ("{pangkat}",), "center"),
-         (1640, ("{jabatan}",), "center"), (2400, ("{hari_tanggal}",), "center"), (1230, ("{sesi}",), "center"),
-         (1566, ("{alasan}",), "center"))
+# Cukup juga untuk font pengganti selebar Arial bila Calibri/Carlito tidak ada di server (diuji)
+KOLOM = ((480, ("{no}",), "center"), (2020, ("{nama}", "{nip}"), "left"), (1140, ("{pangkat}",), "center"),
+         (1510, ("{jabatan}",), "center"), (2580, ("{hari_tanggal}",), "center"), (1300, ("{sesi}",), "center"),
+         (1436, ("{alasan}",), "center"))
 UKURAN_ISI = "19"        # setengah poin = 9,5 pt
-MARGIN_SEL = 60
+MARGIN_SEL = 50
 
 
 class GalatContoh(Exception):
@@ -191,6 +192,8 @@ def _keterangan(body):
     trpr.append(etree.Element(w("tblHeader")))
     for tc, (lebar, _t, _r) in zip(baris[0].findall(w("tc")), KOLOM):
         tc.find(f"{w('tcPr')}/{w('tcW')}").set(w("w"), str(lebar))
+        for el in (*tc.iter(w("sz")), *tc.iter(w("szCs"))):        # sama dengan isi, agar "PANGKAT/" tidak patah
+            el.set(w("val"), UKURAN_ISI)
     # Baris model ditulis ulang: satu paragraf per penanda, satu tanggal = satu baris
     garis = "".join(f'<w:{s} w:val="single" w:sz="4" w:space="0" w:color="auto"/>' for s in ("top", "left", "bottom", "right"))
     sel = "".join(

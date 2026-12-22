@@ -567,7 +567,7 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
                                    nomor & tanggal SK pengangkatan di isi nota dinas (ganti di sini + templat bila ada aturan baru)
     dokumen.py                     pengisi murni; tabel: SATU BARIS PER TANGGAL (tanggal, Masuk/Pulang, alasan selalu sejajar), No/Nama/
                                    Pangkat/Jabatan & alasan yang sama digabung tegak (vMerge), satu pegawai ditahan di satu halaman
-                                   (keepNext), judul tabel berulang; RESIGN satu baris; "(Timestamp)" bila tanggal itu ada fotonya
+                                   (keepNext), judul tabel berulang, kolom muat juga dengan font selebar Arial (server tanpa Carlito = pengganti Calibri); RESIGN satu baris; "(Timestamp)" bila tanggal itu ada fotonya
     foto_pdf.py                    PDF foto langsung lewat pypdf: foto UTUH (tidak dipotong), nama pegawai kecil tepat di bawahnya, margin
                                    0,8 cm; TATA_LETAK 4|6|9 (2x2, 2x3, 3x3; A4 tegak) dipilih di halaman paket
                                    (presensi_paket.foto_per_halaman; paket baru mengikuti paket terakhir, bawaan 9)
