@@ -15,6 +15,7 @@ import shutil
 import time
 from pathlib import Path
 
+from .... import progres
 from ..gabung_dokumen import penggabung
 from . import pengecil
 
@@ -158,7 +159,7 @@ def tambah_berkas(instance_path, token, sesi, daftar_unggahan):
     lain. Mengembalikan (jumlah_ditambah, [pesan penolakan])."""
     folder = folder_sesi(instance_path, token)
     ditolak, ditambah = [], 0
-    for unggahan in daftar_unggahan:
+    for unggahan in progres.tiap(daftar_unggahan, "Memeriksa berkas…", 95):
         nama = Path((unggahan.filename or "").replace("\\", "/")).name[:200] or "berkas"   # hanya untuk tampilan
         try:
             jenis = pengecil.jenis_dari_nama(nama)

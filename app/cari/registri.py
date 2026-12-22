@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Callable
 from urllib.parse import quote
 
+from .. import fitur
 from . import kueri as modul_kueri
 
 # Urutan = urutan kelompok di hasil. Modul fitur baru cukup ditambahkan di sini.
@@ -21,6 +22,7 @@ PENDAFTAR = [
     "app.modul.pemecah_spt.penyedia_cari",
     "app.modul.data_podcast.materi.penyedia_cari",
     "app.modul.protokol.boarding_pass.penyedia_cari",
+    "app.modul.kepegawaian.presensi.penyedia_cari",
     "app.modul.utilitas.gabung_dokumen.penyedia_cari",
     "app.cari.penyedia_inti:log",
 ]
@@ -32,16 +34,17 @@ class Penyedia:
     label: str       # judul kelompok, mis. "Kegiatan"
     ikon: str        # nama ikon di komponen/ikon.html (bawaan tiap hasil)
     cari: Callable   # cari(kueri, pengguna_id, batas, mulai=0) -> (total, [hasil])
+    modul: str | None = None   # id alat pemilik hasil: akun yang tidak diberi alat itu tidak menerima kelompok ini
 
 
 def semua_penyedia():
-    """Daftar Penyedia sesuai PENDAFTAR. "modul:nama" = fungsi penyedia_<nama>() di modul itu."""
+    """Daftar Penyedia sesuai PENDAFTAR yang alatnya boleh dipakai akun yang masuk. "modul:nama" = fungsi penyedia_<nama>() di modul itu."""
     hasil = []
     for jalur in PENDAFTAR:
         modul, _, nama = jalur.partition(":")
         fungsi = getattr(importlib.import_module(modul), f"penyedia_{nama}" if nama else "penyedia_cari")
         hasil.append(fungsi())
-    return hasil
+    return [p for p in hasil if p.modul is None or fitur.boleh(p.modul)]
 
 
 def ambil_penyedia(penyedia_id):

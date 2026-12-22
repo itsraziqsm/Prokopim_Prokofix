@@ -3,8 +3,8 @@
 {% from "komponen/ui.html" import breadcrumb, alert %}
 {% block judul %}{{ judul_sub }} · Pengaturan · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ breadcrumb(remah_pengaturan(bagian_sub) + [(judul_sub, None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb(remah_pengaturan(bagian_sub) + [(judul_sub, None)]) }}</div>
 <h1 class="mb-2">{{ judul_sub }}</h1>
 {% block keterangan %}{% endblock %}
 {% if boleh_ubah is defined and not boleh_ubah %}

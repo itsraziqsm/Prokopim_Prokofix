@@ -8,8 +8,8 @@
 {% set url_aksi = url_for('gabung_dokumen.aksi', token=token) %}
 {% set jumlah = sesi.berkas|length %}
 
+{% block remah %}{{ kembali("Gabungkan PDF", url_for('gabung_dokumen.index')) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ kembali("Gabungkan PDF", url_for('gabung_dokumen.index')) }}</div>
 <h1 class="mb-6">Susun penggabungan</h1>
 
 <form id="form-susun" method="post" enctype="multipart/form-data" novalidate data-kirim-sekali

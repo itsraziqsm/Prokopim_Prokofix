@@ -2,8 +2,8 @@
 {% from "komponen/ui.html" import alert, field, breadcrumb %}
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Akun saya · {{ nama_aplikasi }}{% endblock %}
+{% block remah %}{{ breadcrumb(remah_pengaturan("akun") + [("Akun saya", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-4">{{ breadcrumb(remah_pengaturan("akun") + [("Akun saya", None)]) }}</div>
 <h1 class="mb-6">Akun saya</h1>
 {% if g.pengguna.wajib_ganti_sandi %}
 <div class="mb-6 max-w-3xl">{{ alert("Anda masih memakai kata sandi sementara dari Admin. Ganti dulu untuk membuka halaman lain.", "peringatan") }}</div>

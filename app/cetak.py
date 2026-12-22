@@ -16,6 +16,7 @@ from pathlib import Path
 
 from flask import current_app, jsonify, url_for
 
+from . import progres
 from .modul.pemecah_spt import pdf
 
 UMUR_DETIK = 60 * 60          # PDF cetak disimpan maks. 1 jam
@@ -59,6 +60,7 @@ def siapkan(sumber, pengguna_id):
         else:
             salinan = folder / "cetak.docx"
             shutil.copyfile(sumber, salinan)
+            progres.tahap("Menyiapkan cetak…", 95)
             hasil = pdf.konversi_ke_pdf([salinan], folder)
             salinan.unlink(missing_ok=True)
             if not (folder / "cetak.pdf").is_file():

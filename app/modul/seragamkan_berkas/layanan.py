@@ -18,6 +18,7 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
+from ... import progres
 from . import pengurai
 
 MAKS_BERKAS = 30
@@ -142,7 +143,7 @@ def buat_sesi(instance_path, pengguna_id, berkas, tahun_bawaan=None):
     sesi = {"pengguna_id": pengguna_id, "dibuat": datetime.now().isoformat(timespec="seconds"),
             "status": "pratinjau", "progres": 0, "total": 0, "tahap": "", "status_kegiatan": "final", "berkas": []}
     ditolak, total_byte = [], 0
-    for b in berkas:
+    for b in progres.tiap(berkas, "Membaca Word…", 95):
         nama = os.path.basename((b.filename or "").replace("\\", "/"))[:200] or "tanpa nama"
         if len(sesi["berkas"]) >= MAKS_BERKAS:
             ditolak.append(f"{nama}: maks. {MAKS_BERKAS} berkas sekali unggah.")

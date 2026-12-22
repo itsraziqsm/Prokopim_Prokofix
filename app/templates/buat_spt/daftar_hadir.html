@@ -4,8 +4,8 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Daftar Hadir Lembur · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Daftar Hadir Lembur", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Daftar Hadir Lembur", None)]) }}</div>
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <h1>Daftar Hadir Lembur</h1>
   <a href="{{ url_for('buat_spt.baru', daftar_hadir=1) }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>SPT baru dengan daftar hadir</span></a>
@@ -47,8 +47,8 @@
             </td>
             <td class="whitespace-nowrap px-4 py-3 text-redup">{{ s.tanggal|tanggal_id }}</td>
             <td class="whitespace-nowrap px-4 py-3">
-              {% if s.jalur_hadir_docx %}<a href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word daftar hadir {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
-              {% if s.jalur_hadir_pdf %}<a href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF daftar hadir {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
+              {% if s.jalur_hadir_docx %}<a data-unduh href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word daftar hadir {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
+              {% if s.jalur_hadir_pdf %}<a data-unduh href="{{ url_for('buat_spt.unduh_hadir', spt_buat_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF daftar hadir {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
               {% if not ada %}
               <a href="{{ url_for('buat_spt.detail', spt_buat_id=s.id, daftar_hadir=1) }}#keluaran" class="tombol tombol-sekunder min-h-8 px-3 text-xs"
                  aria-label="Buat daftar hadir untuk SPT {{ s.nomor }}">{{ ikon("plus", "size-4") }}<span>Buat</span></a>

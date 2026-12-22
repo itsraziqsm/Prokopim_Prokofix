@@ -24,6 +24,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from .. import progres
 from . import basisdata
 from .sandi import PARAMETER_KDF, tulis_atomik, turunkan_kunci
 
@@ -293,7 +294,7 @@ def buat_cadangan(*, instance, folder_templat, folder_tujuan, folder_kerja, jeni
             daftar = []
             with zipfile.ZipFile(sementara, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
                 daftar.append(_tulis_entri(zf, JALUR_DB, snapshot, kompres=False))
-                for relatif, jalur in berkas:
+                for relatif, jalur in progres.tiap(berkas, "Menyalin berkas…", 95):
                     try:
                         daftar.append(_tulis_entri(zf, relatif, jalur))
                     except FileNotFoundError:        # terhapus saat cadangan dibuat
@@ -397,7 +398,7 @@ def periksa_isi(zf, manifest, peta, folder_bongkar=None, hanya_db=False):
     ke jalur yang DIHITUNG SENDIRI di dalam folder itu (bukan extractall). hanya_db=True: hanya database ditulis."""
     if folder_bongkar is not None:
         folder_bongkar = Path(folder_bongkar).resolve()
-    for b in manifest["berkas"]:
+    for b in progres.tiap(manifest["berkas"], "Menguji…", 95):
         info = peta[b["jalur"]]
         tujuan = None
         if folder_bongkar is not None and (not hanya_db or b["jalur"] == JALUR_DB):

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from flask import current_app
 
-from ... import akses
+from ... import akses, progres
 from ...db import ambil_db
 from ..pemecah_spt import layanan as layanan_spt, pdf
 from ..pemecah_spt.penamaan import bersihkan
@@ -146,6 +146,8 @@ def _buat_berkas(isian, kerja):
     Mengembalikan dict {docx, pdf, hadir_docx, hadir_pdf (nama|None), status, catatan}."""
     nama = bersihkan(isian["nomor"])
     jalur_docx = kerja / f"{nama}.docx"
+    dengan_pdf = isian["format_keluaran"] in ("pdf", "keduanya")
+    progres.tahap("Menyusun Word…", 20 if dengan_pdf else 90)
     petugas = [{**o, "nama": teks.nama_rapi(o.get("nama", ""))} for o in isian["petugas"]]   # penjaga nama kapital
     dokumen.buat_word(jalur_templat(), jalur_docx, teks.nilai_penanda(isian, isian["penandatangan"]), petugas)
     word = [jalur_docx]
@@ -157,8 +159,9 @@ def _buat_berkas(isian, kerja):
     kunci = ("docx", "hadir_docx")
     for k, j in zip(kunci, word):
         hasil[k] = j.name
-    if isian["format_keluaran"] in ("pdf", "keduanya"):
-        konversi = pdf.konversi_ke_pdf(word, kerja)
+    if dengan_pdf:
+        progres.tahap("Membuat PDF…", 92, len(word))
+        konversi = pdf.konversi_ke_pdf(word, kerja, lambda n, _: progres.maju(n))
         for k, j in zip(kunci, word):
             if (kerja / f"{j.stem}.pdf").is_file():
                 hasil[k.replace("docx", "pdf")] = f"{j.stem}.pdf"
@@ -213,6 +216,7 @@ def simpan_dan_buat(spt_buat_id, isian, pengguna_id):
     kerja = _folder_kerja()
     try:
         berkas = _buat_berkas(isian, kerja)
+        progres.tahap("Menyimpan…", 98)
         nama_docx, nama_pdf, status, catatan = berkas["docx"], berkas["pdf"], berkas["status"], berkas["catatan"]
         lama = ambil(spt_buat_id, pengguna_id) if spt_buat_id else None
         batch = lama and lama["batch_id"] and db.execute(

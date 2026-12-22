@@ -3,8 +3,8 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Penggantian Boarding Pass · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Penggantian Boarding Pass", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Penggantian Boarding Pass", None)]) }}</div>
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <h1>Penggantian Boarding Pass</h1>
   <a href="{{ url_for('boarding_pass.baru') }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Surat baru</span></a>
@@ -57,8 +57,8 @@
               </td>
               <td class="whitespace-nowrap px-4 py-3 text-redup">{{ s.tanggal_surat|tanggal_id }} · {{ ukuran_label[s.ukuran] }}</td>
               <td class="whitespace-nowrap px-4 py-3">
-                {% if s.jalur_docx %}<a href="{{ url_for('boarding_pass.unduh', surat_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word surat {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
-                {% if s.jalur_pdf %}<a href="{{ url_for('boarding_pass.unduh', surat_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF surat {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
+                {% if s.jalur_docx %}<a data-unduh href="{{ url_for('boarding_pass.unduh', surat_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word surat {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
+                {% if s.jalur_pdf %}<a data-unduh href="{{ url_for('boarding_pass.unduh', surat_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF surat {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
               </td>
               <td class="whitespace-nowrap px-4 py-3">
                 <a href="{{ url_for('boarding_pass.baru', salin=s.id) }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Duplikat surat {{ s.nomor }}">{{ ikon("salin", "size-4") }}<span>Duplikat</span></a>

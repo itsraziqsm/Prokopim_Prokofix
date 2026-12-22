@@ -13,7 +13,7 @@ from pathlib import Path
 
 from flask import current_app
 
-from .... import akses
+from .... import akses, progres
 from ....db import ambil_db
 from ....waktu import tanggal_tanpa_hari
 from . import penggabung
@@ -145,7 +145,7 @@ def tambah_berkas(token, sesi, daftar_unggahan):
     """Tambahkan unggahan ke sesi. Setiap berkas diperiksa sendiri-sendiri; berkas yang ditolak
     tidak membatalkan yang lain. Mengembalikan (jumlah_ditambah, [pesan penolakan])."""
     ditolak, ditambah = [], 0
-    for unggahan in daftar_unggahan:
+    for unggahan in progres.tiap(daftar_unggahan, "Memeriksa PDF…", 95):
         nama = Path((unggahan.filename or "").replace("\\", "/")).name[:200] or "berkas"   # hanya untuk tampilan
         if Path(nama).suffix.lower() not in penggabung.EKSTENSI_DIDUKUNG:
             ditolak.append(f"{nama}: bukan berkas PDF")

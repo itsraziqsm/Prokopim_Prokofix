@@ -38,6 +38,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor, Twips
 from PIL import Image, UnidentifiedImageError
 
+from ... import progres
 from .foto import _ke_rgb
 
 from .teks import paragraf_berita
@@ -337,6 +338,7 @@ def buat_dokumen(liputan, foto, tujuan):
     for teks in paragraf_berita(liputan.get("isi", "")):
         _paragraf_berukuran(doc, teks, "Normal", UKURAN_ISI_PT)
 
+    progres.tahap("Memasang foto…" if foto else "Menyusun Word…", 88, len(foto))
     lembar = bagi_lembar(foto, liputan.get("foto_per_lembar", FOTO_PER_LEMBAR_MAKS))
     if lembar:
         # Bagian (section) baru di halaman baru dengan margin atas/bawah tipis khusus lembar foto
@@ -347,9 +349,11 @@ def buat_dokumen(liputan, foto, tujuan):
         if ke:
             _paragraf_kecil(doc)   # pemisah 1 pt agar dua tabel tidak menyatu (tanpa page break)
         _tabel_lembar(doc, isi_lembar, halaman_baru=ke > 0)
+        progres.maju(sum(len(isi) for isi in lembar[:ke + 1]))
     if lembar:
         _paragraf_kecil(doc)   # Word mewajibkan paragraf setelah tabel terakhir
 
+    progres.tahap("Menyimpan…", 98)
     Path(tujuan).parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(tujuan))
     return {"lembar": len(lembar), "templat_sementara": sementara}

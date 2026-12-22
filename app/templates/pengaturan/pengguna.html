@@ -18,7 +18,25 @@
 </div>
 {%- endmacro %}
 
-{% block keterangan %}<p class="text-redup">Akun pegawai dan perannya. Kata sandi dari Admin bersifat sementara dan wajib diganti pemiliknya saat masuk.</p>{% endblock %}
+{#- Centang fitur (alat) per kelompok halaman Alat; app/fitur.py -#}
+{% macro pilih_fitur(nama, terpilih) -%}
+<div class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+  {% for k in kelompok_fitur %}
+  <div class="min-w-0" role="group" aria-label="{{ k.induk.nama if k.induk else 'Umum' }}">
+    <p class="text-sm text-redup">{{ k.induk.nama if k.induk else "Umum" }}</p>
+    <div class="mt-1.5 grid gap-2">
+      {% for m in k.modul %}
+      <label class="flex items-start gap-2 text-sm">
+        <input type="checkbox" class="mt-0.5 size-4 shrink-0 accent-aksen" name="{{ nama }}" value="{{ m.id }}" {% if m.id in terpilih %}checked{% endif %}><span>{{ m.nama }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{%- endmacro %}
+
+{% block keterangan %}<p class="text-redup">Akun pegawai, peran, dan fitur yang boleh dipakai. Kata sandi dari Admin bersifat sementara dan wajib diganti pemiliknya saat masuk.</p>{% endblock %}
 
 {% block isi_sub %}
 <section class="panel max-w-4xl" aria-labelledby="judul-tambah-akun">
@@ -31,6 +49,10 @@
     <div class="hidden sm:block"></div>
     {{ field("sandi", "Kata sandi sementara", tipe="password", galat=galat.sandi, autocomplete="new-password") }}
     {{ field("konfirmasi", "Ulangi kata sandi sementara", tipe="password", autocomplete="new-password") }}
+    <fieldset class="min-w-0 sm:col-span-2">
+      <legend class="label">Fitur</legend>
+      {{ pilih_fitur("fitur", isian.fitur or []) }}
+    </fieldset>
     <div class="sm:col-span-2"><button type="submit" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Tambah akun</span></button></div>
   </form>
 </section>
@@ -52,6 +74,11 @@
               {% if not a.aktif %}{{ lencana("netral", "Nonaktif") }}{% endif %}
               {% if a.aktif and a.wajib_ganti_sandi %}{{ lencana("peringatan", "Sandi sementara") }}{% endif %}
             </p>
+            {% set fitur = fitur_akun.get(a.id, []) %}
+            <p class="mt-1 text-sm text-redup wrap-break-word" data-fitur-akun>Fitur:
+              {% if a.peran == "admin" %}semua{% else %}{% set koma = joiner(", ") %}
+              {%- for k in kelompok_fitur %}{% for m in k.modul if m.id in fitur %}{{ koma() }}{{ m.nama }}{% endfor %}{% endfor %}
+              {%- if not fitur %}belum ada{% endif %}{% endif %}</p>
             {% set tambahan = akses_tambahan.get(a.id, []) %}
             {% if tambahan and a.peran != "admin" %}
             <p class="mt-1 text-sm text-redup wrap-break-word" data-akses-tambahan>Akses tambahan:
@@ -71,6 +98,16 @@
           </form>
           {% endif %}
         </div>
+        {% if a.peran != "admin" %}
+        <details class="mt-1">
+          <summary class="w-fit cursor-pointer text-sm font-medium text-aksen">Atur fitur</summary>
+          <form method="post" action="{{ url_for('kelola_akun.aksi', uid=a.id) }}" class="mt-3 grid gap-4 pb-2">
+            {{ csrf_field() }}
+            <fieldset class="min-w-0"><legend class="sr-only">Fitur untuk {{ a.nama_lengkap }}</legend>{{ pilih_fitur("fitur_" ~ a.id, fitur) }}</fieldset>
+            <div><button type="submit" name="aksi" value="fitur" class="tombol tombol-sekunder">Simpan fitur</button></div>
+          </form>
+        </details>
+        {% endif %}
         <details class="mt-1" {% if galat.akun == a.id %}open{% endif %}>
           <summary class="w-fit cursor-pointer text-sm font-medium text-aksen">Ubah{% if not diri %} / atur ulang kata sandi{% endif %}{% if a.peran != "admin" %} / akses tambahan{% endif %}</summary>
           <div class="mt-3 grid gap-4 sm:grid-cols-2">

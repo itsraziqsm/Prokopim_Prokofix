@@ -11,14 +11,23 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
+from unittest import mock
 from contextlib import closing
 from pathlib import Path
 
 from app import create_app
 from app import log_proses
 from app.db import ambil_db
+from app.fitur import semua_id
 
 SANDI = "rahasia123"
+SEMUA_FITUR = semua_id()
+
+
+def beri_semua_fitur(db, nama):
+    """Akun selain Admin tidak punya fitur sampai diberi (app/fitur.py); uji fitur lain memerlukan semuanya."""
+    db.executemany("INSERT OR IGNORE INTO akses_fitur (pengguna_id, modul) SELECT id, ? FROM pengguna WHERE nama_pengguna = ?",
+                   [(m, nama) for m in SEMUA_FITUR])
 
 
 def jadikan_pengguna_biasa(app, nama="budi", tim="dokpim"):
@@ -28,6 +37,7 @@ def jadikan_pengguna_biasa(app, nama="budi", tim="dokpim"):
         db.execute("UPDATE pengguna SET peran = ? WHERE nama_pengguna = ?", (tim, nama))
         db.execute("UPDATE liputan SET tim = ?", (tim,))
         db.execute("UPDATE materi_podcast SET tim = ?", (tim,))
+        beri_semua_fitur(db, nama)
         db.commit()
 
 
@@ -192,16 +202,20 @@ class UjiHalaman(DasarUji):
         self.assertEqual(r.status_code, 302)
         self.assertTrue(r.location.endswith("/spt"))
 
-    def test_kepegawaian_presensi_mandiri_dalam_pengembangan(self):
+    def test_kepegawaian_presensi_mandiri(self):
         alat = self.klien.get("/alat").get_data(as_text=True)
         self.assertIn('id="kepegawaian"', alat)                                  # judul kelompok
-        self.assertIn("Laporan Presensi Mandiri", alat)
-        self.assertIn('href="/modul/presensi_mandiri"', alat)
-        r = self.klien.get("/modul/presensi_mandiri")
+        self.assertIn('href="/kepegawaian/presensi"', alat)
+
+    def test_modul_dalam_pengembangan(self):
+        """Modul berstatus "pengembangan" tetap punya halaman; rencana kosong -> tanpa judul kosong."""
+        from app.modules_registry import MODUL
+        modul = next(m for m in MODUL if m["id"] == "presensi_mandiri")
+        with mock.patch.dict(modul, status="pengembangan", url=None, rencana=[]):
+            r = self.klien.get("/modul/presensi_mandiri")
         self.assertEqual(r.status_code, 200)
-        teks = r.get_data(as_text=True)
-        self.assertIn("Dalam pengembangan", teks)
-        self.assertNotIn("Rencana fitur", teks)                                  # rencana kosong -> tanpa judul kosong
+        self.assertIn("Dalam pengembangan", r.get_data(as_text=True))
+        self.assertNotIn("Rencana fitur", r.get_data(as_text=True))
 
     def test_modul_tidak_ada_404(self):
         r = self.klien.get("/modul/tidak-ada")

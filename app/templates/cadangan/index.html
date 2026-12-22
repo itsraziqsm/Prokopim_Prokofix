@@ -15,8 +15,8 @@
 </label>
 {%- endmacro %}
 
+{% block remah %}{{ remah(remah_pengaturan("cadangan") + [("Cadangan", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-4">{{ remah(remah_pengaturan("cadangan") + [("Cadangan", None)]) }}</div>
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
   <h1>Cadangan</h1>
   <form method="post" action="{{ url_for('cadangan.kunci_kembali') }}" class="flex flex-wrap items-center gap-3">
@@ -83,7 +83,7 @@
             </td>
             <td class="px-2 py-2">
               <div class="flex justify-end gap-1">
-                <a href="{{ url_for('cadangan.unduh', nama=c.nama) }}" class="tombol tombol-teks min-h-9 px-2" aria-label="Unduh {{ c.nama }}">{{ ikon("unduh", "size-4") }}<span>Unduh</span></a>
+                <a data-unduh href="{{ url_for('cadangan.unduh', nama=c.nama) }}" class="tombol tombol-teks min-h-9 px-2" aria-label="Unduh {{ c.nama }}">{{ ikon("unduh", "size-4") }}<span>Unduh</span></a>
                 <form method="post" action="{{ url_for('cadangan.uji', nama=c.nama) }}">
                   {{ csrf_field() }}
                   <button type="submit" class="tombol tombol-teks min-h-9 px-2" data-tombol-progres="Menguji…" aria-label="Uji {{ c.nama }}">{{ ikon("centang", "size-4") }}<span>Uji</span></button>

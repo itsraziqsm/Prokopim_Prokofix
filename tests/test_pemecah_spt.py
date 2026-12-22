@@ -16,6 +16,7 @@ from app import create_app
 from app.modul.pemecah_spt import pdf
 from app.modul.pemecah_spt.pemecah import GalatBerkas, analisis, pecah_satu, validasi_berkas
 from app.modul.pemecah_spt.penamaan import beri_nama, bersihkan
+from tests.test_aplikasi import beri_semua_fitur
 from tests import fixture_spt as fx
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -559,6 +560,7 @@ class UjiAlurWeb(DasarBerkas):
         db = self.db()
         db.execute("INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token, peran) "   # bukan Admin
                    "VALUES ('Lain', 'lain', (SELECT sandi_hash FROM pengguna WHERE id = 1), 'x', 'dokpim')")
+        beri_semua_fitur(db, "lain")
         db.commit()
         lain = self.app.test_client()
         lain.post("/masuk", data={"csrf_token": self.token("/masuk", lain), "nama_pengguna": "lain", "sandi": "rahasia123"})

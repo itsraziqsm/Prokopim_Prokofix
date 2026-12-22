@@ -9,6 +9,7 @@ import zipfile
 from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file,
                    url_for)
 
+from .... import progres
 from . import layanan, pekerja, pengecil
 
 bp = Blueprint("perkecil_berkas", __name__, url_prefix="/utilitas/perkecil")
@@ -148,7 +149,7 @@ def unduh_zip(token):
         abort(404)
     penyangga = io.BytesIO()
     with zipfile.ZipFile(penyangga, "w", zipfile.ZIP_STORED) as arsip:
-        for j in jalur:
+        for j in progres.tiap(jalur, "Menyiapkan ZIP…", 50):
             arsip.write(j, arcname=j.name)
     penyangga.seek(0)
     return send_file(penyangga, as_attachment=True, download_name="Berkas diperkecil.zip",

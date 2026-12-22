@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Paket baru · Laporan Presensi Mandiri · {{ nama_aplikasi }}{% endblock %}
+
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Laporan Presensi Mandiri", url_for('presensi_mandiri.index')), ("Paket baru", None)]) }}{% endblock %}
+{% block konten %}
+<h1 class="mb-6">Paket baru</h1>
+<form method="post" action="{{ url_for('presensi_mandiri.baru') }}" class="panel grid max-w-xl gap-5" data-kirim-sekali data-teks-proses="Membuat…">
+  {{ csrf_field() }}
+  <fieldset>
+    <legend class="label">Periode presensi</legend>
+    <div class="flex gap-3">
+      <div class="min-w-0 flex-1">
+        <label for="f-bulan" class="sr-only">Bulan</label>
+        <select id="f-bulan" name="bulan" class="input">
+          {% for n in nama_bulan_semua %}<option value="{{ loop.index }}" {% if loop.index == bulan %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="w-28">
+        <label for="f-tahun" class="sr-only">Tahun</label>
+        <input id="f-tahun" name="tahun" type="number" min="2000" max="2099" class="input" value="{{ tahun }}" required
+               {% if galat %}aria-invalid="true" aria-describedby="g-periode"{% endif %}>
+      </div>
+    </div>
+    {% if galat %}<p id="g-periode" class="galat-field">{{ galat }}</p>{% endif %}
+    {% if sudah_ada %}<p class="petunjuk">Sudah ada paket: {{ sudah_ada|join(", ") }}</p>{% endif %}
+  </fieldset>
+  {% if resign %}
+  <label class="flex items-start gap-2.5">
+    <input type="checkbox" name="resign" value="1" checked class="mt-1 size-4 shrink-0 accent-aksen">
+    <span>Sertakan pegawai RESIGN dari paket sebelumnya
+      <span class="block text-sm text-redup">{{ resign|map(attribute="nama")|join(", ") }}</span></span>
+  </label>
+  {% endif %}
+  <div><button type="submit" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Buat paket</span></button></div>
+</form>
+{% endblock %}

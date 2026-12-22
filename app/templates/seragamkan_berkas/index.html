@@ -4,8 +4,8 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Seragamkan Berkas · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat', _anchor='berita')), ("Seragamkan Berkas", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat', _anchor='berita')), ("Seragamkan Berkas", None)]) }}</div>
 <h1 class="mb-2">Seragamkan Berkas</h1>
 <p class="mb-6 max-w-3xl text-redup">Word berita Lembur lama dimasukkan ke Arsip Lembur: judul, isi, dan foto diambil,
   lalu Word-nya dibuat ulang dengan format yang sama seperti kegiatan baru.</p>

@@ -25,8 +25,8 @@
 </label>
 {%- endmacro %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Arsip Lembur", url_for('arsip_liputan.index')), (judul_halaman, None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Arsip Lembur", url_for('arsip_liputan.index')), (judul_halaman, None)]) }}</div>
 <h1 class="{{ 'mb-1' if liputan else 'mb-6' }}">{{ judul_halaman }}</h1>
 {% if liputan %}<div class="mb-6">{{ jejak(liputan) }}</div>{% endif %}
 
@@ -57,10 +57,10 @@
       <button type="submit" title="Membuka salinan Word dengan aplikasi bawaan untuk .docx di komputer ini"
               class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("tautan-luar", "size-4") }}<span>Buka Word</span></button>
     </form>
-    <a href="{{ url_for('arsip_liputan.unduh', liputan_id=liputan.id) }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    <a data-unduh href="{{ url_for('arsip_liputan.unduh', liputan_id=liputan.id) }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
     {% elif ada_ekspor %}
-    <a href="{{ url_for('arsip_liputan.unduh', liputan_id=liputan.id) }}" class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
-    <a href="{{ url_for('arsip_liputan.paket', liputan_id=liputan.id) }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh paket ZIP{{ " (Word + SPT)" if liputan.spt_id else "" }}</span></a>
+    <a data-unduh href="{{ url_for('arsip_liputan.unduh', liputan_id=liputan.id) }}" class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    <a data-unduh href="{{ url_for('arsip_liputan.paket', liputan_id=liputan.id) }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh paket ZIP{{ " (Word + SPT)" if liputan.spt_id else "" }}</span></a>
     {% endif %}
     <p id="syarat-word" class="text-xs font-medium text-bahaya-teks" data-syarat-word {% if not wajib_kurang %}hidden{% endif %}>
       Lengkapi semua butir wajib di Kelengkapan untuk membuat Word.</p>
@@ -178,8 +178,8 @@
                 </span>
               </label>
               <span class="flex gap-1 pl-7 sm:pl-0">
-                {% if s.jalur_docx %}<a href="{{ url_for('arsip_liputan.unduh_spt', spt_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word SPT {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
-                {% if s.jalur_pdf %}<a href="{{ url_for('arsip_liputan.unduh_spt', spt_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF SPT {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
+                {% if s.jalur_docx %}<a data-unduh href="{{ url_for('arsip_liputan.unduh_spt', spt_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word SPT {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
+                {% if s.jalur_pdf %}<a data-unduh href="{{ url_for('arsip_liputan.unduh_spt', spt_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF SPT {{ s.nomor }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
               </span>
             </li>
             {% endfor %}
@@ -187,7 +187,9 @@
           <p class="hidden px-3 py-3 text-sm text-redup" data-saring-kosong>Tidak ada SPT dengan nomor itu.</p>
         </div>
         {% else %}
-        <p class="text-sm text-redup">Belum ada SPT. Buat lewat <a href="{{ url_for('buat_spt.index') }}">Buat SPT</a> atau pecah berkas lewat <a href="{{ url_for('pemecah_spt.index') }}">Pemecah SPT</a>.</p>
+        <p class="text-sm text-redup">Belum ada SPT.
+          {% if boleh_fitur("buat_spt") %}Buat lewat <a href="{{ url_for('buat_spt.index') }}">Buat SPT</a>.{% endif %}
+          {% if boleh_fitur("pemecah_spt") %}Pecah berkas lewat <a href="{{ url_for('pemecah_spt.index') }}">Pemecah SPT</a>.{% endif %}</p>
         {% endif %}
       </div>
     </fieldset>
@@ -327,7 +329,7 @@
   {% else %}
   {% if foto|length < foto_maks %}
   <form method="post" action="{{ url_for('arsip_liputan.unggah_foto', liputan_id=liputan.id) }}" enctype="multipart/form-data"
-        class="panel grid gap-4" data-kirim-sekali data-teks-proses="Mengunggah...">
+        class="panel grid gap-4" data-kirim-sekali data-teks-proses="Mengunggah…">
     {{ csrf_field() }}
     <div data-zona-unggah data-maks-berkas="{{ ukuran_maks_mb * 1024 * 1024 }}" data-sisa="{{ foto_maks - foto|length }}"
          class="grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-garis-kuat px-4 py-8 text-center transition-colors data-seret:border-aksen data-seret:bg-aksen-lembut">

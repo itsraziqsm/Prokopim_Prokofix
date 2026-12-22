@@ -30,6 +30,10 @@
 <div class="mb-8 max-w-3xl">{{ alert("Belum ada cadangan dalam 7 hari terakhir.", "peringatan", url_for('cadangan.index'), "Buat cadangan") }}</div>
 {% endif %}
 
+{% if not ada_fitur %}
+<div class="mb-8 max-w-3xl">{{ alert("Belum ada fitur yang diberikan ke akun Anda. Hubungi Admin.", "info") }}</div>
+{% endif %}
+
 <section aria-labelledby="judul-beranda-sematan" class="mb-8">
   <div class="mb-3 flex items-baseline justify-between gap-3">
     <h2 id="judul-beranda-sematan">Disematkan</h2>
@@ -89,8 +93,8 @@
           <td class="px-3 py-2.5 whitespace-nowrap text-redup">{{ b.waktu|waktu_singkat }}</td>
           <td class="px-5 py-2">
             <span class="flex justify-end gap-1.5">
-              {% if b.url_word %}<a href="{{ b.url_word }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">Word</a>{% endif %}
-              {% if b.url_pdf %}<a href="{{ b.url_pdf }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">PDF</a>{% endif %}
+              {% if b.url_word %}<a data-unduh href="{{ b.url_word }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">Word</a>{% endif %}
+              {% if b.url_pdf %}<a data-unduh href="{{ b.url_pdf }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">PDF</a>{% endif %}
             </span>
           </td>
         </tr>

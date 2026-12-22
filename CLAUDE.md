@@ -68,8 +68,7 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), "Protokol" (id protokol:
                                Penggantian Boarding Pass), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
-                               /alat#kepegawaian tanpa blueprint: Laporan Presensi Mandiri [id presensi_mandiri, status "pengembangan"
-                               -> /modul/presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
+                               /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
                                asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
@@ -114,7 +113,7 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                baris di flash; catat "Impor petugas" tanpa lokasi), GET /pengaturan/petugas/templat.xlsx
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
-                               Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
+                               Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Presensi, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
                                (_KOLOM; dibungkus _sumber() agar nama kolom sama walau hanya satu alat) -> UNION ALL. daftar(uid,
                                mode="milik"|"terlihat", q, alat, batas, mulai) -> (total, [Berkas]); "milik" = Histori berkas Beranda
                                (hanya buatan pengguna), "terlihat" = Arsip (ALAT_BERSAMA Lembur & Materi Podcast milik tim [kolom tim] + sisanya
@@ -130,6 +129,14 @@ app/cetak.py                   CETAK LANGSUNG Ctrl+P: siapkan(sumber .docx|.pdf,
                                simpan-otomatis + wajib lengkap + ekspor), /buat-spt/<id>/cetak & /protokol/boarding-pass/<id>/cetak
                                (simpan_dan_buat; PDF hasil dipakai bila ada), /utilitas/gabung/hasil/<id>/cetak (PDF hasil);
                                GET /cetak/<token> (utama.cetak_pdf, INLINE). Pemecah SPT tidak memakai Ctrl+P
+app/progres.py                 PROGRES TOMBOL dalam SATU permintaan (memori proses, tanpa DB): kode modul memanggil progres.tahap("Membuat PDF…",
+                               90, langkah=3) / progres.maju(n) / `for x in progres.tiap(daftar, "Mengolah foto…", 95)`; di luar permintaan
+                               bertoken (CLI, thread, uji) tidak melakukan apa-apa. Batas langkah sungguhan; di dalam satu langkah merayap
+                               menurut lama rata-rata sebelumnya (_lama), tak pernah melewati batasnya. Token acak dari browser: isian
+                               `_progres` (formulir biasa) / header X-Progres (XHR/fetch); mulai() = before_request setelah penjaga login;
+                               ubah_respons() = after_request: untuk X-Progres, pengalihan & halaman HTML dititipkan lalu dijawab JSON
+                               {lanjut} -> GET /progres/<token>/lanjut (sekali pakai; flash tidak hilang); GET /progres/<token> =
+                               {persen|null, tahap, selesai}. Hanya pemilik token
 app/buka_dokumen.py            "BUKA DOKUMEN" bersama (Buat SPT, Boarding Pass): boleh_buka() (IZINKAN_BUKA_FOLDER; False -> rute 404 &
                                tombol tersembunyi), buka(asli dari rekaman DB, docx|pdf, jenis salinan, id, ...) -> salinan read-only
                                lewat arsip_liputan/buka_word.py lalu redirect + flash; Log tanpa lokasi. Templat: makro
@@ -144,17 +151,25 @@ app/auth.py                    blueprint "auth": /siapkan (akun pertama = Admin)
                                periksa_isian_akun() dipakai /siapkan & Pengguna
 app/peran.py                   MULTI AKUN: PERAN (dokpim, kompim, protokol, admin, penilai; kunci huruf kecil di pengguna.peran),
                                label(), adalah_admin() (peran dibaca dari DB tiap permintaan lewat g.pengguna, BUKAN session),
-                               tolak_bukan_admin() -> 403 "Khusus Admin", @wajib_admin. Semua peran memakai semua fitur;
+                               tolak_bukan_admin() -> 403 "Khusus Admin", @wajib_admin. Fitur per akun: app/fitur.py;
                                KHUSUS ADMIN = Pengaturan › Sistem › Pengguna dan Cadangan (gerbang + kartu + hasil Cari + peringatan
                                cadangan Beranda). PENGATURAN BERSAMA (tahap 5): before_app_request routes._jaga_pengaturan_bersama = SEMUA POST
                                /pengaturan/... blueprint utama -> Admin saja (403); _halaman_sub mengirim boleh_ubah (False untuk
                                bukan Admin kecuali BAGIAN_BEBAS {tampilan}) -> templat tanpa formulir/tombol + alert di _sub.html;
                                toggle Arsip Lembur di halaman depan hanya Admin. Tokoh baru dari formulir kegiatan/SPT tetap terdaftar.
                                Sub-halaman pengaturan bersama BARU wajib ikut pola boleh_ubah
+app/fitur.py                   HAK FITUR PER AKUN: tabel akses_fitur (pengguna_id, modul = id kartu). TANPA bawaan per peran (sementara, permintaan
+                               pengguna): akun selain Admin kosong sampai Admin mencentang di Pengaturan › Pengguna (aksi=fitur, fitur_<uid>;
+                               juga saat Tambah akun, name="fitur"); Admin = semua. jaga() (before_request) = 403 "Fitur belum diberikan"
+                               untuk SEMUA rute blueprint yang namanya = id kartu (blueprint alat baru WAJIB bernama sama dengan id
+                               registry). PERLU: Daftar Hadir -> Buat SPT, Seragamkan -> Arsip Lembur ikut diberikan. Daftar di layar disaring
+                               boleh()/kelompok_boleh(): Alat, Beranda, sidebar, Arsip (berkas.alat_terlihat), Buat baru, Cari (Penyedia(modul=id)
+                               WAJIB diisi penyedia baru); templat: boleh_fitur(id) untuk tautan LINTAS alat. Data tidak dihapus saat dicabut.
+                               Uji: UjiFitur di test_multi_akun; pengguna biasa di uji lain -> beri_semua_fitur()/jadikan_pengguna_biasa()
 app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM. DATA TIM (Arsip Lembur + foto, Materi Podcast):
                                kolom tim (KOLOM_SUSULAN, bawaan 'admin' = data lama) = tim_pembuat(pengguna_id) saat dibuat (dibaca
                                dari DB, aman di thread); syarat_tim(kolom, modul, tim) -> (sql, param) / boleh_tim(baris); tim lain =
-                               404. DATA PRIBADI (Buat SPT, Daftar Hadir, Pemecah SPT, Boarding Pass, Gabungkan PDF): syarat_milik(kolom,
+                               404. DATA PRIBADI (Buat SPT, Daftar Hadir, Pemecah SPT, Boarding Pass, Presensi, Gabungkan PDF): syarat_milik(kolom,
                                uid) -> pembuat saja. ADMIN MELIHAT & MENGUBAH SEMUA (kecuali Histori berkas Beranda = buatan
                                sendiri; Log tetap per pengguna). Tanpa g.pengguna (CLI) = konteks sistem (semua). AKSES TAMBAHAN (tahap 4): tabel
                                akses_tambahan (pengguna_id, modul ∈ MODUL_TIM [arsip_liputan, materi_podcast], tim; ikut Cadangan
@@ -537,6 +552,43 @@ app/modul/protokol/            INDUK "Protokol" (id protokol) = judul kelompok d
 app/templates/protokol/boarding_pass/ index (riwayat: centang + Hapus terpilih, Word/PDF, Duplikat), form (kiri: Surat [nomor,
                                tanggal, tujuan, maskapai], Penerbangan [data-editor-penerbangan]; kanan: Keluaran [toggle Ukuran kertas
                                F4/A4 + Format, form="form-bp"] + tombol Buat, Hasil [Buka dokumen, Cetak dokumen, unduh, Duplikat, Hapus])
+app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman Alat; SEMUA_BLUEPRINT didaftarkan di create_app.
+  presensi/                      Fitur anak "Laporan Presensi Mandiri" (id presensi_mandiri) — blueprint "presensi_mandiri" di
+                                 /kepegawaian/presensi: paket bulanan PPPK Paruh Waktu yang tidak presensi = 1. Nota Dinas, 2. Surat
+                                 Pengantar, 3. Surat Keterangan (tabel), 4. Foto Timestamp. Paket HANYA milik pembuat (+ Admin). Tabel
+                                 presensi_paket → presensi_pegawai → presensi_tanggal / presensi_foto (tanggal_id NULL = belum
+                                 dipasangkan), presensi_berkas (satu baris per jenis). Folder dihitung dari id (TANPA kolom jalur).
+    teks.py                        murni: periode, nama berkas, awalan nomor tetap (nota 800.1.13.2/, surat pengantar 800.1.11.1/; surat
+                                   keterangan = LAMPIRAN surat pengantar → nomornya SAMA, tanpa isian sendiri), hari ("Jum’at"), tanggal
+                                   surat kosong = ruang kosong + tahun (diisi tangan; nota kosong = kosong), minggu_kalender,
+                                   tebak_waktu(nama berkas WhatsApp/kamera) → (tanggal, masuk < 12.00 | pulang | None)
+    templat.py                     buat templat dari surat asli: python -m app.modul.kepegawaian.presensi.templat nota.docx
+                                   pengantar.docx keterangan.docx → app/templat_docx/presensi_*.docx (contoh asli TIDAK di-commit); SK_PPPK =
+                                   nomor & tanggal SK pengangkatan di isi nota dinas (ganti di sini + templat bila ada aturan baru)
+    dokumen.py                     pengisi murni; tabel: SATU BARIS PER TANGGAL (tanggal, Masuk/Pulang, alasan selalu sejajar), No/Nama/
+                                   Pangkat/Jabatan & alasan yang sama digabung tegak (vMerge), satu pegawai ditahan di satu halaman
+                                   (keepNext), judul tabel berulang; RESIGN satu baris; "(Timestamp)" bila tanggal itu ada fotonya
+    foto_pdf.py                    PDF foto langsung lewat pypdf: foto UTUH (tidak dipotong), nama pegawai kecil tepat di bawahnya, margin
+                                   0,8 cm; TATA_LETAK 4|6|9 (2x2, 2x3, 3x3; A4 tegak) dipilih di halaman paket
+                                   (presensi_paket.foto_per_halaman; paket baru mengikuti paket terakhir, bawaan 9)
+    gabungan.py                    PDF GABUNGAN keempat dokumen (jenis "gabungan"; hanya bila surat ikut dibuat PDF) DIJAGA < 1 MB (BATAS
+                                   980.000 byte): foto JPEG 2000 dengan satu mutu dB tertinggi yang masih muat (sisi 1000 px, turun
+                                   bila perlu); terlalu banyak foto -> status "sebagian" + catatan
+    layanan.py                     data pegawai dari daftar petugas dibaca LANGSUNG (JOIN spt_petugas; salinan hanya cadangan bila petugas
+                                   dihapus); urut NIP; _pppk_paruh_waktu() = NIP digit 13-14 "21" & tanpa pangkat (saringan bawaan dialog,
+                                   ASUMSI dari daftar petugas kantor); kekurangan() = penghalang tombol Buat, termasuk JUMLAH FOTO ≠ JUMLAH PRESENSI
+                                   per pegawai (selisih_foto; RESIGN dikecualikan) — di halaman pegawai hanya PERINGATAN (langsung lewat
+                                   app.js bagian 36 [data-selisih-foto] + flash), simpan/unggah tidak pernah ditolak karenanya; tandai_diubah() →
+                                   perlu_buat=1; buat_berkas() semua berkas dulu baru isi folder hasil diganti (terkunci → GalatBerkas)
+    routes.py                      "" (daftar), /baru (periode; bawaan bulan lalu; bawa RESIGN paket sebelumnya), /<id> (+ /simpan, /proses,
+                                   /zip [?jenis=pdf = PDF saja], POST /pegawai), /<id>/pegawai/<pid> (GET + POST aksi=simpan|berikut|unggah|hapus-foto:<fid>;
+                                   SEMUA aksi menyimpan kalender hari="YYYY-MM-DD:masuk", pasangan foto_<fid>, dan foto baru), /hapus,
+                                   /<id>/foto/<fid>, /<id>/lembar-foto/<4|6|9> ("Lihat": PDF foto di tab baru, mutu = PDF gabungan, tidak
+                                   disimpan), /unduh/<berkas_id>/<docx|pdf>, POST /hapus (paket=<id>). Batas unggah di create_app
+app/templates/kepegawaian/presensi/ index, baru, detail (pegawai, surat, berkas; dialog Tambah pegawai), pegawai (kalender + foto; app.js
+                               bagian 36 form[data-presensi]: tanggal tiap foto dipilih lewat TOMBOL + MODAL #dialog-pasangan, BUKAN dropdown
+                               (permintaan pengguna); modal hanya memuat presensi yang dicentang & belum punya foto; satu presensi =
+                               satu foto, dijaga juga di layanan.simpan_pegawai)
 app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, bukan modul registry): blueprint "cadangan" di
                                /cadangan + cli_group "cadangan"; didaftarkan di create_app. Logika murni dipakai web & terminal:
   sandi.py                       kunci.json (hash scrypt n=2**14 r=8 p=1 + salt; tulis atomik, izin 0600), cocok(),
@@ -613,6 +665,7 @@ app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; ju
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
 app/templates/                 dashboard (Beranda), arsip, panduan, alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
+app/templat_docx/presensi_{nota,pengantar,keterangan}.docx  TEMPLAT paket Presensi (hasil kepegawaian/presensi/templat.py)
 app/static/src/input.css       SUMBER CSS (edit ini); transisi antarhalaman = @view-transition CSS (sidebar & nav-ponsel diam,
                                ::view-transition berlatar --latar, mati saat reduced-motion; JANGAN view-transition-name ganda)
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)
@@ -630,6 +683,7 @@ instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu ber
 instance/tmp/perkecil_berkas/<token>/          sesi Perkecil Berkas (sesi.json, sumber/, hasil/), > 24 jam dihapus; tidak dicadangkan
 instance/tmp/seragamkan_berkas/<token>/        sesi Seragamkan Berkas (sesi.json, foto/), > 24 jam dihapus; tidak dicadangkan
 instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
+instance/data/presensi/<id>/{foto,hasil}/      foto timestamp (nama acak) & berkas paket Presensi
 instance/tmp/cetak/<token>/                    PDF sementara Ctrl+P (cetak.pdf + pemilik.json), > 1 jam dihapus
 instance/tmp/buat_ulang_lembur/<token>.json    status "Buat ulang Word terpilih" Arsip Lembur, > 24 jam dihapus
 instance/cadangan/kunci.json                   hash scrypt kata sandi cadangan (DI LUAR database; tidak ikut cadangan)
@@ -669,12 +723,15 @@ tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto
 tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari contoh, pengisi & ukuran F4/A4, tata letak PDF lewat
                                LibreOffice [blok tanda tangan utuh; dilewati bila tidak ada], alur web, validasi, duplikat,
                                hapus, milik pengguna, Cari, Cadangan)
+tests/test_presensi.py         uji Laporan Presensi Mandiri (teks, templat tanpa data contoh, tabel, PDF foto, tata letak LibreOffice, alur
+                               web, terkunci/PDF gagal, milik pengguna, Cari, Arsip, Cadangan); semua data fiktif
 tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
                                galat isian 422, tanpa pengonversi 409 + folder dibersihkan, PDF inline no-store, token milik
                                sendiri/kedaluwarsa/tak sah, saklar; konversi PDF di-mock)
 tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fiktif dibangun sendiri: NAMA/NIP, judul bagian, rich
                                text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
                                + "Ambil dari daftar petugas" di Penandatangan
+tests/test_progres.py          uji progres tombol (persen & rayapan, kepemilikan token, titipan pengalihan/galat + CSP, tautan unduh wajib data-unduh)
 tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (versi berubah bila isi berubah)
 tests/test_multi_akun.py       uji multi akun (akun pertama Admin, DB lama -> admin, tambah/ubah/nonaktif/atur ulang sandi,
                                wajib ganti sandi, minimal satu Admin, 403 non-admin di Pengguna & Cadangan, kartu & Cari tersembunyi;
@@ -749,6 +806,9 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Kolom baru pada tabel lama: tambahkan ke `KOLOM_SUSULAN` di `db.py` (ALTER TABLE otomatis).
 - **Notifikasi**: server `flash(pesan, "sukses"|"info"|"galat")`; JS `window.notifikasi(pesan, jenis)`.
   Tampil pop-up kanan atas (fixed), jangan pakai alert inline untuk pesan umum. Galat per-field tetap inline (makro `field`).
+- **Breadcrumb di bilah atas**: tulis `{% block remah %}{{ breadcrumb([...]) }}{% endblock %}` (atau `kembali(...)`), BUKAN di
+  dalam `konten`. base.html menampilkannya sebagai bilah selebar konten di paling atas (setinggi profil sidebar, ikut tergulir,
+  tidak dicetak): ikon rumah › induk berupa keping / halaman ini berwarna aksen. Halaman tingkat atas tidak memakai bilah.
 - **Komponen ulang-pakai** di `komponen/ui.html`: `lencana`, `kartu_modul`, `breadcrumb`, `kembali(label, url)` (satu tautan
   kembali untuk halaman yang lebih dalam dari tingkat kedua, mis. halaman materi/instansi), `tombol`, `toast`, `field` (+ `placeholder`,
   `label_tersembunyi` untuk isian di dalam tabel yang sudah punya judul kolom),
@@ -796,12 +856,16 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Teks panjang berisi garis miring (nomor surat, jalur) pakai filter `|jalur` + `wrap-break-word`.
   Tabel di dalam `grid`: pakai `grid-cols-1` (atau `min-w-0` pada item) agar lebar minimum tabel tidak melebarkan halaman.
 - **Tombol ekspor/proses WAJIB `data-tombol-progres="Membuat Word…"`** (pada `<button type="submit">`, juga yang memakai
-  `formaction`): saat diklik tombol itu sendiri berubah menjadi bilah progres berjalan (`.tombol-progres`, tak tentu karena
-  server memproses dalam satu permintaan; ukuran tombol tetap; tanpa animasi bila reduced-motion) dan formulirnya
-  terkunci — kiriman berikutnya (klik ganda, Enter, tombol lain) ditolak sampai halaman berganti. Berlaku untuk Word
-  liputan, Word materi, Analisis & Proses SPT, dan SEMUA ekspor baru; dijaga uji `UjiTombolProgres` (memindai templat:
-  form/formaction ke rute berisi "ekspor", "proses", "analisis"). Proses yang punya progres nyata (thread latar) tetap
-  memakai makro `progres` di halaman berikutnya.
+  `formaction`): saat diklik tombol itu sendiri, di tempat & ukuran yang sama, menjadi putih lalu TERISI BIRU dari kiri mengikuti
+  persentase ("Membuat PDF… 48%"; sempit → huruf kecil → hanya "48%"; `.tombol-progres`, app.js bagian 5 `progresTombol`) dan
+  formulirnya terkunci — kiriman berikutnya (klik ganda, Enter, tombol lain) ditolak sampai halaman berganti. Persen dari
+  app/progres.py: rute proses BARU yang lebih dari sekejap wajib melaporkan `progres.tahap/tiap` (teks tahap pendek, berakhiran "…").
+  Formulir berisi berkas dikirim lewat XHR (0–50% = byte terkirim). Dijaga uji `UjiTombolProgres` (memindai templat:
+  form/formaction ke rute berisi "ekspor", "proses", "analisis"). `data-kirim-sekali data-teks-proses` berperilaku sama. Proses di
+  thread latar tetap memakai makro `progres` di halaman berikutnya.
+- **Tombol unduh WAJIB `data-unduh`** (`<a data-unduh href>` atau `<button type="submit" data-unduh>` untuk ZIP lewat POST): diambil lewat
+  fetch, bilah = byte yang diterima, baru muncul setelah 250 ms; > 250 MB diserahkan ke pengunduh browser; tanpa JS = tautan biasa.
+  Dijaga uji `test_progres.UjiTemplat`.
 - **Perilaku JS siap pakai** (app.js): `<form data-kirim-sekali data-teks-proses="Memproses...">` (cegah kirim ganda untuk
   formulir biasa; tombol dinonaktifkan SETELAH formulir mulai terkirim agar name/value tombol pengirim — mis.
   aksi="naik:<id>" — tetap ikut; untuk ekspor pakai `data-tombol-progres`),

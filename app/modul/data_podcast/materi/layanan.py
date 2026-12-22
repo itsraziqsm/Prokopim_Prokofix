@@ -9,7 +9,7 @@ from pathlib import Path
 
 from flask import current_app
 
-from .... import akses
+from .... import akses, progres
 from ....db import ambil_db
 from . import ekspor as ekspor_word
 from .pengurai import PANJANG_MAKS, ada_isi, rapikan
@@ -276,6 +276,7 @@ def ekspor(materi):
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
     tujuan = folder / nama_berkas(materi["judul"], materi["keterangan"])
+    progres.tahap("Menyusun Word…", 95)
     ekspor_word.buat_dokumen(dict(materi), instansi, tujuan)
     db = ambil_db()
     db.execute("UPDATE materi_podcast SET berkas_ekspor = ?, diekspor = datetime('now', 'localtime') WHERE id = ?",

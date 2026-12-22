@@ -280,17 +280,24 @@ MODUL = [
         "rencana": [],
     },
     {
-        # Masih dalam pengembangan: kartu membuka /modul/presensi_mandiri (modul_dev.html)
         "id": "presensi_mandiri",
         "nama": "Laporan Presensi Mandiri",
-        "deskripsi": "Laporan presensi mandiri pegawai.",
-        "tujuan": "Menyusun laporan presensi mandiri pegawai.",
+        "deskripsi": "Paket bulanan PPPK Paruh Waktu yang tidak melakukan presensi: nota dinas, surat, dan foto.",
+        "tujuan": (
+            "Cukup centang tanggal tiap pegawai dan pasangkan foto timestamp-nya, lalu nota dinas, surat pengantar, "
+            "surat keterangan, dan lembar foto dibuat sekaligus sesuai format kantor."
+        ),
         "ikon": "daftar-centang",
-        "status": "pengembangan",
-        "url": None,
+        "status": "siap",
+        "url": "/kepegawaian/presensi",
+        "url_baru": "/kepegawaian/presensi/baru",   # Alt+Shift+N di halaman alat ini
         "urutan": 1,
         "induk": "kepegawaian",
-        "rencana": [],
+        "rencana": [
+            "Kalender Masuk/Pulang per pegawai dari daftar petugas",
+            "Foto timestamp dipasangkan otomatis dari nama berkas",
+            "Empat berkas sekali buat, unduh satuan atau ZIP",
+        ],
     },
 ]
 

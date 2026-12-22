@@ -52,4 +52,4 @@ def _cari(kueri, pengguna_id, batas, mulai=0):
 
 
 def penyedia_cari():
-    return Penyedia("materi", "Materi Podcast", "tanya-jawab", _cari)
+    return Penyedia("materi", "Materi Podcast", "tanya-jawab", _cari, modul="materi_podcast")

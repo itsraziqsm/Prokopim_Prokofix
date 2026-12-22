@@ -6,8 +6,8 @@
 {% set p = sesi.pengaturan %}
 {% block judul %}{{ "Memproses" if proses else "Hasil" }} · Perkecil Berkas · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ kembali("Perkecil Berkas", url_for('perkecil_berkas.index')) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ kembali("Perkecil Berkas", url_for('perkecil_berkas.index')) }}</div>
 <h1 class="mb-1">{{ "Memperkecil berkas" if proses else "Hasil perkecil berkas" }}</h1>
 <p class="mb-6 text-redup">
   {{ sesi.berkas|length }} berkas ·
@@ -34,7 +34,7 @@
   </dl>
   <div class="flex flex-wrap items-center gap-3">
     {% if tersedia %}
-    <a href="{{ url_for('perkecil_berkas.unduh_zip', token=token) }}" class="tombol tombol-primer">{{ ikon("unduh", "size-4") }}<span>Unduh semua (ZIP)</span></a>
+    <a data-unduh href="{{ url_for('perkecil_berkas.unduh_zip', token=token) }}" class="tombol tombol-primer">{{ ikon("unduh", "size-4") }}<span>Unduh semua (ZIP)</span></a>
     {% endif %}
     <a href="{{ url_for('perkecil_berkas.index') }}" class="tombol tombol-sekunder">{{ ikon("perkecil", "size-4") }}<span>Perkecil lagi</span></a>
   </div>
@@ -76,7 +76,7 @@
         </td>
         <td class="px-4 py-3 text-right">
           {% if ada %}
-          <a href="{{ url_for('perkecil_berkas.unduh', token=token, id_berkas=b.id) }}" class="tombol tombol-teks"
+          <a data-unduh href="{{ url_for('perkecil_berkas.unduh', token=token, id_berkas=b.id) }}" class="tombol tombol-teks"
              aria-label="Unduh {{ b.nama_hasil }}">{{ ikon("unduh", "size-4") }}<span>Unduh</span></a>
           {% endif %}
         </td>

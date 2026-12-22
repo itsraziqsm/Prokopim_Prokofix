@@ -18,6 +18,8 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import NameObject
 
+from .... import progres
+
 # PDF rusak sudah dilaporkan lewat GalatBerkas; peringatan internal pypdf tidak perlu memenuhi terminal
 logging.getLogger("pypdf").setLevel(logging.ERROR)
 
@@ -123,7 +125,7 @@ def gabungkan(sumber, tujuan, judul, daftar_isi=True):
     Hanya halaman yang disalin: tindakan otomatis tingkat dokumen (OpenAction, JavaScript) TIDAK ikut,
     dan aksi otomatis per halaman (/AA) dibuang. Mengembalikan jumlah halaman hasil."""
     penulis = PdfWriter()
-    for s in sumber:
+    for s in progres.tiap(sumber, "Menggabungkan…", 60):
         pembaca = _buka(siapkan_sumber(s["jalur"]))
         halaman_pertama = len(penulis.pages)
         for i in s["halaman"]:
@@ -135,6 +137,7 @@ def gabungkan(sumber, tujuan, judul, daftar_isi=True):
     penulis.add_metadata({"/Title": judul, "/Producer": "Super App Prokopim"})
     if daftar_isi and sumber:
         penulis.page_mode = "/UseOutlines"      # panel daftar isi terbuka saat PDF dibuka
+    progres.tahap("Menyimpan PDF…", 96)
     with open(tujuan, "wb") as berkas:          # ditulis langsung ke berkas, bukan ke memori
         penulis.write(berkas)
     return len(penulis.pages)

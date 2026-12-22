@@ -30,6 +30,13 @@
     {% include "komponen/sidebar.html" %}
     {% include "komponen/nav_ponsel.html" %}
     <main id="konten" tabindex="-1" class="min-w-0 flex-1 focus:outline-none">
+      {# Bilah breadcrumb / tautan kembali: hanya bila halaman mengisi blok `remah`. Tingginya sama dengan profil di sidebar #}
+      {% set isi_remah %}{% block remah %}{% endblock %}{% endset %}
+      {% if isi_remah|trim %}
+      <div class="flex min-h-16 border-b border-garis bg-permukaan" data-tidak-dicetak>
+        <div class="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">{{ isi_remah }}</div>
+      </div>
+      {% endif %}
       {# data-sorot-cari: kata dari ?cari=... (hasil Cari global) disorot di dalam wadah ini (app.js bagian 23) #}
       <div class="mx-auto w-full max-w-6xl px-4 pt-6 pb-28 sm:px-6 sm:pt-8 md:pb-8 lg:px-8" data-sorot-cari>
         {% block konten %}{% endblock %}
@@ -77,6 +84,8 @@
             <span class="text-aksen">{{ ikon(m.ikon, "size-5") }}</span><span>{{ m.nama_baru or m.nama }}</span>
           </a>
         </li>
+        {% else %}
+        <li class="text-redup">Belum ada fitur yang bisa dipakai. Hubungi Admin.</li>
         {% endfor %}
       </ul>
     </div>

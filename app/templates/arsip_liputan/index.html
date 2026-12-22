@@ -3,8 +3,8 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Arsip Lembur · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Arsip Lembur", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Arsip Lembur", None)]) }}</div>
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
   <h1>Arsip Lembur</h1>
   <a href="{{ url_for('arsip_liputan.baru') }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Kegiatan baru</span></a>
@@ -71,7 +71,7 @@
   <label class="inline-flex items-center gap-2 text-sm">
     <input type="checkbox" class="size-4 accent-aksen" data-pilih-semua><span>Pilih semua di halaman ini</span>
   </label>
-  <button type="submit" class="tombol tombol-sekunder" data-perlu-pilihan>{{ ikon("unduh", "size-4") }}<span>Unduh terpilih (ZIP)</span></button>
+  <button type="submit" class="tombol tombol-sekunder" data-perlu-pilihan data-unduh>{{ ikon("unduh", "size-4") }}<span>Unduh terpilih (ZIP)</span></button>
   <button type="submit" class="tombol tombol-sekunder" formaction="{{ url_for('arsip_liputan.buat_ulang_massal') }}"
           data-perlu-pilihan data-tombol-progres="Menyiapkan…">{{ ikon("dokumen-pecah", "size-4") }}<span>Buat ulang Word terpilih</span></button>
   {% if adalah_admin() %}

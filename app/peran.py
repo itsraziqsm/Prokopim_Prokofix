@@ -1,7 +1,6 @@
 """Peran (role) akun = TIM pemilik data bersama.
 
-Setiap akun punya SATU peran. Untuk sekarang semua peran boleh memakai semua fitur; peran menentukan data bersama
-yang terlihat (tahap berikutnya) dan siapa yang boleh mengelola akun & cadangan (Admin).
+Setiap akun punya SATU peran. Peran menentukan data bersama yang terlihat (akses.py), BUKAN fitur (fitur diberikan per akun: fitur.py), dan siapa yang boleh mengelola akun & cadangan (Admin).
 Nilai di database = kunci huruf kecil (kolom pengguna.peran); teks tampil = nilainya di PERAN.
 """
 from functools import wraps

@@ -4,10 +4,10 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}{{ hasil.nama_berkas }} · Gabungkan PDF · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ kembali("Gabungkan PDF", url_for('gabung_dokumen.index')) }}{% endblock %}
 {% block konten %}
 {# Ctrl+P = cetak PDF hasil (app.js bagian 29) #}
 {% if ada_berkas %}<form hidden method="post" data-cetak-url="{{ url_for('gabung_dokumen.cetak_hasil', hasil_id=hasil.id) }}">{{ csrf_field() }}</form>{% endif %}
-<div class="mb-6">{{ kembali("Gabungkan PDF", url_for('gabung_dokumen.index')) }}</div>
 <h1 class="mb-6 wrap-break-word">{{ hasil.nama_berkas|jalur }}</h1>
 
 <section class="panel grid max-w-2xl gap-6" aria-label="Ringkasan hasil">
@@ -21,7 +21,7 @@
   {% if not ada_berkas %}{{ alert("Berkas hasil tidak ditemukan di penyimpanan. Gabungkan ulang file sumbernya.", "galat") }}{% endif %}
   <div class="flex flex-wrap gap-3">
     {% if ada_berkas %}
-    <a href="{{ url_for('gabung_dokumen.unduh', hasil_id=hasil.id) }}" class="tombol tombol-primer">{{ ikon("unduh", "size-4") }}<span>Unduh</span></a>
+    <a data-unduh href="{{ url_for('gabung_dokumen.unduh', hasil_id=hasil.id) }}" class="tombol tombol-primer">{{ ikon("unduh", "size-4") }}<span>Unduh</span></a>
     {% endif %}
     <a href="{{ url_for('gabung_dokumen.index') }}" class="tombol tombol-sekunder">{{ ikon("gabung", "size-4") }}<span>Gabungkan lagi</span></a>
   </div>

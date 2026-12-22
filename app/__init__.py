@@ -121,9 +121,9 @@ def create_app(konfigurasi=None, instance_path=None):
     from . import db
     db.siapkan_db(app)
 
-    from . import auth, cadangan, kelola_akun, peran, routes
+    from . import auth, cadangan, fitur, kelola_akun, peran, progres, routes
     from .cari import routes as cari_routes
-    from .modul import arsip_liputan, buat_spt, data_podcast, pemecah_spt, protokol, seragamkan_berkas, utilitas
+    from .modul import arsip_liputan, buat_spt, data_podcast, kepegawaian, pemecah_spt, protokol, seragamkan_berkas, utilitas
 
     # Batas unggahan khusus per rute. Harus dipasang SEBELUM penjaga login (yang membaca formulir untuk
     # cek CSRF), karena batas ukuran berlaku saat formulir pertama kali dibaca.
@@ -133,6 +133,7 @@ def create_app(konfigurasi=None, instance_path=None):
         "gabung_dokumen.tambah": utilitas.gabung_dokumen.routes.BATAS_UNGGAH,
         "perkecil_berkas.unggah": utilitas.perkecil_berkas.routes.BATAS_UNGGAH,
         "seragamkan_berkas.unggah": seragamkan_berkas.routes.BATAS_UNGGAH,
+        "presensi_mandiri.simpan_pegawai": kepegawaian.presensi.routes.BATAS_UNGGAH,
         "utama.impor_petugas": routes.BATAS_IMPOR_PETUGAS,
     }
 
@@ -142,6 +143,9 @@ def create_app(konfigurasi=None, instance_path=None):
             request.max_content_length = batas_khusus[request.endpoint]
 
     app.register_blueprint(auth.bp)
+    app.before_request(progres.mulai)           # setelah penjaga login: progres tombol (app/progres.py)
+    app.before_request(fitur.jaga)              # alat yang belum diberikan ke akun ini -> 403 (app/fitur.py)
+    app.register_blueprint(progres.bp)
     app.register_blueprint(kelola_akun.bp)       # Pengaturan › Sistem › Pengguna (Admin saja)
     app.register_blueprint(routes.bp)
     app.register_blueprint(cadangan.bp)          # halaman sistem (sidebar), bukan modul registry
@@ -151,7 +155,8 @@ def create_app(konfigurasi=None, instance_path=None):
     app.register_blueprint(buat_spt.bp)
     app.register_blueprint(buat_spt.bp_hadir)    # Daftar Hadir Lembur (kartu sendiri, data dari Buat SPT)
     app.register_blueprint(seragamkan_berkas.bp)
-    for bp in data_podcast.SEMUA_BLUEPRINT + protokol.SEMUA_BLUEPRINT + utilitas.SEMUA_BLUEPRINT:   # induk + fitur anaknya
+    for bp in (data_podcast.SEMUA_BLUEPRINT + protokol.SEMUA_BLUEPRINT + utilitas.SEMUA_BLUEPRINT
+               + kepegawaian.SEMUA_BLUEPRINT):   # induk + fitur anaknya
         app.register_blueprint(bp)
 
     # Tersedia otomatis di SEMUA template Jinja
@@ -159,8 +164,11 @@ def create_app(konfigurasi=None, instance_path=None):
 
     @app.context_processor
     def variabel_global():
-        return {"nama_aplikasi": NAMA_APLIKASI, "csrf_field": csrf_field, "csp_nonce": csp_nonce}
+        return {"nama_aplikasi": NAMA_APLIKASI, "csrf_field": csrf_field, "csp_nonce": csp_nonce,
+                "boleh_fitur": fitur.boleh}
 
+    # Dipasang sebelum header keamanan = dijalankan SESUDAHNYA (halaman yang dititipkan sudah membawa CSP-nya)
+    app.after_request(progres.ubah_respons)
     # Header keamanan HTTP (CSP, anti-clickjacking, nosniff, HSTS, ...) di setiap respons; lihat keamanan.py
     app.after_request(pasang_header_keamanan)
 
@@ -174,6 +182,9 @@ def create_app(konfigurasi=None, instance_path=None):
                  413: "Ukuran unggahan melebihi batas (berkas SPT maks. 25 MB, foto maks. 15 MB per berkas, "
                       "PDF untuk digabung maks. 200 MB per penggabungan)."
                  }.get(e.code, e.description)
+        alat = fitur.tertutup() if e.code == 403 else None
+        if alat:
+            judul, pesan = "Fitur belum diberikan", f"{alat['nama']} belum diberikan ke akun Anda. Hubungi Admin."
         return render_template("galat.html", kode=e.code, judul=judul, pesan=pesan), e.code
 
     return app

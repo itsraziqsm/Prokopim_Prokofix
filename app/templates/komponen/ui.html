@@ -81,14 +81,25 @@
 <button type="button" class="tombol tombol-sekunder w-full" hidden data-tombol-cetak>{{ ikon("cetak", "size-4") }}<span>Cetak dokumen</span></button>
 {%- endmacro %}
 
+{# Breadcrumb & kembali() ditulis di {% block remah %}: tampil di bilah paling atas konten (base.html).
+   Rumah (Beranda) › induk sebagai keping / ... / halaman ini (warna aksen, dipotong bila kepanjangan). #}
+{% macro keping_remah(label, url, nama_ikon=None) -%}
+<a href="{{ url }}" class="inline-flex min-h-8 min-w-0 items-center gap-1 rounded-md bg-permukaan-2 px-2.5 text-teks no-underline transition-colors hover:bg-aksen-lembut hover:text-aksen">
+  {%- if nama_ikon %}{{ ikon(nama_ikon, "size-4") }}{% endif %}<span class="truncate">{{ label }}</span></a>
+{%- endmacro %}
+
 {% macro breadcrumb(items) -%}
-<nav aria-label="Breadcrumb">
-  <ol class="flex flex-wrap items-center gap-1.5 text-sm text-redup">
+<nav aria-label="Breadcrumb" class="min-w-0">
+  <ol class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm md:flex-nowrap">
+    <li class="flex shrink-0 items-center gap-1.5">
+      <a href="{{ url_for('utama.dashboard') }}" class="-ml-2 grid size-8 place-items-center rounded-md text-redup hover:bg-permukaan-2 hover:text-teks" aria-label="Beranda" title="Beranda">{{ ikon("rumah", "size-4.5") }}</a>
+      <span class="text-redup" aria-hidden="true">{{ ikon("chevron-kanan", "size-3.5") }}</span>
+    </li>
     {% for label, url in items %}
-    <li class="inline-flex items-center gap-1.5">
-      {% if not loop.first %}<span aria-hidden="true">›</span>{% endif %}
-      {% if url %}<a href="{{ url }}" class="underline underline-offset-4">{{ label }}</a>
-      {% else %}<span aria-current="page" class="font-semibold text-teks">{{ label }}</span>{% endif %}
+    <li class="flex max-w-full items-center gap-1.5 {{ 'shrink-0' if url else 'min-w-0' }}">
+      {% if not loop.first %}<span class="text-redup" aria-hidden="true">/</span>{% endif %}
+      {% if url %}{{ keping_remah(label, url) }}
+      {% else %}<span aria-current="page" class="truncate px-1 font-medium text-aksen" title="{{ label }}">{{ label }}</span>{% endif %}
     </li>
     {% endfor %}
   </ol>
@@ -97,8 +108,7 @@
 
 {# Satu tautan kembali ke halaman induk (untuk halaman yang lebih dalam dari tingkat kedua) #}
 {% macro kembali(label, url) -%}
-<a href="{{ url }}" class="inline-flex items-center gap-1 text-sm text-redup underline underline-offset-4 hover:text-teks">
-  {{ ikon("caret-kiri", "size-4") }}<span>{{ label }}</span></a>
+<div class="flex min-w-0 text-sm">{{ keping_remah(label, url, "caret-kiri") }}</div>
 {%- endmacro %}
 
 {# Tombol berbentuk tautan. varian: "primer", "sekunder", "teks" #}
