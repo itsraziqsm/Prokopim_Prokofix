@@ -18,8 +18,16 @@ from pathlib import Path
 from app import create_app
 from app import log_proses
 from app.db import ambil_db
+from app.fitur import semua_id
 
 SANDI = "rahasia123"
+SEMUA_FITUR = semua_id()
+
+
+def beri_semua_fitur(db, nama):
+    """Akun selain Admin tidak punya fitur sampai diberi (app/fitur.py); uji fitur lain memerlukan semuanya."""
+    db.executemany("INSERT OR IGNORE INTO akses_fitur (pengguna_id, modul) SELECT id, ? FROM pengguna WHERE nama_pengguna = ?",
+                   [(m, nama) for m in SEMUA_FITUR])
 
 
 def jadikan_pengguna_biasa(app, nama="budi", tim="dokpim"):
@@ -29,6 +37,7 @@ def jadikan_pengguna_biasa(app, nama="budi", tim="dokpim"):
         db.execute("UPDATE pengguna SET peran = ? WHERE nama_pengguna = ?", (tim, nama))
         db.execute("UPDATE liputan SET tim = ?", (tim,))
         db.execute("UPDATE materi_podcast SET tim = ?", (tim,))
+        beri_semua_fitur(db, nama)
         db.commit()
 
 

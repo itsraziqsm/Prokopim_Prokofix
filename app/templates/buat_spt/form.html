@@ -128,8 +128,8 @@
     </div>
     {% endif %}
     <div class="grid gap-1 border-t border-garis pt-3">
-      <a href="{{ url_for('arsip_liputan.baru', tokoh=rekaman.tokoh, tanggal=rekaman.tanggal, kegiatan=rekaman.kegiatan, spt_id=rekaman.spt_id) }}"
-         class="tombol tombol-teks justify-start">{{ ikon("kamera", "size-4") }}<span>Buat kegiatan Lembur dari SPT ini</span></a>
+      {% if boleh_fitur("arsip_liputan") %}<a href="{{ url_for('arsip_liputan.baru', tokoh=rekaman.tokoh, tanggal=rekaman.tanggal, kegiatan=rekaman.kegiatan, spt_id=rekaman.spt_id) }}"
+         class="tombol tombol-teks justify-start">{{ ikon("kamera", "size-4") }}<span>Buat kegiatan Lembur dari SPT ini</span></a>{% endif %}
       <a href="{{ url_for('buat_spt.baru', salin=rekaman.id) }}" class="tombol tombol-teks justify-start">{{ ikon("salin", "size-4") }}<span>Duplikat</span></a>
       <form method="post" action="{{ url_for('buat_spt.hapus') }}"
             data-konfirmasi="Hapus SPT {{ rekaman.nomor }} beserta berkas Word/PDF-nya? Kegiatan Lembur yang memakainya menjadi tanpa SPT."

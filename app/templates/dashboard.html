@@ -30,6 +30,10 @@
 <div class="mb-8 max-w-3xl">{{ alert("Belum ada cadangan dalam 7 hari terakhir.", "peringatan", url_for('cadangan.index'), "Buat cadangan") }}</div>
 {% endif %}
 
+{% if not ada_fitur %}
+<div class="mb-8 max-w-3xl">{{ alert("Belum ada fitur yang diberikan ke akun Anda. Hubungi Admin.", "info") }}</div>
+{% endif %}
+
 <section aria-labelledby="judul-beranda-sematan" class="mb-8">
   <div class="mb-3 flex items-baseline justify-between gap-3">
     <h2 id="judul-beranda-sematan">Disematkan</h2>

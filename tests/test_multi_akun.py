@@ -3,7 +3,7 @@ import re
 import sqlite3
 from contextlib import closing
 
-from tests.test_aplikasi import SANDI, DasarUji
+from tests.test_aplikasi import SANDI, SEMUA_FITUR, DasarUji
 
 SANDI_SEMENTARA = "sementara-77x"
 SANDI_BARU = "milik-sendiri-55q"
@@ -21,6 +21,8 @@ class DasarMultiAkun(DasarUji):
             return hasil
 
     def tambah(self, nama="citra", peran="dokpim", sandi=SANDI_SEMENTARA, **lain):
+        """fitur=[] untuk akun tanpa fitur; bawaan semua fitur agar uji lain tidak terhalang."""
+        lain.setdefault("fitur", list(SEMUA_FITUR))
         data = {"csrf_token": self.token(self.klien, "/pengaturan/pengguna"), "nama_lengkap": nama.title(),
                 "nama_pengguna": nama, "peran": peran, "sandi": sandi, "konfirmasi": sandi, **lain}
         return self.klien.post("/pengaturan/pengguna", data=data)
@@ -448,3 +450,103 @@ class UjiPengaturanBersama(DasarTim):
             "foto_per_lembar": "3", "status": "draf", "pakai_spt": "tidak"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.db("SELECT COUNT(*) FROM tokoh WHERE nama = 'Kepala Dinas'"), [(1,)])
+
+
+class UjiFitur(DasarMultiAkun):
+    """Hak fitur per akun (app/fitur.py): kosong sampai diberi Admin."""
+
+    ALAMAT = {"buat_spt": "/buat-spt", "daftar_hadir": "/daftar-hadir", "pemecah_spt": "/spt", "arsip_liputan": "/liputan",
+              "seragamkan_berkas": "/seragamkan", "materi_podcast": "/podcast/materi", "gabung_dokumen": "/utilitas/gabung",
+              "perkecil_berkas": "/utilitas/perkecil", "boarding_pass": "/protokol/boarding-pass",
+              "presensi_mandiri": "/kepegawaian/presensi"}
+
+    def atur(self, *fitur, nama="citra"):
+        return self.aksi(nama, aksi="fitur", **{f"fitur_{self.uid(nama)}": list(fitur)})
+
+    def isi(self, k, url):
+        return k.get(url).get_data(as_text=True)
+
+    def test_alamat_mencakup_semua_fitur(self):
+        self.assertEqual(set(self.ALAMAT), set(SEMUA_FITUR))       # alat baru: tambahkan di ALAMAT
+
+    def test_akun_baru_tanpa_fitur(self):
+        self.tambah(fitur=[])
+        k = self.klien_baru()
+        for url in self.ALAMAT.values():
+            r = k.get(url)
+            self.assertEqual(r.status_code, 403, url)
+            self.assertIn("belum diberikan ke akun Anda", r.get_data(as_text=True))
+        for url in ("/", "/alat"):
+            self.assertIn("Belum ada fitur yang diberikan", self.isi(k, url))
+        for url in ("/arsip", "/pengaturan", "/panduan", "/log", "/akun", "/cari?q=spt"):      # halaman umum tetap terbuka
+            self.assertEqual(k.get(url).status_code, 200, url)
+        html = self.isi(k, "/arsip")
+        for url in self.ALAMAT.values():
+            self.assertNotIn(f'href="{url}"', html)
+        self.assertNotIn("data-simpul=", html)
+        self.assertNotIn("/liputan/baru", html)
+        self.assertEqual(k.get("/arsip/pohon?simpul=buat_spt").status_code, 404)
+        self.assertEqual([h["url"] for g in k.get("/cari/saran?q=spt").get_json()["kelompok"] for h in g["hasil"]
+                          if not h["url"].startswith(("/?", "/pengaturan", "/log")) and h["url"] != "/"], [])
+        r = k.post("/alat/sematkan", data={"csrf_token": self.token(k, "/akun"), "modul": "buat_spt", "aksi": "sematkan"})
+        self.assertEqual(r.status_code, 404)
+        r = k.post("/buat-spt/proses", data={"csrf_token": self.token(k, "/akun")})
+        self.assertEqual(r.status_code, 403)
+        self.assertNotIn("Belum ada fitur", self.isi(self.klien, "/"))                         # Admin: semua
+
+    def test_beri_lalu_cabut(self):
+        self.tambah(fitur=[])
+        k = self.klien_baru()
+        self.assertEqual(self.atur("gabung_dokumen", "utilitas", "tak_ada").status_code, 302)
+        self.assertEqual(self.db("SELECT modul FROM akses_fitur"), [("gabung_dokumen",)])      # judul kelompok/asing dibuang
+        for m, url in self.ALAMAT.items():
+            self.assertEqual(k.get(url).status_code, 200 if m == "gabung_dokumen" else 403, url)
+        html = self.isi(k, "/alat")
+        self.assertIn('href="/utilitas/gabung"', html)
+        self.assertNotIn('href="/utilitas/perkecil"', html)
+        self.assertNotIn(">Lembur</h2>", html)
+        self.assertRegex(self.isi(self.klien, "/pengaturan/pengguna"), r"(?s)data-fitur-akun>Fitur:\s*Gabungkan PDF</p>")
+        # Berkas & sematan alat yang dicabut hilang dari Arsip, Beranda, dan Cari
+        self.db("INSERT INTO gabung_hasil (pengguna_id, nama_berkas, jumlah_berkas) VALUES (?, 'Gabungan Citra.pdf', 2)", self.uid("citra"))
+        k.post("/alat/sematkan", data={"csrf_token": self.token(k, "/akun"), "modul": "gabung_dokumen", "aksi": "sematkan"})
+        for url in ("/", "/arsip", "/cari?q=gabungan"):
+            self.assertIn("Gabungan Citra.pdf", self.isi(k, url).replace("<mark>", "").replace("</mark>", ""), url)
+        self.atur()
+        self.assertEqual(k.get("/utilitas/gabung").status_code, 403)
+        for url in ("/", "/arsip", "/cari?q=gabungan"):
+            self.assertNotIn("Citra.pdf", self.isi(k, url), url)
+            self.assertNotIn('href="/utilitas/gabung"', self.isi(k, url), url)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM gabung_hasil"), [(1,)])                 # datanya tetap ada
+
+    def test_alat_yang_diperlukan_ikut_diberikan(self):
+        self.tambah(fitur=["daftar_hadir"])
+        self.assertEqual(self.db("SELECT modul FROM akses_fitur ORDER BY modul"), [("buat_spt",), ("daftar_hadir",)])
+        self.atur("seragamkan_berkas")
+        self.assertIn("Arsip Lembur ikut diberikan karena diperlukan", self.isi(self.klien, "/pengaturan/pengguna"))
+        self.assertEqual(self.db("SELECT modul FROM akses_fitur ORDER BY modul"), [("arsip_liputan",), ("seragamkan_berkas",)])
+
+    def test_cari_spt_menurut_alatnya(self):
+        self.tambah(fitur=["pemecah_spt"])
+        k = self.klien_baru()
+        for jenis in ("pecah", "buat"):
+            self.db("INSERT INTO spt_batch (pengguna_id, nama_berkas_asli, format_keluaran, jenis) VALUES (?, 'a.docx', 'word', ?)",
+                    self.uid("citra"), jenis)
+            self.db("INSERT INTO spt (batch_id, urutan, nomor) SELECT MAX(id), 1, ? FROM spt_batch", f"800/UJIFITUR/{jenis}")
+        judul = lambda: [h["judul"] for g in k.get("/cari/saran?q=ujifitur").get_json()["kelompok"] for h in g["hasil"]]  # noqa: E731
+        self.assertEqual(judul(), ["800/UJIFITUR/pecah"])
+        self.atur("boarding_pass")
+        self.assertEqual(judul(), [])
+
+    def test_hanya_admin_yang_mengatur(self):
+        self.tambah(fitur=[])
+        k = self.klien_baru()
+        uid = self.uid("citra")
+        r = k.post(f"/pengaturan/pengguna/{uid}", data={"csrf_token": self.token(k, "/akun"), "aksi": "fitur", f"fitur_{uid}": "buat_spt"})
+        self.assertEqual(r.status_code, 403)
+        self.atur("buat_spt", nama="budi")                          # Admin tidak perlu diberi
+        self.assertEqual(self.db("SELECT COUNT(*) FROM akses_fitur"), [(0,)])
+
+    def test_isian_ditolak_centang_tidak_hilang(self):
+        r = self.tambah(sandi="123", fitur=["boarding_pass"])
+        self.assertEqual(r.status_code, 400)
+        self.assertRegex(r.get_data(as_text=True), r'name="fitur" value="boarding_pass" checked')

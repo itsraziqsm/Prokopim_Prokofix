@@ -187,7 +187,9 @@
           <p class="hidden px-3 py-3 text-sm text-redup" data-saring-kosong>Tidak ada SPT dengan nomor itu.</p>
         </div>
         {% else %}
-        <p class="text-sm text-redup">Belum ada SPT. Buat lewat <a href="{{ url_for('buat_spt.index') }}">Buat SPT</a> atau pecah berkas lewat <a href="{{ url_for('pemecah_spt.index') }}">Pemecah SPT</a>.</p>
+        <p class="text-sm text-redup">Belum ada SPT.
+          {% if boleh_fitur("buat_spt") %}Buat lewat <a href="{{ url_for('buat_spt.index') }}">Buat SPT</a>.{% endif %}
+          {% if boleh_fitur("pemecah_spt") %}Pecah berkas lewat <a href="{{ url_for('pemecah_spt.index') }}">Pemecah SPT</a>.{% endif %}</p>
         {% endif %}
       </div>
     </fieldset>

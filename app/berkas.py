@@ -8,6 +8,7 @@ Hak lihat (app/akses.py):
   - Arsip Lembur & Materi Podcast = data TIM (anggota tim yang tercatat di kolom tim).
   - Buat SPT (+ Daftar Hadir Lembur), Pemecah SPT, Boarding Pass, Presensi Mandiri, Gabungkan PDF = HANYA milik pengguna yang masuk.
   - Admin melihat semuanya (kecuali mode "milik").
+  - Alat yang tidak diberikan ke akun (app/fitur.py) tidak pernah ikut.
   - mode "milik" (Histori berkas di Beranda) = hanya berkas yang DIBUAT pengguna ini, di semua alat.
 Hasil Perkecil Berkas tidak dimasukkan (sementara, dihapus setelah 24 jam).
 """
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 
 from flask import url_for
 
-from . import akses
+from . import akses, fitur
 from .cari import kueri as modul_kueri
 from .db import ambil_db
 from .modules_registry import cari_modul
@@ -28,6 +29,12 @@ ALAT_BERSAMA = ("arsip_liputan", "materi_podcast")
 # Urutan alat di pohon Direktori & filter Arsip (id modul registry)
 ALAT_BERKAS = ("arsip_liputan", "buat_spt", "daftar_hadir", "pemecah_spt", "materi_podcast", "boarding_pass",
                "presensi_mandiri", "gabung_dokumen")
+
+
+def alat_terlihat():
+    """ALAT_BERKAS yang boleh dipakai akun yang masuk."""
+    return [a for a in ALAT_BERKAS if fitur.boleh(a)]
+
 
 # Satu SELECT per alat. Kolom seragam: alat, ref (id rekaman untuk rute), grup (id pengelompokan, mis. batch),
 # nama (nama berkas tampilan), word/pdf (0/1), waktu (YYYY-MM-DD HH:MM:SS), tanggal (tanggal kegiatan/surat bila ada),
@@ -116,7 +123,8 @@ def _sumber(alat):
 
 
 def _gabungan(alat=None):
-    daftar = [alat] if alat in _SUMBER else list(_SUMBER)
+    """Kosong bila tidak ada satu pun alat yang boleh dibaca."""
+    daftar = [a for a in ([alat] if alat in _SUMBER else _SUMBER) if fitur.boleh(a)]
     return " UNION ALL ".join(_sumber(a) for a in daftar)
 
 
@@ -138,6 +146,9 @@ def _syarat_lihat(pengguna_id, mode):
 def daftar(pengguna_id, mode="terlihat", q="", alat=None, batas=10, mulai=0, bulan=None):
     """(total, [Berkas]) terbaru dulu. q dicari di nama berkas (kata & tanggal seperti Cari global).
     bulan = "YYYY-MM" (waktu dibuat; nilai lain diabaikan)."""
+    gabungan = _gabungan(alat)
+    if not gabungan:
+        return 0, []
     syarat, param = _syarat_lihat(pengguna_id, mode)
     if bulan and POLA_BULAN.match(bulan):
         syarat, param = f"{syarat} AND substr(waktu, 1, 7) = ?", param + [bulan]
@@ -145,7 +156,7 @@ def daftar(pengguna_id, mode="terlihat", q="", alat=None, batas=10, mulai=0, bul
     if not kueri.kosong:
         s_cari, p_cari = modul_kueri.syarat_sql(kueri, "nama", ["tanggal", "waktu"])
         syarat, param = f"{syarat} AND {s_cari}", param + p_cari
-    sql = (f"SELECT *, COUNT(*) OVER () AS total FROM ({_gabungan(alat)}) WHERE {syarat} "
+    sql = (f"SELECT *, COUNT(*) OVER () AS total FROM ({gabungan}) WHERE {syarat} "
            "ORDER BY waktu DESC, alat, ref DESC LIMIT ? OFFSET ?")
     baris = ambil_db().execute(sql, [*param, batas, mulai]).fetchall()
     return (baris[0]["total"] if baris else 0), [_ke_berkas(b) for b in baris]
@@ -172,7 +183,7 @@ class Simpul:
 def akar_pohon():
     """Simpul tingkat atas: satu folder per alat yang punya berkas."""
     return [Simpul((cari_modul(a) or {}).get("nama", a), kunci=a, ikon=(cari_modul(a) or {}).get("ikon", "folder"))
-            for a in ALAT_BERKAS]
+            for a in alat_terlihat()]
 
 
 def _url_bulan(alat, tahun, bulan):
@@ -185,7 +196,7 @@ def anak_pohon(pengguna_id, kunci):
     """(daftar Simpul, None) untuk "alat" (tahun) atau "alat:YYYY" (bulan). None bila kunci tidak sah.
     (Elemen kedua dipertahankan untuk templat: dulu tautan "Lihat semua".)"""
     cocok = POLA_SIMPUL.match(kunci or "")
-    if not cocok or cocok["alat"] not in _SUMBER:
+    if not cocok or cocok["alat"] not in alat_terlihat():
         return None
     alat, tahun = cocok["alat"], cocok["tahun"]
     if alat == "arsip_liputan":     # semua kegiatan tim (data tim), menurut tanggal kegiatan

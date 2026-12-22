@@ -99,7 +99,7 @@ def create_app(konfigurasi=None, instance_path=None):
     from . import db
     db.siapkan_db(app)
 
-    from . import auth, cadangan, kelola_akun, peran, progres, routes
+    from . import auth, cadangan, fitur, kelola_akun, peran, progres, routes
     from .cari import routes as cari_routes
     from .modul import arsip_liputan, buat_spt, data_podcast, kepegawaian, pemecah_spt, protokol, seragamkan_berkas, utilitas
 
@@ -122,6 +122,7 @@ def create_app(konfigurasi=None, instance_path=None):
 
     app.register_blueprint(auth.bp)
     app.before_request(progres.mulai)           # setelah penjaga login: progres tombol (app/progres.py)
+    app.before_request(fitur.jaga)              # alat yang belum diberikan ke akun ini -> 403 (app/fitur.py)
     app.register_blueprint(progres.bp)
     app.register_blueprint(kelola_akun.bp)       # Pengaturan › Sistem › Pengguna (Admin saja)
     app.register_blueprint(routes.bp)
@@ -141,7 +142,8 @@ def create_app(konfigurasi=None, instance_path=None):
 
     @app.context_processor
     def variabel_global():
-        return {"nama_aplikasi": NAMA_APLIKASI, "csrf_field": csrf_field, "csp_nonce": csp_nonce}
+        return {"nama_aplikasi": NAMA_APLIKASI, "csrf_field": csrf_field, "csp_nonce": csp_nonce,
+                "boleh_fitur": fitur.boleh}
 
     # Dipasang sebelum header keamanan = dijalankan SESUDAHNYA (halaman yang dititipkan sudah membawa CSP-nya)
     app.after_request(progres.ubah_respons)
@@ -158,6 +160,9 @@ def create_app(konfigurasi=None, instance_path=None):
                  413: "Ukuran unggahan melebihi batas (berkas SPT maks. 25 MB, foto maks. 15 MB per berkas, "
                       "PDF untuk digabung maks. 200 MB per penggabungan)."
                  }.get(e.code, e.description)
+        alat = fitur.tertutup() if e.code == 403 else None
+        if alat:
+            judul, pesan = "Fitur belum diberikan", f"{alat['nama']} belum diberikan ke akun Anda. Hubungi Admin."
         return render_template("galat.html", kode=e.code, judul=judul, pesan=pesan), e.code
 
     return app

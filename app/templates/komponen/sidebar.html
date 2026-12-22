@@ -83,7 +83,9 @@
       </section>
       <section aria-labelledby="judul-direktori">
         <h2 id="judul-direktori" class="mb-1 px-2 text-xs font-semibold text-redup">Direktori</h2>
-        <div class="text-sm">{{ daftar_simpul(akar_direktori()) }}</div>
+        {% set akar = akar_direktori() %}
+        {% if akar %}<div class="text-sm">{{ daftar_simpul(akar) }}</div>
+        {% else %}<p class="px-2 text-xs text-redup">Belum ada berkas.</p>{% endif %}
       </section>
     </div>
 

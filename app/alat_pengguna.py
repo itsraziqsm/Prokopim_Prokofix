@@ -7,6 +7,7 @@ Keduanya hanya untuk alat yang berupa KARTU (bukan judul kelompok seperti "Lembu
 """
 from flask import g, request
 
+from . import fitur
 from .db import ambil_db
 from .modules_registry import anak_dari, cari_modul, semua_modul
 
@@ -14,16 +15,16 @@ MAKS_PRATINJAU = 5      # kartu per baris di Beranda
 
 
 def bisa_disematkan(modul_id):
-    """True bila modul_id adalah kartu alat (ada di registry dan bukan judul kelompok)."""
+    """True bila modul_id adalah kartu alat (ada di registry, bukan judul kelompok) yang boleh dipakai akun ini."""
     m = cari_modul(modul_id)
-    return m is not None and not anak_dari(modul_id)
+    return m is not None and not anak_dari(modul_id) and fitur.boleh(modul_id)
 
 
 def _modul_urut(baris, kolom_waktu=None):
     hasil = []
     for b in baris:
         m = cari_modul(b["modul_id"])
-        if m and not anak_dari(m["id"]):
+        if m and bisa_disematkan(m["id"]):       # fitur yang dicabut Admin ikut hilang
             hasil.append({**m, "waktu": b[kolom_waktu] if kolom_waktu else None})
     return hasil
 
@@ -51,7 +52,7 @@ def atur_sematan(pengguna_id, modul_id, sematkan):
 def terakhir_dipakai(pengguna_id, batas=MAKS_PRATINJAU):
     baris = ambil_db().execute(
         "SELECT modul_id, terakhir FROM alat_kunjungan WHERE pengguna_id = ? ORDER BY terakhir DESC, rowid DESC LIMIT ?",
-        (pengguna_id, batas * 2)).fetchall()     # cadangan bila ada id lama yang sudah tidak terdaftar
+        (pengguna_id, len(_ID_KARTU))).fetchall()     # disaring dulu (id lama, fitur yang dicabut), baru dipotong
     return _modul_urut(baris, "terakhir")[:batas]
 
 

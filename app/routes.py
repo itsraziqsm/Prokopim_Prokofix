@@ -10,11 +10,11 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect, render_tem
                    url_for)
 from markupsafe import Markup, escape
 
-from . import akses, alat_pengguna, berkas as berkas_hasil, cetak, log_proses
+from . import akses, alat_pengguna, berkas as berkas_hasil, cetak, fitur, log_proses
 from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
-from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul, kelompok_alat
+from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul
 from .peran import PERAN, adalah_admin, label as label_peran, tolak_bukan_admin
 from .ringkasan import perlu_cadangan
 from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
@@ -56,7 +56,7 @@ def _konteks_sidebar():
         """(url konteks | None, [modul pilihan dialog]) untuk pintasan Alt+Shift+N (base.html, app.js bagian 28).
         Di halaman alat yang punya url_baru: langsung ke sana; di halaman lain: dialog berisi DIALOG_BUAT_BARU."""
         modul = cari_modul(request.blueprint or "")
-        return (modul or {}).get("url_baru"), [cari_modul(i) for i in DIALOG_BUAT_BARU]
+        return (modul or {}).get("url_baru"), [cari_modul(i) for i in DIALOG_BUAT_BARU if fitur.boleh(i)]
     return {"sematan_sidebar": sematan_sidebar, "akar_direktori": berkas_hasil.akar_pohon, "buat_baru": buat_baru}
 
 
@@ -77,6 +77,7 @@ def dashboard():
         sapaan=sapaan(sekarang.hour),
         tanggal=tanggal_indonesia(sekarang),
         perlu_cadangan=adalah_admin() and perlu_cadangan(sekarang),
+        ada_fitur=bool(fitur.kelompok_boleh()),
         disematkan=alat_pengguna.disematkan(uid),
         terakhir=alat_pengguna.terakhir_dipakai(uid),
         maks_pratinjau=alat_pengguna.MAKS_PRATINJAU,
@@ -113,7 +114,7 @@ def arsip():
     uid = g.pengguna["id"]
     q = request.args.get("q", "").strip()[:100]
     alat = request.args.get("alat", "")
-    if alat not in berkas_hasil.ALAT_BERKAS:
+    if alat not in berkas_hasil.alat_terlihat():
         alat = ""
     bulan = request.args.get("bulan", "")
     if not berkas_hasil.POLA_BULAN.match(bulan):
@@ -125,7 +126,7 @@ def arsip():
         "arsip.html", berkas=daftar_berkas, total=total, q=q, alat=alat, halaman=halaman, bulan=bulan,
         label_bulan=f"{BULAN[int(bulan[5:]) - 1]} {bulan[:4]}" if bulan else "",
         jumlah_halaman=max(math.ceil(total / PER_HALAMAN_ARSIP), 1),
-        pilihan_alat=[(a, cari_modul(a)["nama"]) for a in berkas_hasil.ALAT_BERKAS],
+        pilihan_alat=[(a, cari_modul(a)["nama"]) for a in berkas_hasil.alat_terlihat()],
     )
 
 
@@ -160,7 +161,7 @@ def panduan():
 @bp.route("/alat")
 def alat():
     """Kartu semua alat; modul induk (mis. Berita, Podcast) menjadi judul kelompok di atas kartu anaknya."""
-    kelompok = kelompok_alat()
+    kelompok = fitur.kelompok_boleh()
     daftar = [m for k in kelompok for m in k["modul"]]
     return render_template(
         "alat.html",

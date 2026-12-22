@@ -84,6 +84,8 @@
             <span class="text-aksen">{{ ikon(m.ikon, "size-5") }}</span><span>{{ m.nama_baru or m.nama }}</span>
           </a>
         </li>
+        {% else %}
+        <li class="text-redup">Belum ada fitur yang bisa dipakai. Hubungi Admin.</li>
         {% endfor %}
       </ul>
     </div>

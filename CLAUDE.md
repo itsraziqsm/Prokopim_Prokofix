@@ -151,13 +151,21 @@ app/auth.py                    blueprint "auth": /siapkan (akun pertama = Admin)
                                periksa_isian_akun() dipakai /siapkan & Pengguna
 app/peran.py                   MULTI AKUN: PERAN (dokpim, kompim, protokol, admin, penilai; kunci huruf kecil di pengguna.peran),
                                label(), adalah_admin() (peran dibaca dari DB tiap permintaan lewat g.pengguna, BUKAN session),
-                               tolak_bukan_admin() -> 403 "Khusus Admin", @wajib_admin. Semua peran memakai semua fitur;
+                               tolak_bukan_admin() -> 403 "Khusus Admin", @wajib_admin. Fitur per akun: app/fitur.py;
                                KHUSUS ADMIN = Pengaturan › Sistem › Pengguna dan Cadangan (gerbang + kartu + hasil Cari + peringatan
                                cadangan Beranda). PENGATURAN BERSAMA (tahap 5): before_app_request routes._jaga_pengaturan_bersama = SEMUA POST
                                /pengaturan/... blueprint utama -> Admin saja (403); _halaman_sub mengirim boleh_ubah (False untuk
                                bukan Admin kecuali BAGIAN_BEBAS {tampilan}) -> templat tanpa formulir/tombol + alert di _sub.html;
                                toggle Arsip Lembur di halaman depan hanya Admin. Tokoh baru dari formulir kegiatan/SPT tetap terdaftar.
                                Sub-halaman pengaturan bersama BARU wajib ikut pola boleh_ubah
+app/fitur.py                   HAK FITUR PER AKUN: tabel akses_fitur (pengguna_id, modul = id kartu). TANPA bawaan per peran (sementara, permintaan
+                               pengguna): akun selain Admin kosong sampai Admin mencentang di Pengaturan › Pengguna (aksi=fitur, fitur_<uid>;
+                               juga saat Tambah akun, name="fitur"); Admin = semua. jaga() (before_request) = 403 "Fitur belum diberikan"
+                               untuk SEMUA rute blueprint yang namanya = id kartu (blueprint alat baru WAJIB bernama sama dengan id
+                               registry). PERLU: Daftar Hadir -> Buat SPT, Seragamkan -> Arsip Lembur ikut diberikan. Daftar di layar disaring
+                               boleh()/kelompok_boleh(): Alat, Beranda, sidebar, Arsip (berkas.alat_terlihat), Buat baru, Cari (Penyedia(modul=id)
+                               WAJIB diisi penyedia baru); templat: boleh_fitur(id) untuk tautan LINTAS alat. Data tidak dihapus saat dicabut.
+                               Uji: UjiFitur di test_multi_akun; pengguna biasa di uji lain -> beri_semua_fitur()/jadikan_pengguna_biasa()
 app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM. DATA TIM (Arsip Lembur + foto, Materi Podcast):
                                kolom tim (KOLOM_SUSULAN, bawaan 'admin' = data lama) = tim_pembuat(pengguna_id) saat dibuat (dibaca
                                dari DB, aman di thread); syarat_tim(kolom, modul, tim) -> (sql, param) / boleh_tim(baris); tim lain =

@@ -31,8 +31,8 @@
             <div class="min-w-0 flex-1 basis-56">
               <p class="font-semibold wrap-break-word">{{ t.nama }}</p>
               <p class="text-sm text-redup">
-                {% if t.jumlah_pakai %}<a href="{{ url_for('arsip_liputan.index', tokoh=t.nama) }}"
-                   class="underline underline-offset-4 hover:text-teks">{{ t.jumlah_pakai }} kegiatan</a>{% else %}Belum dipakai{% endif %}
+                {% if t.jumlah_pakai and boleh_fitur("arsip_liputan") %}<a href="{{ url_for('arsip_liputan.index', tokoh=t.nama) }}"
+                   class="underline underline-offset-4 hover:text-teks">{{ t.jumlah_pakai }} kegiatan</a>{% elif t.jumlah_pakai %}{{ t.jumlah_pakai }} kegiatan{% else %}Belum dipakai{% endif %}
                 {%- if t.terakhir_dipakai %} · terakhir {{ t.terakhir_dipakai|waktu_singkat }}{% endif %}
               </p>
               {% if t.sebutan %}<p class="text-sm text-redup wrap-break-word">Di SPT: {{ t.sebutan }}</p>{% endif %}

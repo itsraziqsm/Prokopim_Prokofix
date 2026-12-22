@@ -317,6 +317,13 @@ CREATE TABLE IF NOT EXISTS akses_tambahan (
     PRIMARY KEY (pengguna_id, modul, tim)
 );
 
+-- HAK FITUR per akun (app/fitur.py): alat yang boleh dipakai akun selain Admin (modul = id kartu di registry).
+CREATE TABLE IF NOT EXISTS akses_fitur (
+    pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    modul        TEXT NOT NULL,
+    PRIMARY KEY (pengguna_id, modul)
+);
+
 -- Pengaturan aplikasi sederhana (nama -> nilai), mis. akun Instagram Prokopim.
 -- (Jangan menamai kolom "kunci": uji Cadangan memastikan tak ada kunci/sandi cadangan di database.)
 CREATE TABLE IF NOT EXISTS pengaturan (

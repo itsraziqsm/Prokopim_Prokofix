@@ -4,6 +4,7 @@
 - Ubah nama & peran, nonaktifkan/aktifkan, atur ulang kata sandi (sementara lagi).
 - Akun TIDAK pernah dihapus: banyak tabel memakai ON DELETE CASCADE ke pengguna, jadi menghapus akun bisa ikut
   menghapus SPT, surat, dan lognya. Akun yang tidak dipakai lagi cukup dinonaktifkan.
+- Fitur per akun (app/fitur.py): alat yang boleh dibuka; akun baru kosong kecuali dicentang saat dibuat.
 - Akses tambahan (tahap 4): akun boleh melihat & mengubah data tim lain per modul data tim (akses.MODUL_TIM);
   tidak berlaku untuk Admin (Admin sudah melihat semua).
 - Selalu tersisa minimal satu Admin aktif; Admin tidak bisa menonaktifkan/menurunkan dirinya sendiri.
@@ -13,9 +14,10 @@ import secrets
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 from werkzeug.security import generate_password_hash
 
-from . import akses, log_proses, peran
+from . import akses, fitur, log_proses, peran
 from .auth import cek_sandi_baru, periksa_isian_akun
 from .db import ambil_db
+from .modules_registry import cari_modul, kelompok_alat
 
 bp = Blueprint("kelola_akun", __name__, url_prefix="/pengaturan/pengguna")
 
@@ -43,7 +45,12 @@ def _halaman(galat=None, isian=None, status_kode=200):
     return render_template("pengaturan/pengguna.html", judul_sub="Pengguna", bagian_sub="pengguna",
                            pengguna=_daftar(), pilihan_peran=list(peran.PERAN.items()),
                            akses_tambahan=_akses_semua(), modul_tim=akses.MODUL_TIM,
+                           fitur_akun=fitur.milik_semua(), kelompok_fitur=kelompok_alat(),
                            galat=galat or {}, isian=isian or {}), status_kode
+
+
+def _nama_fitur(daftar):
+    return ", ".join(cari_modul(m)["nama"] for m in daftar) or "tidak ada"
 
 
 def _ambil(uid):
@@ -76,15 +83,17 @@ def tambah():
         galat["sandi"] = pesan
     if galat:
         flash("Akun belum dibuat. Periksa isian yang ditandai.", "galat")
-        return _halaman(galat, isian, 400)
+        return _halaman(galat, {**isian, "fitur": request.form.getlist("fitur")}, 400)
     db = ambil_db()
-    db.execute(
+    uid = db.execute(
         "INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token, peran, wajib_ganti_sandi) "
         "VALUES (?, ?, ?, ?, ?, 1)",
         (isian["nama_lengkap"], isian["nama_pengguna"], generate_password_hash(sandi), secrets.token_hex(16),
-         isian["peran"]))
+         isian["peran"])).lastrowid
+    diberi = [] if isian["peran"] == peran.PERAN_ADMIN else fitur.atur(uid, request.form.getlist("fitur"))
     db.commit()
-    log_proses.catat("akun", "Tambah akun", detail=f"{isian['nama_pengguna']} ({peran.label(isian['peran'])})")
+    log_proses.catat("akun", "Tambah akun", detail=f"{isian['nama_pengguna']} ({peran.label(isian['peran'])})"
+                     + (f"; fitur: {_nama_fitur(diberi)}" if diberi else ""))
     flash(f"Akun {isian['nama_pengguna']} dibuat. Kata sandi sementara wajib diganti saat masuk pertama.", "sukses")
     return redirect(url_for("kelola_akun.index"))
 
@@ -119,6 +128,18 @@ def aksi(uid):
         log_proses.catat("akun", "Ubah akun",
                          detail=f"{akun['nama_pengguna']} ({peran.label(isian[kp])})")
         flash(f"Akun {akun['nama_pengguna']} disimpan.", "sukses")
+
+    elif aksi == "fitur":
+        if akun["peran"] == peran.PERAN_ADMIN:
+            flash("Admin sudah bisa memakai semua fitur.", "info")
+            return redirect(url_for("kelola_akun.index", fokus=f"akun-{uid}"))
+        dipilih = request.form.getlist(f"fitur_{uid}")
+        diberi = fitur.atur(uid, dipilih)
+        db.commit()
+        ikut = [m for m in diberi if m not in dipilih]
+        log_proses.catat("akun", "Ubah fitur akun", detail=f"{akun['nama_pengguna']}: {_nama_fitur(diberi)}")
+        flash(f"Fitur {akun['nama_pengguna']} disimpan."
+              + (f" {_nama_fitur(ikut)} ikut diberikan karena diperlukan." if ikut else ""), "sukses")
 
     elif aksi == "akses":
         if akun["peran"] == peran.PERAN_ADMIN:

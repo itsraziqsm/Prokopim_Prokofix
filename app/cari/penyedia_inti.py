@@ -4,6 +4,7 @@ Halaman "Cadangan" hanya dicari sebagai TAUTAN halaman: isi cadangan, kunci, dan
 """
 from flask import url_for
 
+from .. import fitur
 from ..db import ambil_db
 from ..modules_registry import cari_modul, semua_modul
 from ..peran import adalah_admin
@@ -37,8 +38,9 @@ def _halaman_tetap():
         ("Pengaturan › Penandatangan SPT", "Pejabat penanda tangan SPT dan bawaannya", "spt ttd tanda tangan",
          url_for("utama.pengaturan_penandatangan"), "pengaturan"),
         ("Akun", "Nama, kata sandi, dan keluar", "profil sandi password", url_for("auth.akun"), "pengguna"),
+    ] + ([
         ("Kegiatan baru", "Arsip Lembur: tambah kegiatan", "liputan berita", url_for("arsip_liputan.baru"), "plus"),
-    ] + ([   # halaman khusus Admin hanya ditawarkan kepada Admin
+    ] if fitur.boleh("arsip_liputan") else []) + ([   # halaman khusus Admin hanya ditawarkan kepada Admin
         ("Cadangan", "Buat dan unduh cadangan data", "backup", url_for("cadangan.index"), "cadangan"),
         ("Pengaturan › Pengguna", "Akun pegawai, peran, kata sandi sementara", "akun user role peran admin",
          url_for("kelola_akun.index"), "pengguna"),
@@ -47,7 +49,10 @@ def _halaman_tetap():
 
 def _cari_halaman(kueri, pengguna_id, batas, mulai=0):
     calon = []
+    terlihat = {m["id"] for k in fitur.kelompok_boleh() for m in [k["induk"], *k["modul"]] if m}
     for m in semua_modul():
+        if m["id"] not in terlihat:
+            continue
         url = m["url"] or url_for("utama.modul", modul_id=m["id"])
         calon.append((m["nama"], m["deskripsi"], m["id"].replace("_", " "), url, m["ikon"]))
     calon += _halaman_tetap()
