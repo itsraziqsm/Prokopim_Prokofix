@@ -280,6 +280,27 @@ class UjiWeb(DasarPresensi):
         self.assertFalse(folder.parent.exists())
         self.assertEqual(self.sql("SELECT COUNT(*) FROM presensi_paket")[0][0], 0)
 
+    def test_tanggal_foto_lewat_modal_satu_presensi_satu_foto(self):
+        pid = self.paket()
+        self.kirim(f"/{pid}/pegawai", petugas=self.petugas("Andi Pratama"))
+        self.isi(pid, hari=["2026-09-02:masuk", "2026-09-02:pulang"], foto=[("a.jpg", gambar()), ("b.jpg", gambar())])
+        a, b = [f[0] for f in self.sql("SELECT id FROM presensi_foto ORDER BY id")]
+        html = self.teks(f"/{pid}/pegawai/{self.orang()}")
+        self.assertNotIn("<select", html[html.index("<main"):])                        # tombol + modal, bukan dropdown
+        self.assertIn('id="dialog-pasangan"', html)
+        self.assertEqual(html.count("data-pilih-pasangan"), 2)
+        self.assertRegex(html, rf'type="hidden" name="foto_{a}" value=""')
+        # Presensi yang sama untuk dua foto: hanya yang pertama yang dipakai
+        hari = ["2026-09-02:masuk", "2026-09-02:pulang"]
+        pasangan = lambda: self.sql("SELECT f.id, t.sesi FROM presensi_foto f LEFT JOIN presensi_tanggal t ON t.id = f.tanggal_id ORDER BY f.id")  # noqa: E731
+        self.isi(pid, hari=hari, **{f"foto_{a}": hari[0], f"foto_{b}": hari[0]})
+        self.assertEqual(pasangan(), [(a, "masuk"), (b, None)])
+        self.isi(pid, hari=hari, **{f"foto_{b}": hari[0]})                             # foto a tidak ikut dikirim -> tetap
+        self.assertEqual(pasangan(), [(a, "masuk"), (b, None)])
+        self.isi(pid, hari=hari, **{f"foto_{a}": hari[1], f"foto_{b}": hari[0]})       # bertukar
+        self.assertEqual(pasangan(), [(a, "pulang"), (b, "masuk")])
+        self.assertIn("Rabu 2 Sep · Pulang</button>", self.teks(f"/{pid}/pegawai/{self.orang()}"))
+
     def test_berkas_terkunci_dan_pdf_gagal(self):
         pid = self.paket()
         self.kirim(f"/{pid}/pegawai", petugas=self.petugas("Andi Pratama"))

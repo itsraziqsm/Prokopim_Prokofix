@@ -560,7 +560,9 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
                                    SEMUA aksi menyimpan kalender hari="YYYY-MM-DD:masuk", pasangan foto_<fid>, dan foto baru), /hapus,
                                    /<id>/foto/<fid>, /unduh/<berkas_id>/<docx|pdf>, POST /hapus (paket=<id>). Batas unggah di create_app
 app/templates/kepegawaian/presensi/ index, baru, detail (pegawai, surat, berkas; dialog Tambah pegawai), pegawai (kalender + foto; app.js
-                               bagian 36 form[data-presensi]: pilihan pasangan foto mengikuti centang kalender)
+                               bagian 36 form[data-presensi]: tanggal tiap foto dipilih lewat TOMBOL + MODAL #dialog-pasangan, BUKAN dropdown
+                               (permintaan pengguna); modal hanya memuat presensi yang dicentang & belum punya foto; satu presensi =
+                               satu foto, dijaga juga di layanan.simpan_pegawai)
 app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, bukan modul registry): blueprint "cadangan" di
                                /cadangan + cli_group "cadangan"; didaftarkan di create_app. Logika murni dipakai web & terminal:
   sandi.py                       kunci.json (hash scrypt n=2**14 r=8 p=1 + salt; tulis atomik, izin 0600), cocok(),

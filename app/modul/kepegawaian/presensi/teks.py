@@ -54,7 +54,7 @@ def hari_tanggal(iso):
 
 
 def tanggal_pendek(iso, sesi):
-    """'Jum’at 4 Sep · Pulang' (pendek agar tidak terpotong di ponsel) untuk pilihan pasangan foto."""
+    """'Jum’at 4 Sep · Pulang' (pendek agar tidak terpotong di ponsel) untuk tombol tanggal foto."""
     d = date.fromisoformat(iso)
     return f"{HARI_SURAT[d.weekday()]} {d.day} {BULAN[d.month - 1][:3]} · {SESI[sesi]}"
 

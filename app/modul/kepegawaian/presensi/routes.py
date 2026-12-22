@@ -208,12 +208,11 @@ def pegawai(paket_id, pegawai_id):
         sebelum=semua[i - 1] if i else None, berikut=semua[i + 1] if i + 1 < len(semua) else None,
         minggu=teks.minggu_kalender(paket["bulan"]), hari_judul=teks.HARI_SURAT, sesi_label=teks.SESI,
         terpilih={f"{t['tanggal']}:{t['sesi']}" for t in orang["tanggal"]},
-        kunci_tanggal={t["id"]: f"{t['tanggal']}:{t['sesi']}" for t in orang["tanggal"]},
         tanggal_pendek=teks.tanggal_pendek, foto_maks=layanan.FOTO_MAKS, ukuran_maks=UKURAN_MAKS)
 
 
 def _pasangan_foto(orang):
-    """{foto_id: (tanggal, sesi) | None} dari select foto_<id>."""
+    """{foto_id: (tanggal, sesi) | None} dari isian tersembunyi foto_<id> (dipilih di modal)."""
     hasil = {}
     for f in orang["foto"]:
         if f"foto_{f['id']}" in request.form:

@@ -248,7 +248,7 @@ def tambah_pegawai(paket_id, petugas_ids, manual=None):
 def simpan_pegawai(orang, bulan, kunci_tanggal, resign, pasangan, manual=None):
     """Samakan tanggal pegawai dengan `kunci_tanggal` {(tanggal, sesi)}, lalu pasangkan foto lama.
     pasangan: {foto_id: (tanggal, sesi) | None}. Tanggal di luar periode dibuang. Foto dari tanggal yang dilepas menjadi
-    belum dipasangkan. Tanpa commit. Mengembalikan True bila ada perubahan."""
+    belum dipasangkan. Satu presensi hanya untuk SATU foto: yang kedua menjadi belum dipasangkan. Tanpa commit. Mengembalikan True bila ada perubahan."""
     db = ambil_db()
     ingin = {(t, s) for t, s in kunci_tanggal if t.startswith(bulan + "-") and s in teks.SESI}
     ada = {(t["tanggal"], t["sesi"]): t["id"] for t in orang["tanggal"]}
@@ -258,9 +258,14 @@ def simpan_pegawai(orang, bulan, kunci_tanggal, resign, pasangan, manual=None):
     for t, s in sorted(ingin - set(ada)):
         ada[t, s] = db.execute("INSERT INTO presensi_tanggal (pegawai_id, tanggal, sesi) VALUES (?, ?, ?)",
                                (orang["id"], t, s)).lastrowid
+    terpakai = {f["tanggal_id"] for f in orang["foto"] if f["tanggal_id"] and f["id"] not in pasangan}
     for f in orang["foto"]:
         if f["id"] in pasangan:
             tujuan = ada.get(pasangan[f["id"]])
+            if tujuan in terpakai:
+                tujuan = None
+            elif tujuan:
+                terpakai.add(tujuan)
             if tujuan != f["tanggal_id"]:
                 db.execute("UPDATE presensi_foto SET tanggal_id = ? WHERE id = ?", (tujuan, f["id"]))
                 berubah = True

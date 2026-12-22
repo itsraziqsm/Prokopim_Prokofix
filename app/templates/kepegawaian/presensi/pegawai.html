@@ -64,7 +64,8 @@
           <label class="relative flex min-h-9 min-w-0 cursor-pointer select-none items-center justify-center rounded-md border border-garis-kuat bg-permukaan text-xs font-medium transition-colors
                         hover:border-aksen has-checked:border-aksen has-checked:bg-aksen has-checked:text-pada-aksen
                         has-focus-visible:outline-3 has-focus-visible:outline-offset-1 has-focus-visible:outline-aksen">
-            <input type="checkbox" name="hari" value="{{ iso }}:{{ s }}" class="sr-only" data-hari data-label="{{ tanggal_pendek(iso, s) }}" {% if iso ~ ":" ~ s in terpilih %}checked{% endif %}>
+            <input type="checkbox" name="hari" value="{{ iso }}:{{ s }}" class="sr-only" data-hari data-label="{{ tanggal_pendek(iso, s) }}"
+                   data-tanggal="{{ hari_judul[d.weekday()] }} {{ d.day }} {{ paket.periode.split(' ')[0] }}" data-sesi="{{ l }}" {% if iso ~ ":" ~ s in terpilih %}checked{% endif %}>
             <span class="sm:hidden" aria-hidden="true">{{ l[0] }}</span><span class="sr-only sm:not-sr-only">{{ l }}</span>
           </label>
           {% endfor %}
@@ -83,18 +84,17 @@
     <ul role="list" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
       {% for f in orang.foto %}
       {% set alamat = url_for('presensi_mandiri.tampil_foto', paket_id=paket.id, foto_id=f.id) %}
-      <li class="grid min-w-0 content-start gap-3 rounded-lg border border-garis p-3 has-[option[value='']:checked]:border-dev-teks">
+      <li class="grid min-w-0 content-start gap-3 rounded-lg border border-garis p-3 has-[input[value='']]:border-dev-teks">
         <a href="{{ alamat }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-md bg-permukaan-2" aria-label="Buka foto {{ loop.index }} ukuran penuh">
           <img src="{{ alamat }}" alt="Foto {{ loop.index }}: {{ f.nama_asli }}" loading="lazy" class="h-72 w-full object-contain">
         </a>
-        <div class="flex min-w-0 items-end gap-2">
-          <div class="min-w-0 flex-1">
-            <label for="f-foto-{{ f.id }}" class="label">Untuk</label>
-            <select id="f-foto-{{ f.id }}" name="foto_{{ f.id }}" class="input truncate" data-pasangan-foto>
-              <option value="">Belum dipasangkan</option>
-              {% for t in orang.tanggal %}<option value="{{ t.tanggal }}:{{ t.sesi }}" {% if t.id == f.tanggal_id %}selected{% endif %}>{{ tanggal_pendek(t.tanggal, t.sesi) }}</option>{% endfor %}
-            </select>
-          </div>
+        <div class="flex min-w-0 items-center gap-2">
+          {#- Tanggal dipilih di #dialog-pasangan (app.js bagian 36); nilai disimpan di isian tersembunyi -#}
+          {% set pasangan = (orang.tanggal|selectattr("id", "equalto", f.tanggal_id)|first) if f.tanggal_id else None %}
+          <input type="hidden" name="foto_{{ f.id }}" value="{{ pasangan.tanggal ~ ':' ~ pasangan.sesi if pasangan }}" data-pasangan-foto>
+          <button type="button" class="tombol tombol-sekunder min-w-0 flex-1 px-3" data-pilih-pasangan aria-haspopup="dialog"
+                  aria-label="Tanggal foto {{ loop.index }}: {{ tanggal_pendek(pasangan.tanggal, pasangan.sesi) if pasangan else 'belum dipilih' }}"
+                  data-awalan-label="Tanggal foto {{ loop.index }}: ">{{ tanggal_pendek(pasangan.tanggal, pasangan.sesi) if pasangan else "Pilih tanggal" }}</button>
           <button type="submit" name="aksi" value="hapus-foto:{{ f.id }}" class="tombol tombol-teks shrink-0 px-3 text-bahaya-teks" aria-label="Hapus foto {{ loop.index }}" title="Hapus foto"
                   data-konfirmasi="Hapus foto ini?" data-konfirmasi-judul="Hapus foto" data-konfirmasi-tombol="Hapus">{{ ikon("hapus", "size-4") }}</button>
         </div>
@@ -127,4 +127,34 @@
   {{ csrf_field() }}
   <button type="submit" class="tombol tombol-teks -ml-3 text-bahaya-teks">{{ ikon("hapus", "size-4") }}<span>Keluarkan dari paket</span></button>
 </form>
+
+{% if orang.foto %}
+{#- Pilih tanggal untuk satu foto. Isinya dibangun app.js bagian 36: HANYA presensi yang dicentang dan belum punya foto. -#}
+<dialog id="dialog-pasangan" aria-labelledby="judul-dialog-pasangan"
+        class="m-auto w-11/12 max-w-2xl overflow-hidden rounded-xl border border-garis bg-permukaan p-0 text-teks shadow-angkat backdrop:bg-tirai">
+  <div class="flex max-h-[85dvh] flex-col">
+    <div class="flex shrink-0 items-center justify-between gap-3 px-5 py-4">
+      <h2 id="judul-dialog-pasangan" class="text-lg">Pilih tanggal foto</h2>
+      <button type="button" data-tutup-pasangan class="-m-1 grid size-8 cursor-pointer place-items-center rounded-md text-redup hover:bg-permukaan-2 hover:text-teks" aria-label="Tutup">{{ ikon("silang", "size-4") }}</button>
+    </div>
+    <div class="grid min-h-0 flex-1 grid-cols-1 border-y border-garis max-sm:grid-rows-[auto_minmax(0,1fr)] sm:grid-cols-5">
+      <div class="grid place-items-center bg-permukaan-2 p-3 sm:col-span-2"><img data-pratinjau-pasangan alt="" class="h-44 w-full object-contain sm:h-96"></div>
+      <div class="min-h-0 overflow-y-auto sm:col-span-3 sm:max-h-102" tabindex="0" role="region" aria-label="Tanggal yang belum punya foto">
+        <ul role="list" class="divide-y divide-garis" data-daftar-pasangan></ul>
+        <p class="px-5 py-4 text-redup" data-pasangan-kosong hidden></p>
+      </div>
+    </div>
+    <div class="flex shrink-0 flex-wrap items-center justify-end gap-3 px-5 py-4">
+      <button type="button" data-lepas-pasangan class="tombol tombol-teks mr-auto -ml-3 text-bahaya-teks">Lepas tanggal</button>
+      <button type="button" data-tutup-pasangan class="tombol tombol-sekunder">Batal</button>
+    </div>
+  </div>
+  <template data-cetakan-pasangan>
+    <li class="flex items-center justify-between gap-2 px-4 py-2">
+      <span class="text-sm font-medium" data-nama-tanggal></span>
+      <span class="flex shrink-0 gap-1.5" data-wadah-sesi><button type="button" class="tombol tombol-sekunder min-h-9 px-3 text-sm"></button></span>
+    </li>
+  </template>
+</dialog>
+{% endif %}
 {% endblock %}
