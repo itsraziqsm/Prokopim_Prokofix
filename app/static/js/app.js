@@ -606,6 +606,7 @@
         daftarPratinjau.appendChild(li);
       });
       if (tombolUnggah) tombolUnggah.disabled = kumpulan.files.length === 0;
+      masukan.dispatchEvent(new Event("berkas-berubah", { bubbles: true }));   // dibaca bagian 36 (presensi)
     };
 
     var tambah = function (berkasBaru) {
@@ -3274,6 +3275,8 @@
     var fotoSemua = Array.prototype.slice.call(presensi.querySelectorAll("input[data-pasangan-foto]"));
     var jumlahHari = presensi.querySelector("[data-jumlah-hari]");
     var tanpaFoto = presensi.querySelector("[data-tanpa-foto]");
+    var kotakSelisih = presensi.querySelector("[data-selisih-foto]");
+    var isianFotoBaru = presensi.querySelector("input[type=file][name=foto]");
     var hariDicentang = function () { return hariSemua.filter(function (el) { return el.checked; }); };
     var hariTanpaFoto = function () {
       var berfoto = fotoSemua.map(function (f) { return f.value; });
@@ -3289,7 +3292,18 @@
         tombol.setAttribute("aria-label", tombol.dataset.awalanLabel + (hari ? hari.dataset.label : "belum dipilih"));
       });
       var sisa = hariTanpaFoto();
-      if (jumlahHari) jumlahHari.textContent = aktif.length ? aktif.length + " presensi dicentang" : "Belum ada tanggal dicentang";
+      // Jumlah foto harus sama dengan jumlah presensi (peringatan saja; kalimat = layanan.teks_selisih)
+      var banyakFoto = fotoSemua.length + (isianFotoBaru ? isianFotoBaru.files.length : 0), selisih = banyakFoto - aktif.length;
+      if (jumlahHari) {
+        jumlahHari.textContent = (aktif.length ? aktif.length + " presensi" : "Belum ada tanggal dicentang") + " · " + banyakFoto + " foto";
+      }
+      if (kotakSelisih) {
+        kotakSelisih.hidden = !selisih;
+        if (selisih) {
+          kotakSelisih.querySelector("[data-teks-selisih]").textContent = banyakFoto + " foto untuk " + aktif.length + " presensi, " +
+            (selisih > 0 ? "lebih " : "kurang ") + Math.abs(selisih);
+        }
+      }
       if (tanpaFoto) {
         tanpaFoto.hidden = !sisa.length;
         tanpaFoto.textContent = "Tanpa foto: " + sisa.map(function (el) { return el.dataset.label; }).join(", ");
@@ -3298,6 +3312,7 @@
     presensi.addEventListener("change", function (e) {
       if (e.target.matches("[data-hari], [data-pasangan-foto]")) perbaruiPresensi();
     });
+    presensi.addEventListener("berkas-berubah", perbaruiPresensi);
     perbaruiPresensi();
 
     var dialogPasangan = document.getElementById("dialog-pasangan");

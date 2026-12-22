@@ -79,6 +79,10 @@
 
   <section id="foto" class="panel grid min-w-0 grid-cols-1 gap-4 p-4! group-has-[#f-resign:checked]/form:hidden sm:p-6!" aria-labelledby="judul-foto">
     <h2 id="judul-foto" class="text-lg">Foto timestamp{% if orang.foto %} <span class="font-normal text-redup">({{ orang.foto|length }})</span>{% endif %}</h2>
+    {#- Jumlah foto (tersimpan + baru dipilih) harus sama dengan presensi yang dicentang; diperbarui app.js bagian 36 -#}
+    <p class="flex items-start gap-2.5 rounded-lg bg-dev-latar px-4 py-3 text-sm text-dev-teks" role="status" data-selisih-foto {% if not selisih %}hidden{% endif %}>
+      {{ ikon("peringatan", "mt-0.5 size-4") }}<span><span data-teks-selisih>{{ selisih }}</span>. Tetap bisa disimpan, tetapi berkas belum bisa dibuat.</span>
+    </p>
     {% if orang.foto %}
     <p class="text-sm text-redup" data-tanpa-foto hidden></p>
     <ul role="list" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">

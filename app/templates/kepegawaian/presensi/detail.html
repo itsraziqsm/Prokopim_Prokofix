@@ -30,6 +30,7 @@
     <ol role="list" class="divide-y divide-garis border-t border-garis">
       {% for o in pegawai %}
       {% set lepas = o.foto|selectattr("tanggal_id", "none")|list|length %}
+      {% set selisih = o.foto|length - o.tanggal|length %}
       <li class="relative flex items-start gap-3 px-5 py-3 hover:bg-permukaan-2 sm:px-6">
         <span class="w-6 shrink-0 text-right tabular-nums text-redup">{{ loop.index }}</span>
         <div class="min-w-0 flex-1">
@@ -51,7 +52,8 @@
         <div class="flex shrink-0 flex-col items-end gap-1.5">
           {% if o.resign %}<span class="lencana lencana-netral">Resign</span>
           {% elif not o.tanggal %}<span class="lencana lencana-peringatan">Isi tanggal</span>{% endif %}
-          {% if lepas and not o.resign %}<span class="lencana lencana-peringatan">{{ lepas }} foto lepas</span>{% endif %}
+          {% if o.tanggal and selisih and not o.resign %}<span class="lencana lencana-peringatan">{{ "Lebih" if selisih > 0 else "Kurang" }} {{ selisih|abs }} foto</span>
+          {% elif lepas and not o.resign %}<span class="lencana lencana-peringatan">{{ lepas }} foto lepas</span>{% endif %}
         </div>
         <span class="mt-1 shrink-0 text-redup" aria-hidden="true">{{ ikon("chevron-kanan", "size-4") }}</span>
       </li>
@@ -111,7 +113,7 @@
   </form>
 </div>
 
-<aside id="hasil" class="grid min-w-0 grid-cols-1 content-start gap-6 xl:sticky xl:top-0 xl:-mt-6 xl:max-h-dvh xl:overflow-y-auto xl:py-6" aria-label="Keluaran dan hasil">
+<aside id="hasil" class="grid min-w-0 grid-cols-1 content-start gap-6" aria-label="Keluaran dan hasil">
   <section class="panel grid min-w-0 gap-4 p-5!" aria-labelledby="judul-keluaran">
     <h2 id="judul-keluaran" class="text-lg">Berkas</h2>
     <fieldset>
@@ -150,7 +152,7 @@
     {% elif berkas and paket.perlu_buat %}{{ alert("Ada perubahan setelah berkas terakhir dibuat.", "peringatan") }}{% endif %}
     <button type="submit" form="form-paket" formaction="{{ url_for('presensi_mandiri.proses', paket_id=paket.id) }}"
             class="tombol w-full {{ 'tombol-primer' if paket.perlu_buat or not berkas else 'tombol-sekunder' }}"
-            data-tombol-progres="Membuat berkas…">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ "Buat ulang berkas" if berkas else "Buat berkas" }}</span></button>
+            data-tombol-progres="Membuat berkas…" {% if not pegawai or kekurangan|selectattr(1)|list %}disabled{% endif %}>{{ ikon("dokumen-tulis", "size-4") }}<span>{{ "Buat ulang berkas" if berkas else "Buat berkas" }}</span></button>
   </section>
 
   {% if berkas %}
@@ -170,6 +172,10 @@
       {% endfor %}
     </ol>
     <a data-unduh href="{{ url_for('presensi_mandiri.unduh_zip', paket_id=paket.id) }}" class="tombol w-full {{ 'tombol-sekunder' if paket.perlu_buat else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh semua (ZIP)</span></a>
+    {#- Format PDF saja: isinya sama dengan "Unduh semua"; format Word saja: tidak ada PDF surat -#}
+    {% if berkas|selectattr("jalur_docx")|list and berkas|selectattr("jalur_pdf")|list|length > 1 %}
+    <a data-unduh href="{{ url_for('presensi_mandiri.unduh_zip', paket_id=paket.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF saja (ZIP)</span></a>
+    {% endif %}
   </section>
   {% endif %}
 

@@ -117,6 +117,17 @@ def ambil_berkas(berkas_id, pengguna_id):
     return next(b for b in daftar_berkas(baris["paket_id"]) if b["id"] == berkas_id)
 
 
+def selisih_foto(orang):
+    """Jumlah foto dikurangi jumlah presensi yang dicentang (0 = pas). RESIGN tidak memakai foto."""
+    return 0 if orang["resign"] else len(orang["foto"]) - len(orang["tanggal"])
+
+
+def teks_selisih(orang):
+    """"4 foto untuk 6 presensi, kurang 2"; kosong bila sudah pas. Kalimatnya sama dengan app.js bagian 36."""
+    n = selisih_foto(orang)
+    return f"{len(orang['foto'])} foto untuk {len(orang['tanggal'])} presensi, {'lebih' if n > 0 else 'kurang'} {abs(n)}" if n else ""
+
+
 def kekurangan(paket, pegawai):
     """Alasan berkas BELUM bisa dibuat: [(pesan, id pegawai | None)]. Kosong = siap."""
     hasil = []
@@ -129,8 +140,11 @@ def kekurangan(paket, pegawai):
             continue
         if not o["tanggal"]:
             hasil.append((f"{o['nama']}: tanggal belum diisi", o["id"]))
+            continue
         lepas = sum(f["tanggal_id"] is None for f in o["foto"])
-        if lepas:
+        if selisih_foto(o):
+            hasil.append((f"{o['nama']}: {teks_selisih(o)}", o["id"]))
+        elif lepas:
             hasil.append((f"{o['nama']}: {lepas} foto belum dipasangkan", o["id"]))
     return hasil
 

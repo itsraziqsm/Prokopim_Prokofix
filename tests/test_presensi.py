@@ -259,6 +259,7 @@ class UjiWeb(DasarPresensi):
         foto = self.sql("SELECT id, tanggal_id IS NOT NULL FROM presensi_foto ORDER BY id")
         self.assertEqual([f[1] for f in foto], [1, 0])
         self.assertIn("1 foto belum dipasangkan", self.teks(f"/{pid}"))
+        self.assertRegex(self.teks(f"/{pid}"), r'data-tombol-progres="Membuat berkas…" disabled')
         r = self.isi(pid, aksi="berikut", hari=["2026-09-02:masuk", "2026-09-04:pulang"],
                      **{f"foto_{foto[0][0]}": "2026-09-02:masuk", f"foto_{foto[1][0]}": "2026-09-04:pulang"})
         self.assertTrue(r.location.endswith(f"/pegawai/{self.orang('Citra Lestari')}"))
@@ -373,11 +374,11 @@ class UjiWeb(DasarPresensi):
     def test_berkas_terkunci_dan_pdf_gagal(self):
         pid = self.paket()
         self.kirim(f"/{pid}/pegawai", petugas=self.petugas("Andi Pratama"))
-        self.isi(pid, hari=["2026-09-02:masuk"])
+        self.isi(pid, hari=["2026-09-02:masuk"], foto=[("2026-09-02 08.00.jpg", gambar())])
         with mock.patch.object(pdf, "konversi_ke_pdf", return_value=mock.Mock(galat="Word macet.")):
             self.kirim(f"/{pid}/proses", format="pdf", penandatangan_id="1")
         self.assertEqual(self.sql("SELECT status FROM presensi_paket"), [("sebagian",)])
-        self.assertEqual(self.sql("SELECT COUNT(nama_docx), COUNT(nama_pdf) FROM presensi_berkas"), [(3, 0)])     # tanpa foto
+        self.assertEqual(self.sql("SELECT COUNT(nama_docx), COUNT(nama_pdf) FROM presensi_berkas"), [(3, 1)])     # lembar foto tetap PDF
         lama = self.sql("SELECT id FROM presensi_berkas")
         with mock.patch.object(layanan, "_ganti_isi_folder", side_effect=layanan.GalatBerkas("Sedang dibuka.")):
             self.kirim(f"/{pid}/proses", format="word", penandatangan_id="1")
@@ -400,9 +401,45 @@ class UjiWeb(DasarPresensi):
         self.assertIn("Andi Pratama", hal[3].extract_text())
         r.close()
         self.assertIn("PDF gabungan", self.teks(f"/{pid}"))
+        # "Unduh PDF saja" = seluruh PDF tanpa Word
+        self.assertIn("Unduh PDF saja (ZIP)", self.teks(f"/{pid}"))
+        r = self.klien.get(f"{self.URL}/{pid}/zip?jenis=pdf")
+        self.assertIn("(PDF).zip", r.headers["Content-Disposition"])
+        nama = zipfile.ZipFile(io.BytesIO(r.data)).namelist()
+        self.assertEqual((len(nama), {n[-4:] for n in nama}), (5, {".pdf"}))
         # Format Word saja -> tidak ada PDF surat, jadi tidak ada gabungan
         self.kirim(f"/{pid}/proses", format="word", penandatangan_id="1")
         self.assertEqual(self.sql("SELECT COUNT(*) FROM presensi_berkas WHERE jenis = 'gabungan'"), [(0,)])
+        self.assertNotIn("Unduh PDF saja", self.teks(f"/{pid}"))
+
+    def test_jumlah_foto_harus_sama_dengan_presensi(self):
+        """Kurang/lebih = peringatan: isian tetap tersimpan, tetapi berkas tidak bisa dibuat."""
+        pid = self.paket()
+        self.kirim(f"/{pid}/pegawai", petugas=[self.petugas("Andi Pratama"), self.petugas("Citra Lestari")])
+        self.isi(pid, "Citra Lestari", resign="1")                                     # RESIGN tidak memakai foto
+        hal = f"/{pid}/pegawai/{self.orang()}"
+        foto = [(f"2026-09-0{h} 08.00.jpg", gambar()) for h in (2, 3)]
+        for hari, unggah, pesan, lencana in (((2, 3, 4), foto, "2 foto untuk 3 presensi, kurang 1", "Kurang 1 foto"),
+                                             ((2,), (), "2 foto untuk 1 presensi, lebih 1", "Lebih 1 foto")):
+            r = self.isi(pid, hari=[f"2026-09-0{h}:masuk" for h in hari], foto=unggah)
+            self.assertEqual(r.status_code, 302)
+            self.assertEqual(self.sql("SELECT (SELECT COUNT(*) FROM presensi_tanggal), (SELECT COUNT(*) FROM presensi_foto)"),
+                             [(len(hari), 2)])                                         # tersimpan
+            html = self.teks(hal)
+            self.assertIn(f"Andi Pratama: {pesan}. Berkas belum bisa dibuat.", html)
+            self.assertIn(f"<span data-teks-selisih>{pesan}</span>", html)
+            self.kirim(f"/{pid}/proses", format="word", penandatangan_id="1")
+            self.assertEqual(self.sql("SELECT COUNT(*) FROM presensi_berkas"), [(0,)])
+            html = self.teks(f"/{pid}")
+            self.assertIn(f"Berkas belum dibuat: Andi Pratama: {pesan}.", html)
+            self.assertIn(lencana, html)
+            self.assertRegex(html, r'data-tombol-progres="Membuat berkas…" disabled')
+        a, b = [f[0] for f in self.sql("SELECT id FROM presensi_foto ORDER BY id")]
+        self.isi(pid, hari=["2026-09-02:masuk", "2026-09-03:masuk"], **{f"foto_{b}": "2026-09-03:masuk"})
+        self.assertRegex(self.teks(hal), r"data-selisih-foto hidden")
+        self.assertNotRegex(self.teks(f"/{pid}"), r'data-tombol-progres="Membuat berkas…" disabled')
+        self.kirim(f"/{pid}/proses", format="word", penandatangan_id="1")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM presensi_berkas"), [(4,)])
 
     def test_tata_letak_foto_dipilih_dan_dilihat(self):
         pid = self.paket()

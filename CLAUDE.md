@@ -568,10 +568,12 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
                                    bila perlu); terlalu banyak foto -> status "sebagian" + catatan
     layanan.py                     data pegawai dari daftar petugas dibaca LANGSUNG (JOIN spt_petugas; salinan hanya cadangan bila petugas
                                    dihapus); urut NIP; _pppk_paruh_waktu() = NIP digit 13-14 "21" & tanpa pangkat (saringan bawaan dialog,
-                                   ASUMSI dari daftar petugas kantor); kekurangan() = penghalang tombol Buat; tandai_diubah() →
+                                   ASUMSI dari daftar petugas kantor); kekurangan() = penghalang tombol Buat, termasuk JUMLAH FOTO ≠ JUMLAH PRESENSI
+                                   per pegawai (selisih_foto; RESIGN dikecualikan) — di halaman pegawai hanya PERINGATAN (langsung lewat
+                                   app.js bagian 36 [data-selisih-foto] + flash), simpan/unggah tidak pernah ditolak karenanya; tandai_diubah() →
                                    perlu_buat=1; buat_berkas() semua berkas dulu baru isi folder hasil diganti (terkunci → GalatBerkas)
     routes.py                      "" (daftar), /baru (periode; bawaan bulan lalu; bawa RESIGN paket sebelumnya), /<id> (+ /simpan, /proses,
-                                   /zip, POST /pegawai), /<id>/pegawai/<pid> (GET + POST aksi=simpan|berikut|unggah|hapus-foto:<fid>;
+                                   /zip [?jenis=pdf = PDF saja], POST /pegawai), /<id>/pegawai/<pid> (GET + POST aksi=simpan|berikut|unggah|hapus-foto:<fid>;
                                    SEMUA aksi menyimpan kalender hari="YYYY-MM-DD:masuk", pasangan foto_<fid>, dan foto baru), /hapus,
                                    /<id>/foto/<fid>, /<id>/lembar-foto/<4|6|9> ("Lihat": PDF foto di tab baru, mutu = PDF gabungan, tidak
                                    disimpan), /unduh/<berkas_id>/<docx|pdf>, POST /hapus (paket=<id>). Batas unggah di create_app

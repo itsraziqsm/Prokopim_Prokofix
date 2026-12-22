@@ -189,8 +189,11 @@ def unduh(berkas_id, jenis):
 
 @bp.route("/<int:paket_id>/zip")
 def unduh_zip(paket_id):
+    """Semua berkas paket; ?jenis=pdf = PDF-nya saja."""
     paket = _paket_atau_404(paket_id)
-    jalur = [j for b in layanan.daftar_berkas(paket_id) for j in (b["jalur_docx"], b["jalur_pdf"]) if j]
+    hanya_pdf = request.args.get("jenis") == "pdf"
+    kolom = ("jalur_pdf",) if hanya_pdf else ("jalur_docx", "jalur_pdf")
+    jalur = [b[k] for b in layanan.daftar_berkas(paket_id) for k in kolom if b[k]]
     if not jalur:
         abort(404)
     penyangga = io.BytesIO()
@@ -199,7 +202,7 @@ def unduh_zip(paket_id):
             z.write(j, j.name)
     penyangga.seek(0)
     return send_file(penyangga, mimetype="application/zip", as_attachment=True,
-                     download_name=f"Presensi PPPK PW {paket['periode']}.zip")
+                     download_name=f"Presensi PPPK PW {paket['periode']}{' (PDF)' if hanya_pdf else ''}.zip")
 
 
 # ---------- Pegawai ----------
@@ -228,7 +231,7 @@ def pegawai(paket_id, pegawai_id):
     return render_template(
         "kepegawaian/presensi/pegawai.html", paket=paket, orang=orang, nomor=i + 1, total=len(semua),
         sebelum=semua[i - 1] if i else None, berikut=semua[i + 1] if i + 1 < len(semua) else None,
-        minggu=teks.minggu_kalender(paket["bulan"]), hari_judul=teks.HARI_SURAT, sesi_label=teks.SESI,
+        selisih=layanan.teks_selisih(orang), minggu=teks.minggu_kalender(paket["bulan"]), hari_judul=teks.HARI_SURAT, sesi_label=teks.SESI,
         terpilih={f"{t['tanggal']}:{t['sesi']}" for t in orang["tanggal"]},
         tanggal_pendek=teks.tanggal_pendek, foto_maks=layanan.FOTO_MAKS, ukuran_maks=UKURAN_MAKS)
 
@@ -284,6 +287,11 @@ def simpan_pegawai(paket_id, pegawai_id):
                                          if berpasangan else ". Pilih tanggalnya di tiap foto."), "sukses")
     for pesan in ditolak[:5]:
         flash(f"Ditolak: {pesan}", "galat")
+    # Jumlah foto harus sama dengan jumlah presensi. Hanya PERINGATAN: isian tetap tersimpan, layanan.kekurangan() yang
+    # menahan pembuatan berkas.
+    kini = next(o for o in layanan.daftar_pegawai(paket_id) if o["id"] == pegawai_id)
+    if layanan.selisih_foto(kini):
+        flash(f"{kini['nama']}: {layanan.teks_selisih(kini)}. Berkas belum bisa dibuat.", "info")
     sini = url_for(".pegawai", paket_id=paket_id, pegawai_id=pegawai_id)
     if masuk or ditolak or aksi == "unggah" or aksi.startswith("hapus-foto:"):
         return redirect(sini + "#foto")                  # foto baru perlu dilihat dulu sebelum pindah halaman
