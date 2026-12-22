@@ -52,3 +52,15 @@ Yang diisi aplikasi: `{nomor}`, `{tanggal_surat}`, `{kepada}` (tujuan surat), `{
 `{nama_pejabat}` `{tanggal_terbang}` `{rute}` `{kelas}` `{tiket}` yang digandakan per penerbangan. Kop, perihal, kalimat,
 dan penandatangan tetap seperti contoh; ubah langsung di templat bila pejabatnya berganti (blok tanda tangan berada di
 tabel tanpa garis agar tidak terpisah antarhalaman).
+
+## presensi_nota.docx, presensi_pengantar.docx, presensi_keterangan.docx (Kepegawaian › Laporan Presensi Mandiri)
+
+Templat paket presensi PPPK Paruh Waktu, dibuat dari tiga surat asli kantor (tidak disimpan di repo) dengan:
+
+```bash
+python -m app.modul.kepegawaian.presensi.templat nota.docx pengantar.docx keterangan.docx
+```
+
+Yang diisi aplikasi: `{periode}`, `{nomor}`, `{tanggal}`, `{ttd_jabatan}`, `{ttd_nama}`, `{ttd_pangkat}`, `{ttd_nip}`, dan di
+surat keterangan satu baris tabel `{no}` `{nama}` `{nip}` `{pangkat}` `{jabatan}` `{hari_tanggal}` `{sesi}` `{alasan}`
+yang digandakan per tanggal. Kalimat lain boleh disunting di Word selama penandanya tetap ada.

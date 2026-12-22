@@ -407,7 +407,7 @@
         } else if (berkas.size > maksByte) {
           window.notifikasi(berkas.name + ": lebih dari " + Math.round(maksByte / 1048576) + " MB.", "galat");
         } else if (kumpulan.files.length >= sisaKuota) {
-          window.notifikasi("Batas foto per kegiatan tercapai; " + berkas.name + " tidak ditambahkan.", "galat");
+          window.notifikasi("Batas jumlah foto tercapai; " + berkas.name + " tidak ditambahkan.", "galat");
         } else {
           kumpulan.items.add(berkas);
         }
@@ -1528,6 +1528,7 @@
     };
     isian.forEach(function (el) { el.addEventListener("input", terapkan); });
     pilih.forEach(function (el) { el.addEventListener("change", terapkan); });
+    if (pilih.some(function (el) { return el.value; })) terapkan();   // pilihan bawaan dari server langsung berlaku
   });
 
   /* ---------- 12. Panel kelengkapan: perbarui centang/silang langsung dari isian formulir ----------
@@ -3044,4 +3045,36 @@
       });
     });
   });
+
+  /* ---------- 36. Presensi mandiri: form[data-presensi] ----------
+     Pilihan "Untuk" tiap foto mengikuti tanggal yang dicentang di kalender (input[data-hari]) tanpa menyimpan dulu.
+     Tanggal yang dilepas -> fotonya kembali "Belum dipasangkan". Juga mengisi jumlah & daftar tanggal tanpa foto. */
+  var presensi = document.querySelector("form[data-presensi]");
+  if (presensi) {
+    var hariSemua = Array.prototype.slice.call(presensi.querySelectorAll("input[data-hari]"));
+    var fotoSemua = Array.prototype.slice.call(presensi.querySelectorAll("select[data-pasangan-foto]"));
+    var jumlahHari = presensi.querySelector("[data-jumlah-hari]");
+    var tanpaFoto = presensi.querySelector("[data-tanpa-foto]");
+    var perbaruiPresensi = function () {
+      var aktif = hariSemua.filter(function (el) { return el.checked; });
+      fotoSemua.forEach(function (pilih) {
+        var nilai = pilih.value;
+        while (pilih.options.length > 1) pilih.remove(1);
+        aktif.forEach(function (el) { pilih.add(new Option(el.dataset.label, el.value)); });
+        pilih.value = nilai;
+        if (pilih.selectedIndex < 0) pilih.value = "";
+      });
+      var berfoto = fotoSemua.map(function (p) { return p.value; });
+      var sisa = aktif.filter(function (el) { return berfoto.indexOf(el.value) === -1; });
+      if (jumlahHari) jumlahHari.textContent = aktif.length ? aktif.length + " presensi dicentang" : "Belum ada tanggal dicentang";
+      if (tanpaFoto) {
+        tanpaFoto.hidden = !sisa.length;
+        tanpaFoto.textContent = "Tanpa foto: " + sisa.map(function (el) { return el.dataset.label; }).join(", ");
+      }
+    };
+    presensi.addEventListener("change", function (e) {
+      if (e.target.matches("[data-hari], [data-pasangan-foto]")) perbaruiPresensi();
+    });
+    perbaruiPresensi();
+  }
 })();

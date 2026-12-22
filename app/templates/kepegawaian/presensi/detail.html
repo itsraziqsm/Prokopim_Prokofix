@@ -1,0 +1,216 @@
+{#- Satu paket. Kiri: pegawai, lalu nomor & tanggal ketiga surat; kanan: keluaran, tombol Buat, hasil. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb, alert, jejak with context %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Presensi {{ paket.periode }} · {{ nama_aplikasi }}{% endblock %}
+
+{% macro pilihan_format(nilai, teks_label, terpilih) -%}
+<label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-garis bg-permukaan px-3 py-2 transition-colors
+              hover:border-garis-kuat has-checked:border-aksen has-checked:bg-aksen-lembut
+              has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-aksen">
+  <input type="radio" name="format" value="{{ nilai }}" form="form-paket" class="size-4 accent-aksen focus-visible:outline-none" {% if terpilih %}checked{% endif %}>
+  <span class="font-medium">{{ teks_label }}</span>
+</label>
+{%- endmacro %}
+
+{% block konten %}
+<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Laporan Presensi Mandiri", url_for('presensi_mandiri.index')), (paket.periode, None)]) }}</div>
+<h1 class="mb-6">Presensi {{ paket.periode }}</h1>
+
+<div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-3 xl:gap-8">
+<div class="grid min-w-0 grid-cols-1 gap-6 xl:col-span-2">
+
+  <section id="pegawai" class="panel min-w-0 overflow-hidden p-0!" aria-labelledby="judul-pegawai">
+    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+      <h2 id="judul-pegawai" class="text-lg">Pegawai{% if pegawai %} <span class="font-normal text-redup">({{ pegawai|length }})</span>{% endif %}</h2>
+      <a href="{{ url_for('presensi_mandiri.detail', paket_id=paket.id, tambah=1) }}" class="tombol {{ 'tombol-sekunder' if pegawai else 'tombol-primer' }}"
+         data-buka-dialog="#dialog-tambah-pegawai">{{ ikon("plus", "size-4") }}<span>Tambah pegawai</span></a>
+    </div>
+    {% if pegawai %}
+    <ol role="list" class="divide-y divide-garis border-t border-garis">
+      {% for o in pegawai %}
+      {% set lepas = o.foto|selectattr("tanggal_id", "none")|list|length %}
+      <li class="relative flex items-start gap-3 px-5 py-3 hover:bg-permukaan-2 sm:px-6">
+        <span class="w-6 shrink-0 text-right tabular-nums text-redup">{{ loop.index }}</span>
+        <div class="min-w-0 flex-1">
+          {#- after:inset-0 = seluruh baris bisa diklik -#}
+          <a href="{{ url_for('presensi_mandiri.pegawai', paket_id=paket.id, pegawai_id=o.id) }}"
+             class="font-medium text-teks no-underline after:absolute after:inset-0 hover:underline wrap-break-word">{{ o.nama }}</a>
+          <p class="text-sm text-redup">{{ o.jabatan or "Jabatan belum diisi" }}</p>
+          {% if not o.resign and o.tanggal %}
+          <ul role="list" class="mt-1.5 flex flex-wrap gap-1.5" aria-label="Tanggal tidak presensi">
+            {% for t in o.tanggal %}
+            <li class="inline-flex items-center gap-1 rounded-md border border-garis bg-permukaan px-1.5 py-0.5 text-xs">
+              <span class="font-semibold tabular-nums">{{ t.tanggal[8:]|int }}</span><span class="text-redup">{{ sesi_label[t.sesi] }}</span>
+              {% if t.ada_foto %}<span class="text-aksen" title="Ada foto">{{ ikon("kamera", "size-3.5") }}<span class="sr-only">ada foto</span></span>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+        <div class="flex shrink-0 flex-col items-end gap-1.5">
+          {% if o.resign %}<span class="lencana lencana-netral">Resign</span>
+          {% elif not o.tanggal %}<span class="lencana lencana-peringatan">Isi tanggal</span>{% endif %}
+          {% if lepas and not o.resign %}<span class="lencana lencana-peringatan">{{ lepas }} foto lepas</span>{% endif %}
+        </div>
+        <span class="mt-1 shrink-0 text-redup" aria-hidden="true">{{ ikon("chevron-kanan", "size-4") }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="border-t border-garis px-5 py-6 text-redup sm:px-6">Belum ada pegawai di paket ini.</p>
+    {% endif %}
+  </section>
+
+  <form id="form-paket" method="post" action="{{ url_for('presensi_mandiri.simpan', paket_id=paket.id) }}" novalidate data-jaga-perubahan
+        class="panel grid min-w-0 grid-cols-1 gap-5 p-5! sm:p-6!" aria-labelledby="judul-surat">
+    {{ csrf_field() }}
+    <h2 id="judul-surat" class="text-lg">Surat</h2>
+    {% for j in surat %}
+    <fieldset class="grid min-w-0 gap-3 border-t border-garis pt-4 sm:grid-cols-11 sm:gap-4">
+      <legend class="float-left w-full pt-4 font-semibold sm:hidden">{{ label[j] }}</legend>
+      <p class="hidden pt-8 font-semibold sm:col-span-3 sm:block" aria-hidden="true">{{ label[j] }}</p>
+      <div class="min-w-0 sm:col-span-4">
+        <label for="f-{{ j }}-nomor" class="label">Nomor</label>
+        <div class="flex min-w-0">
+          {% if awalan[j] %}<span id="awalan-{{ j }}" class="flex shrink-0 items-center rounded-l-lg border border-r-0 border-garis-kuat bg-permukaan-2 px-3 text-sm text-redup">{{ awalan[j] }}</span>{% endif %}
+          <input id="f-{{ j }}-nomor" name="{{ j }}_nomor" class="input min-w-0 {{ 'rounded-l-none' if awalan[j] }}" value="{{ isian[j ~ '_nomor'] }}" maxlength="120" autocomplete="off"
+                 {% if awalan[j] %}aria-describedby="awalan-{{ j }}"{% endif %}>
+        </div>
+      </div>
+      <div class="min-w-0 sm:col-span-4">
+        <label for="f-{{ j }}-tanggal" class="label">Tanggal</label>
+        {% set g_tgl = galat[j ~ '_tanggal'] %}
+        <input id="f-{{ j }}-tanggal" name="{{ j }}_tanggal" type="date" class="input" value="{{ isian[j ~ '_tanggal'] }}"
+               {% if g_tgl %}aria-invalid="true" aria-describedby="g-{{ j }}-tanggal"{% endif %}>
+        {% if g_tgl %}<p id="g-{{ j }}-tanggal" class="galat-field">{{ g_tgl }}</p>{% endif %}
+      </div>
+    </fieldset>
+    {% endfor %}
+    <div class="border-t border-garis pt-4">
+      <label for="f-ttd" class="label">Penandatangan</label>
+      {% if ttd or paket.penandatangan.nama %}
+      <select id="f-ttd" name="penandatangan_id" class="input truncate">
+        {% if not isian.penandatangan_id %}<option value="">{{ paket.penandatangan.nama or "Pilih penandatangan" }}</option>{% endif %}
+        {% for t in ttd %}<option value="{{ t.id }}" {% if t.id == isian.penandatangan_id %}selected{% endif %}>{{ t.nama }} · {{ t.jabatan.split("\n")[0] }}</option>{% endfor %}
+      </select>
+      {% else %}
+      {{ alert("Belum ada penandatangan.", "peringatan", url_for('utama.pengaturan_penandatangan'), "Tambahkan di Pengaturan") }}
+      {% endif %}
+    </div>
+    <p class="text-sm text-redup">Nomor atau tanggal yang kosong dicetak kosong, untuk diisi dengan tangan.</p>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <button type="submit" class="tombol tombol-sekunder">Simpan</button>
+      <p class="text-sm text-redup" data-tanda-berubah hidden>Ada perubahan yang belum disimpan.</p>
+    </div>
+  </form>
+</div>
+
+<aside id="hasil" class="grid min-w-0 grid-cols-1 content-start gap-6 xl:sticky xl:top-0 xl:-mt-6 xl:max-h-dvh xl:overflow-y-auto xl:py-6" aria-label="Keluaran dan hasil">
+  <section class="panel grid min-w-0 gap-4 p-5!" aria-labelledby="judul-keluaran">
+    <h2 id="judul-keluaran" class="text-lg">Berkas</h2>
+    <fieldset>
+      <legend class="label">Format surat</legend>
+      <div class="grid gap-2 sm:grid-cols-3 xl:grid-cols-1">
+        {% for nilai, l in format_label.items() %}{{ pilihan_format(nilai, l, isian.format_keluaran == nilai) }}{% endfor %}
+      </div>
+    </fieldset>
+    {% if not pengonversi %}{{ alert("Microsoft Word dan LibreOffice tidak ditemukan, jadi surat hanya bisa dibuat sebagai Word. Lembar foto tetap PDF.", "peringatan") }}{% endif %}
+    {% if kekurangan %}
+    <div class="rounded-lg bg-dev-latar px-4 py-3 text-sm text-dev-teks">
+      <p class="font-semibold">Lengkapi dulu</p>
+      <ul role="list" class="mt-1 grid gap-1">
+        {% for pesan, pid in kekurangan[:6] %}
+        <li class="wrap-break-word">{% if pid %}<a href="{{ url_for('presensi_mandiri.pegawai', paket_id=paket.id, pegawai_id=pid) }}" class="text-current underline underline-offset-4">{{ pesan }}</a>{% else %}{{ pesan }}{% endif %}</li>
+        {% endfor %}
+        {% if kekurangan|length > 6 %}<li>dan {{ kekurangan|length - 6 }} lagi</li>{% endif %}
+      </ul>
+    </div>
+    {% elif berkas and paket.perlu_buat %}{{ alert("Ada perubahan setelah berkas terakhir dibuat.", "peringatan") }}{% endif %}
+    <button type="submit" form="form-paket" formaction="{{ url_for('presensi_mandiri.proses', paket_id=paket.id) }}"
+            class="tombol w-full {{ 'tombol-primer' if paket.perlu_buat or not berkas else 'tombol-sekunder' }}"
+            data-tombol-progres="Membuat berkas…">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ "Buat ulang berkas" if berkas else "Buat berkas" }}</span></button>
+  </section>
+
+  {% if berkas %}
+  <section class="panel grid min-w-0 gap-3 p-5!" aria-labelledby="judul-hasil">
+    <h2 id="judul-hasil" class="text-lg">Hasil</h2>
+    {% if paket.status == "sebagian" and paket.catatan %}{{ alert(paket.catatan, "peringatan") }}{% endif %}
+    <ol role="list" class="divide-y divide-garis">
+      {% for b in berkas %}
+      <li class="flex items-center justify-between gap-x-2 py-1.5">
+        <span class="font-medium">{{ loop.index }}. {{ b.label }}</span>
+        <span class="flex shrink-0 gap-1 text-aksen">
+          {% if b.jalur_docx %}<a href="{{ url_for('presensi_mandiri.unduh', berkas_id=b.id, jenis='docx') }}" class="tombol tombol-teks min-h-9 px-2 text-sm" aria-label="Unduh Word {{ b.label }}">Word</a>{% endif %}
+          {% if b.jalur_pdf %}<a href="{{ url_for('presensi_mandiri.unduh', berkas_id=b.id, jenis='pdf') }}" class="tombol tombol-teks min-h-9 px-2 text-sm" aria-label="Unduh PDF {{ b.label }}">PDF</a>{% endif %}
+          {% if not b.jalur_docx and not b.jalur_pdf %}<span class="text-sm text-redup">Tidak ditemukan</span>{% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ol>
+    <a href="{{ url_for('presensi_mandiri.unduh_zip', paket_id=paket.id) }}" class="tombol w-full {{ 'tombol-sekunder' if paket.perlu_buat else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh semua (ZIP)</span></a>
+  </section>
+  {% endif %}
+
+  <div class="grid gap-2">
+    {{ jejak(paket) }}
+    <form method="post" action="{{ url_for('presensi_mandiri.hapus') }}"
+          data-konfirmasi="Hapus paket {{ paket.periode }} beserta foto dan semua berkasnya?" data-konfirmasi-judul="Hapus paket" data-konfirmasi-tombol="Hapus">
+      {{ csrf_field() }}
+      <input type="hidden" name="paket" value="{{ paket.id }}">
+      <button type="submit" class="tombol tombol-teks -ml-3 text-bahaya-teks">{{ ikon("hapus", "size-4") }}<span>Hapus paket</span></button>
+    </form>
+  </div>
+</aside>
+</div>
+
+{#- Tambah pegawai dari daftar petugas (banyak sekaligus) atau diketik. Tanpa JS: ?tambah=1. -#}
+<dialog id="dialog-tambah-pegawai" aria-labelledby="judul-dialog-pegawai" {% if request.args.get("tambah") %}open data-dialog-awal{% endif %}
+        class="m-auto w-11/12 max-w-xl rounded-xl border border-garis bg-permukaan p-0 text-teks shadow-angkat backdrop:bg-tirai">
+  <form method="post" action="{{ url_for('presensi_mandiri.tambah_pegawai', paket_id=paket.id) }}" class="flex max-h-[85dvh] flex-col" data-kirim-sekali data-teks-proses="Menambahkan…">
+    {{ csrf_field() }}
+    <div class="flex items-center justify-between gap-3 px-6 pt-6 pb-4">
+      <h2 id="judul-dialog-pegawai" class="text-lg">Tambah pegawai</h2>
+      <button type="submit" formmethod="dialog" formnovalidate class="-m-1 grid size-8 cursor-pointer place-items-center rounded-md text-redup hover:bg-permukaan-2 hover:text-teks" aria-label="Tutup">{{ ikon("silang", "size-4") }}</button>
+    </div>
+    {% if pilihan %}
+    <div class="grid gap-2 px-6 pb-3 sm:grid-cols-5">
+      <div class="sm:col-span-3">
+        <label for="f-saring-pegawai" class="sr-only">Cari nama atau NIP</label>
+        <input id="f-saring-pegawai" type="search" class="input" placeholder="Cari nama atau NIP" autocomplete="off" data-saring="#pilihan-pegawai">
+      </div>
+      <div class="sm:col-span-2">
+        <label for="f-saring-kelompok" class="sr-only">Kelompok pegawai</label>
+        <select id="f-saring-kelompok" class="input" data-saring-pilih="#pilihan-pegawai" data-saring-kunci="kelompok">
+          {% if pilihan|selectattr("paruh_waktu")|list %}<option value="pw" selected>PPPK Paruh Waktu</option>{% endif %}
+          <option value="">Semua pegawai</option>
+        </select>
+      </div>
+    </div>
+    <ul id="pilihan-pegawai" role="list" class="min-h-32 flex-1 divide-y divide-garis overflow-y-auto border-y border-garis" tabindex="0" aria-label="Daftar pegawai">
+      {% for b in pilihan %}
+      <li data-saring-teks="{{ b.nama }} {{ b.nip }}" data-saring-kelompok="{{ 'pw' if b.paruh_waktu else 'lain' }}">
+        <label class="flex cursor-pointer items-start gap-3 px-6 py-2.5 hover:bg-permukaan-2 has-checked:bg-aksen-lembut">
+          <input type="checkbox" name="petugas" value="{{ b.id }}" class="mt-1 size-4 shrink-0 accent-aksen">
+          <span class="min-w-0"><span class="block font-medium wrap-break-word">{{ b.nama }}</span><span class="block text-sm text-redup">{{ b.jabatan }}</span></span>
+        </label>
+      </li>
+      {% endfor %}
+      <li class="hidden px-6 py-4 text-redup" data-saring-kosong>Tidak ada yang cocok.</li>
+    </ul>
+    {% endif %}
+    <details class="shrink-0 px-6 pt-4" {% if not pilihan %}open{% endif %}>
+      <summary class="cursor-pointer text-sm font-medium text-aksen">Tidak ada di daftar? Ketik datanya</summary>
+      <div class="mt-3 grid gap-3 sm:grid-cols-2">
+        <div class="sm:col-span-2"><label for="f-nama-manual" class="label">Nama</label><input id="f-nama-manual" name="nama_manual" class="input" maxlength="120" autocomplete="off"></div>
+        <div><label for="f-nip-manual" class="label">NIP</label><input id="f-nip-manual" name="nip_manual" class="input" maxlength="40" inputmode="numeric" autocomplete="off"></div>
+        <div><label for="f-jabatan-manual" class="label">Jabatan</label><input id="f-jabatan-manual" name="jabatan_manual" class="input" maxlength="200" autocomplete="off"></div>
+      </div>
+    </details>
+    <div class="flex shrink-0 flex-wrap justify-end gap-3 px-6 pt-4 pb-6">
+      <button type="submit" formmethod="dialog" formnovalidate class="tombol tombol-sekunder">Batal</button>
+      <button type="submit" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Tambahkan</span></button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

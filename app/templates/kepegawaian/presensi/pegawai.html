@@ -1,0 +1,130 @@
+{#- Satu pegawai di paket: kalender Masuk/Pulang + foto timestamp. SATU formulir; semua tombol menyimpan semuanya. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import kembali %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}{{ orang.nama }} · Presensi {{ paket.periode }} · {{ nama_aplikasi }}{% endblock %}
+{% set aksi_form = url_for('presensi_mandiri.simpan_pegawai', paket_id=paket.id, pegawai_id=orang.id) %}
+
+{% block konten %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  {{ kembali("Presensi " ~ paket.periode, url_for('presensi_mandiri.detail', paket_id=paket.id) ~ "#pegawai") }}
+  <nav class="flex items-center gap-1 text-sm" aria-label="Pindah pegawai">
+    {% for o, nama_ikon, arah in ((sebelum, "caret-kiri", "sebelumnya"), (berikut, "chevron-kanan", "berikutnya")) %}
+    {% if loop.last %}<span class="px-1 tabular-nums text-redup">{{ nomor }} dari {{ total }}</span>{% endif %}
+    {% if o %}<a href="{{ url_for('presensi_mandiri.pegawai', paket_id=paket.id, pegawai_id=o.id) }}" class="tombol tombol-teks min-h-9 px-2" aria-label="Pegawai {{ arah }}: {{ o.nama }}" title="{{ o.nama }}">{{ ikon(nama_ikon, "size-4") }}</a>
+    {% else %}<span class="tombol tombol-teks invisible min-h-9 px-2" aria-hidden="true">{{ ikon(nama_ikon, "size-4") }}</span>{% endif %}
+    {% endfor %}
+  </nav>
+</div>
+
+<form id="form-pegawai" method="post" action="{{ aksi_form }}" enctype="multipart/form-data" data-jaga-perubahan data-kirim-sekali data-teks-proses="Menyimpan…"
+      data-presensi class="group/form grid grid-cols-1 gap-6">
+  {{ csrf_field() }}
+  {# Enter di isian = Simpan biasa #}
+  <button type="submit" name="aksi" value="simpan" class="sr-only" tabindex="-1" aria-hidden="true">Simpan</button>
+
+  <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+    <div class="min-w-0">
+      <h1 class="wrap-break-word">{{ orang.nama }}</h1>
+      <p class="mt-1 text-redup">{{ [orang.nip, orang.jabatan]|select|join(" · ") or "NIP dan jabatan belum diisi" }}</p>
+    </div>
+    <label class="inline-flex cursor-pointer items-center gap-2.5 rounded-lg border border-garis-kuat bg-permukaan px-3 py-2">
+      <input id="f-resign" type="checkbox" name="resign" value="1" class="size-4 accent-aksen" {% if orang.resign %}checked{% endif %}>
+      <span class="font-medium">Resign</span>
+    </label>
+  </div>
+
+  {% if not orang.petugas_id %}
+  <details class="panel p-5!" {% if not orang.jabatan %}open{% endif %}>
+    <summary class="cursor-pointer font-medium">Ubah nama, NIP, dan jabatan</summary>
+    <div class="mt-4 grid gap-4 sm:grid-cols-3">
+      <div><label for="f-nama" class="label">Nama</label><input id="f-nama" name="nama_manual" class="input" maxlength="120" value="{{ orang.nama }}" required></div>
+      <div><label for="f-nip" class="label">NIP</label><input id="f-nip" name="nip_manual" class="input" maxlength="40" inputmode="numeric" value="{{ orang.nip }}"></div>
+      <div><label for="f-jabatan" class="label">Jabatan</label><input id="f-jabatan" name="jabatan_manual" class="input" maxlength="200" value="{{ orang.jabatan }}"></div>
+    </div>
+  </details>
+  {% endif %}
+
+  <p class="hidden text-redup group-has-[#f-resign:checked]/form:block">Baris pegawai ini dicetak “RESIGN”. Tanggal dan foto tidak dipakai.</p>
+
+  <section class="panel min-w-0 p-4! group-has-[#f-resign:checked]/form:hidden sm:p-6!" aria-labelledby="judul-tanggal">
+    <h2 id="judul-tanggal" class="mb-4 text-lg">Tidak presensi, {{ paket.periode }}</h2>
+    <div class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-redup sm:gap-2 sm:text-sm" aria-hidden="true">
+      {% for h in hari_judul %}<span class="pb-1">{{ h[:3] }}<span class="hidden lg:inline">{{ h[3:] }}</span></span>{% endfor %}
+    </div>
+    <div class="grid grid-cols-7 gap-1 sm:gap-2">
+      {% for baris in minggu %}{% for d in baris %}
+      {% if d %}
+      {% set iso = d.isoformat() %}
+      <fieldset class="min-w-0 rounded-lg border border-garis p-1 sm:p-2 {{ 'bg-permukaan-2' if d.weekday() > 4 }}">
+        <legend class="sr-only">{{ hari_judul[d.weekday()] }} {{ d.day }}</legend>
+        <span class="block text-center text-sm font-semibold tabular-nums sm:text-left {{ 'text-redup' if d.weekday() > 4 }}" aria-hidden="true">{{ d.day }}</span>
+        <div class="mt-1 grid gap-1 lg:grid-cols-2">
+          {% for s, l in sesi_label.items() %}
+          <label class="relative flex min-h-9 min-w-0 cursor-pointer select-none items-center justify-center rounded-md border border-garis-kuat bg-permukaan text-xs font-medium transition-colors
+                        hover:border-aksen has-checked:border-aksen has-checked:bg-aksen has-checked:text-pada-aksen
+                        has-focus-visible:outline-3 has-focus-visible:outline-offset-1 has-focus-visible:outline-aksen">
+            <input type="checkbox" name="hari" value="{{ iso }}:{{ s }}" class="sr-only" data-hari data-label="{{ tanggal_pendek(iso, s) }}" {% if iso ~ ":" ~ s in terpilih %}checked{% endif %}>
+            <span class="sm:hidden" aria-hidden="true">{{ l[0] }}</span><span class="sr-only sm:not-sr-only">{{ l }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      {% else %}<span></span>{% endif %}
+      {% endfor %}{% endfor %}
+    </div>
+    <p class="mt-3 text-sm text-redup sm:hidden">M = Masuk, P = Pulang</p>
+  </section>
+
+  <section id="foto" class="panel grid min-w-0 grid-cols-1 gap-4 p-4! group-has-[#f-resign:checked]/form:hidden sm:p-6!" aria-labelledby="judul-foto">
+    <h2 id="judul-foto" class="text-lg">Foto timestamp{% if orang.foto %} <span class="font-normal text-redup">({{ orang.foto|length }})</span>{% endif %}</h2>
+    {% if orang.foto %}
+    <p class="text-sm text-redup" data-tanpa-foto hidden></p>
+    <ul role="list" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      {% for f in orang.foto %}
+      {% set alamat = url_for('presensi_mandiri.tampil_foto', paket_id=paket.id, foto_id=f.id) %}
+      <li class="grid min-w-0 content-start gap-3 rounded-lg border border-garis p-3 has-[option[value='']:checked]:border-dev-teks">
+        <a href="{{ alamat }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-md bg-permukaan-2" aria-label="Buka foto {{ loop.index }} ukuran penuh">
+          <img src="{{ alamat }}" alt="Foto {{ loop.index }}: {{ f.nama_asli }}" loading="lazy" class="h-72 w-full object-contain">
+        </a>
+        <div class="flex min-w-0 items-end gap-2">
+          <div class="min-w-0 flex-1">
+            <label for="f-foto-{{ f.id }}" class="label">Untuk</label>
+            <select id="f-foto-{{ f.id }}" name="foto_{{ f.id }}" class="input truncate" data-pasangan-foto>
+              <option value="">Belum dipasangkan</option>
+              {% for t in orang.tanggal %}<option value="{{ t.tanggal }}:{{ t.sesi }}" {% if t.id == f.tanggal_id %}selected{% endif %}>{{ tanggal_pendek(t.tanggal, t.sesi) }}</option>{% endfor %}
+            </select>
+          </div>
+          <button type="submit" name="aksi" value="hapus-foto:{{ f.id }}" class="tombol tombol-teks shrink-0 px-3 text-bahaya-teks" aria-label="Hapus foto {{ loop.index }}" title="Hapus foto"
+                  data-konfirmasi="Hapus foto ini?" data-konfirmasi-judul="Hapus foto" data-konfirmasi-tombol="Hapus">{{ ikon("hapus", "size-4") }}</button>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if orang.foto|length < foto_maks %}
+    <div data-zona-unggah data-maks-berkas="{{ ukuran_maks }}" data-sisa="{{ foto_maks - orang.foto|length }}"
+         class="grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-garis-kuat px-4 py-6 text-center transition-colors data-seret:border-aksen data-seret:bg-aksen-lembut">
+      <input id="f-unggah" name="foto" type="file" multiple class="peer sr-only" aria-describedby="p-unggah"
+             accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,image/jpeg,image/png,image/webp,image/gif,image/bmp">
+      <label for="f-unggah" class="tombol tombol-sekunder peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-aksen">{{ ikon("kamera", "size-4") }}<span>Pilih foto</span></label>
+      <p id="p-unggah" class="text-sm text-redup">atau seret / tempel (Ctrl+V) ke sini, maks. {{ (ukuran_maks / 1048576)|int }} MB per foto</p>
+    </div>
+    <ul role="list" class="grid grid-cols-3 gap-3 empty:hidden sm:grid-cols-4 lg:grid-cols-6" data-pratinjau-unggah aria-live="polite"></ul>
+    <div><button type="submit" name="aksi" value="unggah" class="tombol tombol-sekunder" data-tombol-unggah>{{ ikon("unggah", "size-4") }}<span>Unggah foto</span></button></div>
+    {% endif %}
+  </section>
+
+  <div class="sticky bottom-24 z-10 -mx-4 flex flex-wrap items-center gap-3 border-t border-garis bg-latar px-4 py-3 sm:-mx-6 sm:px-6 md:bottom-0 lg:-mx-8 lg:px-8">
+    <button type="submit" name="aksi" value="berikut" class="tombol tombol-primer">Simpan &amp; {{ "lanjut" if berikut else "kembali" }}</button>
+    <button type="submit" name="aksi" value="simpan" class="tombol tombol-sekunder">Simpan</button>
+    <p class="hidden text-sm text-redup group-has-[#f-resign:checked]/form:hidden! sm:block" aria-live="polite" data-jumlah-hari></p>
+  </div>
+</form>
+
+<form method="post" action="{{ url_for('presensi_mandiri.hapus_pegawai', paket_id=paket.id, pegawai_id=orang.id) }}" class="mt-4"
+      data-konfirmasi="Keluarkan {{ orang.nama }} dari paket ini? Tanggal dan foto yang sudah diisi ikut dihapus." data-konfirmasi-judul="Keluarkan pegawai" data-konfirmasi-tombol="Keluarkan">
+  {{ csrf_field() }}
+  <button type="submit" class="tombol tombol-teks -ml-3 text-bahaya-teks">{{ ikon("hapus", "size-4") }}<span>Keluarkan dari paket</span></button>
+</form>
+{% endblock %}

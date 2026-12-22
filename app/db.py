@@ -231,6 +231,67 @@ CREATE TABLE IF NOT EXISTS boarding_pass (
 );
 CREATE INDEX IF NOT EXISTS idx_boarding_pass_pengguna ON boarding_pass (pengguna_id, id DESC);
 
+-- Kepegawaian > Laporan Presensi Mandiri: satu paket = satu bulan. Hanya milik pembuatnya (Admin melihat semua).
+-- Berkas di instance/data/presensi/<id>/{foto,hasil} (folder dihitung dari id, tanpa kolom jalur).
+CREATE TABLE IF NOT EXISTS presensi_paket (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengguna_id         INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    bulan               TEXT NOT NULL,                -- periode YYYY-MM (tetap sejak paket dibuat)
+    nota_nomor          TEXT NOT NULL DEFAULT '',     -- sambungan "800.1.13.2/"; kosong = diisi tangan
+    nota_tanggal        TEXT NOT NULL DEFAULT '',     -- YYYY-MM-DD atau kosong
+    pengantar_nomor     TEXT NOT NULL DEFAULT '',
+    pengantar_tanggal   TEXT NOT NULL DEFAULT '',
+    keterangan_nomor    TEXT NOT NULL DEFAULT '',     -- sambungan "800.1.11.1/"
+    keterangan_tanggal  TEXT NOT NULL DEFAULT '',
+    penandatangan_id    INTEGER REFERENCES spt_penandatangan(id) ON DELETE SET NULL,
+    penandatangan       TEXT NOT NULL DEFAULT '{}',   -- JSON salinan {jabatan, nama, pangkat, nip}
+    format_keluaran     TEXT NOT NULL DEFAULT 'word', -- word | pdf | keduanya (foto selalu PDF)
+    status              TEXT NOT NULL DEFAULT 'draf', -- draf | sukses | sebagian (PDF gagal, Word saja)
+    catatan             TEXT,
+    perlu_buat          INTEGER NOT NULL DEFAULT 1,   -- 1 = isian berubah setelah berkas terakhir dibuat
+    dibuat              TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah              TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh         INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_presensi_paket_pengguna ON presensi_paket (pengguna_id, bulan DESC, id DESC);
+-- Pegawai di paket. petugas_id terisi = data dibaca LANGSUNG dari daftar petugas; nama/nip/pangkat/jabatan di sini =
+-- salinan (dipakai bila petugasnya dihapus) atau isian manual (mis. pegawai yang sudah berhenti).
+CREATE TABLE IF NOT EXISTS presensi_pegawai (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    paket_id    INTEGER NOT NULL REFERENCES presensi_paket(id) ON DELETE CASCADE,
+    petugas_id  INTEGER REFERENCES spt_petugas(id) ON DELETE SET NULL,
+    nama        TEXT NOT NULL,
+    nip         TEXT NOT NULL DEFAULT '',
+    pangkat     TEXT NOT NULL DEFAULT '',
+    jabatan     TEXT NOT NULL DEFAULT '',
+    resign      INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_presensi_pegawai_paket ON presensi_pegawai (paket_id);
+CREATE TABLE IF NOT EXISTS presensi_tanggal (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    pegawai_id  INTEGER NOT NULL REFERENCES presensi_pegawai(id) ON DELETE CASCADE,
+    tanggal     TEXT NOT NULL,                        -- YYYY-MM-DD
+    sesi        TEXT NOT NULL,                        -- masuk | pulang
+    UNIQUE (pegawai_id, tanggal, sesi)
+);
+CREATE TABLE IF NOT EXISTS presensi_foto (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    pegawai_id  INTEGER NOT NULL REFERENCES presensi_pegawai(id) ON DELETE CASCADE,
+    tanggal_id  INTEGER REFERENCES presensi_tanggal(id) ON DELETE SET NULL,   -- NULL = belum dipasangkan
+    berkas      TEXT NOT NULL,                        -- nama acak di foto/
+    nama_asli   TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_presensi_foto_pegawai ON presensi_foto (pegawai_id);
+CREATE TABLE IF NOT EXISTS presensi_berkas (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    paket_id    INTEGER NOT NULL REFERENCES presensi_paket(id) ON DELETE CASCADE,
+    jenis       TEXT NOT NULL,                        -- nota | pengantar | keterangan | foto
+    nama_docx   TEXT,
+    nama_pdf    TEXT,
+    dibuat      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (paket_id, jenis)
+);
+
 -- Beranda & sidebar: alat yang disematkan pengguna, dan kapan terakhir halaman alat dibuka (modul_id = id registry)
 CREATE TABLE IF NOT EXISTS alat_sematan (
     pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,

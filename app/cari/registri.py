@@ -21,6 +21,7 @@ PENDAFTAR = [
     "app.modul.pemecah_spt.penyedia_cari",
     "app.modul.data_podcast.materi.penyedia_cari",
     "app.modul.protokol.boarding_pass.penyedia_cari",
+    "app.modul.kepegawaian.presensi.penyedia_cari",
     "app.modul.utilitas.gabung_dokumen.penyedia_cari",
     "app.cari.penyedia_inti:log",
 ]

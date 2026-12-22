@@ -68,8 +68,7 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), "Protokol" (id protokol:
                                Penggantian Boarding Pass), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
-                               /alat#kepegawaian tanpa blueprint: Laporan Presensi Mandiri [id presensi_mandiri, status "pengembangan"
-                               -> /modul/presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
+                               /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
                                asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
@@ -114,7 +113,7 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                baris di flash; catat "Impor petugas" tanpa lokasi), GET /pengaturan/petugas/templat.xlsx
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
-                               Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
+                               Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Presensi, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
                                (_KOLOM; dibungkus _sumber() agar nama kolom sama walau hanya satu alat) -> UNION ALL. daftar(uid,
                                mode="milik"|"terlihat", q, alat, batas, mulai) -> (total, [Berkas]); "milik" = Histori berkas Beranda
                                (hanya buatan pengguna), "terlihat" = Arsip (ALAT_BERSAMA Lembur & Materi Podcast milik tim [kolom tim] + sisanya
@@ -154,7 +153,7 @@ app/peran.py                   MULTI AKUN: PERAN (dokpim, kompim, protokol, admi
 app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM. DATA TIM (Arsip Lembur + foto, Materi Podcast):
                                kolom tim (KOLOM_SUSULAN, bawaan 'admin' = data lama) = tim_pembuat(pengguna_id) saat dibuat (dibaca
                                dari DB, aman di thread); syarat_tim(kolom, modul, tim) -> (sql, param) / boleh_tim(baris); tim lain =
-                               404. DATA PRIBADI (Buat SPT, Daftar Hadir, Pemecah SPT, Boarding Pass, Gabungkan PDF): syarat_milik(kolom,
+                               404. DATA PRIBADI (Buat SPT, Daftar Hadir, Pemecah SPT, Boarding Pass, Presensi, Gabungkan PDF): syarat_milik(kolom,
                                uid) -> pembuat saja. ADMIN MELIHAT & MENGUBAH SEMUA (kecuali Histori berkas Beranda = buatan
                                sendiri; Log tetap per pengguna). Tanpa g.pengguna (CLI) = konteks sistem (semua). AKSES TAMBAHAN (tahap 4): tabel
                                akses_tambahan (pengguna_id, modul ∈ MODUL_TIM [arsip_liputan, materi_podcast], tim; ikut Cadangan
@@ -537,6 +536,31 @@ app/modul/protokol/            INDUK "Protokol" (id protokol) = judul kelompok d
 app/templates/protokol/boarding_pass/ index (riwayat: centang + Hapus terpilih, Word/PDF, Duplikat), form (kiri: Surat [nomor,
                                tanggal, tujuan, maskapai], Penerbangan [data-editor-penerbangan]; kanan: Keluaran [toggle Ukuran kertas
                                F4/A4 + Format, form="form-bp"] + tombol Buat, Hasil [Buka dokumen, Cetak dokumen, unduh, Duplikat, Hapus])
+app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman Alat; SEMUA_BLUEPRINT didaftarkan di create_app.
+  presensi/                      Fitur anak "Laporan Presensi Mandiri" (id presensi_mandiri) — blueprint "presensi_mandiri" di
+                                 /kepegawaian/presensi: paket bulanan PPPK Paruh Waktu yang tidak presensi = 1. Nota Dinas, 2. Surat
+                                 Pengantar, 3. Surat Keterangan (tabel), 4. Foto Timestamp. Paket HANYA milik pembuat (+ Admin). Tabel
+                                 presensi_paket → presensi_pegawai → presensi_tanggal / presensi_foto (tanggal_id NULL = belum
+                                 dipasangkan), presensi_berkas (satu baris per jenis). Folder dihitung dari id (TANPA kolom jalur).
+    teks.py                        murni: periode, nama berkas, awalan nomor tetap (800.1.13.2/ & 800.1.11.1/), hari ("Jum’at"), tanggal
+                                   surat kosong = ruang kosong + tahun (diisi tangan; nota kosong = kosong), minggu_kalender,
+                                   tebak_waktu(nama berkas WhatsApp/kamera) → (tanggal, masuk < 12.00 | pulang | None)
+    templat.py                     buat templat dari surat asli: python -m app.modul.kepegawaian.presensi.templat nota.docx
+                                   pengantar.docx keterangan.docx → app/templat_docx/presensi_*.docx (contoh asli TIDAK di-commit)
+    dokumen.py                     pengisi murni; tabel: SATU BARIS PER TANGGAL (tanggal, Masuk/Pulang, alasan selalu sejajar), No/Nama/
+                                   Pangkat/Jabatan & alasan yang sama digabung tegak (vMerge), satu pegawai ditahan di satu halaman
+                                   (keepNext), judul tabel berulang; RESIGN satu baris; "(Timestamp)" bila tanggal itu ada fotonya
+    foto_pdf.py                    PDF foto langsung lewat pypdf: 2 per halaman A4 mendatar, foto UTUH (tidak dipotong), selalu PDF
+    layanan.py                     data pegawai dari daftar petugas dibaca LANGSUNG (JOIN spt_petugas; salinan hanya cadangan bila petugas
+                                   dihapus); urut NIP; _pppk_paruh_waktu() = NIP digit 13-14 "21" & tanpa pangkat (saringan bawaan dialog,
+                                   ASUMSI dari daftar petugas kantor); kekurangan() = penghalang tombol Buat; tandai_diubah() →
+                                   perlu_buat=1; buat_berkas() semua berkas dulu baru isi folder hasil diganti (terkunci → GalatBerkas)
+    routes.py                      "" (daftar), /baru (periode; bawaan bulan lalu; bawa RESIGN paket sebelumnya), /<id> (+ /simpan, /proses,
+                                   /zip, POST /pegawai), /<id>/pegawai/<pid> (GET + POST aksi=simpan|berikut|unggah|hapus-foto:<fid>;
+                                   SEMUA aksi menyimpan kalender hari="YYYY-MM-DD:masuk", pasangan foto_<fid>, dan foto baru), /hapus,
+                                   /<id>/foto/<fid>, /unduh/<berkas_id>/<docx|pdf>, POST /hapus (paket=<id>). Batas unggah di create_app
+app/templates/kepegawaian/presensi/ index, baru, detail (pegawai, surat, berkas; dialog Tambah pegawai), pegawai (kalender + foto; app.js
+                               bagian 36 form[data-presensi]: pilihan pasangan foto mengikuti centang kalender)
 app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, bukan modul registry): blueprint "cadangan" di
                                /cadangan + cli_group "cadangan"; didaftarkan di create_app. Logika murni dipakai web & terminal:
   sandi.py                       kunci.json (hash scrypt n=2**14 r=8 p=1 + salt; tulis atomik, izin 0600), cocok(),
@@ -613,6 +637,7 @@ app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; ju
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
 app/templates/                 dashboard (Beranda), arsip, panduan, alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
+app/templat_docx/presensi_{nota,pengantar,keterangan}.docx  TEMPLAT paket Presensi (hasil kepegawaian/presensi/templat.py)
 app/static/src/input.css       SUMBER CSS (edit ini); transisi antarhalaman = @view-transition CSS (sidebar & nav-ponsel diam,
                                ::view-transition berlatar --latar, mati saat reduced-motion; JANGAN view-transition-name ganda)
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)
@@ -630,6 +655,7 @@ instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu ber
 instance/tmp/perkecil_berkas/<token>/          sesi Perkecil Berkas (sesi.json, sumber/, hasil/), > 24 jam dihapus; tidak dicadangkan
 instance/tmp/seragamkan_berkas/<token>/        sesi Seragamkan Berkas (sesi.json, foto/), > 24 jam dihapus; tidak dicadangkan
 instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
+instance/data/presensi/<id>/{foto,hasil}/      foto timestamp (nama acak) & berkas paket Presensi
 instance/tmp/cetak/<token>/                    PDF sementara Ctrl+P (cetak.pdf + pemilik.json), > 1 jam dihapus
 instance/tmp/buat_ulang_lembur/<token>.json    status "Buat ulang Word terpilih" Arsip Lembur, > 24 jam dihapus
 instance/cadangan/kunci.json                   hash scrypt kata sandi cadangan (DI LUAR database; tidak ikut cadangan)
@@ -669,6 +695,8 @@ tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto
 tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari contoh, pengisi & ukuran F4/A4, tata letak PDF lewat
                                LibreOffice [blok tanda tangan utuh; dilewati bila tidak ada], alur web, validasi, duplikat,
                                hapus, milik pengguna, Cari, Cadangan)
+tests/test_presensi.py         uji Laporan Presensi Mandiri (teks, templat tanpa data contoh, tabel, PDF foto, tata letak LibreOffice, alur
+                               web, terkunci/PDF gagal, milik pengguna, Cari, Arsip, Cadangan); semua data fiktif
 tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
                                galat isian 422, tanpa pengonversi 409 + folder dibersihkan, PDF inline no-store, token milik
                                sendiri/kedaluwarsa/tak sah, saklar; konversi PDF di-mock)

@@ -6,7 +6,7 @@ Setiap baris = satu dokumen hasil (Word dan/atau PDF), dengan tautan unduh & hal
 
 Hak lihat (app/akses.py):
   - Arsip Lembur & Materi Podcast = data TIM (anggota tim yang tercatat di kolom tim).
-  - Buat SPT (+ Daftar Hadir Lembur), Pemecah SPT, Boarding Pass, Gabungkan PDF = HANYA milik pengguna yang masuk.
+  - Buat SPT (+ Daftar Hadir Lembur), Pemecah SPT, Boarding Pass, Presensi Mandiri, Gabungkan PDF = HANYA milik pengguna yang masuk.
   - Admin melihat semuanya (kecuali mode "milik").
   - mode "milik" (Histori berkas di Beranda) = hanya berkas yang DIBUAT pengguna ini, di semua alat.
 Hasil Perkecil Berkas tidak dimasukkan (sementara, dihapus setelah 24 jam).
@@ -26,7 +26,8 @@ from .waktu import BULAN
 ALAT_BERSAMA = ("arsip_liputan", "materi_podcast")
 
 # Urutan alat di pohon Direktori & filter Arsip (id modul registry)
-ALAT_BERKAS = ("arsip_liputan", "buat_spt", "daftar_hadir", "pemecah_spt", "materi_podcast", "boarding_pass", "gabung_dokumen")
+ALAT_BERKAS = ("arsip_liputan", "buat_spt", "daftar_hadir", "pemecah_spt", "materi_podcast", "boarding_pass",
+               "presensi_mandiri", "gabung_dokumen")
 
 # Satu SELECT per alat. Kolom seragam: alat, ref (id rekaman untuk rute), grup (id pengelompokan, mis. batch),
 # nama (nama berkas tampilan), word/pdf (0/1), waktu (YYYY-MM-DD HH:MM:SS), tanggal (tanggal kegiatan/surat bila ada),
@@ -52,6 +53,9 @@ _SUMBER = {
     "boarding_pass": """SELECT 'boarding_pass', bp.id, NULL, COALESCE(bp.nama_docx, bp.nama_pdf), bp.nama_docx IS NOT NULL,
         bp.nama_pdf IS NOT NULL, bp.diubah, bp.tanggal_surat, bp.pengguna_id, NULL
         FROM boarding_pass bp WHERE COALESCE(bp.nama_docx, bp.nama_pdf) IS NOT NULL""",
+    "presensi_mandiri": """SELECT 'presensi_mandiri', pb.id, pk.id, COALESCE(pb.nama_docx, pb.nama_pdf),
+        pb.nama_docx IS NOT NULL, pb.nama_pdf IS NOT NULL, pb.dibuat, NULL, pk.pengguna_id, NULL
+        FROM presensi_berkas pb JOIN presensi_paket pk ON pk.id = pb.paket_id""",
     "gabung_dokumen": """SELECT 'gabung_dokumen', g.id, NULL, g.nama_berkas, 0, 1, g.dibuat, NULL, g.pengguna_id, NULL
         FROM gabung_hasil g""",
 }
@@ -88,6 +92,9 @@ def _url(alat, ref, grup, word, pdf):
     if alat == "boarding_pass":
         u = lambda j: url_for("boarding_pass.unduh", surat_id=ref, jenis=j)  # noqa: E731
         return url_for("boarding_pass.detail", surat_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
+    if alat == "presensi_mandiri":
+        u = lambda j: url_for("presensi_mandiri.unduh", berkas_id=ref, jenis=j)  # noqa: E731
+        return url_for("presensi_mandiri.detail", paket_id=grup) + "#hasil", word and u("docx"), pdf and u("pdf")
     # gabung_dokumen
     return url_for("gabung_dokumen.hasil", hasil_id=ref), None, url_for("gabung_dokumen.unduh", hasil_id=ref)
 
