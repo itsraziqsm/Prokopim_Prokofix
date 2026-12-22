@@ -108,8 +108,8 @@ def buat_materi(judul, keterangan, pengguna_id):
 
 def ubah_materi(materi_id, judul, keterangan):
     db = ambil_db()
-    db.execute("UPDATE materi_podcast SET judul = ?, keterangan = ?, diubah = datetime('now', 'localtime') "
-               "WHERE id = ?", (judul, keterangan, materi_id))
+    db.execute("UPDATE materi_podcast SET judul = ?, keterangan = ?, diubah = datetime('now', 'localtime'), "
+               "diubah_oleh = COALESCE(?, diubah_oleh) WHERE id = ?", (judul, keterangan, akses.pengubah(), materi_id))
     db.commit()
 
 
@@ -121,7 +121,8 @@ def pindahkan_tim(materi_id, tim):
 
 def tandai_diubah(materi_id):
     db = ambil_db()
-    db.execute("UPDATE materi_podcast SET diubah = datetime('now', 'localtime') WHERE id = ?", (materi_id,))
+    db.execute("UPDATE materi_podcast SET diubah = datetime('now', 'localtime'), diubah_oleh = COALESCE(?, diubah_oleh) WHERE id = ?",
+               (akses.pengubah(), materi_id))
     db.commit()
 
 
@@ -255,7 +256,8 @@ def simpan_instansi(materi_id, instansi_id, nama, selesai, pertanyaan):
                            (instansi_id, urutan, teks, jawaban))
         for pid in lama - dipakai:
             db.execute("DELETE FROM materi_pertanyaan WHERE id = ?", (pid,))
-        db.execute("UPDATE materi_podcast SET diubah = datetime('now', 'localtime') WHERE id = ?", (materi_id,))
+        db.execute("UPDATE materi_podcast SET diubah = datetime('now', 'localtime'), diubah_oleh = COALESCE(?, diubah_oleh) WHERE id = ?",
+                   (akses.pengubah(), materi_id))
 
 
 # ---------- Ekspor ----------

@@ -1,6 +1,6 @@
 {#- Satu halaman untuk kegiatan baru maupun yang sudah ada: Data kegiatan, Isi berita, Foto, Ekspor. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import breadcrumb, field, alert, lencana %}
+{% from "komponen/ui.html" import breadcrumb, field, alert, lencana, jejak %}
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/tokoh.html" import combobox_tokoh %}
 {% set judul_halaman = liputan.judul if liputan else "Kegiatan baru" %}
@@ -27,7 +27,8 @@
 
 {% block konten %}
 <div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Arsip Lembur", url_for('arsip_liputan.index')), (judul_halaman, None)]) }}</div>
-<h1 class="mb-6">{{ judul_halaman }}</h1>
+<h1 class="{{ 'mb-1' if liputan else 'mb-6' }}">{{ judul_halaman }}</h1>
+{% if liputan %}<div class="mb-6">{{ jejak(liputan) }}</div>{% endif %}
 
 {# ===== Tata letak: konten utama (kiri) + panel laporan (kanan, menempel saat digulir) =====
    Panel ditulis lebih dulu di HTML agar di ponsel tampil di atas formulir. Di layar lebar panel setinggi

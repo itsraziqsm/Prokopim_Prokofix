@@ -4,6 +4,12 @@
 
 {% block isi_sub %}
 <section class="panel max-w-2xl" aria-labelledby="judul-simpan-otomatis">
+  {% if not boleh_ubah %}
+  <h2 id="judul-simpan-otomatis" class="text-lg">Simpan otomatis</h2>
+  <p class="mt-2"><span class="font-semibold">{{ "Aktif" if simpan_otomatis else "Mati" }}</span>
+    <span class="block text-sm text-redup">Perubahan di formulir kegiatan yang sudah tersimpan disimpan sendiri 1 detik setelah
+      berhenti mengetik.</span></p>
+  {% else %}
   <form method="post" action="{{ url_for('utama.simpan_pengaturan_arsip_lembur') }}" class="grid gap-4">
     {{ csrf_field() }}
     <h2 id="judul-simpan-otomatis" class="text-lg">Simpan otomatis</h2>
@@ -17,5 +23,6 @@
     </label>
     <div><button type="submit" class="tombol tombol-sekunder">Simpan pengaturan</button></div>
   </form>
+  {% endif %}
 </section>
 {% endblock %}

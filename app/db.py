@@ -246,6 +246,15 @@ CREATE TABLE IF NOT EXISTS alat_kunjungan (
     PRIMARY KEY (pengguna_id, modul_id)
 );
 
+-- Multi akun tahap 4: AKSES TAMBAHAN per akun = akun boleh melihat & mengubah data tim lain pada satu modul
+-- data tim (modul = id di akses.MODUL_TIM, tim = kunci peran). Diatur Admin di Pengaturan › Sistem › Pengguna.
+CREATE TABLE IF NOT EXISTS akses_tambahan (
+    pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    modul        TEXT NOT NULL,
+    tim          TEXT NOT NULL,
+    PRIMARY KEY (pengguna_id, modul, tim)
+);
+
 -- Pengaturan aplikasi sederhana (nama -> nilai), mis. akun Instagram Prokopim.
 -- (Jangan menamai kolom "kunci": uji Cadangan memastikan tak ada kunci/sandi cadangan di database.)
 CREATE TABLE IF NOT EXISTS pengaturan (
@@ -330,15 +339,18 @@ KOLOM_SUSULAN = {
     "liputan": {
         "tautan_sumber": "TEXT NOT NULL DEFAULT ''",   # tautan berita asli, satu per baris (tidak masuk Word)
         "tim": "TEXT NOT NULL DEFAULT 'admin'",          # tim pemilik data (app/akses.py); data lama = Admin
+        "diubah_oleh": "INTEGER",                        # pengguna terakhir yang mengubah (NULL = belum/tidak tercatat)
     },
     "materi_podcast": {
         "tim": "TEXT NOT NULL DEFAULT 'admin'",          # tim pemilik data (app/akses.py); data lama = Admin
+        "diubah_oleh": "INTEGER",                        # pengguna terakhir yang mengubah (NULL = belum/tidak tercatat)
     },
     "sumber_cari": {
         "centang_bawaan": "INTEGER NOT NULL DEFAULT 0",   # 1 = chip sumber dicentang bawaan di formulir kegiatan
     },
     "boarding_pass": {
         "maskapai": "TEXT NOT NULL DEFAULT 'Garuda Indonesia'",   # nama maskapai di kalimat pembuka surat
+        "diubah_oleh": "INTEGER",                        # pengguna terakhir yang mengubah (NULL = belum/tidak tercatat)
     },
     "spt_petugas": {
         "pangkat": "TEXT NOT NULL DEFAULT ''",   # pangkat/golongan, mis. "Penata (III/c)" (belum dicetak di SPT)
@@ -350,6 +362,7 @@ KOLOM_SUSULAN = {
         "pptk": "TEXT NOT NULL DEFAULT '{}'",            # JSON salinan {jabatan, nama, pangkat, nip}
         "hadir_docx": "TEXT",
         "hadir_pdf": "TEXT",
+        "diubah_oleh": "INTEGER",                        # pengguna terakhir yang mengubah (NULL = belum/tidak tercatat)
     },
     "pengguna": {
         # Peran = tim (app/peran.py). Akun yang sudah ada sebelum multi-akun (akun pertama) menjadi Admin.

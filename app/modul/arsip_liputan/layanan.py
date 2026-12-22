@@ -192,15 +192,17 @@ def simpan(liputan_id, data, pengguna_id):
         # peringatan "Buat ulang Word".
         sama = " AND ".join(f"{k} IS ?" for k in kolom)
         db.execute(f"UPDATE liputan SET {', '.join(k + ' = ?' for k in kolom)}, "
-                   f"diubah = CASE WHEN {sama} THEN diubah ELSE datetime('now', 'localtime') END "
-                   "WHERE id = ?", nilai + nilai + [liputan_id])
+                   f"diubah = CASE WHEN {sama} THEN diubah ELSE datetime('now', 'localtime') END, "
+                   f"diubah_oleh = CASE WHEN {sama} THEN diubah_oleh ELSE COALESCE(?, diubah_oleh) END "
+                   "WHERE id = ?", nilai + nilai + nilai + [akses.pengubah() or pengguna_id, liputan_id])
     db.commit()
     return liputan_id
 
 
 def tandai_diubah(liputan_id):
     db = ambil_db()
-    db.execute("UPDATE liputan SET diubah = datetime('now', 'localtime') WHERE id = ?", (liputan_id,))
+    db.execute("UPDATE liputan SET diubah = datetime('now', 'localtime'), diubah_oleh = COALESCE(?, diubah_oleh) WHERE id = ?",
+               (akses.pengubah(), liputan_id))
     db.commit()
 
 

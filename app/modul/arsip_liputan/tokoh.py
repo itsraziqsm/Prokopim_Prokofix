@@ -9,6 +9,7 @@ Logika yang sama (normal, mirip) ada di app.js bagian 22 untuk saran di browser.
 """
 import re
 
+from ... import akses
 from ...db import ambil_db
 from ...nama import nama_rapi
 
@@ -217,8 +218,9 @@ def _id_kegiatan(db, nama, kecuali_tulisan=None):
 
 def _ganti_di_kegiatan(db, ids, nama_baru):
     """Tokoh kegiatan diganti; diubah diperbarui agar Word lama ditandai perlu dibuat ulang (nama berkasnya memuat tokoh)."""
-    db.executemany("UPDATE liputan SET tokoh = ?, diubah = datetime('now', 'localtime') WHERE id = ?",
-                   [(nama_baru, i) for i in ids])
+    oleh = akses.pengubah()
+    db.executemany("UPDATE liputan SET tokoh = ?, diubah = datetime('now', 'localtime'), diubah_oleh = COALESCE(?, diubah_oleh) WHERE id = ?",
+                   [(nama_baru, oleh, i) for i in ids])
 
 
 def tambah(nama):

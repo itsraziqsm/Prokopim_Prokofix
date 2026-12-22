@@ -120,9 +120,12 @@ def _syarat_lihat(pengguna_id, mode):
     bersama = ", ".join(f"'{a}'" for a in ALAT_BERSAMA)
     if akses.admin_masuk():         # Admin melihat semua
         return "1 = 1", []
-    s_tim, p_tim = akses.syarat_tim("tim")
-    return (f"((alat IN ({bersama}) AND {s_tim}) OR (alat NOT IN ({bersama}) AND pengguna_id = ?))",
-            [*p_tim, pengguna_id])
+    bagian, param = [], []
+    for a in ALAT_BERSAMA:          # tim yang terlihat bisa berbeda per alat (akses tambahan)
+        s_tim, p_tim = akses.syarat_tim("tim", a)
+        bagian.append(f"(alat = '{a}' AND {s_tim})")
+        param += p_tim
+    return (f"({' OR '.join(bagian)} OR (alat NOT IN ({bersama}) AND pengguna_id = ?))", [*param, pengguna_id])
 
 
 def daftar(pengguna_id, mode="terlihat", q="", alat=None, batas=10, mulai=0, bulan=None):

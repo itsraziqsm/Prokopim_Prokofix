@@ -217,8 +217,9 @@ def index():
     tahun = tahun if tahun.isdigit() else ""
     bulan = bulan if bulan.isdigit() and 1 <= int(bulan) <= 12 else ""
     halaman = max(request.args.get("hal", 1, type=int), 1)
-    tim = request.args.get("tim", "") if peran.adalah_admin() else ""
-    tim = tim if tim in peran.PERAN else ""
+    tim = request.args.get("tim", "")      # disaring akses.syarat_tim: hanya tim yang boleh dilihat
+    tim_lihat = akses.pilihan_tim_lihat(ID_MODUL)
+    tim = tim if tim in dict(tim_lihat) else ""
     daftar, total, per_bulan = layanan.cari(q, tahun, bulan, status, halaman, tokoh=tokoh, tim=tim)
     # Kelompokkan baris halaman ini per bulan kegiatan (urutan sudah dari tanggal terbaru)
     kelompok = []
@@ -232,7 +233,7 @@ def index():
     return render_template(
         "arsip_liputan/index.html", kelompok=kelompok, daftar=daftar, total=total, halaman=halaman,
         jumlah_halaman=max(math.ceil(total / layanan.PER_HALAMAN), 1),
-        q=q, tahun=tahun, bulan=bulan, status_pilih=status, tim_pilih=tim, pilihan_tim=akses.pilihan_tim(), daftar_tahun=layanan.daftar_tahun(),
+        q=q, tahun=tahun, bulan=bulan, status_pilih=status, tim_pilih=tim, tim_lihat=tim_lihat, pilihan_tim=akses.pilihan_tim(), daftar_tahun=layanan.daftar_tahun(),
         tokoh_pilih=tokoh, pilihan_tokoh=[b["nama"] for b in daftar_tokoh.daftar("nama")],
         status=layanan.STATUS)
 

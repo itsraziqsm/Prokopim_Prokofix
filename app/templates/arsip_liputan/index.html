@@ -11,7 +11,8 @@
 </div>
 
 <form method="get" action="{{ url_for('arsip_liputan.index') }}" class="panel mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end" role="search">
-  <div class="sm:col-span-2 {{ 'lg:col-span-1' if adalah_admin() }}">
+  {% set saring_tim = tim_lihat|length > 1 %}
+  <div class="sm:col-span-2 {{ 'lg:col-span-1' if saring_tim }}">
     <label for="f-q" class="label">Cari</label>
     <input id="f-q" name="q" type="search" value="{{ q }}" class="input" placeholder="Judul, tokoh, kegiatan, isi, atau nomor SPT">
   </div>
@@ -44,12 +45,12 @@
       {% for kode, label in status.items() %}<option value="{{ kode }}" {% if kode == status_pilih %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </div>
-  {% if adalah_admin() %}
+  {% if saring_tim %}
   <div>
     <label for="f-tim" class="label">Tim</label>
     <select id="f-tim" name="tim" class="input">
       <option value="">Semua</option>
-      {% for kode, label in pilihan_tim %}<option value="{{ kode }}" {% if kode == tim_pilih %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      {% for kode, label in tim_lihat %}<option value="{{ kode }}" {% if kode == tim_pilih %}selected{% endif %}>{{ label }}</option>{% endfor %}
     </select>
   </div>
   {% endif %}
@@ -121,7 +122,7 @@
               <td class="px-4 py-3">{{ l.tanggal|tanggal_id }}</td>
               <td class="px-4 py-3">{{ l.tokoh }}{% if l.tokoh and l.kegiatan %} – {% endif %}{{ l.kegiatan }}</td>
               <td class="px-4 py-3"><a href="{{ url_for('arsip_liputan.detail', liputan_id=l.id) }}" class="font-medium">{{ l.judul }}</a>
-                {% if adalah_admin() %}<p class="mt-0.5 text-xs text-redup">Tim {{ l.tim|label_peran }}</p>{% endif %}</td>
+                {% if saring_tim %}<p class="mt-0.5 text-xs text-redup">Tim {{ l.tim|label_peran }}</p>{% endif %}</td>
               <td class="px-4 py-3 wrap-break-word">{{ (l.nomor_spt|jalur) if l.nomor_spt else "–" }}</td>
               <td class="px-4 py-3">{{ l.jumlah_foto }}</td>
               <td class="px-4 py-3">{% if l.status == "draf" %}<span class="lencana lencana-pengembangan">Draf</span>{% else %}Final{% endif %}</td>

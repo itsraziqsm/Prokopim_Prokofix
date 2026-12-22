@@ -3,7 +3,8 @@
 Dua jenis data:
 - DATA TIM (Arsip Lembur + foto, Materi Podcast): kolom `tim` = peran pembuat saat data dibuat
   (lihat tim_pembuat). Terlihat oleh anggota tim itu dan Admin (Admin melihat semua tim).
-  Tahap 4 nanti menambah tim lain lewat akses tambahan per akun — cukup ubah tim_terlihat().
+  Tahap 4: AKSES TAMBAHAN per akun (tabel akses_tambahan, diatur Admin) menambah tim lain per modul;
+  akun itu melihat & mengubah data tim tersebut seperti anggotanya.
 - DATA PRIBADI (Buat SPT, Daftar Hadir, Pemecah SPT, Boarding Pass, Gabungkan PDF): kolom
   `pengguna_id` = pembuat. Terlihat oleh pembuatnya dan Admin.
 
@@ -22,6 +23,9 @@ from . import peran
 from .db import ambil_db
 
 TIM_BAWAAN = peran.PERAN_ADMIN     # data lama (sebelum multi akun) = tim Admin
+
+# Modul DATA TIM yang bisa diberi akses tambahan (id modul -> label). Kunci juga dipakai syarat_tim(kolom, modul).
+MODUL_TIM = {"arsip_liputan": "Arsip Lembur", "materi_podcast": "Materi Podcast"}
 
 
 def _pengguna():
@@ -52,17 +56,58 @@ def tim_terlihat(modul=None):
     p = _pengguna()
     if p is None or peran.adalah_admin(p):      # konteks sistem (CLI) atau Admin
         return None
-    return [p["peran"]]
+    return [p["peran"]] + [t for t in akses_tambahan(p["id"]).get(modul, []) if t != p["peran"]]
+
+
+def akses_tambahan(pengguna_id):
+    """{modul: [tim, ...]} akses tambahan akun. Disimpan di g per permintaan (dipanggil berkali-kali)."""
+    try:
+        simpanan = g.setdefault("_akses_tambahan", {})
+    except RuntimeError:
+        simpanan = {}
+    if pengguna_id not in simpanan:
+        hasil = {}
+        for b in ambil_db().execute("SELECT modul, tim FROM akses_tambahan WHERE pengguna_id = ? ORDER BY modul, tim",
+                                    (pengguna_id,)):
+            if b["modul"] in MODUL_TIM and b["tim"] in peran.PERAN:
+                hasil.setdefault(b["modul"], []).append(b["tim"])
+        simpanan[pengguna_id] = hasil
+    return simpanan[pengguna_id]
+
+
+def atur_akses_tambahan(pengguna_id, pasangan):
+    """Ganti SELURUH akses tambahan akun dengan `pasangan` [(modul, tim)] (yang tak sah dibuang). Tanpa commit."""
+    db = ambil_db()
+    db.execute("DELETE FROM akses_tambahan WHERE pengguna_id = ?", (pengguna_id,))
+    sah = {(m, t) for m, t in pasangan if m in MODUL_TIM and t in peran.PERAN}
+    db.executemany("INSERT INTO akses_tambahan (pengguna_id, modul, tim) VALUES (?, ?, ?)",
+                   [(pengguna_id, m, t) for m, t in sorted(sah)])
+    try:
+        g.pop("_akses_tambahan", None)
+    except RuntimeError:
+        pass
+
+
+def pilihan_tim_lihat(modul):
+    """[(kunci, label)] tim yang boleh dilihat di `modul` untuk saringan "Tim" & keterangan "Tim X":
+    Admin = semua tim; akun dengan akses tambahan = tim sendiri + tambahan; lainnya = satu tim (templat
+    menyembunyikan saringan bila hanya satu)."""
+    boleh = tim_terlihat(modul)
+    if boleh is None:
+        return list(peran.PERAN.items())
+    return [(t, peran.label(t)) for t in boleh]
 
 
 def syarat_tim(kolom, modul=None, tim=None):
-    """(sql, param) penyaring data tim. `tim` = saringan "Tim" pilihan Admin (diabaikan bila tak sah
-    atau bukan Admin)."""
+    """(sql, param) penyaring data tim. `tim` = saringan "Tim" pilihan pengguna (diabaikan bila tak sah
+    atau tidak boleh dilihat)."""
     boleh = tim_terlihat(modul)
     if boleh is None:
         if tim in peran.PERAN:
             return f"{kolom} = ?", [tim]
         return "1 = 1", []
+    if tim in boleh:
+        return f"{kolom} = ?", [tim]
     return f"{kolom} IN ({', '.join('?' * len(boleh))})", list(boleh)
 
 
@@ -82,6 +127,27 @@ def syarat_milik(kolom, pengguna_id):
     if p is not None and p["id"] == pengguna_id and peran.adalah_admin(p):
         return "1 = 1", []
     return f"{kolom} = ?", [pengguna_id]
+
+
+# ---------- Jejak dibuat/diubah oleh (tahap 3) ----------
+def pengubah():
+    """Id pengguna yang sedang mengubah data (untuk kolom diubah_oleh); None di thread latar/CLI."""
+    p = _pengguna()
+    return p["id"] if p else None
+
+
+def nama_pengguna(pengguna_id):
+    """Nama lengkap untuk penanda "Dibuat/Diubah oleh". Semua akun dibaca SEKALI per permintaan (tabel kecil).
+    None/tak dikenal -> None (templat menulis "tidak tercatat")."""
+    if pengguna_id is None:
+        return None
+    try:
+        peta = g.get("_nama_pengguna")
+        if peta is None:
+            peta = g._nama_pengguna = dict(ambil_db().execute("SELECT id, nama_lengkap FROM pengguna").fetchall())
+    except RuntimeError:
+        return None
+    return peta.get(pengguna_id)
 
 
 def pilihan_tim():
