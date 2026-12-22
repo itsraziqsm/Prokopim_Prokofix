@@ -344,8 +344,8 @@ def buat_berkas(paket, pegawai):
             hasil = pdf.konversi_ke_pdf(jalur_docx, kerja)
             if not all(j.with_suffix(".pdf").is_file() for j in jalur_docx):
                 catatan = (hasil.galat or "Sebagian PDF tidak dapat dibuat.") + " Hasil tersedia dalam bentuk Word."
-        foto = [jalur_foto(f) for o in pegawai if not o["resign"] for f in o["foto"] if f["tanggal_id"]]
-        if None in foto:
+        foto = [(jalur_foto(f), o["nama"]) for o in pegawai if not o["resign"] for f in o["foto"] if f["tanggal_id"]]
+        if any(jalur is None for jalur, _ in foto):
             raise GalatBerkas("Ada berkas foto yang hilang dari folder data. Hapus lalu unggah ulang fotonya.")
         if foto:
             nama = teks.nama_berkas("foto", paket["bulan"])

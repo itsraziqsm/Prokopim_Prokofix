@@ -108,18 +108,43 @@ class UjiDokumen(unittest.TestCase):
         self.assertEqual([b[6] for b in baris[i:i + 5]], [teks.ALASAN_FOTO, "", teks.ALASAN, "RESIGN", teks.ALASAN])
         self.assertEqual([b[0] for b in baris[i:i + 5]], ["1", "", "", "2", "3"])
 
-    def test_foto_dua_per_halaman_tanpa_dipotong(self):
-        jalur = []
-        for n, ukuran in enumerate(((600, 800), (400, 900), (1600, 900))):
-            jalur.append(self.folder / f"{n}.jpg")
-            jalur[-1].write_bytes(gambar(*ukuran))
-            x, y, lb, tg = foto_pdf.kotak_foto(n % 2, *ukuran)
-            self.assertAlmostEqual(lb / tg, ukuran[0] / ukuran[1], places=4)          # proporsi asli
-            self.assertTrue(x >= 35.9 and y >= 35.9 and x + lb <= foto_pdf.LEBAR - 35.9 and y + tg <= foto_pdf.TINGGI - 35.9)
-        foto_pdf.buat_pdf(jalur, self.folder / "f.pdf", "Foto")
-        hal = PdfReader(self.folder / "f.pdf").pages
-        self.assertEqual([len(h.images) for h in hal], [2, 1])
-        self.assertGreater(hal[0].mediabox.width, hal[0].mediabox.height)             # mendatar
+    def test_foto_utuh_dengan_nama_di_bawahnya(self):
+        """2/3 per halaman mendatar, 4 tegak (2 x 2): foto utuh, tidak tumpang tindih, nama muat di dalam margin 0,8 cm."""
+        ukuran = [(600, 800), (1600, 900), (900, 1600)]
+        daftar = []
+        for n, u in enumerate(ukuran * 2):
+            jalur = self.folder / f"{n}.jpg"
+            jalur.write_bytes(gambar(*u))
+            daftar.append((jalur, ("Andi Contoh, S.Kom", "Zoë (Uji) \\ Contoh", "Nama Sangat Panjang " * 6)[n % 3]))
+        margin = foto_pdf.MARGIN - 0.1
+        self.assertAlmostEqual(foto_pdf.MARGIN / 72 * 2.54, 0.8)
+        for per, jumlah in ((2, [2, 2, 2]), (3, [3, 3]), (4, [4, 2])):
+            lebar_hal, tinggi_hal = foto_pdf.ukuran_halaman(per)
+            for geser in range(3):
+                kotak = []
+                for n in range(per):
+                    u = ukuran[(n + geser) % 3]
+                    x, y, lb, tg = foto_pdf.kotak_foto(n, *u, per)
+                    self.assertAlmostEqual(lb / tg, u[0] / u[1], places=4)                # proporsi asli
+                    y, tg = y - foto_pdf.RUANG_NAMA, tg + foto_pdf.RUANG_NAMA             # termasuk ruang nama
+                    self.assertTrue(x >= margin and y >= margin and x + lb <= lebar_hal - margin and y + tg <= tinggi_hal - margin)
+                    for a, b, c, d in kotak:
+                        self.assertTrue(x >= a + c or a >= x + lb or y >= b + d or b >= y + tg)
+                    kotak.append((x, y, lb, tg))
+            tujuan = self.folder / f"f{per}.pdf"
+            foto_pdf.buat_pdf(daftar, tujuan, "Foto", per)
+            hal = PdfReader(tujuan).pages
+            self.assertEqual([len(h.images) for h in hal], jumlah)
+            self.assertEqual(hal[0].mediabox.width > hal[0].mediabox.height, per != 4)
+            isi = "\n".join(h.extract_text() for h in hal)
+            for nama in ("Andi Contoh, S.Kom", "Zoë (Uji) \\ Contoh", "Nama Sangat Panjang"):
+                self.assertEqual(isi.count(nama) >= 2, True, (per, nama, isi))
+            self.assertIn("...", isi)                                                    # terlalu panjang -> dipotong
+
+    def test_nomor_sk_nota_dinas(self):
+        isi = semua_teks(TEMPLAT["nota"])
+        self.assertIn("dengan nomor: 800.1.13.2/1545.K tanggal 1 Oktober 2026. Dengan ini", isi)
+        self.assertNotIn("1530.K", isi)
 
     @unittest.skipUnless(pdf.pengonversi_tersedia(), "LibreOffice/Word tidak tersedia")
     def test_tata_letak_pdf(self):

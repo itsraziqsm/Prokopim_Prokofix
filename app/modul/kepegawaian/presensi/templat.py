@@ -24,6 +24,9 @@ NAMA_TEMPLAT = {"nota": "presensi_nota.docx", "pengantar": "presensi_pengantar.d
                 "keterangan": "presensi_keterangan.docx"}
 PERIODE = re.compile(r"(?<=Bulan )(?:Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|"
                      r"Desember)\s+20\d\d")
+# SK Wali Kota tentang pengangkatan PPPK Paruh Waktu yang disebut di isi nota dinas (aturan terbaru; di contoh masih yang lama)
+SK_PPPK = "800.1.13.2/1545.K tanggal 1 Oktober 2026"
+POLA_SK = re.compile(r"(?<=nomor: )\S+\s+tanggal\s+\d{1,2}\s+[A-Z][a-z]+\s+20\d\d")
 # Lebar kolom (twip; total = area tulis A4 margin 1,27 cm) & model baris: (penanda per paragraf, rata)
 KOLOM = ((500, ("{no}",), "center"), (2050, ("{nama}", "{nip}"), "left"), (1080, ("{pangkat}",), "center"),
          (1640, ("{jabatan}",), "center"), (2400, ("{hari_tanggal}",), "center"), (1230, ("{sesi}",), "center"),
@@ -133,6 +136,10 @@ def _nota(body):
             set_teks(sel[2].find(w("p")), "{tanggal}")
         elif judul == "Nomor":
             _tambah_di_akhir(sel[2].find(w("p")), "{nomor}")
+    cocok = [(p, m) for p in body.iter(w("p")) if (m := POLA_SK.search(teks_paragraf(p)))]
+    if len(cocok) != 1:
+        raise GalatContoh("Nomor SK pengangkatan PPPK Paruh Waktu tidak ditemukan di isi nota dinas.")
+    ganti_rentang(cocok[0][0], *cocok[0][1].span(), SK_PPPK)
     _tanda_tangan(body, False)
 
 

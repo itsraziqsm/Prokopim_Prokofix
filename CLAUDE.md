@@ -547,11 +547,13 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
                                    surat kosong = ruang kosong + tahun (diisi tangan; nota kosong = kosong), minggu_kalender,
                                    tebak_waktu(nama berkas WhatsApp/kamera) → (tanggal, masuk < 12.00 | pulang | None)
     templat.py                     buat templat dari surat asli: python -m app.modul.kepegawaian.presensi.templat nota.docx
-                                   pengantar.docx keterangan.docx → app/templat_docx/presensi_*.docx (contoh asli TIDAK di-commit)
+                                   pengantar.docx keterangan.docx → app/templat_docx/presensi_*.docx (contoh asli TIDAK di-commit); SK_PPPK =
+                                   nomor & tanggal SK pengangkatan di isi nota dinas (ganti di sini + templat bila ada aturan baru)
     dokumen.py                     pengisi murni; tabel: SATU BARIS PER TANGGAL (tanggal, Masuk/Pulang, alasan selalu sejajar), No/Nama/
                                    Pangkat/Jabatan & alasan yang sama digabung tegak (vMerge), satu pegawai ditahan di satu halaman
                                    (keepNext), judul tabel berulang; RESIGN satu baris; "(Timestamp)" bila tanggal itu ada fotonya
-    foto_pdf.py                    PDF foto langsung lewat pypdf: 2 per halaman A4 mendatar, foto UTUH (tidak dipotong), selalu PDF
+    foto_pdf.py                    PDF foto langsung lewat pypdf: foto UTUH (tidak dipotong), nama pegawai kecil tepat di bawahnya, margin
+                                   0,8 cm; TATA_LETAK 2/3 per halaman A4 mendatar atau 4 (2x2) A4 tegak, dipakai = PER_HALAMAN
     layanan.py                     data pegawai dari daftar petugas dibaca LANGSUNG (JOIN spt_petugas; salinan hanya cadangan bila petugas
                                    dihapus); urut NIP; _pppk_paruh_waktu() = NIP digit 13-14 "21" & tanpa pangkat (saringan bawaan dialog,
                                    ASUMSI dari daftar petugas kantor); kekurangan() = penghalang tombol Buat; tandai_diubah() →

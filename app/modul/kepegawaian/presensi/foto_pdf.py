@@ -1,4 +1,6 @@
-"""PDF foto timestamp (murni, pypdf + Pillow): 2 foto berdampingan per halaman A4 mendatar, urut seperti tabel.
+"""PDF foto timestamp (murni, pypdf + Pillow), urut seperti tabel; nama pegawai kecil tepat di bawah tiap fotonya.
+
+Tata letak (TATA_LETAK): 2 atau 3 foto berdampingan di A4 mendatar, atau 4 foto (2 x 2) di A4 tegak; margin 0,8 cm.
 
 Foto ditaruh UTUH di tengah kotaknya dengan proporsi asli (tidak dipotong, tidak digepengkan) agar tulisan tanggal/jam di
 tepi foto tetap terbaca. PDF dibuat langsung tanpa Word/LibreOffice, jadi selalu tersedia. JPEG yang sudah kecil
@@ -11,10 +13,18 @@ from PIL import Image
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject, NumberObject, StreamObject
 
-LEBAR, TINGGI = 841.89, 595.28      # A4 mendatar (poin)
-MARGIN, JEDA = 36, 30
-LEBAR_KOTAK = (LEBAR - 2 * MARGIN - JEDA) / 2
-TINGGI_KOTAK = TINGGI - 2 * MARGIN
+A4 = (595.28, 841.89)               # poin
+MARGIN = 0.8 / 2.54 * 72            # 0,8 cm
+JEDA = 14                           # jarak antarkotak foto
+TATA_LETAK = {2: (True, 2, 1), 3: (True, 3, 1), 4: (False, 2, 2)}       # foto per halaman: (mendatar?, kolom, baris)
+PER_HALAMAN = 2
+HURUF, HURUF_MIN = 9, 6             # ukuran nama (poin); nama panjang diperkecil dulu, baru dipotong
+RUANG_NAMA = 14                     # tinggi yang disisihkan di bawah foto untuk nama
+# Lebar huruf Helvetica (per 1000) untuk kode 32-126; huruf beraksen dianggap selebar huruf biasa (556)
+LEBAR_HURUF = (278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, *[556] * 10, 278, 278, 584, 584,
+               584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667,
+               611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222,
+               222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584)
 SISI_CETAK = 1600                   # ±220 dpi pada tinggi kotak
 BATAS_LANGSUNG = 350 * 1024
 
@@ -48,26 +58,57 @@ def _objek_gambar(jalur):
     return x, lebar, tinggi
 
 
-def kotak_foto(posisi, lebar, tinggi):
-    """(x, y, lebar, tinggi) poin untuk foto ke-`posisi` (0 kiri, 1 kanan) di halaman."""
-    skala = min(LEBAR_KOTAK / lebar, TINGGI_KOTAK / tinggi)
+def ukuran_halaman(per_halaman):
+    return A4[::-1] if TATA_LETAK[per_halaman][0] else A4
+
+
+def kotak_foto(posisi, lebar, tinggi, per_halaman=PER_HALAMAN):
+    """(x, y, lebar, tinggi) poin untuk foto ke-`posisi` (kiri ke kanan, lalu ke bawah); foto + namanya di tengah kotak."""
+    _, kolom, baris = TATA_LETAK[per_halaman]
+    lebar_hal, tinggi_hal = ukuran_halaman(per_halaman)
+    lebar_kotak = (lebar_hal - 2 * MARGIN - (kolom - 1) * JEDA) / kolom
+    tinggi_kotak = (tinggi_hal - 2 * MARGIN - (baris - 1) * JEDA) / baris
+    skala = min(lebar_kotak / lebar, (tinggi_kotak - RUANG_NAMA) / tinggi)
     lb, tg = lebar * skala, tinggi * skala
-    return MARGIN + posisi * (LEBAR_KOTAK + JEDA) + (LEBAR_KOTAK - lb) / 2, (TINGGI - tg) / 2, lb, tg
+    x = MARGIN + posisi % kolom * (lebar_kotak + JEDA) + (lebar_kotak - lb) / 2
+    dasar = tinggi_hal - MARGIN - posisi // kolom * (tinggi_kotak + JEDA) - tinggi_kotak
+    return x, dasar + (tinggi_kotak - RUANG_NAMA - tg) / 2 + RUANG_NAMA, lb, tg
 
 
-def buat_pdf(daftar_jalur, tujuan, judul):
+def lebar_teks(isi, ukuran):
+    return sum(LEBAR_HURUF[b - 32] if 32 <= b <= 126 else 556 for b in isi) * ukuran / 1000
+
+
+def _nama(nama, x, y, lebar):
+    """Perintah PDF: nama rata tengah tepat di bawah foto, tidak pernah lebih lebar dari fotonya."""
+    isi = " ".join(nama.split()).encode("cp1252", "replace")
+    ukuran = max(HURUF_MIN, min(HURUF, HURUF * lebar / max(lebar_teks(isi, HURUF), 1)))
+    if lebar_teks(isi, ukuran) > lebar + 0.01:
+        while isi and lebar_teks(isi + b"...", ukuran) > lebar:
+            isi = isi[:-1]
+        isi = isi.rstrip() + b"..."
+    return (f"BT /H {ukuran:.2f} Tf {x + (lebar - lebar_teks(isi, ukuran)) / 2:.2f} {y - ukuran - 1.5:.2f} Td "
+            f"<{isi.hex()}> Tj ET")
+
+
+def buat_pdf(daftar_foto, tujuan, judul, per_halaman=PER_HALAMAN):
+    """daftar_foto: [(jalur, nama pegawai)]."""
     penulis = PdfWriter()
-    for i in range(0, len(daftar_jalur), 2):
-        hal = penulis.add_blank_page(LEBAR, TINGGI)
+    huruf = penulis._add_object(DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica"), NameObject("/Encoding"): NameObject("/WinAnsiEncoding")}))
+    for i in range(0, len(daftar_foto), per_halaman):
+        hal = penulis.add_blank_page(*ukuran_halaman(per_halaman))
         gambar, perintah = DictionaryObject(), []
-        for posisi, jalur in enumerate(daftar_jalur[i:i + 2]):
+        for posisi, (jalur, nama) in enumerate(daftar_foto[i:i + per_halaman]):
             objek, lebar, tinggi = _objek_gambar(jalur)
             gambar[NameObject(f"/F{posisi}")] = penulis._add_object(objek)
-            x, y, lb, tg = kotak_foto(posisi, lebar, tinggi)
-            perintah.append(f"q {lb:.2f} 0 0 {tg:.2f} {x:.2f} {y:.2f} cm /F{posisi} Do Q")
+            x, y, lb, tg = kotak_foto(posisi, lebar, tinggi, per_halaman)
+            perintah += [f"q {lb:.2f} 0 0 {tg:.2f} {x:.2f} {y:.2f} cm /F{posisi} Do Q", _nama(nama, x, y, lb)]
         isi = DecodedStreamObject()
         isi.set_data("\n".join(perintah).encode("ascii"))
-        hal[NameObject("/Resources")] = DictionaryObject({NameObject("/XObject"): gambar})
+        hal[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/XObject"): gambar, NameObject("/Font"): DictionaryObject({NameObject("/H"): huruf})})
         hal[NameObject("/Contents")] = penulis._add_object(isi)
     penulis.add_metadata({"/Title": judul})
     with open(tujuan, "wb") as f:
