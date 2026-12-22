@@ -285,7 +285,7 @@ CREATE INDEX IF NOT EXISTS idx_presensi_foto_pegawai ON presensi_foto (pegawai_i
 CREATE TABLE IF NOT EXISTS presensi_berkas (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     paket_id    INTEGER NOT NULL REFERENCES presensi_paket(id) ON DELETE CASCADE,
-    jenis       TEXT NOT NULL,                        -- nota | pengantar | keterangan | foto
+    jenis       TEXT NOT NULL,                        -- nota | pengantar | keterangan | foto | gabungan
     nama_docx   TEXT,
     nama_pdf    TEXT,
     dibuat      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),

@@ -132,7 +132,7 @@ def proses(paket_id):
         return redirect(url_for(".detail", paket_id=paket_id))
     log_proses.catat(ID_MODUL, "Buat berkas presensi", detail=f"{paket['periode']} · {len(pegawai)} pegawai",
                      lokasi=str(layanan.folder_paket(paket_id) / "hasil"))
-    flash(f"Berkas dibuat sebagai Word saja. {catatan}" if catatan else "Berkas paket presensi dibuat.",
+    flash(f"Berkas dibuat, dengan catatan: {catatan}" if catatan else "Berkas paket presensi dibuat.",
           "info" if catatan else "sukses")
     return redirect(url_for(".detail", paket_id=paket_id) + "#hasil")
 

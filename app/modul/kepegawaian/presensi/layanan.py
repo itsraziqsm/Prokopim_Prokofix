@@ -22,7 +22,7 @@ from ...buat_spt import pengaturan
 from ...pemecah_spt import pdf
 from ...pemecah_spt.layanan import FORMAT_LABEL
 from ...protokol.boarding_pass.layanan import GalatBerkas, _ganti_isi_folder
-from . import dokumen, foto_pdf, teks
+from . import dokumen, foto_pdf, gabungan, teks
 from .templat import NAMA_TEMPLAT
 
 __all__ = ["FORMAT_LABEL", "GalatBerkas"]
@@ -350,6 +350,11 @@ def buat_berkas(paket, pegawai):
         if foto:
             nama = teks.nama_berkas("foto", paket["bulan"])
             foto_pdf.buat_pdf(foto, kerja / f"{nama}.pdf", nama[3:])
+        if paket["format_keluaran"] in ("pdf", "keduanya") and not catatan:
+            nama = teks.nama_berkas("gabungan", paket["bulan"])
+            ukuran = gabungan.buat([j.with_suffix(".pdf") for j in jalur_docx], foto, kerja / f"{nama}.pdf", nama)
+            if ukuran > 1_000_000:
+                catatan = f"PDF gabungan melebihi 1 MB karena fotonya terlalu banyak ({len(foto)} foto)."
         db.execute("DELETE FROM presensi_berkas WHERE paket_id = ?", (paket["id"],))
         for jenis in teks.JENIS:
             dasar = teks.nama_berkas(jenis, paket["bulan"])

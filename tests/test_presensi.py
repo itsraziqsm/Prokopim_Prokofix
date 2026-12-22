@@ -14,13 +14,13 @@ from unittest import mock
 
 from lxml import etree
 from PIL import Image
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
 
 from app import create_app
 from app.cadangan import basisdata
 from app.modul.buat_spt import pengaturan
 from app.modul.buat_spt.dokumen import teks_paragraf
-from app.modul.kepegawaian.presensi import dokumen, foto_pdf, layanan, teks
+from app.modul.kepegawaian.presensi import dokumen, foto_pdf, gabungan, layanan, teks
 from app.modul.kepegawaian.presensi.templat import NAMA_TEMPLAT
 from app.modul.pemecah_spt import pdf
 from tests.test_aplikasi import jadikan_pengguna_biasa
@@ -118,7 +118,7 @@ class UjiDokumen(unittest.TestCase):
             daftar.append((jalur, ("Andi Contoh, S.Kom", "Zoë (Uji) \\ Contoh", "Nama Sangat Panjang " * 12)[n % 3]))
         margin = foto_pdf.MARGIN - 0.1
         self.assertAlmostEqual(foto_pdf.MARGIN / 72 * 2.54, 0.8)
-        for per, jumlah in ((2, [2, 2, 2]), (3, [3, 3]), (4, [4, 2])):
+        for per, jumlah in ((2, [2, 2, 2]), (3, [3, 3]), (4, [4, 2]), (9, [6])):
             lebar_hal, tinggi_hal = foto_pdf.ukuran_halaman(per)
             for geser in range(3):
                 kotak = []
@@ -135,7 +135,7 @@ class UjiDokumen(unittest.TestCase):
             foto_pdf.buat_pdf(daftar, tujuan, "Foto", per)
             hal = PdfReader(tujuan).pages
             self.assertEqual([len(h.images) for h in hal], jumlah)
-            self.assertEqual(hal[0].mediabox.width > hal[0].mediabox.height, per != 4)
+            self.assertEqual(hal[0].mediabox.width > hal[0].mediabox.height, per < 4)
             isi = "\n".join(h.extract_text() for h in hal)
             for nama in ("Andi Contoh, S.Kom", "Zoë (Uji) \\ Contoh", "Nama Sangat Panjang"):
                 self.assertEqual(isi.count(nama) >= 2, True, (per, nama, isi))
@@ -146,6 +146,30 @@ class UjiDokumen(unittest.TestCase):
         for per in foto_pdf.TATA_LETAK:
             foto_pdf.buat_pdf([(self.folder / "s.jpg", "Nama Pegawai Contoh, S.Kom")], self.folder / "s.pdf", "Foto", per)
             self.assertEqual(PdfReader(self.folder / "s.pdf").pages[0].extract_text().strip(), "Nama Pegawai Contoh, S.Kom")
+
+    def test_gabungan_di_bawah_1_mb(self):
+        """Foto penuh derau (paling sulit dikecilkan) tetap muat; sedikit foto -> mutu lebih tinggi; urutan surat lalu foto."""
+        surat = []
+        for n in range(3):
+            w = PdfWriter()
+            w.add_blank_page(595 + n, 842)
+            w.write(self.folder / f"s{n}.pdf")
+            surat.append(self.folder / f"s{n}.pdf")
+        foto = []
+        for n in range(12):
+            derau = Image.effect_noise((600, 800), 8 + n).convert("RGB")
+            derau.save(self.folder / f"d{n}.jpg", quality=90)
+            foto.append((self.folder / f"d{n}.jpg", f"Pegawai {n}"))
+        tujuan, batas = self.folder / "g.pdf", 400_000
+        ukuran = gabungan.buat(surat, foto, tujuan, "Paket", batas)
+        self.assertTrue(batas * 0.85 < ukuran <= batas, ukuran)
+        hal = PdfReader(tujuan).pages
+        self.assertEqual([round(h.mediabox.width) for h in hal[:3]], [595, 596, 597])
+        self.assertEqual([len(h.images) for h in hal[3:]], [9, 3])
+        self.assertIn("Pegawai 11", hal[4].extract_text())
+        self.assertEqual({o["/Filter"] for o in (x.get_object() for x in hal[3]["/Resources"]["/XObject"].values())}, {"/JPXDecode"})
+        self.assertGreater(gabungan.buat(surat, foto, tujuan, "Paket", 50_000), 50_000)      # mustahil -> yang terkecil, tidak gagal
+        self.assertLess(gabungan.buat(surat, [], tujuan, "Paket"), 10_000)                   # tanpa foto
 
     def test_nomor_sk_nota_dinas(self):
         isi = semua_teks(TEMPLAT["nota"])
@@ -359,6 +383,26 @@ class UjiWeb(DasarPresensi):
             self.kirim(f"/{pid}/proses", format="word", penandatangan_id="1")
         self.assertEqual(self.sql("SELECT id FROM presensi_berkas"), lama)
         self.assertEqual(list((self.instance / "tmp/presensi").iterdir()), [])
+
+    @unittest.skipUnless(pdf.pengonversi_tersedia(), "LibreOffice/Word tidak tersedia")
+    def test_pdf_gabungan_lewat_web(self):
+        pid = self.paket()
+        self.kirim(f"/{pid}/pegawai", petugas=self.petugas("Andi Pratama"))
+        self.isi(pid, hari=["2026-09-02:masuk"], foto=[("2026-09-02 08.00.jpg", gambar())])
+        self.kirim(f"/{pid}/proses", format="keduanya", penandatangan_id="1")
+        self.assertEqual(self.sql("SELECT status FROM presensi_paket"), [("sukses",)])
+        bid = self.sql("SELECT id FROM presensi_berkas WHERE jenis = 'gabungan'")[0][0]
+        r = self.klien.get(f"{self.URL}/unduh/{bid}/pdf")
+        self.assertLess(len(r.data), 1_000_000)
+        hal = PdfReader(io.BytesIO(r.data)).pages
+        self.assertEqual(len(hal), 4)
+        self.assertIn("NOTA DINAS", hal[0].extract_text())
+        self.assertIn("Andi Pratama", hal[3].extract_text())
+        r.close()
+        self.assertIn("PDF gabungan", self.teks(f"/{pid}"))
+        # Format Word saja -> tidak ada PDF surat, jadi tidak ada gabungan
+        self.kirim(f"/{pid}/proses", format="word", penandatangan_id="1")
+        self.assertEqual(self.sql("SELECT COUNT(*) FROM presensi_berkas WHERE jenis = 'gabungan'"), [(0,)])
 
     def test_milik_pengguna_lain(self):
         pid = self.paket()

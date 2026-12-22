@@ -16,12 +16,14 @@ RESIGN = "RESIGN"
 # Bagian nomor surat yang tetap; pengguna hanya mengisi sambungannya
 # Surat keterangan adalah LAMPIRAN surat pengantar: nomornya selalu nomor surat pengantar, tanpa isian sendiri
 AWALAN_NOMOR = {"nota": "800.1.13.2/", "pengantar": "800.1.11.1/"}
-JENIS = {"nota": "Nota dinas", "pengantar": "Surat pengantar", "keterangan": "Surat keterangan", "foto": "Foto timestamp"}
+JENIS = {"nota": "Nota dinas", "pengantar": "Surat pengantar", "keterangan": "Surat keterangan", "foto": "Foto timestamp",
+         "gabungan": "PDF gabungan"}
 _NAMA_BERKAS = {
     "nota": "1. Nota Dinas Gaji PPPK Paruh Waktu {p}",
     "pengantar": "2. Surat Pengantar Tidak Melakukan Presensi PPPK PW {p}",
     "keterangan": "3. Surat Keterangan Tidak Melakukan Presensi Bagian Prokopim {p}",
     "foto": "4. PPPK PW - Foto Timestamp {p}",
+    "gabungan": "Paket Presensi PPPK PW {p}",
 }
 POLA_BULAN = re.compile(r"^(20\d\d)-(0[1-9]|1[0-2])$")
 

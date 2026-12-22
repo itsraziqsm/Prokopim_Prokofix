@@ -553,7 +553,10 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
                                    Pangkat/Jabatan & alasan yang sama digabung tegak (vMerge), satu pegawai ditahan di satu halaman
                                    (keepNext), judul tabel berulang; RESIGN satu baris; "(Timestamp)" bila tanggal itu ada fotonya
     foto_pdf.py                    PDF foto langsung lewat pypdf: foto UTUH (tidak dipotong), nama pegawai kecil tepat di bawahnya, margin
-                                   0,8 cm; TATA_LETAK 2/3 per halaman A4 mendatar atau 4 (2x2) A4 tegak, dipakai = PER_HALAMAN
+                                   0,8 cm; TATA_LETAK, dipakai = PER_HALAMAN 9 (3x3 A4 tegak; pilihan pengguna)
+    gabungan.py                    PDF GABUNGAN keempat dokumen (jenis "gabungan"; hanya bila surat ikut dibuat PDF) DIJAGA < 1 MB (BATAS
+                                   980.000 byte): foto JPEG 2000 dengan satu mutu dB tertinggi yang masih muat (sisi 1000 px, turun
+                                   bila perlu); terlalu banyak foto -> status "sebagian" + catatan
     layanan.py                     data pegawai dari daftar petugas dibaca LANGSUNG (JOIN spt_petugas; salinan hanya cadangan bila petugas
                                    dihapus); urut NIP; _pppk_paruh_waktu() = NIP digit 13-14 "21" & tanpa pangkat (saringan bawaan dialog,
                                    ASUMSI dari daftar petugas kantor); kekurangan() = penghalang tombol Buat; tandai_diubah() →

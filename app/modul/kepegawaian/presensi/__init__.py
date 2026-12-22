@@ -5,7 +5,8 @@ foto timestamp.
 Struktur:
 - templat.py       membuat 3 templat berpenanda dari contoh kantor (sekali, lewat terminal)
 - dokumen.py       logika murni: mengisi templat + tabel surat keterangan
-- foto_pdf.py      logika murni: PDF foto + nama pegawai di bawahnya, 2 per halaman A4 mendatar (pypdf)
+- foto_pdf.py      logika murni: PDF foto + nama pegawai di bawahnya, 3 x 3 per halaman A4 tegak (pypdf)
+- gabungan.py      logika murni: satu PDF berisi keempat dokumen, dijaga di bawah 1 MB (foto JPEG 2000)
 - teks.py          tanggal, periode, nama berkas, tebakan tanggal dari nama berkas foto
 - layanan.py       DB (presensi_*) & berkas instance/data/presensi/<id>/{foto,hasil}
 - routes.py        blueprint "presensi_mandiri" di /kepegawaian/presensi
