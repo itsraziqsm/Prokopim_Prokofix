@@ -23,8 +23,8 @@
 </li>
 {%- endmacro %}
 
+{% block remah %}{{ breadcrumb([("Cari", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Cari", None)]) }}</div>
 <h1 class="mb-6">Cari</h1>
 
 <form method="get" action="{{ url_for('cari.index') }}" role="search" class="mb-6 flex max-w-2xl gap-2" data-tanpa-cari-global>

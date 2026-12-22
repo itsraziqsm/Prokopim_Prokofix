@@ -3,8 +3,8 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Penggantian Boarding Pass · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Penggantian Boarding Pass", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Penggantian Boarding Pass", None)]) }}</div>
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <h1>Penggantian Boarding Pass</h1>
   <a href="{{ url_for('boarding_pass.baru') }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Surat baru</span></a>

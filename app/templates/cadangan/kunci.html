@@ -4,8 +4,8 @@
 {% from "komponen/ui.html" import field %}
 {% block judul %}Cadangan · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ remah(remah_pengaturan("cadangan") + [("Cadangan", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-4">{{ remah(remah_pengaturan("cadangan") + [("Cadangan", None)]) }}</div>
 <h1 class="mb-6">Cadangan</h1>
 <form method="post" action="{{ url_for('cadangan.kunci') }}" class="panel grid max-w-md gap-5" data-kirim-sekali>
   {{ csrf_field() }}

@@ -6,8 +6,8 @@
 {% set diproses = sesi.berkas|selectattr("hasil")|list %}
 {% block judul %}{{ "Memasukkan berkas" if proses else "Hasil" }} · Seragamkan Berkas · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ kembali("Seragamkan Berkas", url_for('seragamkan_berkas.index')) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ kembali("Seragamkan Berkas", url_for('seragamkan_berkas.index')) }}</div>
 <h1 class="mb-1">{{ "Memasukkan ke Arsip Lembur" if proses else "Hasil seragamkan berkas" }}</h1>
 <p class="mb-6 text-redup">{{ sesi.total }} berkas dipilih</p>
 

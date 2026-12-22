@@ -4,10 +4,10 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}{{ hasil.nama_berkas }} · Gabungkan PDF · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ kembali("Gabungkan PDF", url_for('gabung_dokumen.index')) }}{% endblock %}
 {% block konten %}
 {# Ctrl+P = cetak PDF hasil (app.js bagian 29) #}
 {% if ada_berkas %}<form hidden method="post" data-cetak-url="{{ url_for('gabung_dokumen.cetak_hasil', hasil_id=hasil.id) }}">{{ csrf_field() }}</form>{% endif %}
-<div class="mb-6">{{ kembali("Gabungkan PDF", url_for('gabung_dokumen.index')) }}</div>
 <h1 class="mb-6 wrap-break-word">{{ hasil.nama_berkas|jalur }}</h1>
 
 <section class="panel grid max-w-2xl gap-6" aria-label="Ringkasan hasil">

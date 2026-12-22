@@ -5,18 +5,18 @@
 {% block judul %}{{ orang.nama }} · Presensi {{ paket.periode }} · {{ nama_aplikasi }}{% endblock %}
 {% set aksi_form = url_for('presensi_mandiri.simpan_pegawai', paket_id=paket.id, pegawai_id=orang.id) %}
 
-{% block konten %}
-<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+{% block remah %}
   {{ kembali("Presensi " ~ paket.periode, url_for('presensi_mandiri.detail', paket_id=paket.id) ~ "#pegawai") }}
-  <nav class="flex items-center gap-1 text-sm" aria-label="Pindah pegawai">
+  <nav class="flex shrink-0 items-center gap-1 text-sm" aria-label="Pindah pegawai">
     {% for o, nama_ikon, arah in ((sebelum, "caret-kiri", "sebelumnya"), (berikut, "chevron-kanan", "berikutnya")) %}
     {% if loop.last %}<span class="px-1 tabular-nums text-redup">{{ nomor }} dari {{ total }}</span>{% endif %}
     {% if o %}<a href="{{ url_for('presensi_mandiri.pegawai', paket_id=paket.id, pegawai_id=o.id) }}" class="tombol tombol-teks min-h-9 px-2" aria-label="Pegawai {{ arah }}: {{ o.nama }}" title="{{ o.nama }}">{{ ikon(nama_ikon, "size-4") }}</a>
     {% else %}<span class="tombol tombol-teks invisible min-h-9 px-2" aria-hidden="true">{{ ikon(nama_ikon, "size-4") }}</span>{% endif %}
     {% endfor %}
   </nav>
-</div>
+{% endblock %}
 
+{% block konten %}
 <form id="form-pegawai" method="post" action="{{ aksi_form }}" enctype="multipart/form-data" data-jaga-perubahan data-kirim-sekali data-teks-proses="Menyimpan…"
       data-presensi class="group/form grid grid-cols-1 gap-6">
   {{ csrf_field() }}

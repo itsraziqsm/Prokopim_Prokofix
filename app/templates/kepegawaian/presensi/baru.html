@@ -3,8 +3,8 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Paket baru · Laporan Presensi Mandiri · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Laporan Presensi Mandiri", url_for('presensi_mandiri.index')), ("Paket baru", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Laporan Presensi Mandiri", url_for('presensi_mandiri.index')), ("Paket baru", None)]) }}</div>
 <h1 class="mb-6">Paket baru</h1>
 <form method="post" action="{{ url_for('presensi_mandiri.baru') }}" class="panel grid max-w-xl gap-5" data-kirim-sekali data-teks-proses="Membuat…">
   {{ csrf_field() }}

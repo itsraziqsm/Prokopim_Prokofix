@@ -5,8 +5,8 @@
 {% from "komponen/ui.html" import breadcrumb %}
 {% block judul %}Log · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ breadcrumb(remah_pengaturan("log") + [("Log proses", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb(remah_pengaturan("log") + [("Log proses", None)]) }}</div>
 <div class="mb-6 flex flex-wrap items-baseline justify-between gap-2">
   <h1>Log proses</h1>
   <p class="text-sm text-redup">{{ total }} catatan</p>

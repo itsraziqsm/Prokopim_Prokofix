@@ -21,9 +21,8 @@
 </ol>
 {%- endmacro %}
 
+{% block remah %}{{ kembali(materi.judul, url_for('materi_podcast.detail', materi_id=materi.id)) }}{% endblock %}
 {% block konten %}
-<div class="mb-6" data-tidak-dicetak>{{ kembali(materi.judul, url_for('materi_podcast.detail', materi_id=materi.id)) }}</div>
-
 <header class="mb-6">
   <h1 class="wrap-break-word">{{ materi.judul }}</h1>
   {% if materi.keterangan %}<p class="mt-1 text-redup">{{ materi.keterangan }}</p>{% endif %}

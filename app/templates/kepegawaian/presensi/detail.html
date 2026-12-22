@@ -13,8 +13,8 @@
 </label>
 {%- endmacro %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Laporan Presensi Mandiri", url_for('presensi_mandiri.index')), (paket.periode, None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Laporan Presensi Mandiri", url_for('presensi_mandiri.index')), (paket.periode, None)]) }}</div>
 <h1 class="mb-6">Presensi {{ paket.periode }}</h1>
 
 <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-3 xl:gap-8">

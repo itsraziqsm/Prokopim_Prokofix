@@ -62,8 +62,8 @@
 </tr>
 {%- endmacro %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Buat SPT", url_for('buat_spt.index')), (judul_halaman, None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Buat SPT", url_for('buat_spt.index')), (judul_halaman, None)]) }}</div>
 <h1 class="mb-6 wrap-break-word">{{ judul_halaman }}</h1>
 
 <div class="grid items-start gap-6 lg:grid-cols-3 lg:gap-8">

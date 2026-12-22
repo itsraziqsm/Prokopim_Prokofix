@@ -25,8 +25,8 @@
 </label>
 {%- endmacro %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Arsip Lembur", url_for('arsip_liputan.index')), (judul_halaman, None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Arsip Lembur", url_for('arsip_liputan.index')), (judul_halaman, None)]) }}</div>
 <h1 class="{{ 'mb-1' if liputan else 'mb-6' }}">{{ judul_halaman }}</h1>
 {% if liputan %}<div class="mb-6">{{ jejak(liputan) }}</div>{% endif %}
 

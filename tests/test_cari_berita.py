@@ -312,9 +312,10 @@ class UjiTabPengaturan(DasarWeb):
             teks = self.klien.get(url, follow_redirects=True).get_data(as_text=True)
             remah = teks[teks.index('aria-label="Breadcrumb"'):]
             remah = remah[:remah.index("</nav>")]
-            self.assertRegex(remah, rf'href="/pengaturan\?tab={tab}"[^>]*>\s*Pengaturan', url)
-            self.assertRegex(remah, rf'href="/pengaturan\?tab={tab}"[^>]*>\s*{label}\s*<', url)
+            self.assertRegex(remah, rf'href="/pengaturan\?tab={tab}"[^>]*>\s*<span[^>]*>Pengaturan<', url)
+            self.assertRegex(remah, rf'href="/pengaturan\?tab={tab}"[^>]*>\s*<span[^>]*>{label}<', url)
             self.assertIn(judul, remah)
+            self.assertLess(teks.index('aria-label="Breadcrumb"'), teks.index("data-sorot-cari"))   # bilah di atas konten
             self.assertNotIn('href="/pengaturan"', remah)
 
     def test_peringatan_cadangan_dan_tanpa_skema_baru(self):

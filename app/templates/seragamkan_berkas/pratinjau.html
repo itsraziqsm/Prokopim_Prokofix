@@ -5,8 +5,8 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Periksa berkas · Seragamkan Berkas · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ kembali("Seragamkan Berkas", url_for('seragamkan_berkas.index')) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ kembali("Seragamkan Berkas", url_for('seragamkan_berkas.index')) }}</div>
 <h1 class="mb-1">Periksa hasil baca</h1>
 <p class="mb-6 text-redup">{{ sesi.berkas|length }} berkas dibaca</p>
 

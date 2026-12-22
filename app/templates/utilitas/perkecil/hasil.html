@@ -6,8 +6,8 @@
 {% set p = sesi.pengaturan %}
 {% block judul %}{{ "Memproses" if proses else "Hasil" }} · Perkecil Berkas · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ kembali("Perkecil Berkas", url_for('perkecil_berkas.index')) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ kembali("Perkecil Berkas", url_for('perkecil_berkas.index')) }}</div>
 <h1 class="mb-1">{{ "Memperkecil berkas" if proses else "Hasil perkecil berkas" }}</h1>
 <p class="mb-6 text-redup">
   {{ sesi.berkas|length }} berkas ·

@@ -15,8 +15,8 @@
 </label>
 {%- endmacro %}
 
+{% block remah %}{{ remah(remah_pengaturan("cadangan") + [("Cadangan", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-4">{{ remah(remah_pengaturan("cadangan") + [("Cadangan", None)]) }}</div>
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
   <h1>Cadangan</h1>
   <form method="post" action="{{ url_for('cadangan.kunci_kembali') }}" class="flex flex-wrap items-center gap-3">

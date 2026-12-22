@@ -4,8 +4,8 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Daftar Hadir Lembur · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Daftar Hadir Lembur", None)]) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ breadcrumb([("Alat", url_for('utama.alat')), ("Daftar Hadir Lembur", None)]) }}</div>
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <h1>Daftar Hadir Lembur</h1>
   <a href="{{ url_for('buat_spt.baru', daftar_hadir=1) }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>SPT baru dengan daftar hadir</span></a>

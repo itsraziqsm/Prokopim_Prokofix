@@ -780,6 +780,9 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Kolom baru pada tabel lama: tambahkan ke `KOLOM_SUSULAN` di `db.py` (ALTER TABLE otomatis).
 - **Notifikasi**: server `flash(pesan, "sukses"|"info"|"galat")`; JS `window.notifikasi(pesan, jenis)`.
   Tampil pop-up kanan atas (fixed), jangan pakai alert inline untuk pesan umum. Galat per-field tetap inline (makro `field`).
+- **Breadcrumb di bilah atas**: tulis `{% block remah %}{{ breadcrumb([...]) }}{% endblock %}` (atau `kembali(...)`), BUKAN di
+  dalam `konten`. base.html menampilkannya sebagai bilah selebar konten di paling atas (setinggi profil sidebar, ikut tergulir,
+  tidak dicetak): ikon rumah › induk berupa keping / halaman ini berwarna aksen. Halaman tingkat atas tidak memakai bilah.
 - **Komponen ulang-pakai** di `komponen/ui.html`: `lencana`, `kartu_modul`, `breadcrumb`, `kembali(label, url)` (satu tautan
   kembali untuk halaman yang lebih dalam dari tingkat kedua, mis. halaman materi/instansi), `tombol`, `toast`, `field` (+ `placeholder`,
   `label_tersembunyi` untuk isian di dalam tabel yang sudah punya judul kolom),

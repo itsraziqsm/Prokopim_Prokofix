@@ -5,8 +5,8 @@
 {% set proses = data.status == "proses" %}
 {% block judul %}{{ "Membuat ulang Word" if proses else "Hasil buat ulang Word" }} · Arsip Lembur · {{ nama_aplikasi }}{% endblock %}
 
+{% block remah %}{{ kembali("Arsip Lembur", url_for('arsip_liputan.index')) }}{% endblock %}
 {% block konten %}
-<div class="mb-6">{{ kembali("Arsip Lembur", url_for('arsip_liputan.index')) }}</div>
 <h1 class="mb-1">{{ "Membuat ulang Word" if proses else "Hasil buat ulang Word" }}</h1>
 <p class="mb-6 text-redup">{{ data.hasil|length }} kegiatan dipilih</p>
 
