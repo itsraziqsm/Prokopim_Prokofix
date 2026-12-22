@@ -71,12 +71,17 @@
       <legend class="float-left w-full pt-4 font-semibold sm:hidden">{{ label[j] }}</legend>
       <p class="hidden pt-8 font-semibold sm:col-span-3 sm:block" aria-hidden="true">{{ label[j] }}</p>
       <div class="min-w-0 sm:col-span-4">
+        {% if j in awalan %}
         <label for="f-{{ j }}-nomor" class="label">Nomor</label>
         <div class="flex min-w-0">
-          {% if awalan[j] %}<span id="awalan-{{ j }}" class="flex shrink-0 items-center rounded-l-lg border border-r-0 border-garis-kuat bg-permukaan-2 px-3 text-sm text-redup">{{ awalan[j] }}</span>{% endif %}
-          <input id="f-{{ j }}-nomor" name="{{ j }}_nomor" class="input min-w-0 {{ 'rounded-l-none' if awalan[j] }}" value="{{ isian[j ~ '_nomor'] }}" maxlength="120" autocomplete="off"
-                 {% if awalan[j] %}aria-describedby="awalan-{{ j }}"{% endif %}>
+          <span id="awalan-{{ j }}" class="flex shrink-0 items-center rounded-l-lg border border-r-0 border-garis-kuat bg-permukaan-2 px-3 text-sm text-redup">{{ awalan[j] }}</span>
+          <input id="f-{{ j }}-nomor" name="{{ j }}_nomor" class="input min-w-0 rounded-l-none" value="{{ isian[j ~ '_nomor'] }}" maxlength="120" autocomplete="off"
+                 aria-describedby="awalan-{{ j }}">
         </div>
+        {% else %}
+        <p class="label">Nomor</p>
+        <p class="flex min-h-10 items-center text-redup">Sama dengan surat pengantar</p>
+        {% endif %}
       </div>
       <div class="min-w-0 sm:col-span-4">
         <label for="f-{{ j }}-tanggal" class="label">Tanggal</label>

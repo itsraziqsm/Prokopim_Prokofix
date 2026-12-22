@@ -17,7 +17,7 @@ def _cari(kueri, pengguna_id, batas, mulai=0):
     orang = ("COALESCE((SELECT group_concat(COALESCE(s.nama, p.nama) || ' ' || COALESCE(s.nip, p.nip), ', ') FROM presensi_pegawai p "
              "LEFT JOIN spt_petugas s ON s.id = p.petugas_id WHERE p.paket_id = k.id), '')")
     syarat, p_syarat = modul_kueri.syarat_sql(
-        kueri, f"({judul} || ' ' || k.nota_nomor || ' ' || k.pengantar_nomor || ' ' || k.keterangan_nomor || ' ' || {orang})", [])
+        kueri, f"({judul} || ' ' || k.nota_nomor || ' ' || k.pengantar_nomor || ' ' || {orang})", [])
     skor, p_skor = modul_kueri.skor_sql(kueri, judul)
     total, baris = jalankan(
         ambil_db(), f"""SELECT k.id, k.bulan, {skor} AS skor, COUNT(*) OVER () AS total_cocok,

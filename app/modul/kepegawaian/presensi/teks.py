@@ -14,7 +14,8 @@ ALASAN_FOTO = ALASAN + " (Timestamp)"
 RESIGN = "RESIGN"
 
 # Bagian nomor surat yang tetap; pengguna hanya mengisi sambungannya
-AWALAN_NOMOR = {"nota": "800.1.13.2/", "pengantar": "", "keterangan": "800.1.11.1/"}
+# Surat keterangan adalah LAMPIRAN surat pengantar: nomornya selalu nomor surat pengantar, tanpa isian sendiri
+AWALAN_NOMOR = {"nota": "800.1.13.2/", "pengantar": "800.1.11.1/"}
 JENIS = {"nota": "Nota dinas", "pengantar": "Surat pengantar", "keterangan": "Surat keterangan", "foto": "Foto timestamp"}
 _NAMA_BERKAS = {
     "nota": "1. Nota Dinas Gaji PPPK Paruh Waktu {p}",

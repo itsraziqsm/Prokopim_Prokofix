@@ -16,6 +16,7 @@ from lxml import etree
 from PIL import Image
 from pypdf import PdfReader
 
+from app import create_app
 from app.cadangan import basisdata
 from app.modul.buat_spt import pengaturan
 from app.modul.buat_spt.dokumen import teks_paragraf
@@ -207,13 +208,17 @@ class UjiWeb(DasarPresensi):
                      **{f"foto_{foto[0][0]}": "2026-09-02:masuk", f"foto_{foto[1][0]}": "2026-09-04:pulang"})
         self.assertTrue(r.location.endswith(f"/pegawai/{self.orang('Citra Lestari')}"))
         self.isi(pid, "Citra Lestari", resign="1")
-        r = self.kirim(f"/{pid}/proses", format="word", penandatangan_id="1", nota_nomor="800.1.13.2/112", keterangan_nomor="45",
+        r = self.kirim(f"/{pid}/proses", format="word", penandatangan_id="1", nota_nomor="800.1.13.2/112", pengantar_nomor="800.1.11.1/45",
                        pengantar_tanggal="2026-10-12")
         self.assertTrue(r.location.endswith("#hasil"))
         self.assertEqual(self.sql("SELECT nota_nomor, status, perlu_buat FROM presensi_paket"), [("112", "sukses", 0)])
         folder = self.instance / "data/presensi" / str(pid) / "hasil"
         self.assertEqual(sorted(f.suffix for f in folder.iterdir()), [".docx", ".docx", ".docx", ".pdf"])
         self.assertIn("800.1.13.2/112", semua_teks(folder / (teks.nama_berkas("nota", "2026-09") + ".docx")))
+        # Surat keterangan = lampiran surat pengantar: nomornya sama
+        self.assertIn("Nomor: 800.1.11.1/45", semua_teks(folder / (teks.nama_berkas("pengantar", "2026-09") + ".docx")))
+        self.assertIn("Lampiran : 800.1.11.1/45", semua_teks(folder / (teks.nama_berkas("keterangan", "2026-09") + ".docx")))
+        self.assertNotIn('name="keterangan_nomor"', self.teks(f"/{pid}"))
         ket = semua_teks(folder / (teks.nama_berkas("keterangan", "2026-09") + ".docx"))
         self.assertEqual((ket.count("(Timestamp)"), ket.count("RESIGN")), (1, 3))
         self.assertIn("12 Oktober 2026", semua_teks(folder / (teks.nama_berkas("pengantar", "2026-09") + ".docx")))
@@ -279,6 +284,15 @@ class UjiWeb(DasarPresensi):
         self.kirim("/hapus", paket=str(pid))
         self.assertFalse(folder.parent.exists())
         self.assertEqual(self.sql("SELECT COUNT(*) FROM presensi_paket")[0][0], 0)
+
+    def test_nomor_lama_disatukan_saat_aplikasi_dinyalakan(self):
+        self.paket()
+        for lama, hasil in ((("", "45"), "45"), (("800.1.11.1/7", ""), "7"), (("8", "9"), "8"), (("3", "3"), "3")):
+            self.sql(f"UPDATE presensi_paket SET pengantar_nomor = '{lama[0]}', keterangan_nomor = '{lama[1]}', perlu_buat = 0")
+            for _ in range(2):
+                create_app(instance_path=str(self.instance))
+            self.assertEqual(self.sql("SELECT pengantar_nomor, keterangan_nomor, perlu_buat FROM presensi_paket"),
+                             [(hasil, hasil, int(lama != ("3", "3")))])
 
     def test_tanggal_foto_lewat_modal_satu_presensi_satu_foto(self):
         pid = self.paket()

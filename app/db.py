@@ -239,9 +239,9 @@ CREATE TABLE IF NOT EXISTS presensi_paket (
     bulan               TEXT NOT NULL,                -- periode YYYY-MM (tetap sejak paket dibuat)
     nota_nomor          TEXT NOT NULL DEFAULT '',     -- sambungan "800.1.13.2/"; kosong = diisi tangan
     nota_tanggal        TEXT NOT NULL DEFAULT '',     -- YYYY-MM-DD atau kosong
-    pengantar_nomor     TEXT NOT NULL DEFAULT '',
+    pengantar_nomor     TEXT NOT NULL DEFAULT '',     -- sambungan "800.1.11.1/"
     pengantar_tanggal   TEXT NOT NULL DEFAULT '',
-    keterangan_nomor    TEXT NOT NULL DEFAULT '',     -- sambungan "800.1.11.1/"
+    keterangan_nomor    TEXT NOT NULL DEFAULT '',     -- selalu = pengantar_nomor (lampirannya)
     keterangan_tanggal  TEXT NOT NULL DEFAULT '',
     penandatangan_id    INTEGER REFERENCES spt_penandatangan(id) ON DELETE SET NULL,
     penandatangan       TEXT NOT NULL DEFAULT '{}',   -- JSON salinan {jabatan, nama, pangkat, nip}
@@ -457,6 +457,12 @@ def siapkan_db(app):
         db.execute("PRAGMA journal_mode = WAL")
         db.executescript(SKEMA)
         _tambah_kolom_susulan(db)
+        # Presensi: surat keterangan = lampiran surat pengantar, jadi nomornya satu (data lama punya dua isian)
+        db.execute("UPDATE presensi_paket SET pengantar_nomor = substr(pengantar_nomor, 12), perlu_buat = 1 "
+                   "WHERE pengantar_nomor LIKE '800.1.11.1/%'")
+        db.execute("UPDATE presensi_paket SET pengantar_nomor = COALESCE(NULLIF(pengantar_nomor, ''), keterangan_nomor), "
+                   "keterangan_nomor = COALESCE(NULLIF(pengantar_nomor, ''), keterangan_nomor), perlu_buat = 1 "
+                   "WHERE pengantar_nomor <> keterangan_nomor")
         # Proses latar tidak bertahan bila aplikasi dimatikan; tandai batch yang tertinggal
         db.execute("UPDATE spt_batch SET status = 'gagal', tahap = NULL, "
                    "catatan = 'Proses terhenti karena aplikasi ditutup sebelum selesai.' WHERE status = 'proses'")

@@ -83,14 +83,15 @@ def _baca_paket(paket):
     f = request.form
     isian, galat = {}, {}
     for jenis in layanan.SURAT:
-        nomor = re.sub(r"\s+", " ", f.get(f"{jenis}_nomor", "")).strip()[:100]
-        awalan = teks.AWALAN_NOMOR[jenis]
-        isian[f"{jenis}_nomor"] = nomor[len(awalan):] if awalan and nomor.startswith(awalan) else nomor   # ditempel utuh
+        if jenis in teks.AWALAN_NOMOR:
+            nomor = re.sub(r"\s+", " ", f.get(f"{jenis}_nomor", "")).strip()[:100]
+            isian[f"{jenis}_nomor"] = nomor.removeprefix(teks.AWALAN_NOMOR[jenis])        # nomor ditempel utuh
         tanggal = f.get(f"{jenis}_tanggal", "").strip()
         try:
             isian[f"{jenis}_tanggal"] = date.fromisoformat(tanggal).isoformat() if tanggal else ""
         except ValueError:
             isian[f"{jenis}_tanggal"], galat[f"{jenis}_tanggal"] = tanggal[:10], "Tanggal tidak valid."
+    isian["keterangan_nomor"] = isian["pengantar_nomor"]                                  # lampiran surat pengantar
     ttd = f.get("penandatangan_id", "")
     isian["penandatangan_id"] = int(ttd) if ttd.isdigit() else None
     isian["format_keluaran"] = f.get("format") if f.get("format") in layanan.FORMAT_LABEL else paket["format_keluaran"]

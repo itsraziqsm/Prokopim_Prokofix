@@ -542,7 +542,8 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
                                  Pengantar, 3. Surat Keterangan (tabel), 4. Foto Timestamp. Paket HANYA milik pembuat (+ Admin). Tabel
                                  presensi_paket → presensi_pegawai → presensi_tanggal / presensi_foto (tanggal_id NULL = belum
                                  dipasangkan), presensi_berkas (satu baris per jenis). Folder dihitung dari id (TANPA kolom jalur).
-    teks.py                        murni: periode, nama berkas, awalan nomor tetap (800.1.13.2/ & 800.1.11.1/), hari ("Jum’at"), tanggal
+    teks.py                        murni: periode, nama berkas, awalan nomor tetap (nota 800.1.13.2/, surat pengantar 800.1.11.1/; surat
+                                   keterangan = LAMPIRAN surat pengantar → nomornya SAMA, tanpa isian sendiri), hari ("Jum’at"), tanggal
                                    surat kosong = ruang kosong + tahun (diisi tangan; nota kosong = kosong), minggu_kalender,
                                    tebak_waktu(nama berkas WhatsApp/kamera) → (tanggal, masuk < 12.00 | pulang | None)
     templat.py                     buat templat dari surat asli: python -m app.modul.kepegawaian.presensi.templat nota.docx

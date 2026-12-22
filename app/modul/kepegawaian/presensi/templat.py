@@ -17,6 +17,7 @@ from lxml import etree
 
 from ...buat_spt.dokumen import W, XML_SPACE, run_milik, teks_paragraf, w
 from ...buat_spt.templat import _kosongkan_penulis
+from .teks import AWALAN_NOMOR
 
 FOLDER = Path(__file__).resolve().parents[3] / "templat_docx"
 NAMA_TEMPLAT = {"nota": "presensi_nota.docx", "pengantar": "presensi_pengantar.docx",
@@ -141,7 +142,7 @@ def _pengantar(body):
         if teks.startswith("Medan,"):
             set_teks(p, "Medan, {tanggal}")
         elif teks.startswith("Nomor"):
-            _tambah_di_akhir(p, " {nomor}")
+            _tambah_di_akhir(p, ("" if AWALAN_NOMOR["pengantar"] in teks else " " + AWALAN_NOMOR["pengantar"]) + "{nomor}")
     _tanda_tangan(body, False)
 
 
