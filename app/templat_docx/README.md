@@ -53,6 +53,17 @@ Yang diisi aplikasi: `{nomor}`, `{tanggal_surat}`, `{kepada}` (tujuan surat), `{
 dan penandatangan tetap seperti contoh; ubah langsung di templat bila pejabatnya berganti (blok tanda tangan berada di
 tabel tanpa garis agar tidak terpisah antarhalaman).
 
+## jadwal_kegiatan.docx (Protokol › Jadwal Kegiatan)
+
+Templat tabel jadwal (F4 mendatar), dibuat dari contoh kantor (tidak disimpan di repo; font tertanam dibuang) dengan:
+
+```bash
+python -m app.modul.protokol.jadwal_kegiatan.templat "Contoh Jadwal.docx"
+```
+
+Penanda: `{judul}` dan satu baris tabel `{hari_tanggal}` `{no}` `{waktu}` `{hadir}` `{asal}` `{acara}` `{tempat}` `{disposisi}`
+`{keterangan}` `{pendamping}` yang digandakan per kegiatan. Warna judul kolom dan lebar kolom boleh diubah di Word.
+
 ## presensi_nota.docx, presensi_pengantar.docx, presensi_keterangan.docx (Kepegawaian › Laporan Presensi Mandiri)
 
 Templat paket presensi PPPK Paruh Waktu, dibuat dari tiga surat asli kantor (tidak disimpan di repo) dengan:

@@ -67,7 +67,7 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), "Protokol" (id protokol:
-                               Penggantian Boarding Pass), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
+                               Penggantian Boarding Pass, Jadwal Kegiatan), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
                                /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
@@ -386,7 +386,7 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  layanan.ekspor() → dibuat ulang, PermissionError (Word lama terbuka) → gagal; satu gagal tidak
                                  menghentikan yang lain. catat("Buat ulang Word massal") TANPA lokasi; pesan_selesai() = notifikasi
   buka_word.py                   "Buka Word" (tanpa Flask; dipakai juga Pemecah SPT): SALINAN sementara Word di
-                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT, "bp" = Boarding Pass, "dh" = Daftar Hadir; JENIS_SAH;
+                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT, "bp" = Boarding Pass, "dh" = Daftar Hadir, "jk" = Jadwal Kegiatan; JENIS_SAH;
                                  PDF juga boleh disalin)
                                  <nama asli>.docx, read-only (Word membuka Read-Only, Ctrl+S = Simpan Sebagai); berkas asli TIDAK
                                  PERNAH dibuka. siapkan_salinan() memakai ulang salinan yang mtime-nya >= Word asli (copy2; umur =
@@ -552,6 +552,23 @@ app/modul/protokol/            INDUK "Protokol" (id protokol) = judul kelompok d
 app/templates/protokol/boarding_pass/ index (riwayat: centang + Hapus terpilih, Word/PDF, Duplikat), form (kiri: Surat [nomor,
                                tanggal, tujuan, maskapai], Penerbangan [data-editor-penerbangan]; kanan: Keluaran [toggle Ukuran kertas
                                F4/A4 + Format, form="form-bp"] + tombol Buat, Hasil [Buka dokumen, Cetak dokumen, unduh, Duplikat, Hapus])
+  jadwal_kegiatan/               Fitur anak "Jadwal Kegiatan" (id jadwal_kegiatan) — blueprint "jadwal_kegiatan" di /protokol/jadwal: tabel
+                                 jadwal pimpinan F4 mendatar. Satu jadwal = beberapa tanggal = beberapa kegiatan. DATA BERSAMA semua akun yang
+                                 diberi fitur ini + Admin (BUKAN data tim, tanpa kolom tim; berkas.ALAT_TERBUKA). Semua kolom diketik
+                                 manual kecuali NO (mulai 1 per tanggal) & nama hari. WARNA teks Pasti/Tentatif sengaja BELUM ada (menyusul).
+    teks.py                        murni: KOLOM (8 isian), rapikan() (baris dipertahankan), judul_bawaan (tahun dari tanggal), rentang(),
+                                   nama_dasar(), cuplikan() (teks untuk Cari; bukan JSON agar nama kolom tidak ikut cocok)
+    templat.py                     templat dari contoh kantor: dua tabel contoh digabung jadi satu, judul kolom berulang, font tertanam dibuang
+    dokumen.py                     SATU BARIS TABEL PER KEGIATAN (kolom selalu sejajar; tanpa garis antarkegiatan setanggal, sel tanggal
+                                   vMerge, cantSplit, keepNext); tanggal > 1 halaman dibagi bagi_halaman() [perkiraan tinggi] -> tabel baru
+                                   di halaman baru + "(lanjutan)"; "Titik Kumpul" di Tempat tebal + garis bawah
+    layanan.py                     tabel jadwal_kegiatan (hari = JSON), berkas instance/data/jadwal_kegiatan/<id>/; bentrok(): jadwal sudah diubah
+                                   ORANG LAIN sejak formulir dibuka (isian tersembunyi versi = diubah) -> 409 + peringatan, kiriman kedua menimpa
+    routes.py                      "" (daftar ?q=), /baru (?salin=), POST /proses, /<id> (+ /proses, /cetak, /buka/<docx|pdf> [salinan "jk"],
+                                   /unduh/<docx|pdf>), POST /hapus (jadwal=<id>). Isian: jk_tanggal[] + kolom paralel jk_<kolom>[] + jk_hari[]
+                                   (urutan tanggal pemilik kegiatan); BATAS_BAGIAN_FORM/BATAS_TEKS_FORM dipasang di create_app
+app/templates/protokol/jadwal_kegiatan/ index, form (app.js bagian 37 form[data-editor-jadwal]: tambah/naik/turun/hapus kegiatan & tanggal,
+                               tanggal baru = besoknya, tahun di ujung judul mengikuti tanggal)
 app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman Alat; SEMUA_BLUEPRINT didaftarkan di create_app.
   presensi/                      Fitur anak "Laporan Presensi Mandiri" (id presensi_mandiri) — blueprint "presensi_mandiri" di
                                  /kepegawaian/presensi: paket bulanan PPPK Paruh Waktu yang tidak presensi = 1. Nota Dinas, 2. Surat
@@ -659,6 +676,7 @@ app/templates/arsip_liputan/   index (arsip dikelompokkan per bulan kegiatan, te
 app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat README di folder itu)
 app/templat_docx/spt.docx      TEMPLAT SPT berpenanda (hasil templat.py; ikut Cadangan seperti templat lain)
 app/templat_docx/daftar_hadir.docx  TEMPLAT Daftar Hadir Lembur (hasil templat_hadir.py; boleh disunting di Word, penanda tetap)
+app/templat_docx/jadwal_kegiatan.docx  TEMPLAT Jadwal Kegiatan (hasil protokol/jadwal_kegiatan/templat.py)
 app/templat_docx/boarding_pass.docx  TEMPLAT surat pengganti boarding pass (hasil protokol/boarding_pass/templat.py)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; juga fragmen /arsip/pohon), ui.html (makro), ikon.html (SVG)
@@ -683,6 +701,7 @@ instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu ber
 instance/tmp/perkecil_berkas/<token>/          sesi Perkecil Berkas (sesi.json, sumber/, hasil/), > 24 jam dihapus; tidak dicadangkan
 instance/tmp/seragamkan_berkas/<token>/        sesi Seragamkan Berkas (sesi.json, foto/), > 24 jam dihapus; tidak dicadangkan
 instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
+instance/data/jadwal_kegiatan/<id>/            Word/PDF Jadwal Kegiatan
 instance/data/presensi/<id>/{foto,hasil}/      foto timestamp (nama acak) & berkas paket Presensi
 instance/tmp/cetak/<token>/                    PDF sementara Ctrl+P (cetak.pdf + pemilik.json), > 1 jam dihapus
 instance/tmp/buat_ulang_lembur/<token>.json    status "Buat ulang Word terpilih" Arsip Lembur, > 24 jam dihapus
@@ -723,6 +742,8 @@ tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto
 tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari contoh, pengisi & ukuran F4/A4, tata letak PDF lewat
                                LibreOffice [blok tanda tangan utuh; dilewati bila tidak ada], alur web, validasi, duplikat,
                                hapus, milik pengguna, Cari, Cadangan)
+tests/test_jadwal_kegiatan.py  uji Jadwal Kegiatan (teks, templat, baris & bagi halaman, tata letak PDF juga dengan font lebar, alur web,
+                               data bersama pemegang fitur, bentrok, multipart > 1.000 isian, Cari, Arsip)
 tests/test_presensi.py         uji Laporan Presensi Mandiri (teks, templat tanpa data contoh, tabel, PDF foto, tata letak LibreOffice, alur
                                web, terkunci/PDF gagal, milik pengguna, Cari, Arsip, Cadangan); semua data fiktif
 tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
@@ -980,11 +1001,6 @@ Semua urusan server (systemd + gunicorn + nginx/Cloudflare Tunnel, `requirements
 `SUPERAPP_SERVER`/`SUPERAPP_HTTPS`/`SUPERAPP_PERCAYA_PROXY`, panduan `deploy/README.md`, pembersihan server
 `deploy/BERSIHKAN.md`) HANYA di branch `Deploy`. Jangan menambah berkas deploy ke `main`. Alur: kerjakan di `main` →
 gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree deploy → restart layanan.
-- **BELUM DIGABUNG KE `Deploy` (tertunda atas permintaan pengguna)** — `dc0572a` (2026-12-21) pemulihan cadangan
-  menolak saat aplikasi web menganggur (mode WAL). Selama tertunda, pemulihan di server harus didahului
-  `systemctl --user stop prokofix`. WAJIB MENGINGATKAN pengguna (sekali per sesi, di awal jawaban) bila: sudah
-  > 7 hari sejak tanggal di atas, ATAU pekerjaan menyentuh `app/cadangan/`, `app/db.py`, mode WAL/koneksi penjaga, atau
-  branch `Deploy`. Setelah digabung & dipasang di server, hapus butir ini.
 - Website live `prokofix.warkophajisobirin.fun` (Cloudflare Tunnel → `http://localhost:8000`) menjalankan branch
   `Deploy` dari **worktree terpisah** `/run/media/jiboziqma/Projects/Prokofix-deploy` (venv & `instance/` sendiri =
   DATA ASLI), lewat layanan systemd pengguna `prokofix` (`deploy/prokofix-laptop.service`). Folder repo utama

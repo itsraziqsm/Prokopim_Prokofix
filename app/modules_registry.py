@@ -267,6 +267,27 @@ MODUL = [
         ],
     },
     {
+        # Data bersama semua akun yang diberi fitur ini (app/fitur.py) + Admin, bukan milik satu tim
+        "id": "jadwal_kegiatan",
+        "nama": "Jadwal Kegiatan",
+        "deskripsi": "Tabel jadwal kegiatan pimpinan per tanggal, siap cetak di kertas F4.",
+        "tujuan": (
+            "Menyusun tabel jadwal kegiatan pimpinan seperti format kantor: satu jadwal memuat beberapa tanggal, "
+            "nomor kegiatan dan nama hari terisi otomatis, hasilnya Word dan/atau PDF F4 mendatar."
+        ),
+        "ikon": "kalender",
+        "status": "siap",
+        "url": "/protokol/jadwal",
+        "url_baru": "/protokol/jadwal/baru",   # Alt+Shift+N di halaman alat ini
+        "urutan": 2,
+        "induk": "protokol",
+        "rencana": [
+            "Beberapa tanggal dan kegiatan dalam satu jadwal",
+            "Keluaran Word dan/atau PDF, F4 mendatar",
+            "Daftar jadwal: edit ulang, duplikat, hapus",
+        ],
+    },
+    {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /alat#kepegawaian
         "id": "kepegawaian",
         "nama": "Kepegawaian",

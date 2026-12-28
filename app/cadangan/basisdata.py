@@ -23,7 +23,8 @@ PENANDA = "{instance}"
 TABEL_UTAMA = ("pengguna", "log_proses", "spt_batch", "spt", "liputan", "liputan_foto", "materi_podcast",
                "materi_instansi", "materi_pertanyaan", "gabung_hasil", "sumber_cari", "tokoh", "spt_buat", "spt_petugas",
                "spt_penandatangan", "boarding_pass", "alat_sematan", "alat_kunjungan", "akses_tambahan", "akses_fitur",
-               "presensi_paket", "presensi_pegawai", "presensi_tanggal", "presensi_foto", "presensi_berkas")
+               "presensi_paket", "presensi_pegawai", "presensi_tanggal", "presensi_foto", "presensi_berkas",
+               "jadwal_kegiatan")
 LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch": "batch SPT", "spt": "SPT",
                "liputan": "lembur", "liputan_foto": "foto lembur", "materi_podcast": "materi podcast",
                "materi_instansi": "instansi materi", "materi_pertanyaan": "pertanyaan materi",
@@ -33,7 +34,8 @@ LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch":
                "alat_sematan": "alat disematkan", "alat_kunjungan": "riwayat buka alat",
                "akses_tambahan": "akses tambahan akun", "akses_fitur": "fitur akun", "presensi_paket": "paket presensi",
                "presensi_pegawai": "pegawai di paket presensi", "presensi_tanggal": "tanggal tidak presensi",
-               "presensi_foto": "foto timestamp", "presensi_berkas": "berkas paket presensi"}
+               "presensi_foto": "foto timestamp", "presensi_berkas": "berkas paket presensi",
+               "jadwal_kegiatan": "jadwal kegiatan"}
 _TABEL_SISTEM = {"sqlite_sequence", "sqlite_stat1", "sqlite_stat4"}
 
 

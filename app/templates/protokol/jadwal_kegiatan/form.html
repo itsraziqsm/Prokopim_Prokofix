@@ -1,0 +1,167 @@
+{#- Formulir jadwal baru / tersimpan. Kiri: judul, lalu satu panel per tanggal berisi daftar kegiatan (app.js bagian 37
+    [data-editor-jadwal]); kanan: keluaran, tombol Buat, hasil. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak with context %}
+{% from "komponen/ikon.html" import ikon %}
+{% set judul_halaman = rekaman.rentang if rekaman else "Jadwal baru" %}
+{% set label_tombol = "Buat ulang jadwal" if rekaman else "Buat jadwal" %}
+{% set label_proses = "Membuat ulang jadwal…" if rekaman else "Membuat jadwal…" %}
+{% block judul %}{{ judul_halaman }} · Jadwal Kegiatan · {{ nama_aplikasi }}{% endblock %}
+
+{#- Satu isian kegiatan: teks satu baris atau textarea yang tinggi mengikuti isinya -#}
+{% macro isian_kolom(k, nilai, contoh, kelas="", baris=2, galat=None) -%}
+<label class="block {{ kelas }}">
+  <span class="label">{{ kolom[k] }}</span>
+  {% if baris == 1 -%}
+  <input name="jk_{{ k }}" type="text" class="input" value="{{ nilai or '' }}" maxlength="{{ maks_teks }}" autocomplete="off"{% if contoh %} placeholder="{{ contoh }}"{% endif %}>
+  {%- else -%}
+  <textarea name="jk_{{ k }}" rows="{{ baris }}" class="input field-sizing-content min-h-16 resize-y" maxlength="{{ maks_teks }}"{% if contoh %} placeholder="{{ contoh }}"{% endif %}{% if galat %} aria-invalid="true"{% endif %}>{{ nilai or '' }}</textarea>
+  {%- endif %}
+  {% if galat %}<span class="galat-field block">{{ galat }}</span>{% endif %}
+</label>
+{%- endmacro %}
+
+{#- Satu kegiatan; dipakai untuk isian dari server dan <template> kegiatan baru -#}
+{% macro baris_kegiatan(k, no, no_hari, galat=None) -%}
+<li class="grid gap-4 border-t border-garis pt-5" data-kegiatan>
+  <input type="hidden" name="jk_hari" value="{{ no_hari }}">
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="text-base font-semibold">Kegiatan <span class="tabular-nums" data-nomor-kegiatan>{{ no }}</span></h3>
+    <div class="flex" hidden data-aksi-kegiatan>
+      <button type="button" class="tombol tombol-teks min-h-10 px-2" data-naik-kegiatan aria-label="Naikkan kegiatan {{ no }}" title="Naikkan">{{ ikon("naik", "size-4") }}</button>
+      <button type="button" class="tombol tombol-teks min-h-10 px-2" data-turun-kegiatan aria-label="Turunkan kegiatan {{ no }}" title="Turunkan">{{ ikon("turun", "size-4") }}</button>
+      <button type="button" class="tombol tombol-teks min-h-10 px-2 text-bahaya-teks" data-hapus-kegiatan aria-label="Hapus kegiatan {{ no }}" title="Hapus kegiatan">{{ ikon("hapus", "size-4") }}</button>
+    </div>
+  </div>
+  <div class="grid gap-4 sm:grid-cols-4">
+    {{ isian_kolom("waktu", k.waktu, "11.00 – Selesai", baris=1) }}
+    {{ isian_kolom("hadir", k.hadir, "11.00", baris=1) }}
+    {{ isian_kolom("asal", k.asal, None, "sm:col-span-2", baris=1) }}
+    {{ isian_kolom("acara", k.acara, None, "sm:col-span-2", baris=3, galat=galat) }}
+    {{ isian_kolom("tempat", k.tempat, None, "sm:col-span-2", baris=3) }}
+    {{ isian_kolom("disposisi", k.disposisi, None, "sm:col-span-2") }}
+    {{ isian_kolom("keterangan", k.keterangan, None, "sm:col-span-2") }}
+    {{ isian_kolom("pendamping", k.pendamping, "Ast. Pem, Pol PP, Dishub, Kominfo", "sm:col-span-4") }}
+  </div>
+</li>
+{%- endmacro %}
+
+{#- Satu tanggal beserta kegiatannya -#}
+{% macro panel_hari(h, no_hari, galat=None, galat_kegiatan={}) -%}
+<section class="panel mb-6 grid gap-5" data-hari aria-label="Tanggal {{ no_hari + 1 }}">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <label class="block w-full max-w-56">
+      <span class="label">Tanggal</span>
+      <input name="jk_tanggal" type="date" class="input" value="{{ h.tanggal or '' }}" {% if galat %}aria-invalid="true"{% endif %}>
+      {% if galat %}<span class="galat-field block">{{ galat }}</span>{% endif %}
+    </label>
+    <button type="button" class="tombol tombol-teks text-bahaya-teks" hidden data-hapus-hari>{{ ikon("hapus", "size-4") }}<span>Hapus tanggal</span></button>
+  </div>
+  <ol class="grid list-none gap-6 p-0" data-daftar-kegiatan>
+    {% for k in h.kegiatan or [{}] %}{{ baris_kegiatan(k, loop.index, no_hari, galat_kegiatan.get((no_hari, loop.index0))) }}{% endfor %}
+  </ol>
+  <div hidden data-wadah-tambah-kegiatan>
+    <button type="button" class="tombol tombol-sekunder" data-tambah-kegiatan>{{ ikon("plus", "size-4") }}<span>Tambah kegiatan</span></button>
+  </div>
+</section>
+{%- endmacro %}
+
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Jadwal Kegiatan", url_for('jadwal_kegiatan.index')), (judul_halaman, None)]) }}{% endblock %}
+{% block konten %}
+<h1 class="mb-6 wrap-break-word">{{ judul_halaman }}</h1>
+
+{% if peringatan %}
+<div class="mb-6">{{ alert(peringatan ~ " Isian Anda di bawah belum disimpan. Klik Buat ulang jadwal untuk menimpa perubahan itu, atau muat ulang halaman ini untuk memakai versi terbaru.", "peringatan") }}</div>
+{% endif %}
+
+<div class="grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
+{# Panel kanan ditulis lebih dulu agar di ponsel tombol & hasil tampil di atas formulir #}
+<aside id="hasil" aria-label="Keluaran dan hasil jadwal"
+       class="grid content-start gap-5 lg:sticky lg:top-0 lg:col-start-3 lg:row-start-1 lg:-mt-6 lg:max-h-dvh lg:overflow-y-auto lg:py-6">
+  <section class="panel grid gap-4 p-5!" aria-labelledby="judul-keluaran">
+    <h2 id="judul-keluaran" class="text-lg">Keluaran</h2>
+    <fieldset>
+      <legend class="label">Format</legend>
+      <div class="grid gap-2">
+        {% for nilai, label in format_label.items() %}
+        <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-garis bg-permukaan px-3 py-2 transition-colors
+                      hover:border-garis-kuat has-checked:border-aksen has-checked:bg-aksen-lembut
+                      has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-aksen">
+          <input type="radio" name="format" value="{{ nilai }}" form="form-jadwal" class="size-4 accent-aksen focus-visible:outline-none" {% if isian.format_keluaran == nilai %}checked{% endif %}>
+          <span class="font-medium">{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      {% if not pengonversi %}
+      <div class="mt-3">{{ alert("Microsoft Word dan LibreOffice tidak ditemukan, jadi PDF belum bisa dibuat. Bila memilih PDF, hasilnya tetap berupa Word.", "peringatan") }}</div>
+      {% endif %}
+    </fieldset>
+    {% if not ada_templat %}{{ alert("Templat app/templat_docx/jadwal_kegiatan.docx tidak ditemukan. Lihat README di folder itu.", "galat") }}{% endif %}
+    <button type="submit" form="form-jadwal" class="tombol tombol-primer w-full"
+            data-tombol-progres="{{ label_proses }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ label_tombol }}</span></button>
+  </section>
+
+  {% if rekaman %}
+  <section class="panel grid gap-3 p-5!" aria-labelledby="judul-hasil">
+    <h2 id="judul-hasil" class="text-lg">Hasil</h2>
+    {{ jejak(rekaman) }}
+    {% if rekaman.status == "sebagian" and rekaman.catatan %}{{ alert(rekaman.catatan, "peringatan") }}{% endif %}
+    {% if boleh_buka %}{{ tombol_buka_dokumen(
+         url_for('jadwal_kegiatan.buka', jadwal_id=rekaman.id, jenis='docx') if rekaman.jalur_docx,
+         url_for('jadwal_kegiatan.buka', jadwal_id=rekaman.id, jenis='pdf') if rekaman.jalur_pdf) }}{% endif %}
+    {% if rekaman.jalur_docx or rekaman.jalur_pdf %}{{ tombol_cetak() }}{% endif %}
+    {% if rekaman.jalur_docx %}
+    <a data-unduh href="{{ url_for('jadwal_kegiatan.unduh', jadwal_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    {% endif %}
+    {% if rekaman.jalur_pdf %}
+    <a data-unduh href="{{ url_for('jadwal_kegiatan.unduh', jadwal_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF</span></a>
+    {% endif %}
+    {% if not rekaman.jalur_docx and not rekaman.jalur_pdf %}<p class="text-sm text-redup">Berkas tidak ditemukan. Buat ulang jadwal.</p>{% endif %}
+    <div class="grid gap-1 border-t border-garis pt-3">
+      <a href="{{ url_for('jadwal_kegiatan.baru', salin=rekaman.id) }}" class="tombol tombol-teks justify-start">{{ ikon("salin", "size-4") }}<span>Duplikat</span></a>
+      <form method="post" action="{{ url_for('jadwal_kegiatan.hapus') }}"
+            data-konfirmasi="Hapus jadwal {{ rekaman.rentang }} beserta berkas Word/PDF-nya? Jadwal ini juga hilang untuk pengguna lain."
+            data-konfirmasi-judul="Hapus jadwal" data-konfirmasi-tombol="Hapus">
+        {{ csrf_field() }}
+        <input type="hidden" name="jadwal" value="{{ rekaman.id }}">
+        <button type="submit" class="tombol tombol-teks w-full justify-start text-bahaya-teks">{{ ikon("hapus", "size-4") }}<span>Hapus</span></button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+</aside>
+
+<div class="min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
+<form id="form-jadwal" method="post" novalidate data-jaga-perubahan data-editor-jadwal
+      data-maks-hari="{{ maks_hari }}" data-maks-kegiatan="{{ maks_kegiatan }}"
+      {% if rekaman %}data-cetak-url="{{ url_for('jadwal_kegiatan.cetak_jadwal', jadwal_id=rekaman.id) }}"{% endif %}
+      action="{{ url_for('jadwal_kegiatan.proses_ulang', jadwal_id=rekaman.id) if rekaman else url_for('jadwal_kegiatan.proses_baru') }}">
+  {{ csrf_field() }}
+  {% if rekaman %}<input type="hidden" name="versi" value="{{ versi }}">{% endif %}
+
+  <section class="panel mb-6">
+    <label for="f-judul" class="label">Judul</label>
+    <input id="f-judul" name="judul" type="text" class="input" value="{{ isian.judul or '' }}" maxlength="120" autocomplete="off"
+           placeholder="{{ judul_awal }}" data-judul-jadwal>
+  </section>
+
+  {% if galat.hari %}<p class="galat-field mt-0 mb-4">{{ galat.hari }}</p>{% endif %}
+  <div data-daftar-hari>
+    {% for h in isian.hari or [{}] %}{{ panel_hari(h, loop.index0, galat_baris.hari.get(loop.index0), galat_baris.kegiatan) }}{% endfor %}
+  </div>
+  <template id="cetakan-hari">{{ panel_hari({}, 0) }}</template>
+  <template id="cetakan-kegiatan">{{ baris_kegiatan({}, 0, 0) }}</template>
+  <p class="sr-only" aria-live="polite" data-pengumuman-jadwal></p>
+
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <div hidden data-wadah-tambah-hari>
+      <button type="button" class="tombol tombol-sekunder" data-tambah-hari>{{ ikon("plus", "size-4") }}<span>Tambah tanggal</span></button>
+    </div>
+    <button type="submit" class="tombol tombol-primer"
+            data-tombol-progres="{{ label_proses }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ label_tombol }}</span></button>
+    <p class="text-sm text-redup" data-tanda-berubah hidden>Ada perubahan yang belum dibuat menjadi dokumen.</p>
+  </div>
+</form>
+</div>
+</div>
+{% endblock %}
