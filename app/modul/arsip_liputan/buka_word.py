@@ -87,7 +87,7 @@ def buka_berkas(jalur):
 
 
 # ---------- Salinan ----------
-JENIS_SAH = ("", "spt", "bp", "dh")   # dh = Daftar Hadir Lembur (id spt_buat)
+JENIS_SAH = ("", "spt", "bp", "dh", "jk")   # jk = Jadwal Kegiatan; dh = Daftar Hadir Lembur (id spt_buat)
 
 
 def _awalan(jenis, id_):

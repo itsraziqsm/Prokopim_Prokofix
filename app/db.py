@@ -231,6 +231,27 @@ CREATE TABLE IF NOT EXISTS boarding_pass (
 );
 CREATE INDEX IF NOT EXISTS idx_boarding_pass_pengguna ON boarding_pass (pengguna_id, id DESC);
 
+-- Protokol > Jadwal Kegiatan. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
+-- Berkas di instance/data/jadwal_kegiatan/<id>/ (folder dihitung dari id, tanpa kolom jalur).
+CREATE TABLE IF NOT EXISTS jadwal_kegiatan (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengguna_id      INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,   -- pembuat
+    judul            TEXT NOT NULL,                -- mis. "KEGIATAN WALIKOTA 2026"
+    hari             TEXT NOT NULL DEFAULT '[]',   -- JSON [{tanggal, kegiatan: [{waktu, hadir, asal, acara, ...}]}]
+    tanggal_awal     TEXT NOT NULL,                -- YYYY-MM-DD, tanggal terkecil & terbesar di hari
+    tanggal_akhir    TEXT NOT NULL,
+    cuplikan         TEXT NOT NULL DEFAULT '',     -- teks polos semua isian (untuk pencarian)
+    format_keluaran  TEXT NOT NULL DEFAULT 'keduanya', -- word | pdf | keduanya
+    nama_docx        TEXT,
+    nama_pdf         TEXT,
+    status           TEXT NOT NULL DEFAULT 'sukses', -- sukses | sebagian (PDF gagal, Word saja)
+    catatan          TEXT,
+    dibuat           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh      INTEGER                       -- pengguna terakhir yang mengubah
+);
+CREATE INDEX IF NOT EXISTS idx_jadwal_kegiatan_tanggal ON jadwal_kegiatan (tanggal_awal DESC, id DESC);
+
 -- Kepegawaian > Laporan Presensi Mandiri: satu paket = satu bulan. Hanya milik pembuatnya (Admin melihat semua).
 -- Berkas di instance/data/presensi/<id>/{foto,hasil} (folder dihitung dari id, tanpa kolom jalur).
 CREATE TABLE IF NOT EXISTS presensi_paket (

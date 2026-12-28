@@ -119,6 +119,10 @@ def create_app(konfigurasi=None, instance_path=None):
     def batas_unggahan():
         if request.endpoint in batas_khusus:
             request.max_content_length = batas_khusus[request.endpoint]
+        # Formulir dengan banyak isian: bawaan Werkzeug 1.000 bagian (multipart, dipakai Ctrl+P) & 500 kB teks
+        if request.blueprint == "jadwal_kegiatan":
+            request.max_form_parts = protokol.jadwal_kegiatan.routes.BATAS_BAGIAN_FORM
+            request.max_form_memory_size = protokol.jadwal_kegiatan.routes.BATAS_TEKS_FORM
 
     app.register_blueprint(auth.bp)
     app.before_request(progres.mulai)           # setelah penjaga login: progres tombol (app/progres.py)

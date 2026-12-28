@@ -7,6 +7,7 @@ Setiap baris = satu dokumen hasil (Word dan/atau PDF), dengan tautan unduh & hal
 Hak lihat (app/akses.py):
   - Arsip Lembur & Materi Podcast = data TIM (anggota tim yang tercatat di kolom tim).
   - Buat SPT (+ Daftar Hadir Lembur), Pemecah SPT, Boarding Pass, Presensi Mandiri, Gabungkan PDF = HANYA milik pengguna yang masuk.
+  - Jadwal Kegiatan = semua akun yang diberi alat itu.
   - Admin melihat semuanya (kecuali mode "milik").
   - Alat yang tidak diberikan ke akun (app/fitur.py) tidak pernah ikut.
   - mode "milik" (Histori berkas di Beranda) = hanya berkas yang DIBUAT pengguna ini, di semua alat.
@@ -25,10 +26,12 @@ from .waktu import BULAN
 
 # Alat yang berkasnya dibagi bersama satu tim (kolom tim)
 ALAT_BERSAMA = ("arsip_liputan", "materi_podcast")
+# Alat yang berkasnya terlihat oleh SEMUA akun yang diberi alat itu (tanpa tim; _gabungan sudah menyaring fitur)
+ALAT_TERBUKA = ("jadwal_kegiatan",)
 
 # Urutan alat di pohon Direktori & filter Arsip (id modul registry)
 ALAT_BERKAS = ("arsip_liputan", "buat_spt", "daftar_hadir", "pemecah_spt", "materi_podcast", "boarding_pass",
-               "presensi_mandiri", "gabung_dokumen")
+               "jadwal_kegiatan", "presensi_mandiri", "gabung_dokumen")
 
 
 def alat_terlihat():
@@ -60,6 +63,9 @@ _SUMBER = {
     "boarding_pass": """SELECT 'boarding_pass', bp.id, NULL, COALESCE(bp.nama_docx, bp.nama_pdf), bp.nama_docx IS NOT NULL,
         bp.nama_pdf IS NOT NULL, bp.diubah, bp.tanggal_surat, bp.pengguna_id, NULL
         FROM boarding_pass bp WHERE COALESCE(bp.nama_docx, bp.nama_pdf) IS NOT NULL""",
+    "jadwal_kegiatan": """SELECT 'jadwal_kegiatan', jk.id, NULL, COALESCE(jk.nama_docx, jk.nama_pdf), jk.nama_docx IS NOT NULL,
+        jk.nama_pdf IS NOT NULL, jk.diubah, jk.tanggal_awal, jk.pengguna_id, NULL
+        FROM jadwal_kegiatan jk WHERE COALESCE(jk.nama_docx, jk.nama_pdf) IS NOT NULL""",
     "presensi_mandiri": """SELECT 'presensi_mandiri', pb.id, pk.id, COALESCE(pb.nama_docx, pb.nama_pdf),
         pb.nama_docx IS NOT NULL, pb.nama_pdf IS NOT NULL, pb.dibuat, NULL, pk.pengguna_id, NULL
         FROM presensi_berkas pb JOIN presensi_paket pk ON pk.id = pb.paket_id""",
@@ -99,6 +105,9 @@ def _url(alat, ref, grup, word, pdf):
     if alat == "boarding_pass":
         u = lambda j: url_for("boarding_pass.unduh", surat_id=ref, jenis=j)  # noqa: E731
         return url_for("boarding_pass.detail", surat_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
+    if alat == "jadwal_kegiatan":
+        u = lambda j: url_for("jadwal_kegiatan.unduh", jadwal_id=ref, jenis=j)  # noqa: E731
+        return url_for("jadwal_kegiatan.detail", jadwal_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
     if alat == "presensi_mandiri":
         u = lambda j: url_for("presensi_mandiri.unduh", berkas_id=ref, jenis=j)  # noqa: E731
         return url_for("presensi_mandiri.detail", paket_id=grup) + "#hasil", word and u("docx"), pdf and u("pdf")
@@ -140,6 +149,7 @@ def _syarat_lihat(pengguna_id, mode):
         s_tim, p_tim = akses.syarat_tim("tim", a)
         bagian.append(f"(alat = '{a}' AND {s_tim})")
         param += p_tim
+    bagian += [f"alat = '{a}'" for a in ALAT_TERBUKA]
     return (f"({' OR '.join(bagian)} OR (alat NOT IN ({bersama}) AND pengguna_id = ?))", [*param, pengguna_id])
 
 

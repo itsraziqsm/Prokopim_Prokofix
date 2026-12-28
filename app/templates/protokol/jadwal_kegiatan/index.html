@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Jadwal Kegiatan · {{ nama_aplikasi }}{% endblock %}
+
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Jadwal Kegiatan", None)]) }}{% endblock %}
+{% block konten %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <h1>Jadwal Kegiatan</h1>
+  <a href="{{ url_for('jadwal_kegiatan.baru') }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Jadwal baru</span></a>
+</div>
+
+<section aria-labelledby="judul-daftar">
+  <div class="mb-4 flex flex-wrap items-end justify-between gap-4">
+    <h2 id="judul-daftar">Daftar jadwal</h2>
+    {% if daftar or q %}
+    <form method="get" action="{{ url_for('jadwal_kegiatan.index') }}" role="search" class="flex w-full max-w-sm gap-2">
+      <label for="f-q" class="sr-only">Cari judul, tanggal, atau isi kegiatan</label>
+      <input id="f-q" name="q" type="search" class="input" value="{{ q }}" placeholder="Cari tanggal, acara, atau tempat">
+      <button type="submit" class="tombol tombol-sekunder">{{ ikon("cari", "size-4") }}<span class="sr-only">Cari</span></button>
+    </form>
+    {% endif %}
+  </div>
+  {% if daftar %}
+  <form method="post" action="{{ url_for('jadwal_kegiatan.hapus') }}"
+        data-konfirmasi="Hapus {n} jadwal terpilih beserta berkas Word/PDF-nya? Jadwal ini juga hilang untuk pengguna lain."
+        data-konfirmasi-judul="Hapus jadwal" data-konfirmasi-tombol="Hapus">
+    {{ csrf_field() }}
+    <div class="panel overflow-hidden p-0!">
+      <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label="Daftar jadwal (geser untuk melihat semua kolom)">
+        <table class="w-full min-w-3xl border-collapse text-left text-sm">
+          <thead class="bg-permukaan-2 text-redup">
+            <tr>
+              <th scope="col" class="w-12 px-4 py-3">
+                <input type="checkbox" class="size-4 accent-aksen" data-pilih-semua aria-label="Pilih semua jadwal">
+              </th>
+              <th scope="col" class="px-4 py-3 font-semibold">Tanggal</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Kegiatan</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Terakhir diubah</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Berkas</th>
+              <th scope="col" class="px-4 py-3"><span class="sr-only">Aksi</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-garis">
+            {% for j in daftar %}
+            {% set nama = j.judul ~ ", " ~ j.rentang %}
+            <tr class="align-top" id="jadwal-{{ j.id }}">
+              <td class="px-4 py-3">
+                <input type="checkbox" name="jadwal" value="{{ j.id }}" class="size-4 accent-aksen" data-pilih-item aria-label="Pilih {{ nama }}">
+              </td>
+              <td class="px-4 py-3">
+                <a href="{{ url_for('jadwal_kegiatan.detail', jadwal_id=j.id) }}" class="font-medium">{{ j.rentang }}</a>
+                {% if j.status == "sebagian" %}<span class="lencana lencana-peringatan ml-1">Tanpa PDF</span>{% endif %}
+                <span class="block text-redup wrap-break-word">{{ j.judul }}</span>
+              </td>
+              <td class="whitespace-nowrap px-4 py-3 tabular-nums">{{ j.jumlah_kegiatan }}</td>
+              <td class="px-4 py-3 text-redup">{{ j.diubah|waktu_singkat }}<span class="block">{{ (j.diubah_oleh or j.pengguna_id)|nama_pengguna }}</span></td>
+              <td class="whitespace-nowrap px-4 py-3">
+                {% if j.jalur_docx %}<a data-unduh href="{{ url_for('jadwal_kegiatan.unduh', jadwal_id=j.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word {{ nama }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
+                {% if j.jalur_pdf %}<a data-unduh href="{{ url_for('jadwal_kegiatan.unduh', jadwal_id=j.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF {{ nama }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
+              </td>
+              <td class="whitespace-nowrap px-4 py-3">
+                <a href="{{ url_for('jadwal_kegiatan.baru', salin=j.id) }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Duplikat {{ nama }}">{{ ikon("salin", "size-4") }}<span>Duplikat</span></a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center gap-3">
+      <button type="submit" class="tombol tombol-sekunder" data-perlu-pilihan>{{ ikon("hapus", "size-4") }}<span>Hapus terpilih</span></button>
+      <p class="text-sm text-redup" aria-live="polite"><span data-jumlah-dipilih>0</span> dipilih</p>
+    </div>
+  </form>
+  {% elif q %}
+  <p class="text-redup">Tidak ada jadwal yang cocok dengan “{{ q }}”.</p>
+  {% else %}
+  <p class="text-redup">Belum ada jadwal yang dibuat.</p>
+  {% endif %}
+</section>
+{% endblock %}
