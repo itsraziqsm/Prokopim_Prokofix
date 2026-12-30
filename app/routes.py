@@ -10,7 +10,7 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect, render_tem
                    url_for)
 from markupsafe import Markup, escape
 
-from . import akses, alat_pengguna, berkas as berkas_hasil, cetak, fitur, log_proses
+from . import akses, alat_pengguna, berkas as berkas_hasil, cetak, fitur, log_proses, panduan_isi
 from .alamat_lama import TAB_PENGATURAN_LAMA
 from .auth import jalur_lokal_aman
 from .db import ambil_db
@@ -156,7 +156,15 @@ def cetak_pdf(token):
 
 @bp.route("/panduan")
 def panduan():
-    return render_template("panduan.html")
+    """Pusat bantuan: kartu kontak, FAQ (fungsi tiap alat, disaring hak fitur), dan pintu ke Tutorial."""
+    return render_template("panduan.html", kelompok=fitur.kelompok_boleh(), tutorial=panduan_isi.TUTORIAL,
+                           wa=panduan_isi.wa_link(), whatsapp=panduan_isi.WHATSAPP)
+
+
+@bp.route("/panduan/tutorial")
+def panduan_tutorial():
+    """Subhalaman Tutorial: video singkat + langkah + penjelasan detail (info di luar video)."""
+    return render_template("panduan/tutorial.html", tutorial=panduan_isi.TUTORIAL)
 
 
 @bp.route("/alat")

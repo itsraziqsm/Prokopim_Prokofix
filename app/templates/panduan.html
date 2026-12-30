@@ -1,12 +1,106 @@
-{#- Panduan: masih dalam pengembangan (placeholder yang jujur, tanpa isi palsu). -#}
+{#- Panduan: pusat bantuan. Header (tanpa kolom cari) + 3 kartu kontak + FAQ fungsi alat + pintu Tutorial. -#}
 {% extends "base.html" %}
+{% from "komponen/ikon.html" import ikon %}
 {% from "komponen/ui.html" import lencana %}
 {% block judul %}Panduan · {{ nama_aplikasi }}{% endblock %}
 
 {% block konten %}
-<div class="mb-4 flex flex-wrap items-center gap-3">
-  <h1>Panduan</h1>
-  {{ lencana("pengembangan", "Dalam pengembangan") }}
+<header class="mb-6 flex items-center gap-3">
+  <span class="text-aksen">{{ ikon("buku", "size-7") }}</span>
+  <div>
+    <h1>Bagaimana kami bisa membantu?</h1>
+    <p class="text-redup">Pelajari fungsi tiap alat, tonton tutorial singkat, atau hubungi kami.</p>
+  </div>
+</header>
+
+{#- Tiga kartu kontak. Sarankan Fitur & Laporkan Bug: mekanismenya menyusul (tanpa tombol palsu);
+    berstatus BETA, jadi tidak tampil di server (BETA_AKTIF=False) seperti fitur beta lain. -#}
+<div class="mb-6 grid gap-4 {{ 'md:grid-cols-3' if config.BETA_AKTIF }}">
+  {% if config.BETA_AKTIF %}
+  <div class="panel flex flex-col gap-2">
+    <span class="flex items-center gap-2 text-aksen">{{ ikon("ide", "size-6") }}
+      {{ lencana("pengembangan", "Beta") }}</span>
+    <h2 class="text-lg">Sarankan Fitur Baru</h2>
+    <p class="text-sm text-redup">Usulkan fitur atau alat baru yang Anda butuhkan untuk pekerjaan sehari-hari.</p>
+    <span class="mt-auto pt-1 text-sm font-medium text-redup">Segera hadir</span>
+  </div>
+
+  <div class="panel flex flex-col gap-2">
+    <span class="flex items-center gap-2 text-aksen">{{ ikon("bug", "size-6") }}
+      {{ lencana("pengembangan", "Beta") }}</span>
+    <h2 class="text-lg">Laporkan Bug</h2>
+    <p class="text-sm text-redup">Temukan kesalahan atau tampilan yang keliru? Laporkan agar bisa segera diperbaiki.</p>
+    <span class="mt-auto pt-1 text-sm font-medium text-redup">Segera hadir</span>
+  </div>
+  {% endif %}
+
+  <div class="panel flex flex-col gap-2">
+    <span class="flex items-center gap-2 text-aksen">{{ ikon("telepon", "size-6") }}</span>
+    <h2 class="text-lg">Hubungi</h2>
+    <p class="text-sm text-redup">Butuh bantuan langsung? Chat tim lewat WhatsApp.</p>
+    <a href="{{ wa }}" target="_blank" rel="noopener noreferrer"
+       class="mt-auto inline-flex items-center gap-1.5 self-start pt-1 font-medium text-aksen no-underline hover:underline">
+      Buka WhatsApp {{ ikon("tautan-luar", "size-4") }}</a>
+    <span class="text-xs text-redup">{{ whatsapp }}</span>
+  </div>
 </div>
-<p class="max-w-2xl text-redup">Panduan pemakaian setiap alat sedang disusun.</p>
+
+<div class="grid gap-4 lg:grid-cols-3">
+  {#- FAQ: fungsi tiap alat, dikelompokkan & disaring hak fitur. Accordion <details> (tanpa JS). -#}
+  <section class="panel lg:col-span-2" aria-labelledby="judul-faq">
+    <h2 id="judul-faq" class="mb-1 text-lg">Pertanyaan umum</h2>
+    <p class="mb-4 text-sm text-redup">Apa fungsi tiap alat di aplikasi ini?</p>
+    {% if kelompok %}
+      {% for k in kelompok %}
+      <p class="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-redup first:mt-0">{{ k.induk.nama }}</p>
+      <ul role="list" class="flex flex-col gap-2">
+        {% for m in k.modul %}
+        <li>
+          <details class="group rounded-lg border border-garis bg-permukaan-2 transition hover:border-garis-kuat">
+            <summary class="flex cursor-pointer items-center gap-3 px-4 py-3 font-medium marker:content-none">
+              <span class="text-aksen">{{ ikon(m.ikon, "size-5") }}</span>
+              <span class="flex-1">{{ m.nama }}</span>
+              <span class="text-redup transition-transform group-open:rotate-180">{{ ikon("chevron-bawah", "size-4") }}</span>
+            </summary>
+            <div class="border-t border-garis px-4 py-3 text-sm text-teks">
+              <p>{{ m.deskripsi }}</p>
+              {% if m.tujuan %}<p class="mt-2 text-redup">{{ m.tujuan }}</p>{% endif %}
+            </div>
+          </details>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endfor %}
+    {% else %}
+      <p class="text-redup">Belum ada alat yang diberikan ke akun Anda. Hubungi Admin.</p>
+    {% endif %}
+  </section>
+
+  {#- Tutorial: satu kartu per video, masing-masing menuju bagiannya di subhalaman. -#}
+  <section aria-labelledby="judul-tutorial" class="grid content-start gap-3">
+    <h2 id="judul-tutorial" class="flex items-center gap-2 text-lg">
+      <span class="text-aksen">{{ ikon("putar", "size-6") }}</span>Tutorial</h2>
+    <ul role="list" class="flex flex-col gap-3">
+      {% for t in tutorial %}
+      <li>
+        <a href="{{ url_for('utama.panduan_tutorial', _anchor=t.slug) }}"
+           class="group flex gap-3 rounded-xl border border-garis bg-permukaan p-2.5 text-teks no-underline shadow-kartu transition hover:border-garis-kuat hover:shadow-angkat">
+          <span class="relative shrink-0">
+            <img src="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.jpg') }}" alt=""
+                 class="aspect-video w-28 rounded-md object-cover" width="1280" height="800" loading="lazy">
+            <span class="absolute inset-0 flex items-center justify-center">
+              <span class="flex size-7 items-center justify-center rounded-full bg-white/90 text-aksen shadow-angkat">
+                {{ ikon("putar", "size-4") }}</span>
+            </span>
+          </span>
+          <span class="min-w-0 flex-1 self-center">
+            <span class="block font-medium leading-snug">{{ t.judul }}</span>
+            <span class="mt-0.5 block text-xs text-redup">{{ t.ringkas }}</span>
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
 {% endblock %}
