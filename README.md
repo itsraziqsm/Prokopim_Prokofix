@@ -3,7 +3,7 @@
 Kumpulan tools kerja pribadi yang berjalan **lokal** di komputer sendiri (tanpa internet).
 Python + Flask + python-docx + Pillow + Jinja2, tampilan dengan **Tailwind CSS v4** (paket npm), JS biasa.
 
-> Status: **Lembur › Buat SPT**, **Lembur › Daftar Hadir Lembur**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Lembur › Seragamkan Berkas**, **Fitur 3 Podcast › Materi Podcast**,
+> Status: **Lembur › Buat SPT**, **Lembur › Daftar Hadir Lembur**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Lembur › Seragamkan Berita**, **Fitur 3 Data › Materi Podcast**,
 > **Protokol › Penggantian Boarding Pass**, dan **Fitur 4 Utilitas › Gabungkan PDF & Perkecil Berkas** siap.
 > **Kepegawaian › Laporan Presensi Mandiri** masih dalam pengembangan.
 
@@ -41,9 +41,9 @@ Mengecilkan ukuran PDF, Word (.docx), dan foto (JPG/PNG/WebP) dengan mengompres 
 4. PDF bertanda tangan elektronik (TTE) dan PDF bersandi **dilewati** agar tanda tangan/perlindungannya tetap sah.
    File .doc dan .docm ditolak (simpan ulang sebagai .docx).
 
-## Podcast › Materi Podcast
+## Data › Materi Podcast
 Menyimpan pertanyaan untuk tiap instansi (OPD) beserta jawabannya per tema podcast.
-1. **Alat → (kelompok Podcast) Materi Podcast → Materi baru**: isi judul (mis. "Rekap Jawaban Podcast ... 2026") dan keterangan ("Per 11 November").
+1. **Alat → (kelompok Data) Materi Podcast → Materi baru**: isi judul (mis. "Rekap Jawaban Podcast ... 2026") dan keterangan ("Per 11 November").
 2. **Tambah instansi**, lalu buka instansinya: tulis pertanyaan & jawaban (pratinjau tampil langsung), klik **Simpan**.
    Format jawaban: `1. ` daftar bernomor, `- ` poin, indentasi 2 spasi = bersarang, `**tebal**`, `*miring*`,
    baris `**judul**` = judul kecil, baris `| a | b |` = tabel (`|---|---|` menandai header).
@@ -100,9 +100,9 @@ kembar, atau hapus dari daftar di **Pengaturan → Daftar tokoh**. Arsip bisa di
 
 Templat Word: `app/templat_docx/berita.docx` (lihat README di folder itu).
 
-## Lembur › Seragamkan Berkas
+## Lembur › Seragamkan Berita
 Untuk berita Lembur LAMA yang dulu dibuat manual di Word (sebelum ada aplikasi).
-1. **Alat → Lembur → Seragamkan Berkas**, pilih atau seret beberapa Word (.docx) sekaligus → **Baca berkas**.
+1. **Alat → Lembur → Seragamkan Berita**, pilih atau seret beberapa Word (.docx) sekaligus → **Baca berkas**.
 2. Periksa hasil baca per berkas: tanggal, tokoh, dan kegiatan ditebak dari nama berkas
    (`18 Oktober Bu Wali - Penutupan MFCF.docx`), tahunnya dari tanggal di isi berita. Judul = baris pertama, isi =
    paragraf sampai foto pertama, foto diambil urut; teks di bawah foto disimpan sebagai keterangan foto.
@@ -210,7 +210,7 @@ npm run build:css      # build sekali (minify) sebelum commit
   Saat menu dilebarkan tampil alat **Disematkan** lalu **Direktori** (Alat › tahun › bulan, seperti VS Code; klik bulan
   menampilkan isi bulan itu saja).
   Di bawah hanya **Pengaturan** — Log, Cadangan, dan semua hal teknis ada di dalamnya. Menu bisa diciutkan (diingat browser).
-- **Pengaturan** dikelompokkan dalam tab: **Umum** (Tampilan, Akun), **Lembur** (Arsip Lembur, Cari berita), **SPT** (Daftar
+- **Pengaturan** dikelompokkan dalam tab: **Umum** (Tampilan, Akun), **Lembur** (Arsip Lembur, Cari berita), **Daftar Nama** (Daftar
   tokoh, Daftar petugas, Penandatangan SPT), **Sistem** (Log proses, Cadangan). Tab terakhir yang dibuka diingat. Simpan
   otomatis Arsip Lembur bisa langsung dinyalakan/dimatikan dari sakelar di kartunya.
   Di ponsel sidebar diganti navigasi mengambang di tengah bawah: Beranda, Alat, Pengaturan.
@@ -221,7 +221,7 @@ npm run build:css      # build sekali (minify) sebelum commit
   ulang, lalu pratinjau cetak browser langsung menampilkan dokumennya (PDF dari Word/LibreOffice). Bisa dimatikan di
   Pengaturan › Tampilan.
 - **Alt+Shift+N** = buat baru: di halaman alat langsung formulir baru alat itu; di halaman lain muncul pilihan
-  (Kegiatan Lembur, Materi Podcast, Seragamkan Berkas).
+  (Kegiatan Lembur, Materi Podcast, Seragamkan Berita).
 - **Notifikasi pop-up** di kanan atas: melayang di atas halaman, menutup sendiri, berhenti saat disorot.
   Dari server: `flash("Pesan", "sukses" | "info" | "galat")`. Dari JavaScript: `notifikasi("Pesan", "sukses")`.
 - **Halaman masuk**: formulir 60% kiri, gambar 40% kanan, satu layar tanpa scroll.
@@ -266,7 +266,7 @@ app/
 app/modul/buat_spt/         # Buat SPT: templat (pembuat spt.docx), dokumen (pengisi Word), teks, pengaturan, layanan, routes
 app/modul/pemecah_spt/      # Fitur 1: pemecah, penamaan, pdf, layanan, routes
 app/modul/arsip_liputan/    # Fitur 2: teks, foto, ekspor, kelengkapan, cari_berita, tokoh, layanan, routes
-app/modul/data_podcast/     # Fitur 3 (induk Podcast): materi/ = Materi Podcast (pengurai, ekspor, layanan, routes)
+app/modul/data_podcast/     # Fitur 3 (induk Data): materi/ = Materi Podcast (pengurai, ekspor, layanan, routes)
 app/modul/protokol/         # induk Protokol: boarding_pass/ = Penggantian Boarding Pass (templat, dokumen, layanan, routes)
 app/modul/utilitas/         # Fitur 4 (induk Utilitas): gabung_dokumen/ = Gabungkan PDF (penggabung, layanan, routes),
                             #   perkecil_berkas/ = Perkecil Berkas (pengecil, layanan, pekerja, routes)
