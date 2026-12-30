@@ -1,4 +1,4 @@
-"""Uji Kontak OPD (kelompok Podcast) dan aturan fitur BETA: nomor WA & pesan, impor Excel/CSV, setelan kontak, pertanyaan
+"""Uji Kontak OPD (kelompok Data OPD) dan aturan fitur BETA: nomor WA & pesan, impor Excel/CSV, setelan kontak, pertanyaan
 (kirim, tanda terkirim, terkunci, jawaban, pakai lagi), data BERSAMA pemegang fitur, Cari & Log tanpa nomor, Cadangan,
 serta beta yang mati total di mode server. SEMUA nama, OPD, dan nomor di berkas ini fiktif.
 Jalankan: python -m unittest -v tests.test_kontak_opd"""
@@ -15,7 +15,7 @@ from app.modul.data_podcast.kontak import impor, teks
 from tests.test_cari_berita import DasarWeb
 from tests.test_multi_akun import SANDI_BARU, DasarMultiAkun
 
-ALAMAT = "/podcast/opd"
+ALAMAT = "/data-opd/kontak"
 WA_BUDI, WA_SARI = "6281200001111", "6281200002222"
 CSV = ("Daftar kontak,,,,\n"
        "No,OPD,Nama,No. HP/WA,Penanggung Jawab\n"
@@ -291,7 +291,7 @@ class UjiBeta(DasarMultiAkun):
         for nama, sandi in (("budi", None), ("citra", SANDI_BARU)):           # Admin pun tidak
             k = app.test_client()
             self.masuk(k, nama=nama, **({"sandi": sandi} if sandi else {}))
-            self.assertEqual(k.get("/podcast/materi").status_code, 200, nama)
+            self.assertEqual(k.get("/data-opd/materi").status_code, 200, nama)
             for m in beta:
                 self.assertNotIn(m["id"], app.blueprints)
                 self.assertEqual(k.get(m["url"]).status_code, 404)

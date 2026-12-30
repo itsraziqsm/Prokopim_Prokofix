@@ -11,6 +11,7 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect, render_tem
 from markupsafe import Markup, escape
 
 from . import akses, alat_pengguna, berkas as berkas_hasil, cetak, fitur, log_proses
+from .alamat_lama import TAB_PENGATURAN_LAMA
 from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
@@ -160,7 +161,7 @@ def panduan():
 
 @bp.route("/alat")
 def alat():
-    """Kartu semua alat; modul induk (mis. Berita, Podcast) menjadi judul kelompok di atas kartu anaknya."""
+    """Kartu semua alat; modul induk (mis. Lembur, Data OPD) menjadi judul kelompok di atas kartu anaknya."""
     kelompok = fitur.kelompok_boleh()
     daftar = [m for k in kelompok for m in k["modul"]]
     return render_template(
@@ -258,14 +259,14 @@ SUB_PENGATURAN = {
 
 
 # Tab halaman depan Pengaturan (/pengaturan?tab=<id>), urut tampil.
-TAB_PENGATURAN = {"umum": "Umum", "lembur": "Lembur", "spt": "SPT", "sistem": "Sistem"}
+TAB_PENGATURAN = {"umum": "Umum", "lembur": "Lembur", "daftar-nama": "Daftar Nama", "sistem": "Sistem"}
 TAB_BAWAAN = "umum"
 # SATU-SATUNYA pemetaan sub-halaman -> tab: kartu di halaman depan & breadcrumb "Pengaturan › <Tab> › <judul>".
 # Kunci = bagian SUB_PENGATURAN, ditambah halaman di luar SUB_PENGATURAN (akun, log, cadangan).
 TAB_SUB = {
     "tampilan": "umum", "akun": "umum",
     "arsip_lembur": "lembur", "cari_berita": "lembur",
-    "tokoh": "spt", "petugas": "spt", "penandatangan": "spt",
+    "tokoh": "daftar-nama", "petugas": "daftar-nama", "penandatangan": "daftar-nama",
     "log": "sistem", "pengguna": "sistem", "cadangan": "sistem",
 }
 KUNCI_TAB_SESI = "tab_pengaturan"   # tab terakhir yang dibuka (cookie sesi Flask; bukan data rahasia)
@@ -331,10 +332,13 @@ def _ke(endpoint, fokus=None):
 def pengaturan():
     # ?tab= tak dikenal/kosong -> tab terakhir yang diingat -> Umum
     tab = request.args.get("tab", "")
+    if tab in TAB_PENGATURAN_LAMA:                       # alamat lama
+        return redirect(url_tab_pengaturan(TAB_PENGATURAN_LAMA[tab]))
     if tab in TAB_PENGATURAN:
         session[KUNCI_TAB_SESI] = tab
     else:
         tab = session.get(KUNCI_TAB_SESI)
+        tab = TAB_PENGATURAN_LAMA.get(tab, tab)          # sesi yang masih mengingat nama tab lama
         tab = tab if tab in TAB_PENGATURAN else TAB_BAWAAN
     db = ambil_db()
     hitung = lambda sql: db.execute(sql).fetchone()[0]

@@ -162,7 +162,7 @@ class UjiPenyedia(DasarCari):
         self.isi_data()
 
     def test_kegiatan_semua_bidang(self):
-        k = self.kelompok("banjir")["kegiatan"]
+        k = self.kelompok("banjir")["arsip-lembur"]
         self.assertEqual(k["total"], 1)                                # satu hasil per kegiatan
         h = k["hasil"][0]
         self.assertEqual(h["judul"], "Wali tinjau banjir")
@@ -173,19 +173,19 @@ class UjiPenyedia(DasarCari):
                                    ("berita.id", "Tautan sumber", "#f-tautan_sumber"),
                                    ("800/111", "Nomor SPT", None)):
             with self.subTest(q=q):
-                h = self.kelompok(q)["kegiatan"]["hasil"][0]
+                h = self.kelompok(q)["arsip-lembur"]["hasil"][0]
                 self.assertEqual(h["ditemukan_di"], bidang)
                 if jangkar:
                     self.assertTrue(h["url"].endswith(jangkar))
                 self.assertTrue(any(s["m"] for s in h["segmen"]))
 
     def test_tanggal_kolom_dan_teks(self):
-        k = self.kelompok("29/11/2026")["kegiatan"]
+        k = self.kelompok("29/11/2026")["arsip-lembur"]
         judul = [h["judul"] for h in k["hasil"]]
         self.assertIn("Wali tinjau banjir", judul)                    # kolom tanggal ISO
         self.assertIn("Apel pagi", judul)                             # "29 November 2026" di isi
-        self.assertEqual(self.kelompok("29 Nov 2026 apel")["kegiatan"]["total"], 1)
-        self.assertEqual(self.kelompok("november 2026 wali")["kegiatan"]["total"], 1)
+        self.assertEqual(self.kelompok("29 Nov 2026 apel")["arsip-lembur"]["total"], 1)
+        self.assertEqual(self.kelompok("november 2026 wali")["arsip-lembur"]["total"], 1)
 
     def test_spt_hanya_milik_pengguna(self):
         jadikan_pengguna_biasa(self.app)     # Admin melihat milik semua
@@ -230,7 +230,7 @@ class UjiPenyedia(DasarCari):
     def test_urutan_judul_lebih_tinggi(self):
         self.sql("INSERT INTO liputan (pengguna_id, tanggal, judul, isi) VALUES (?, '2026-12-01', 'Lain', "
                  "'menyebut banjir')", self.budi)
-        judul = [h["judul"] for h in self.kelompok("banjir")["kegiatan"]["hasil"]]
+        judul = [h["judul"] for h in self.kelompok("banjir")["arsip-lembur"]["hasil"]]
         self.assertEqual(judul[0], "Wali tinjau banjir")              # walau lebih lama
 
     def test_xss_tetap_teks(self):
@@ -286,12 +286,12 @@ class UjiEndpoint(DasarCari):
             self.sql("INSERT INTO liputan (pengguna_id, tanggal, judul) VALUES (?, '2026-11-01', ?)", self.budi,
                      f"Rapat ke-{i}")
         teks = self.klien.get("/cari?q=rapat").get_data(as_text=True)
-        self.assertIn("Lihat semua 25 hasil Kegiatan", teks)
+        self.assertIn("Lihat semua 25 hasil Arsip Lembur", teks)
         self.assertRegex(teks, r'aria-current="page"[^>]*>Cari</span>')                 # breadcrumb tingkat atas
-        teks = self.klien.get("/cari?q=rapat&modul=kegiatan").get_data(as_text=True)
+        teks = self.klien.get("/cari?q=rapat&modul=arsip-lembur").get_data(as_text=True)
         self.assertIn("Halaman 1 dari 2", teks)
         self.assertEqual(teks.count("/liputan/"), 20 + teks.count("/liputan/baru"))
-        teks = self.klien.get("/cari?q=rapat&modul=kegiatan&hal=2").get_data(as_text=True)
+        teks = self.klien.get("/cari?q=rapat&modul=arsip-lembur&hal=2").get_data(as_text=True)
         self.assertIn("Halaman 2 dari 2", teks)
         self.assertIn("Tidak ada hasil untuk “qqqq”", self.klien.get("/cari?q=qqqq").get_data(as_text=True))
         self.assertEqual(self.klien.get("/cari?q=rapat&modul=asing").status_code, 200)
@@ -313,7 +313,7 @@ class UjiTemplat(DasarCari):
         with self.app.app_context():
             from app.modul.data_podcast.materi import layanan as lm
             mid = lm.buat_contoh()
-        teks = self.klien.get(f"/podcast/materi/{mid}/baca").get_data(as_text=True)
+        teks = self.klien.get(f"/data-opd/materi/{mid}/baca").get_data(as_text=True)
         self.assertRegex(teks, r'id="pertanyaan-\d+"')
         self.assertRegex(teks, r'id="instansi-\d+"')
         self.assertIn("data-saklar-ctrl-f", self.klien.get("/pengaturan/tampilan").get_data(as_text=True))

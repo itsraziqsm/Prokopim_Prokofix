@@ -33,7 +33,7 @@ PENDAFTAR = [
 @dataclass
 class Penyedia:
     id: str          # dipakai di ?modul=
-    label: str       # judul kelompok, mis. "Kegiatan"
+    label: str       # judul kelompok, mis. "Arsip Lembur"
     ikon: str        # nama ikon di komponen/ikon.html (bawaan tiap hasil)
     cari: Callable   # cari(kueri, pengguna_id, batas, mulai=0) -> (total, [hasil])
     modul: str | None = None   # id alat pemilik hasil: akun yang tidak diberi alat itu tidak menerima kelompok ini

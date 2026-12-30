@@ -1,7 +1,7 @@
 """Impor Daftar petugas dari Excel (.xlsx) atau CSV — logika murni tanpa Flask.
 
 TANPA paket tambahan: .xlsx = ZIP berisi XML, dibaca dengan zipfile + lxml (parser tanpa entitas/DTD/jaringan, sama
-seperti Seragamkan Berkas). Hanya LEMBAR PERTAMA yang dibaca. Format .xls lama (biner) ditolak dengan saran Simpan
+seperti Seragamkan Berita). Hanya LEMBAR PERTAMA yang dibaca. Format .xls lama (biner) ditolak dengan saran Simpan
 Sebagai .xlsx.
 
 Baris judul kolom dicari di BARIS_JUDUL_MAKS baris pertama: baris pertama yang punya kolom Nama (atau "Nama/NIP")

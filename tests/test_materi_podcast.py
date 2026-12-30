@@ -192,12 +192,12 @@ class DasarWeb(unittest.TestCase):
             return layanan.buat_contoh()
 
     def buat_materi(self, judul="Materi Uji", keterangan="Per 1 Mei"):
-        r = self.post("/podcast/materi/baru", judul=judul, keterangan=keterangan)
+        r = self.post("/data-opd/materi/baru", judul=judul, keterangan=keterangan)
         self.assertEqual(r.status_code, 302)
         return int(r.location.rstrip("/").split("/")[-1])
 
     def tambah_instansi(self, mid, nama):
-        r = self.post(f"/podcast/materi/{mid}/instansi", nama=nama)
+        r = self.post(f"/data-opd/materi/{mid}/instansi", nama=nama)
         self.assertEqual(r.status_code, 302)
         return int(r.location.split("/instansi/")[1])
 
@@ -206,7 +206,7 @@ class DasarWeb(unittest.TestCase):
                 "teks": [p[1] for p in pertanyaan], "jawaban": [p[2] for p in pertanyaan]}
         if selesai:
             data["selesai"] = "1"
-        return self.post(f"/podcast/materi/{mid}/instansi/{iid}", **data)
+        return self.post(f"/data-opd/materi/{mid}/instansi/{iid}", **data)
 
     def pertanyaan(self, iid):
         with self.db() as d:
@@ -217,35 +217,35 @@ class DasarWeb(unittest.TestCase):
 class UjiHalaman(DasarWeb):
     def test_semua_halaman_terbuka_dan_kartu_induk(self):
         mid = self.contoh()
-        for url in ("/podcast/materi", "/podcast/materi?q=Hijau", "/podcast/materi/baru",
-                    f"/podcast/materi/{mid}", f"/podcast/materi/{mid}/instansi/1", f"/podcast/materi/{mid}/baca"):
+        for url in ("/data-opd/materi", "/data-opd/materi?q=Hijau", "/data-opd/materi/baru",
+                    f"/data-opd/materi/{mid}", f"/data-opd/materi/{mid}/instansi/1", f"/data-opd/materi/{mid}/baca"):
             self.assertEqual(self.klien.get(url).status_code, 200, url)
         alat = self.klien.get("/alat").get_data(as_text=True)
         alat = alat[alat.index("<main"):]    # tanpa sidebar (Direktori juga memuat nama alat)
-        # Data Podcast = judul kelompok (bukan kartu); Materi Podcast langsung di bawahnya
-        self.assertIn('id="data-podcast"', alat)
-        self.assertIn('href="/podcast/materi"', alat)
-        self.assertNotIn('href="/podcast"', alat)
-        self.assertLess(alat.index("Arsip Lembur"), alat.index('id="data-podcast"'))
-        self.assertLess(alat.index('id="data-podcast"'), alat.index("Materi Podcast"))
-        # judul kelompok: Lembur (Pemecah SPT, Arsip Lembur) lalu Podcast
+        # Data OPD = judul kelompok (bukan kartu); Materi Podcast langsung di bawahnya
+        self.assertIn('id="data-opd"', alat)
+        self.assertIn('href="/data-opd/materi"', alat)
+        self.assertNotIn('href="/data-opd"', alat)
+        self.assertLess(alat.index("Arsip Lembur"), alat.index('id="data-opd"'))
+        self.assertLess(alat.index('id="data-opd"'), alat.index("Materi Podcast"))
+        # judul kelompok: Lembur (Pemecah SPT, Arsip Lembur) lalu Data OPD
         judul = re.findall(r'<h2 id="kelompok-[^"]+"[^>]*>([^<]+)</h2>', alat)
-        self.assertEqual(judul, ["Lembur", "Podcast", "Protokol", "Utilitas", "Kepegawaian"])
+        self.assertEqual(judul, ["Lembur", "Data OPD", "Protokol", "Utilitas", "Kepegawaian"])
         self.assertLess(alat.index(">Lembur<"), alat.index("Pemecah SPT"))
-        self.assertLess(alat.index("Arsip Lembur"), alat.index(">Podcast<"))
-        r = self.klien.get("/podcast")
+        self.assertLess(alat.index("Arsip Lembur"), alat.index(">Data OPD<"))
+        r = self.klien.get("/data-opd")
         self.assertEqual(r.status_code, 302)
-        self.assertTrue(r.location.endswith("/alat#data-podcast"))
+        self.assertTrue(r.location.endswith("/alat#data-opd"))
         # halaman di bawah daftar materi memakai satu tautan kembali, bukan breadcrumb panjang
-        detail = self.klien.get(f"/podcast/materi/{mid}").get_data(as_text=True)
+        detail = self.klien.get(f"/data-opd/materi/{mid}").get_data(as_text=True)
         self.assertNotIn('aria-label="Breadcrumb"', detail)
-        self.assertIn('href="/podcast/materi"', detail)
-        instansi = self.klien.get(f"/podcast/materi/{mid}/instansi/1").get_data(as_text=True)
-        self.assertIn(f'href="/podcast/materi/{mid}"', instansi)
+        self.assertIn('href="/data-opd/materi"', detail)
+        instansi = self.klien.get(f"/data-opd/materi/{mid}/instansi/1").get_data(as_text=True)
+        self.assertIn(f'href="/data-opd/materi/{mid}"', instansi)
 
     def test_editor_fokus_tersedia_untuk_setiap_jawaban(self):
         mid = self.contoh()
-        html = self.klien.get(f"/podcast/materi/{mid}/instansi/1").get_data(as_text=True)
+        html = self.klien.get(f"/data-opd/materi/{mid}/instansi/1").get_data(as_text=True)
         self.assertEqual(html.count('data-buka-editor="jawab-p'), 2)        # satu tombol per pertanyaan
         self.assertIn('data-buka-editor="jawab-__KUNCI__"', html)             # juga untuk pertanyaan baru
         self.assertEqual(html.count('id="editor-fokus"'), 1)                  # satu dialog dipakai bersama
@@ -255,20 +255,20 @@ class UjiHalaman(DasarWeb):
     def test_pencarian_judul(self):
         self.contoh()
         self.buat_materi("Podcast Lain")
-        html = self.klien.get("/podcast/materi?q=Hijau").get_data(as_text=True)
+        html = self.klien.get("/data-opd/materi?q=Hijau").get_data(as_text=True)
         self.assertIn("Kota Hijau", html)
         self.assertNotIn("Podcast Lain", html)
-        self.assertIn("Tidak ada materi", self.klien.get("/podcast/materi?q=%25_tidak").get_data(as_text=True))
+        self.assertIn("Tidak ada materi", self.klien.get("/data-opd/materi?q=%25_tidak").get_data(as_text=True))
 
     def test_mode_baca_berisi_nomor_status_dan_jawaban_aman(self):
         mid = self.contoh()
-        html = self.klien.get(f"/podcast/materi/{mid}/baca").get_data(as_text=True)
+        html = self.klien.get(f"/data-opd/materi/{mid}/baca").get_data(as_text=True)
         for teks in ("1.1", "2.2", "3.1", 'data-status="selesai"', 'data-status="proses"', 'data-status="belum"',
                      "<strong>Taman lingkungan</strong>", "Belum dijawab.", "data-cetak", "data-ukuran-baca"):
             self.assertIn(teks, html)
 
     def test_pratinjau_memakai_pengurai_dan_escape(self):
-        r = self.post("/podcast/materi/pratinjau", teks="1. <script>x</script>\n- **b**")
+        r = self.post("/data-opd/materi/pratinjau", teks="1. <script>x</script>\n- **b**")
         self.assertEqual(r.status_code, 200)
         html = r.get_data(as_text=True)
         self.assertIn("&lt;script&gt;", html)
@@ -292,7 +292,7 @@ class UjiHalaman(DasarWeb):
         # Satu perubahan lewat web dulu: jejak "Diubah terakhir oleh" memuat nama akun (satu query, tetap)
         self.simpan_instansi(mid, self.tambah_instansi(mid, "Instansi awal"), [(None, "Tanya?", "Jawab.")],
                              nama="Instansi awal")
-        awal = {u: hitung(u) for u in (f"/podcast/materi/{mid}", f"/podcast/materi/{mid}/baca")}
+        awal = {u: hitung(u) for u in (f"/data-opd/materi/{mid}", f"/data-opd/materi/{mid}/baca")}
         for n in range(6):
             iid = self.tambah_instansi(mid, f"Instansi {n}")
             self.simpan_instansi(mid, iid, [(None, "Tanya?", "Jawab.")], nama=f"Instansi {n}")
@@ -302,14 +302,14 @@ class UjiHalaman(DasarWeb):
 
 class UjiCrud(DasarWeb):
     def test_buat_ubah_materi_dan_validasi(self):
-        r = self.post("/podcast/materi/baru", judul="  ", keterangan="")
+        r = self.post("/data-opd/materi/baru", judul="  ", keterangan="")
         self.assertEqual(r.status_code, 400)
         mid = self.buat_materi()
-        self.assertEqual(self.post(f"/podcast/materi/{mid}/simpan", judul="Judul Baru", keterangan="Per 2 Mei").status_code, 302)
+        self.assertEqual(self.post(f"/data-opd/materi/{mid}/simpan", judul="Judul Baru", keterangan="Per 2 Mei").status_code, 302)
         self.assertEqual(tuple(self.satu("SELECT judul, keterangan FROM materi_podcast WHERE id = ?", mid)),
                          ("Judul Baru", "Per 2 Mei"))
-        self.assertEqual(self.post(f"/podcast/materi/{mid}/simpan", judul="x" * 300).status_code, 400)
-        self.assertEqual(self.post(f"/podcast/materi/{mid}/instansi", nama="").status_code, 400)
+        self.assertEqual(self.post(f"/data-opd/materi/{mid}/simpan", judul="x" * 300).status_code, 400)
+        self.assertEqual(self.post(f"/data-opd/materi/{mid}/instansi", nama="").status_code, 400)
 
     def test_simpan_pertanyaan_tambah_ubah_hapus_urut_ulang(self):
         mid = self.buat_materi()
@@ -362,18 +362,18 @@ class UjiCrud(DasarWeb):
     def test_geser_instansi(self):
         mid = self.buat_materi()
         a, b, c = (self.tambah_instansi(mid, n) for n in ("A", "B", "C"))
-        r = self.post(f"/podcast/materi/{mid}/instansi/{c}/geser", arah="naik")
+        r = self.post(f"/data-opd/materi/{mid}/instansi/{c}/geser", arah="naik")
         self.assertIn(f"fokus=geser-naik-{c}", r.location)
-        self.post(f"/podcast/materi/{mid}/instansi/{a}/geser", arah="naik")      # sudah paling atas: tetap
+        self.post(f"/data-opd/materi/{mid}/instansi/{a}/geser", arah="naik")      # sudah paling atas: tetap
         urut = [r[0] for r in self.satu_semua(f"SELECT nama FROM materi_instansi WHERE materi_id = {mid} ORDER BY urutan")]
         self.assertEqual(urut, ["A", "C", "B"])
 
     def test_hapus_materi_menghapus_anak_dan_berkas(self):
         mid = self.contoh()
-        self.post(f"/podcast/materi/{mid}/ekspor")
+        self.post(f"/data-opd/materi/{mid}/ekspor")
         folder = Path(self.folder) / "data" / "podcast" / str(mid)
         self.assertTrue(folder.is_dir())
-        r = self.post(f"/podcast/materi/{mid}/hapus")
+        r = self.post(f"/data-opd/materi/{mid}/hapus")
         self.assertEqual(r.status_code, 302)
         self.assertFalse(folder.exists())
         for tabel in ("materi_podcast", "materi_instansi", "materi_pertanyaan"):
@@ -381,13 +381,13 @@ class UjiCrud(DasarWeb):
 
     def test_hapus_instansi(self):
         mid = self.contoh()
-        self.post(f"/podcast/materi/{mid}/instansi/1/hapus")
+        self.post(f"/data-opd/materi/{mid}/instansi/1/hapus")
         self.assertEqual(self.satu("SELECT COUNT(*) FROM materi_instansi")[0], 2)
         self.assertEqual(self.satu("SELECT COUNT(*) FROM materi_pertanyaan WHERE instansi_id = 1")[0], 0)
 
     def test_duplikat_menyalin_semuanya(self):
         mid = self.contoh()
-        r = self.post(f"/podcast/materi/{mid}/duplikat")
+        r = self.post(f"/data-opd/materi/{mid}/duplikat")
         baru = int(r.location.rstrip("/").split("/")[-1])
         self.assertNotEqual(baru, mid)
 
@@ -411,29 +411,29 @@ class UjiKeamanan(DasarWeb):
     def test_rute_wajib_login(self):
         mid = self.contoh()
         tamu = self.app.test_client()
-        for url in ("/podcast/materi", "/podcast/materi/baru", f"/podcast/materi/{mid}",
-                    f"/podcast/materi/{mid}/instansi/1", f"/podcast/materi/{mid}/baca", f"/podcast/materi/{mid}/unduh"):
+        for url in ("/data-opd/materi", "/data-opd/materi/baru", f"/data-opd/materi/{mid}",
+                    f"/data-opd/materi/{mid}/instansi/1", f"/data-opd/materi/{mid}/baca", f"/data-opd/materi/{mid}/unduh"):
             r = tamu.get(url)
             self.assertEqual(r.status_code, 302, url)
             self.assertIn("/masuk", r.location)
         token = self.token("/masuk", klien=tamu)
-        for url in (f"/podcast/materi/{mid}/hapus", f"/podcast/materi/{mid}/ekspor", "/podcast/materi/pratinjau"):
+        for url in (f"/data-opd/materi/{mid}/hapus", f"/data-opd/materi/{mid}/ekspor", "/data-opd/materi/pratinjau"):
             r = tamu.post(url, data={"csrf_token": token})
             self.assertEqual(r.status_code, 302, url)
         self.assertEqual(self.satu("SELECT COUNT(*) FROM materi_podcast")[0], 1)
 
     def test_csrf_ditolak(self):
         mid = self.contoh()
-        for url in (f"/podcast/materi/{mid}/hapus", f"/podcast/materi/{mid}/duplikat", "/podcast/materi/baru",
-                    f"/podcast/materi/{mid}/instansi/1", "/podcast/materi/pratinjau"):
+        for url in (f"/data-opd/materi/{mid}/hapus", f"/data-opd/materi/{mid}/duplikat", "/data-opd/materi/baru",
+                    f"/data-opd/materi/{mid}/instansi/1", "/data-opd/materi/pratinjau"):
             self.assertEqual(self.klien.post(url, data={"judul": "x"}).status_code, 400, url)
         self.assertEqual(self.satu("SELECT COUNT(*) FROM materi_podcast")[0], 1)
 
     def test_unduh_hanya_dari_folder_ekspor(self):
         mid = self.contoh()
-        self.assertEqual(self.klien.get(f"/podcast/materi/{mid}/unduh").status_code, 404)   # belum diekspor
-        self.post(f"/podcast/materi/{mid}/ekspor")
-        r = self.klien.get(f"/podcast/materi/{mid}/unduh")
+        self.assertEqual(self.klien.get(f"/data-opd/materi/{mid}/unduh").status_code, 404)   # belum diekspor
+        self.post(f"/data-opd/materi/{mid}/ekspor")
+        r = self.klien.get(f"/data-opd/materi/{mid}/unduh")
         self.assertEqual(r.status_code, 200)
         self.assertIn("attachment", r.headers["Content-Disposition"])
         r.close()
@@ -441,8 +441,8 @@ class UjiKeamanan(DasarWeb):
             with self.db() as d:
                 d.execute("UPDATE materi_podcast SET berkas_ekspor = ? WHERE id = ?", (nama, mid))
                 d.commit()
-            self.assertEqual(self.klien.get(f"/podcast/materi/{mid}/unduh").status_code, 404, nama)
-        self.assertEqual(self.klien.get("/podcast/materi/999/unduh").status_code, 404)
+            self.assertEqual(self.klien.get(f"/data-opd/materi/{mid}/unduh").status_code, 404, nama)
+        self.assertEqual(self.klien.get("/data-opd/materi/999/unduh").status_code, 404)
 
 
 # ====================== Ekspor Word ======================
@@ -469,7 +469,7 @@ class UjiEkspor(DasarWeb):
     def setUp(self):
         super().setUp()
         self.mid = self.contoh()
-        self.assertEqual(self.post(f"/podcast/materi/{self.mid}/ekspor").status_code, 302)
+        self.assertEqual(self.post(f"/data-opd/materi/{self.mid}/ekspor").status_code, 302)
         with self.app.app_context():
             materi = layanan.ambil_materi(self.mid)
             self.jalur = layanan.jalur_ekspor(materi)

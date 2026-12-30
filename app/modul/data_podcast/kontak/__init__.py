@@ -1,4 +1,4 @@
-"""Fitur Kontak OPD (anak dari kelompok Podcast; alamat /podcast/opd). Status BETA: mati di Deploy.
+"""Fitur Kontak OPD (anak dari kelompok Data OPD; alamat /data-opd/kontak). Status BETA: mati di Deploy.
 
 Isi paket:
     teks.py      nomor WA, sebutan jabatan, susunan pesan, tautan WhatsApp/email (tanpa Flask)

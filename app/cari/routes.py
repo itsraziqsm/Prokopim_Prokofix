@@ -2,8 +2,9 @@
 Wajib login lewat penjaga global di auth.py (tidak masuk ENDPOINT_PUBLIK)."""
 import math
 
-from flask import Blueprint, g, jsonify, render_template, request, url_for
+from flask import Blueprint, g, jsonify, redirect, render_template, request, url_for
 
+from ..alamat_lama import KELOMPOK_CARI_LAMA
 from .registri import IKON_HASIL, cari_semua, semua_penyedia
 
 bp = Blueprint("cari", __name__, url_prefix="/cari")
@@ -34,6 +35,8 @@ def saran():
 def index():
     q = request.args.get("q", "")
     modul = request.args.get("modul", "")
+    if modul in KELOMPOK_CARI_LAMA:                      # alamat lama
+        return redirect(url_for(".index", q=q, modul=KELOMPOK_CARI_LAMA[modul], hal=request.args.get("hal", type=int)))
     if modul not in {p.id for p in semua_penyedia()}:
         modul = ""
     halaman = max(request.args.get("hal", 1, type=int), 1)

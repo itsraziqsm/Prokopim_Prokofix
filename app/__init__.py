@@ -102,7 +102,7 @@ def create_app(konfigurasi=None, instance_path=None):
     from . import db
     db.siapkan_db(app)
 
-    from . import auth, cadangan, fitur, kelola_akun, peran, progres, routes
+    from . import alamat_lama, auth, cadangan, fitur, kelola_akun, peran, progres, routes
     from .cari import routes as cari_routes
     from .modul import arsip_liputan, buat_spt, data_podcast, kepegawaian, pemecah_spt, protokol, seragamkan_berkas, utilitas
 
@@ -136,6 +136,7 @@ def create_app(konfigurasi=None, instance_path=None):
     app.register_blueprint(routes.bp)
     app.register_blueprint(cadangan.bp)          # halaman sistem (sidebar), bukan modul registry
     app.register_blueprint(cari_routes.bp)       # pencarian global (sidebar + Ctrl+F/Ctrl+K)
+    app.register_blueprint(alamat_lama.bp)       # alamat yang sudah diganti -> alamat baru
     app.register_blueprint(pemecah_spt.bp)
     app.register_blueprint(arsip_liputan.bp)
     app.register_blueprint(buat_spt.bp)

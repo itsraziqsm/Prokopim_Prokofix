@@ -1,11 +1,11 @@
-"""Halaman web Materi Podcast (alamat diawali /podcast/materi). Data TIM: anggota tim pembuat + Admin (app/akses.py)."""
+"""Halaman web Materi Podcast (alamat diawali /data-opd/materi). Data TIM: anggota tim pembuat + Admin (app/akses.py)."""
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 
 from .... import akses, log_proses, peran
 from . import layanan
 from .pengurai import PANJANG_MAKS, ada_isi, html as jawaban_html, rapikan
 
-bp = Blueprint("materi_podcast", __name__, url_prefix="/podcast/materi")
+bp = Blueprint("materi_podcast", __name__, url_prefix="/data-opd/materi")
 ID_MODUL = "materi_podcast"
 
 

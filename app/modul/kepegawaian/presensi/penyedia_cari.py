@@ -29,4 +29,4 @@ def _cari(kueri, pengguna_id, batas, mulai=0):
 
 
 def penyedia_cari():
-    return Penyedia("presensi_mandiri", "Paket presensi", "daftar-centang", _cari, modul="presensi_mandiri")
+    return Penyedia("presensi_mandiri", "Laporan Presensi Mandiri", "daftar-centang", _cari, modul="presensi_mandiri")

@@ -4,7 +4,7 @@
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Kontak OPD · {{ nama_aplikasi }}{% endblock %}
 
-{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat', _anchor='data-podcast')), ("Kontak OPD", None)]) }}{% endblock %}
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat', _anchor='data-opd')), ("Kontak OPD", None)]) }}{% endblock %}
 {% block konten %}
 <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
   <div class="flex items-center gap-3"><h1>Kontak OPD</h1>{{ lencana("beta", "Beta") }}</div>

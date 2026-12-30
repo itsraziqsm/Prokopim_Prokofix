@@ -1,4 +1,4 @@
-"""Sesi "Seragamkan Berkas": unggahan Word lama -> pratinjau -> dimasukkan ke Arsip Lembur (thread latar).
+"""Sesi "Seragamkan Berita": unggahan Word lama -> pratinjau -> dimasukkan ke Arsip Lembur (thread latar).
 
 Semua data sesi SEMENTARA di instance/tmp/seragamkan_berkas/<token>/:
     sesi.json         pemilik, status (pratinjau | proses | selesai | gagal), progres, daftar berkas + hasil urai

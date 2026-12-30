@@ -1,12 +1,12 @@
-{#- Seragamkan Berkas: unggah Word berita Lembur lama (bisa banyak sekaligus, pilih atau seret). -#}
+{#- Seragamkan Berita: unggah Word berita Lembur lama (bisa banyak sekaligus, pilih atau seret). -#}
 {% extends "base.html" %}
 {% from "komponen/ui.html" import breadcrumb %}
 {% from "komponen/ikon.html" import ikon %}
-{% block judul %}Seragamkan Berkas · {{ nama_aplikasi }}{% endblock %}
+{% block judul %}Seragamkan Berita · {{ nama_aplikasi }}{% endblock %}
 
-{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat', _anchor='berita')), ("Seragamkan Berkas", None)]) }}{% endblock %}
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat', _anchor='berita')), ("Seragamkan Berita", None)]) }}{% endblock %}
 {% block konten %}
-<h1 class="mb-2">Seragamkan Berkas</h1>
+<h1 class="mb-2">Seragamkan Berita</h1>
 <p class="mb-6 max-w-3xl text-redup">Word berita Lembur lama dimasukkan ke Arsip Lembur: judul, isi, dan foto diambil,
   lalu Word-nya dibuat ulang dengan format yang sama seperti kegiatan baru.</p>
 

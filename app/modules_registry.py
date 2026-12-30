@@ -15,7 +15,7 @@ Keterangan kolom:
     url        : alamat tujuan bila status "siap"; None = pakai halaman /modul/<id>.
     urutan     : urutan pengerjaan (1 = dikerjakan pertama).
     rencana    : daftar rencana fitur (3-5 butir).
-    induk      : id modul induk, atau None untuk modul tingkat atas. Modul yang PUNYA anak (mis. "Lembur", "Podcast")
+    induk      : id modul induk, atau None untuk modul tingkat atas. Modul yang PUNYA anak (mis. "Lembur", "Data OPD")
                  tidak tampil sebagai kartu, melainkan sebagai JUDUL KELOMPOK di halaman Alat; kartu anak-anaknya
                  (mis. "Materi Podcast") tampil di bawah judul itu. Fitur anak baru cukup diberi induk yang sama.
 """
@@ -135,7 +135,7 @@ MODUL = [
     },
     {
         "id": "seragamkan_berkas",
-        "nama": "Seragamkan Berkas",
+        "nama": "Seragamkan Berita",
         "deskripsi": "Masukkan berita Lembur lama dari Word ke Arsip Lembur dengan format yang seragam.",
         "tujuan": (
             "Membaca berita Lembur lama yang dulu dibuat manual di Word (judul, isi, dan foto), memasukkannya ke "
@@ -155,17 +155,18 @@ MODUL = [
     },
     {
         "id": "data_podcast",
-        "nama": "Podcast",   # id tetap "data_podcast" (blueprint & perintah CLI); yang tampil hanya nama
-        "deskripsi": "Kumpulan alat persiapan podcast: materi pertanyaan dan jawaban per instansi.",
-        "tujuan": "Kelompok alat persiapan podcast. Setiap fitur anak tampil sebagai kartu di bawah judul ini.",
+        "nama": "Data OPD",   # id tetap "data_podcast" (blueprint & perintah CLI); yang tampil hanya nama
+        "jangkar": "data-opd",   # /alat#data-opd (bawaan jangkar = id)
+        "deskripsi": "Pertanyaan, jawaban, dan kontak tiap OPD untuk keperluan podcast.",
+        "tujuan": "Kelompok alat untuk data tiap OPD. Setiap fitur anak tampil sebagai kartu di bawah judul ini.",
         "ikon": "mikrofon",
         "status": "siap",
-        "url": "/podcast",
+        "url": "/data-opd",
         "urutan": 2,
         "induk": None,
         "rencana": [
             "Materi Podcast: pertanyaan & jawaban per instansi",
-            "Fitur persiapan podcast lainnya menyusul",
+            "Kontak OPD: kirim pertanyaan ke kontak tiap OPD",
         ],
     },
     {
@@ -178,8 +179,8 @@ MODUL = [
         ),
         "ikon": "tanya-jawab",
         "status": "siap",
-        "url": "/podcast/materi",
-        "url_baru": "/podcast/materi/baru",   # Alt+Shift+N di halaman alat ini
+        "url": "/data-opd/materi",
+        "url_baru": "/data-opd/materi/baru",   # Alt+Shift+N di halaman alat ini
         "urutan": 1,
         "induk": "data_podcast",
         "rencana": [
@@ -200,7 +201,7 @@ MODUL = [
         ),
         "ikon": "kontak",
         "status": "beta",
-        "url": "/podcast/opd",
+        "url": "/data-opd/kontak",
         "urutan": 2,
         "induk": "data_podcast",
         "rencana": [
