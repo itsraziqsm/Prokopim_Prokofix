@@ -9,13 +9,13 @@
 <div class="mb-6 max-w-3xl">{{ alert("Anda masih memakai kata sandi sementara dari Admin. Ganti dulu untuk membuka halaman lain.", "peringatan") }}</div>
 {% endif %}
 
-{#- Kartu profil: lingkaran role (inisial peran) seakan mencubit area foto; foto object-fit:cover (anti distorsi). -#}
-<section id="profil" class="mb-6 max-w-4xl scroll-mt-24" aria-label="Kartu profil">
+{#- Kartu profil: area foto menyempit seperti corong ke lingkaran peran (CSS .kartu-profil); foto tidak pernah gepeng. -#}
+<section id="profil" class="wadah-kartu-profil mb-6 scroll-mt-24" aria-label="Kartu profil">
   <div class="kartu-profil">
     <div class="kp-info">
-      <div><p class="text-sm text-redup">Nama</p><p class="text-xl font-extrabold sm:text-2xl">{{ g.pengguna.nama_lengkap }}</p></div>
-      <div><p class="text-sm text-redup">Username</p><p class="text-xl font-extrabold sm:text-2xl">{{ g.pengguna.nama_pengguna }}</p></div>
-      <div><p class="text-sm text-redup">Tanggal Lahir</p><p class="text-xl font-extrabold sm:text-2xl">{{ tgl_lahir or "—" }}</p></div>
+      <div><p class="kp-label">Nama</p><p class="kp-nilai">{{ g.pengguna.nama_lengkap }}</p></div>
+      <div><p class="kp-label">Username</p><p class="kp-nilai">{{ g.pengguna.nama_pengguna }}</p></div>
+      <div><p class="kp-label">Tanggal Lahir</p><p class="kp-nilai">{{ tgl_lahir or "—" }}</p></div>
     </div>
     <div class="kp-foto">
       {% if g.pengguna.foto %}
@@ -37,12 +37,16 @@
           class="grid gap-4" data-kirim-sekali data-teks-proses="Menyimpan...">
       {{ csrf_field() }}
       <div>
-        <span class="label">Foto profil</span>
-        <input type="file" name="foto" accept="image/jpeg,image/png,image/webp"
-               class="block w-full cursor-pointer rounded-lg border border-garis-kuat bg-permukaan text-sm text-redup
-                      file:mr-3 file:cursor-pointer file:border-0 file:bg-permukaan-2 file:px-4 file:py-2.5
-                      file:font-semibold file:text-teks">
-        <p class="petunjuk">JPG, PNG, atau WebP. Maksimal 10 MB. Foto ditampilkan terpotong rapi, tidak gepeng.</p>
+        <p class="label" id="l-foto">Foto profil</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <input id="f-foto" name="foto" type="file" class="peer sr-only" accept="image/jpeg,image/png,image/webp"
+                 aria-labelledby="l-foto" aria-describedby="p-foto n-foto" data-pilih-berkas>
+          <label for="f-foto" class="tombol tombol-sekunder peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-aksen">
+            {{ ikon("folder", "size-4") }}<span>Pilih foto</span>
+          </label>
+          <span id="n-foto" class="min-w-0 text-sm text-redup wrap-anywhere" data-nama-berkas>Belum ada foto dipilih</span>
+        </div>
+        <p id="p-foto" class="petunjuk">JPG, PNG, atau WebP. Maksimal 10 MB.</p>
       </div>
       {{ field("tanggal_lahir", "Tanggal lahir", tipe="date", nilai=g.pengguna.tanggal_lahir or "", wajib=false) }}
       <div class="flex flex-wrap gap-2">

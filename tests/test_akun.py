@@ -36,7 +36,8 @@ class DasarAkun(DasarUji):
 class UjiKartuProfil(DasarAkun):
     def test_kartu_profil_tampil(self):
         html = self.klien.get("/akun").get_data(as_text=True)
-        self.assertIn("kartu-profil", html)
+        self.assertIn('class="kartu-profil"', html)
+        self.assertIn("wadah-kartu-profil", html)          # acuan ukuran (container) agar ikut lebar kartu
         self.assertIn("Budi Santoso", html)               # Nama
         self.assertIn(">budi<", html)                      # Username
         self.assertIn('class="kp-role"', html)

@@ -714,8 +714,9 @@ app/templat_docx/jadwal_kegiatan.docx  TEMPLAT Jadwal Kegiatan (hasil protokol/j
 app/templat_docx/boarding_pass.docx  TEMPLAT surat pengganti boarding pass (hasil protokol/boarding_pass/templat.py)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; juga fragmen /arsip/pohon), ui.html (makro), ikon.html (SVG)
-app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun (kartu-profil .kp-* di input.css: lingkaran
-                               role mencubit area foto lewat mask radial, anti distorsi + ubah profil + checklist sandi anjuran)
+app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun (kartu-profil .kp-* di input.css: area foto
+                               hijau [--profil-latar/--profil-teks] menyempit seperti corong ke lingkaran peran = mask SVG sebanding tinggi
+                               kartu, ukuran cqw terhadap .wadah-kartu-profil; wadah < 32rem = corong menghadap bawah + ubah profil + checklist sandi anjuran)
 app/templates/                 dashboard (Beranda), arsip, panduan (pusat bantuan) + panduan/tutorial.html (video <video data-video-panduan>
                                controls muted loop), alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat

@@ -34,6 +34,8 @@
   --netral-latar: #e9ecf0; --netral-teks: #3a4350;   /* status "belum" (Materi Podcast) */
   --tanda-latar: #ffe08a;  --tanda-teks: #1b2430;    /* sorotan hasil pencarian (<mark>) */
 
+  --profil-latar: #0f5c4a; --profil-teks: #0f5c4a;   /* kartu profil (Akun saya): hijau tua sesuai rancangan */
+
   --tirai: rgba(15, 20, 27, .55);   /* latar gelap di belakang dialog */
   --latar-sorot: rgba(10, 14, 20, .58);   /* latar panel Cari global (gelap di kedua tema) */
   --bayangan: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
@@ -63,6 +65,8 @@
   --info-latar: #1c2d40;   --info-teks: #b0d1f5;
   --netral-latar: #283240; --netral-teks: #c5ced9;
   --tanda-latar: #8a6a00;  --tanda-teks: #fffaf0;
+
+  --profil-latar: #14705a; --profil-teks: #86d4bd;
 
   --tirai: rgba(0, 0, 0, .65);
   --latar-sorot: rgba(0, 0, 0, .7);
@@ -161,42 +165,63 @@
   .galat-field { @apply mt-1 text-sm font-medium text-bahaya-teks; }
 }
 
-/* ---------- Kartu profil "Circle Role" (lingkaran role seakan mencubit area foto) ----------
-   Foto memakai object-fit:cover (tidak pernah gepeng walau lebar kartu melar). Gigitan cekung di tepi
-   area foto dibuat dengan mask radial (jari-jari tetap) -> lingkaran role selalu di tengah tepi, tanpa distorsi. */
+/* ---------- Kartu profil "Circle Role" (halaman Akun saya) ----------
+   Area foto menyempit seperti corong ke lingkaran peran di tengah kartu. Bentuk lengkungnya = SVG yang dipakai sebagai
+   mask: ukurannya selalu sebanding dengan TINGGI kartu (--kp-t) sehingga tidak pernah gepeng; sisa lebar di kanannya
+   diisi mask polos. Angka pembagi 684 = tinggi gambar rancangan (lingkaran 150, tebal cincin 8, lebar corong 395).
+   Ukuran memakai satuan cqw (persen lebar WADAH, bukan layar), jadi ikut lebar kartu pada zoom berapa pun. */
+.wadah-kartu-profil { container-type: inline-size; }
 .kartu-profil {
-  position: relative; display: flex; align-items: stretch; overflow: hidden;
-  border: 1px solid var(--garis); border-radius: 1.5rem; background: var(--permukaan); min-height: 14rem;
-  --kp-basis: 44%;      /* lebar area foto */
-  --kp-role: 5.5rem;    /* diameter lingkaran role */
-  --kp-gigit: 3.6rem;   /* jari-jari gigitan cekung (> jari-jari role -> ada celah putih memeluk lingkaran) */
+  --kp-t: min(52.4cqw, 26rem);                    /* tinggi kartu: rasio rancangan, dibatasi agar tidak memenuhi layar */
+  --kp-role: calc(var(--kp-t) * 150 / 684);       /* diameter lingkaran peran */
+  --kp-corong: calc(var(--kp-t) * 395 / 684);     /* panjang bagian melengkung */
+  --kp-lengkung: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 395 684'%3E%3Cpath d='M395 0C367 19 345 45 325 83C306 120 290 151 257 184C205 233 150 267 75 267A75 75 0 0 0 75 417C150 417 205 451 257 500C290 533 306 564 325 601C345 639 367 665 395 684Z'/%3E%3C/svg%3E");
+  position: relative; height: var(--kp-t); overflow: hidden;
+  border: 1px solid var(--garis); border-radius: 1.5rem; background: var(--permukaan); box-shadow: var(--bayangan);
 }
-.kp-info { flex: 1 1 auto; min-width: 0; padding: 2rem 2.25rem;
-  display: flex; flex-direction: column; justify-content: center; gap: 1.25rem; }
+.kp-info {
+  position: absolute; inset: 0 auto 0 0; width: calc(50% - var(--kp-role) / 2);
+  padding-inline: calc(var(--kp-t) * .125) 1rem;
+  display: flex; flex-direction: column; justify-content: center; gap: calc(var(--kp-t) * .07);
+}
+.kp-label { font-size: max(.8125rem, calc(var(--kp-t) * .036)); line-height: 1.4; color: var(--teks-redup); }
+.kp-nilai {
+  font-size: max(1rem, calc(var(--kp-t) * .062)); line-height: 1.25; font-weight: 700; letter-spacing: -.01em;
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
 .kp-foto {
-  position: relative; flex: 0 0 var(--kp-basis); background: var(--warna-aksen);
-  -webkit-mask: radial-gradient(circle var(--kp-gigit) at left 50%, #0000 calc(var(--kp-gigit) - 1px), #000 var(--kp-gigit));
-          mask: radial-gradient(circle var(--kp-gigit) at left 50%, #0000 calc(var(--kp-gigit) - 1px), #000 var(--kp-gigit));
+  position: absolute; inset: 0 0 0 calc(50% - var(--kp-role) / 2); background: var(--profil-latar);
+  mask: var(--kp-lengkung) left / var(--kp-corong) 100% no-repeat,
+        linear-gradient(#000 0 0) right / calc(100% - var(--kp-corong) + 1px) 100% no-repeat;
 }
-.kp-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.kp-foto-ket { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  color: var(--teks-pada-aksen); font-weight: 700; }
+.kp-foto img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; display: block; }
+.kp-foto-ket {
+  position: absolute; inset: 0 0 0 var(--kp-corong); display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 700; font-size: max(1rem, calc(var(--kp-t) * .048));
+}
 .kp-role {
-  position: absolute; top: 50%; left: calc(100% - var(--kp-basis)); transform: translate(-50%, -50%); z-index: 2;
-  width: var(--kp-role); height: var(--kp-role); border-radius: 50%;
-  display: flex; align-items: center; justify-content: center; overflow: hidden;
-  background: var(--permukaan); color: var(--warna-aksen); font-weight: 800; font-size: 1.75rem; box-shadow: var(--bayangan);
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: var(--kp-role); height: var(--kp-role); border-radius: 50%; border: calc(var(--kp-t) * 8 / 684) solid var(--profil-latar);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--permukaan); color: var(--profil-teks); font-weight: 800; line-height: 1; font-size: calc(var(--kp-t) * .1);
 }
-.kp-role img { width: 100%; height: 100%; object-fit: cover; }
-@media (max-width: 639px) {
-  /* Ponsel: menumpuk (teks atas, foto bawah); gigitan + lingkaran role pindah ke tepi ATAS area foto, tetap di tengah. */
-  .kartu-profil { flex-direction: column; --kp-basis: 11rem; }
-  .kp-info { padding: 1.5rem 1.5rem .25rem; gap: 1rem; }
-  .kp-foto {
-    -webkit-mask: radial-gradient(circle var(--kp-gigit) at 50% top, #0000 calc(var(--kp-gigit) - 1px), #000 var(--kp-gigit));
-            mask: radial-gradient(circle var(--kp-gigit) at 50% top, #0000 calc(var(--kp-gigit) - 1px), #000 var(--kp-gigit));
+@container (width < 32rem) {
+  /* Kartu sempit (ponsel): teks di atas, corong diputar menghadap ke bawah. Acuan ukurannya LEBAR kartu. */
+  .kartu-profil {
+    --kp-t: 100cqw; height: auto;
+    --kp-lengkung: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 684 395'%3E%3Cpath d='M0 395C19 367 45 345 83 325C120 306 151 290 184 257C233 205 267 150 267 75A75 75 0 0 1 417 75C417 150 451 205 500 257C533 290 564 306 601 325C639 345 665 367 684 395Z'/%3E%3C/svg%3E");
   }
-  .kp-role { left: 50%; top: calc(100% - var(--kp-basis)); }
+  .kp-info { position: static; width: auto; padding: 1.5rem 1.5rem 1.25rem; gap: 1rem; }
+  .kp-label { font-size: .875rem; }
+  .kp-nilai { font-size: 1.25rem; }
+  .kp-foto {
+    position: relative; inset: auto; height: 88cqw;
+    mask: var(--kp-lengkung) top / 100% var(--kp-corong) no-repeat,
+          linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--kp-corong) + 1px) no-repeat;
+  }
+  .kp-foto img { object-position: 50% 0; }        /* wajah turun, tidak tertutup lingkaran peran */
+  .kp-foto-ket { inset: var(--kp-corong) 0 0 0; font-size: 1.125rem; }
+  .kp-role { top: auto; bottom: calc(88cqw - var(--kp-role)); transform: translateX(-50%); }
 }
 
 /* Checklist syarat kata sandi (ANJURAN, tidak memblokir tombol). app.js bagian 39 menilai langsung saat mengetik:
