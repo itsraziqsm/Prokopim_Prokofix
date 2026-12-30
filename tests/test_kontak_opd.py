@@ -281,6 +281,19 @@ class UjiBeta(DasarMultiAkun):
         self.assertIn(ALAMAT, teks_alat)
         self.assertIn("lencana-beta", teks_alat)
 
+    def test_kartu_beta_panduan(self):
+        """Kartu "Sarankan Fitur Baru" & "Laporkan Bug" (Beta) tampil di main, hilang di server; Hubungi tetap ada."""
+        kartu = ("Sarankan Fitur Baru", "Laporkan Bug")
+        html = self.klien.get("/panduan").get_data(as_text=True)
+        for k in kartu:
+            self.assertIn(k, html)
+        server = self.app_server().test_client()
+        self.masuk(server)
+        html = server.get("/panduan").get_data(as_text=True)
+        for k in kartu + ("Segera hadir",):
+            self.assertNotIn(k, html)
+        self.assertIn("Buka WhatsApp", html)
+
     def test_server_mati_total(self):
         self.tambah("citra", fitur=["kontak_opd", "materi_podcast"])
         self.klien_baru("citra")                                             # sandi sementara sudah diganti

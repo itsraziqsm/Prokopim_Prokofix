@@ -13,8 +13,10 @@
   </div>
 </header>
 
-{#- Tiga kartu kontak. Sarankan Fitur & Laporkan Bug: mekanismenya menyusul (tanpa tombol palsu). -#}
-<div class="mb-6 grid gap-4 md:grid-cols-3">
+{#- Tiga kartu kontak. Sarankan Fitur & Laporkan Bug: mekanismenya menyusul (tanpa tombol palsu);
+    berstatus BETA, jadi tidak tampil di server (BETA_AKTIF=False) seperti fitur beta lain. -#}
+<div class="mb-6 grid gap-4 {{ 'md:grid-cols-3' if config.BETA_AKTIF }}">
+  {% if config.BETA_AKTIF %}
   <div class="panel flex flex-col gap-2">
     <span class="flex items-center gap-2 text-aksen">{{ ikon("ide", "size-6") }}
       {{ lencana("pengembangan", "Beta") }}</span>
@@ -30,6 +32,7 @@
     <p class="text-sm text-redup">Temukan kesalahan atau tampilan yang keliru? Laporkan agar bisa segera diperbaiki.</p>
     <span class="mt-auto pt-1 text-sm font-medium text-redup">Segera hadir</span>
   </div>
+  {% endif %}
 
   <div class="panel flex flex-col gap-2">
     <span class="flex items-center gap-2 text-aksen">{{ ikon("telepon", "size-6") }}</span>

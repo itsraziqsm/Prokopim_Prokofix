@@ -73,7 +73,7 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
                                asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
                                (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (PUSAT BANTUAN: 3 kartu
-                               [Sarankan Fitur Baru & Laporkan Bug = Beta "segera hadir"; Hubungi = WhatsApp], FAQ = fungsi tiap
+                               [Sarankan Fitur Baru & Laporkan Bug = Beta "segera hadir", hilang bila BETA_AKTIF False; Hubungi = WhatsApp], FAQ = fungsi tiap
                                alat dari fitur.kelompok_boleh(), kartu Tutorial) + /panduan/tutorial (video app/panduan_isi.TUTORIAL +
                                langkah + detail; app/static/panduan/umum/<slug>.mp4+.jpg dari alat_dev/panduan),
                                context processor sematan_sidebar()/akar_direktori()/buat_baru(), after_app_request catat_kunjungan,
