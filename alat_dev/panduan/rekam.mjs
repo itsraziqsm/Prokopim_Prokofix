@@ -37,7 +37,7 @@ const SKRIP_KURSOR = `
 
 let POS = { x: UK.width / 2, y: UK.height / 2 };
 
-async function gerak(page, x, y, durasi = 650) {
+async function gerak(page, x, y, durasi = 470) {
   const n = Math.max(12, Math.round(durasi / 16));
   const x0 = POS.x, y0 = POS.y;
   for (let i = 1; i <= n; i++) {
@@ -56,15 +56,15 @@ async function keKe(page, sel, durasi) {
 }
 async function klik(page, sel, durasi) {
   await keKe(page, sel, durasi);
-  await tidur(140);
-  await page.mouse.down(); await tidur(90); await page.mouse.up();
-  await tidur(180);
+  await tidur(90);
+  await page.mouse.down(); await tidur(70); await page.mouse.up();
+  await tidur(120);
 }
 async function ketik(page, sel, teks) {
   await klik(page, sel);
   await page.locator(sel).first().fill("");
-  await page.keyboard.type(teks, { delay: 85 });
-  await tidur(250);
+  await page.keyboard.type(teks, { delay: 55 });
+  await tidur(160);
 }
 
 async function konteks(browser, state) {
@@ -89,13 +89,13 @@ async function simpan(ctx, page, nama) {
 async function tGantiSandi(browser, state) {
   const ctx = await konteks(browser, state);
   const page = await ctx.newPage();
-  await pergi(page, `${DASAR}/akun`); await tidur(900);
+  await pergi(page, `${DASAR}/akun`); await tidur(650);
   await ketik(page, 'input[name=sandi_lama]', AKUN.sandi);
   await ketik(page, 'input[name=sandi_baru]', "prokopim-baru-27");
   await ketik(page, 'input[name=konfirmasi]', "prokopim-baru-27");
   await Promise.all([page.waitForNavigation().catch(() => {}),
-                     klik(page, 'button:has-text("Simpan kata sandi")', 700)]);
-  await suntik(page); await tidur(1600);  // tampilkan notifikasi sukses
+                     klik(page, 'button:has-text("Simpan kata sandi")', 520)]);
+  await suntik(page); await tidur(1300);  // tampilkan notifikasi sukses
   await simpan(ctx, page, "ganti-sandi");
 }
 
