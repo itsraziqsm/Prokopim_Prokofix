@@ -1,4 +1,4 @@
-"""Halaman web Kontak OPD (alamat diawali /data-opd/kontak): daftar OPD -> dasbor OPD (pertanyaan baru, riwayat, setelan
+"""Halaman web Kontak OPD (alamat diawali /data/kontak): daftar OPD -> dasbor OPD (pertanyaan baru, riwayat, setelan
 kontak) -> kirim. Nomor/email TIDAK pernah ditulis ke Log."""
 import io
 
@@ -8,7 +8,7 @@ from .... import log_proses
 from . import impor as impor_kontak
 from . import layanan, teks
 
-bp = Blueprint("kontak_opd", __name__, url_prefix="/data-opd/kontak")
+bp = Blueprint("kontak_opd", __name__, url_prefix="/data/kontak")
 ID_MODUL = "kontak_opd"
 BATAS_IMPOR = 5 * 1024 * 1024
 KOLOM_KONTAK = ("nama", "jabatan", "wa", "email", "catatan")

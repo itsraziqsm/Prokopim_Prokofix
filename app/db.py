@@ -252,7 +252,7 @@ CREATE TABLE IF NOT EXISTS jadwal_kegiatan (
 );
 CREATE INDEX IF NOT EXISTS idx_jadwal_kegiatan_tanggal ON jadwal_kegiatan (tanggal_awal DESC, id DESC);
 
--- Data OPD > Kontak OPD. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
+-- Data > Kontak OPD. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
 CREATE TABLE IF NOT EXISTS opd (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     nama         TEXT NOT NULL,                -- mis. "Dinas Contoh Kota Medan (DISCON)"

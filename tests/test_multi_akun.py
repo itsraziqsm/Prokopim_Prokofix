@@ -207,7 +207,7 @@ class DasarTim(DasarMultiAkun):
         return int(r.location.split("/liputan/")[1].split("#")[0])
 
     def materi(self, k, judul="Materi Mitigasi"):
-        r = k.post("/data-opd/materi/baru", data={"csrf_token": self.token(k, "/data-opd/materi/baru"),
+        r = k.post("/data/materi/baru", data={"csrf_token": self.token(k, "/data/materi/baru"),
                                                    "judul": judul, "keterangan": ""})
         self.assertEqual(r.status_code, 302)
         return int(r.location.rstrip("/").split("/")[-1])
@@ -256,7 +256,7 @@ class UjiDataTim(DasarTim):
         mid = self.materi(self.klien, "Materi Lama")
         self.assertEqual(self.db("SELECT tim FROM liputan"), [("admin",)])
         self.assertEqual(self.citra.get(f"/liputan/{lid}").status_code, 404)
-        self.assertEqual(self.citra.get(f"/data-opd/materi/{mid}").status_code, 404)
+        self.assertEqual(self.citra.get(f"/data/materi/{mid}").status_code, 404)
         # Bukan Admin tidak boleh memindahkan
         r = self.citra.post("/liputan/pindah-tim", data={"csrf_token": self.token(self.citra, "/liputan/baru"),
                                                           "id": str(lid), "tim_tujuan": "dokpim"})
@@ -265,28 +265,28 @@ class UjiDataTim(DasarTim):
         r = self.klien.post("/liputan/pindah-tim", data={"csrf_token": self.token(self.klien, "/liputan/baru"),
                                                          "id": str(lid), "tim_tujuan": "dokpim"})
         self.assertEqual(r.status_code, 302)
-        r = self.klien.post(f"/data-opd/materi/{mid}/pindah-tim", data={
-            "csrf_token": self.token(self.klien, "/data-opd/materi/baru"), "tim_tujuan": "dokpim"})
+        r = self.klien.post(f"/data/materi/{mid}/pindah-tim", data={
+            "csrf_token": self.token(self.klien, "/data/materi/baru"), "tim_tujuan": "dokpim"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.citra.get(f"/liputan/{lid}").status_code, 200)
-        self.assertEqual(self.citra.get(f"/data-opd/materi/{mid}").status_code, 200)
+        self.assertEqual(self.citra.get(f"/data/materi/{mid}").status_code, 200)
         self.assertEqual(self.dedi.get(f"/liputan/{lid}").status_code, 404)
         # Tim tak dikenal ditolak
-        r = self.klien.post(f"/data-opd/materi/{mid}/pindah-tim", data={
-            "csrf_token": self.token(self.klien, "/data-opd/materi/baru"), "tim_tujuan": "rahasia"})
+        r = self.klien.post(f"/data/materi/{mid}/pindah-tim", data={
+            "csrf_token": self.token(self.klien, "/data/materi/baru"), "tim_tujuan": "rahasia"})
         self.assertEqual(r.status_code, 400)
 
     def test_materi_podcast_per_tim(self):
         mid = self.materi(self.citra)
         self.assertEqual(self.db("SELECT tim FROM materi_podcast"), [("dokpim",)])
-        self.assertNotIn("Materi Mitigasi", self.dedi.get("/data-opd/materi").get_data(as_text=True))
-        for url in (f"/data-opd/materi/{mid}", f"/data-opd/materi/{mid}/baca", f"/data-opd/materi/{mid}/unduh"):
+        self.assertNotIn("Materi Mitigasi", self.dedi.get("/data/materi").get_data(as_text=True))
+        for url in (f"/data/materi/{mid}", f"/data/materi/{mid}/baca", f"/data/materi/{mid}/unduh"):
             self.assertEqual(self.dedi.get(url).status_code, 404, url)
-        r = self.dedi.post(f"/data-opd/materi/{mid}/instansi", data={
-            "csrf_token": self.token(self.dedi, "/data-opd/materi/baru"), "nama": "Dinas X"})
+        r = self.dedi.post(f"/data/materi/{mid}/instansi", data={
+            "csrf_token": self.token(self.dedi, "/data/materi/baru"), "nama": "Dinas X"})
         self.assertEqual(r.status_code, 404)
-        self.assertEqual(self.eka.get(f"/data-opd/materi/{mid}/baca").status_code, 200)
-        self.assertIn("Materi Mitigasi", self.klien.get("/data-opd/materi").get_data(as_text=True))
+        self.assertEqual(self.eka.get(f"/data/materi/{mid}/baca").status_code, 200)
+        self.assertIn("Materi Mitigasi", self.klien.get("/data/materi").get_data(as_text=True))
 
     def test_data_pribadi_hanya_pembuat_dan_admin(self):
         uid = self.uid("citra")
@@ -354,12 +354,12 @@ class UjiJejak(DasarTim):
 
     def test_materi_diubah_anggota_tim(self):
         mid = self.materi(self.citra)
-        self.assertIn("Dibuat oleh Citra", self.eka.get(f"/data-opd/materi/{mid}").get_data(as_text=True))
-        r = self.eka.post(f"/data-opd/materi/{mid}/instansi", data={
-            "csrf_token": self.token(self.eka, f"/data-opd/materi/{mid}"), "nama": "Dinas Kesehatan"})
+        self.assertIn("Dibuat oleh Citra", self.eka.get(f"/data/materi/{mid}").get_data(as_text=True))
+        r = self.eka.post(f"/data/materi/{mid}/instansi", data={
+            "csrf_token": self.token(self.eka, f"/data/materi/{mid}"), "nama": "Dinas Kesehatan"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.db("SELECT diubah_oleh FROM materi_podcast WHERE id = ?", mid), [(self.uid("eka"),)])
-        self.assertIn("Diubah terakhir oleh Eka", self.citra.get(f"/data-opd/materi/{mid}").get_data(as_text=True))
+        self.assertIn("Diubah terakhir oleh Eka", self.citra.get(f"/data/materi/{mid}").get_data(as_text=True))
 
     def test_tanpa_pengguna_tidak_menghapus_pengubah(self):
         lid = self.kegiatan(self.citra)
@@ -389,8 +389,8 @@ class UjiAksesTambahan(DasarTim):
         self.assertIn("Rapat Koordinasi Banjir", html)
         self.assertIn('id="f-tim"', html)                 # saringan Tim muncul (lebih dari satu tim)
         self.assertEqual(self.dedi.get(f"/liputan/{lid}").status_code, 200)
-        self.assertEqual(self.dedi.get(f"/data-opd/materi/{mid}").status_code, 404)
-        self.assertNotIn('id="f-tim"', self.dedi.get("/data-opd/materi").get_data(as_text=True))
+        self.assertEqual(self.dedi.get(f"/data/materi/{mid}").status_code, 404)
+        self.assertNotIn('id="f-tim"', self.dedi.get("/data/materi").get_data(as_text=True))
         saran = self.dedi.get("/cari/saran?q=koordinasi banjir").get_json()
         self.assertTrue(any(k["id"] == "arsip-lembur" and k["total"] for k in saran["kelompok"]))
         # Saringan tim: tim sendiri (kompim) tidak punya kegiatan
@@ -456,7 +456,7 @@ class UjiFitur(DasarMultiAkun):
     """Hak fitur per akun (app/fitur.py): kosong sampai diberi Admin."""
 
     ALAMAT = {"buat_spt": "/buat-spt", "daftar_hadir": "/daftar-hadir", "pemecah_spt": "/spt", "arsip_liputan": "/liputan",
-              "seragamkan_berkas": "/seragamkan", "materi_podcast": "/data-opd/materi", "kontak_opd": "/data-opd/kontak", "gabung_dokumen": "/utilitas/gabung",
+              "seragamkan_berkas": "/seragamkan", "materi_podcast": "/data/materi", "kontak_opd": "/data/kontak", "gabung_dokumen": "/utilitas/gabung",
               "perkecil_berkas": "/utilitas/perkecil", "boarding_pass": "/protokol/boarding-pass", "jadwal_kegiatan": "/protokol/jadwal",
               "presensi_mandiri": "/kepegawaian/presensi"}
 

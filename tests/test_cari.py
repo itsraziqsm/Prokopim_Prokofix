@@ -313,7 +313,7 @@ class UjiTemplat(DasarCari):
         with self.app.app_context():
             from app.modul.data_podcast.materi import layanan as lm
             mid = lm.buat_contoh()
-        teks = self.klien.get(f"/data-opd/materi/{mid}/baca").get_data(as_text=True)
+        teks = self.klien.get(f"/data/materi/{mid}/baca").get_data(as_text=True)
         self.assertRegex(teks, r'id="pertanyaan-\d+"')
         self.assertRegex(teks, r'id="instansi-\d+"')
         self.assertIn("data-saklar-ctrl-f", self.klien.get("/pengaturan/tampilan").get_data(as_text=True))

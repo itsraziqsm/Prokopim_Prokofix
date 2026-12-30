@@ -1,7 +1,7 @@
 """Alamat lama -> alamat baru. Dipasang tanpa batas waktu agar bookmark, tautan, dan halaman yang masih terbuka saat
 aplikasi diperbarui tetap jalan. SATU tempat untuk semua alamat yang pernah diganti.
 
-- /podcast/... -> /data-opd/... (kelompok "Podcast" menjadi "Data OPD")
+- /podcast/... -> /data/... (kelompok "Podcast" menjadi "Data")
 - /pengaturan?tab=spt -> ?tab=daftar-nama, /cari?modul=kegiatan -> ?modul=arsip-lembur (dipakai rute aslinya)
 
 Rute di sini HANYA meneruskan; hak akses tetap diperiksa di alamat baru. Kode 307 (bukan 302): browser mengirim ulang
@@ -32,10 +32,10 @@ def podcast():
 @bp.route("/podcast/materi", methods=SEMUA_METODE)
 @bp.route("/podcast/materi/<path:sisa>", methods=SEMUA_METODE)
 def materi(sisa=""):
-    return _teruskan("/data-opd/materi" + ("/" + sisa if sisa else ""))
+    return _teruskan("/data/materi" + ("/" + sisa if sisa else ""))
 
 
 @bp.route("/podcast/opd", methods=SEMUA_METODE)
 @bp.route("/podcast/opd/<path:sisa>", methods=SEMUA_METODE)
 def kontak(sisa=""):
-    return _teruskan("/data-opd/kontak" + ("/" + sisa if sisa else ""))
+    return _teruskan("/data/kontak" + ("/" + sisa if sisa else ""))

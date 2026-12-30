@@ -161,7 +161,7 @@ def panduan():
 
 @bp.route("/alat")
 def alat():
-    """Kartu semua alat; modul induk (mis. Lembur, Data OPD) menjadi judul kelompok di atas kartu anaknya."""
+    """Kartu semua alat; modul induk (mis. Lembur, Data) menjadi judul kelompok di atas kartu anaknya."""
     kelompok = fitur.kelompok_boleh()
     daftar = [m for k in kelompok for m in k["modul"]]
     return render_template(

@@ -15,7 +15,7 @@ Keterangan kolom:
     url        : alamat tujuan bila status "siap"; None = pakai halaman /modul/<id>.
     urutan     : urutan pengerjaan (1 = dikerjakan pertama).
     rencana    : daftar rencana fitur (3-5 butir).
-    induk      : id modul induk, atau None untuk modul tingkat atas. Modul yang PUNYA anak (mis. "Lembur", "Data OPD")
+    induk      : id modul induk, atau None untuk modul tingkat atas. Modul yang PUNYA anak (mis. "Lembur", "Data")
                  tidak tampil sebagai kartu, melainkan sebagai JUDUL KELOMPOK di halaman Alat; kartu anak-anaknya
                  (mis. "Materi Podcast") tampil di bawah judul itu. Fitur anak baru cukup diberi induk yang sama.
 """
@@ -155,13 +155,13 @@ MODUL = [
     },
     {
         "id": "data_podcast",
-        "nama": "Data OPD",   # id tetap "data_podcast" (blueprint & perintah CLI); yang tampil hanya nama
-        "jangkar": "data-opd",   # /alat#data-opd (bawaan jangkar = id)
-        "deskripsi": "Pertanyaan, jawaban, dan kontak tiap OPD untuk keperluan podcast.",
-        "tujuan": "Kelompok alat untuk data tiap OPD. Setiap fitur anak tampil sebagai kartu di bawah judul ini.",
+        "nama": "Data",   # id tetap "data_podcast" (blueprint & perintah CLI); yang tampil hanya nama
+        "jangkar": "data",   # /alat#data (bawaan jangkar = id)
+        "deskripsi": "Pertanyaan, jawaban, dan kontak tiap instansi.",
+        "tujuan": "Kelompok alat pengelola data. Setiap fitur anak tampil sebagai kartu di bawah judul ini.",
         "ikon": "mikrofon",
         "status": "siap",
-        "url": "/data-opd",
+        "url": "/data",
         "urutan": 2,
         "induk": None,
         "rencana": [
@@ -179,8 +179,8 @@ MODUL = [
         ),
         "ikon": "tanya-jawab",
         "status": "siap",
-        "url": "/data-opd/materi",
-        "url_baru": "/data-opd/materi/baru",   # Alt+Shift+N di halaman alat ini
+        "url": "/data/materi",
+        "url_baru": "/data/materi/baru",   # Alt+Shift+N di halaman alat ini
         "urutan": 1,
         "induk": "data_podcast",
         "rencana": [
@@ -201,7 +201,7 @@ MODUL = [
         ),
         "ikon": "kontak",
         "status": "beta",
-        "url": "/data-opd/kontak",
+        "url": "/data/kontak",
         "urutan": 2,
         "induk": "data_podcast",
         "rencana": [
