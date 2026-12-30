@@ -107,6 +107,8 @@ def mulai():
     token = request.headers.get("X-Progres") or (request.form.get("_progres") if request.method == "POST" else None)
     if not token or not POLA_TOKEN.match(token) or g.get("pengguna") is None:
         return
+    if request.blueprint == "alamat_lama":          # hanya meneruskan: tokennya milik permintaan di alamat baru
+        return
     with _kunci:
         _sapu()
         if token not in _catatan:                   # token milik permintaan lain tidak pernah ditimpa

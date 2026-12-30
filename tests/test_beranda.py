@@ -110,7 +110,7 @@ class UjiBuatBaru(DasarBeranda):
 
     def test_halaman_alat_langsung_ke_baru(self):
         for url, tujuan in (("/liputan", "/liputan/baru"), ("/buat-spt", "/buat-spt/baru"),
-                            ("/podcast/materi", "/podcast/materi/baru"), ("/seragamkan", "/seragamkan"),
+                            ("/data/materi", "/data/materi/baru"), ("/seragamkan", "/seragamkan"),
                             ("/protokol/boarding-pass", "/protokol/boarding-pass/baru")):
             self.assertEqual(self.konteks(url)[0], tujuan, url)
 
@@ -119,7 +119,7 @@ class UjiBuatBaru(DasarBeranda):
             konteks, html = self.konteks(url)
             self.assertEqual(konteks, "", url)
         dialog = html[html.index('id="dialog-buat-baru"'):html.index("</dialog>", html.index('id="dialog-buat-baru"'))]
-        self.assertEqual(re.findall(r'<a href="([^"]+)"', dialog), ["/liputan/baru", "/podcast/materi/baru", "/seragamkan"])
+        self.assertEqual(re.findall(r'<a href="([^"]+)"', dialog), ["/liputan/baru", "/data/materi/baru", "/seragamkan"])
 
 
 class UjiSematan(DasarBeranda):

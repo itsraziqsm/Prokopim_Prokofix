@@ -1,4 +1,4 @@
-"""Uji Lembur > Seragamkan Berkas: pengurai Word lama, alur unggah -> pratinjau -> masuk Arsip Lembur, keamanan."""
+"""Uji Lembur > Seragamkan Berita: pengurai Word lama, alur unggah -> pratinjau -> masuk Arsip Lembur, keamanan."""
 import io
 import json
 import os
@@ -157,7 +157,7 @@ class UjiWeb(unittest.TestCase):
         html = self.klien.get("/alat").get_data(as_text=True)
         self.assertIn('href="/seragamkan"', html)
         bagian = html[html.index('id="berita"'):]
-        self.assertIn("Seragamkan Berkas", bagian)
+        self.assertIn("Seragamkan Berita", bagian)
         r = self.klien.get("/seragamkan")
         self.assertEqual(r.status_code, 200)
         self.assertIn('data-tombol-progres="Membaca berkas', r.get_data(as_text=True))
@@ -314,7 +314,7 @@ class UjiWeb(unittest.TestCase):
         self.assertFalse(folder.exists())
 
     def test_tanpa_tabel_baru(self):
-        """Seragamkan Berkas tidak menambah tabel: hasilnya kegiatan Arsip Lembur biasa (ikut Cadangan)."""
+        """Seragamkan Berita tidak menambah tabel: hasilnya kegiatan Arsip Lembur biasa (ikut Cadangan)."""
         from app.db import SKEMA
         self.assertNotIn("seragam", SKEMA.lower())
 

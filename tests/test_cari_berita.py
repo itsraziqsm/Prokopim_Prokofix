@@ -228,8 +228,8 @@ class UjiPengaturan(DasarWeb):
         self.assertNotIn('method="post"', teks)                                   # Umum: navigasi saja
         self.assertNotIn("data-pilihan-tema", teks)                               # isi pindah ke sub-halaman
         for url, tab in (("/pengaturan/tampilan", "umum"), ("/pengaturan/cari-berita", "lembur"),
-                         ("/pengaturan/arsip-lembur", "lembur"), ("/pengaturan/tokoh", "spt"),
-                         ("/pengaturan/petugas", "spt"), ("/pengaturan/penandatangan", "spt")):
+                         ("/pengaturan/arsip-lembur", "lembur"), ("/pengaturan/tokoh", "daftar-nama"),
+                         ("/pengaturan/petugas", "daftar-nama"), ("/pengaturan/penandatangan", "daftar-nama")):
             self.assertIn(f'href="{url}"', self.klien.get(f"/pengaturan?tab={tab}").get_data(as_text=True))
             sub = self.klien.get(url)
             self.assertEqual(sub.status_code, 200, url)
@@ -254,7 +254,7 @@ class UjiTabPengaturan(DasarWeb):
     @staticmethod
     def aktif(teks):
         """Tab yang bertanda aria-current="page" di bilah tab."""
-        return re.findall(r'href="/pengaturan\?tab=(\w+)"[^>]*aria-current="page"', teks)
+        return re.findall(r'href="/pengaturan\?tab=([\w-]+)"[^>]*aria-current="page"', teks)
 
     def test_tiap_tab_hanya_kartunya(self):
         from app.routes import TAB_PENGATURAN, TAB_SUB
@@ -271,10 +271,10 @@ class UjiTabPengaturan(DasarWeb):
     def test_tab_tak_dikenal_pakai_tab_terakhir_lalu_umum(self):
         teks, _ = self.grid("/pengaturan?tab=ngawur")
         self.assertEqual(self.aktif(teks), ['umum'])   # belum ada yang diingat
-        self.klien.get("/pengaturan?tab=spt")
+        self.klien.get("/pengaturan?tab=daftar-nama")
         for url in ("/pengaturan", "/pengaturan?tab=", "/pengaturan?tab=ngawur"):
             teks, isi = self.grid(url)
-            self.assertEqual(self.aktif(teks), ['spt'], url)
+            self.assertEqual(self.aktif(teks), ['daftar-nama'], url)
             self.assertIn('href="/pengaturan/petugas"', isi)
 
     def test_toggle_kartu_menyimpan_dan_kembali_ke_tab_lembur(self):
@@ -305,7 +305,7 @@ class UjiTabPengaturan(DasarWeb):
     def test_breadcrumb_tiga_tingkat(self):
         for url, tab, label, judul in (("/pengaturan/tampilan", "umum", "Umum", "Tampilan"),
                                        ("/pengaturan/arsip-lembur", "lembur", "Lembur", "Arsip Lembur"),
-                                       ("/pengaturan/penandatangan", "spt", "SPT", "Penandatangan SPT"),
+                                       ("/pengaturan/penandatangan", "daftar-nama", "Daftar Nama", "Penandatangan SPT"),
                                        ("/akun", "umum", "Umum", "Akun saya"),
                                        ("/log", "sistem", "Sistem", "Log proses"),
                                        ("/cadangan", "sistem", "Sistem", "Cadangan")):
@@ -324,7 +324,7 @@ class UjiTabPengaturan(DasarWeb):
         self.assertIn("bg-dev-latar", isi)
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d:
             sebelum = d.execute("SELECT sql FROM sqlite_master ORDER BY name").fetchall()
-        for tab in ("umum", "lembur", "spt", "sistem"):
+        for tab in ("umum", "lembur", "daftar-nama", "sistem"):
             self.klien.get(f"/pengaturan?tab={tab}")
         self.post("/pengaturan/arsip-lembur", simpan_otomatis="1", kembali="/pengaturan?tab=lembur")
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d:

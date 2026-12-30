@@ -1,7 +1,7 @@
 """Impor Daftar petugas dari Excel (.xlsx) atau CSV — logika murni tanpa Flask.
 
 TANPA paket tambahan: .xlsx = ZIP berisi XML, dibaca dengan zipfile + lxml (parser tanpa entitas/DTD/jaringan, sama
-seperti Seragamkan Berkas). Hanya LEMBAR PERTAMA yang dibaca. Format .xls lama (biner) ditolak dengan saran Simpan
+seperti Seragamkan Berita). Hanya LEMBAR PERTAMA yang dibaca. Format .xls lama (biner) ditolak dengan saran Simpan
 Sebagai .xlsx.
 
 Baris judul kolom dicari di BARIS_JUDUL_MAKS baris pertama: baris pertama yang punya kolom Nama (atau "Nama/NIP")
@@ -259,17 +259,17 @@ def baris_petugas(tabel):
 
 
 # ---------- Templat .xlsx (kolom NIP berformat Teks) ----------
-def templat_xlsx():
+def templat_xlsx(judul=JUDUL_TEMPLAT, lebar=(5, 38, 22, 24, 34, 34, 34), kolom_teks=3, lembar="Petugas"):
     """Berkas .xlsx kecil berisi baris judul JUDUL_TEMPLAT, tampilannya sama dengan "Daftar Petugas" yang dikirim ke
     pengguna: judul tebal putih di atas biru tua, garis tipis abu-abu, teks turun baris, kolom No & Nama + baris judul
     dibekukan (sel C2), saringan di baris judul. Kolom NIP (C) berformat Teks ("@") agar NIP 18 digit tidak berubah jadi
-    angka. Tugas ketiga dst. = tambah kolom "Uraian Tugas 3" sendiri. Dibangun langsung dari XML (tanpa paket tambahan)."""
-    akhir = chr(64 + len(JUDUL_TEMPLAT))                 # huruf kolom terakhir (G)
+    angka. Tugas ketiga dst. = tambah kolom "Uraian Tugas 3" sendiri. Dibangun langsung dari XML (tanpa paket tambahan).
+    Parameter lain dipakai Kontak OPD (kolom_teks = nomor kolom berformat Teks)."""
+    akhir = chr(64 + len(judul))                         # huruf kolom terakhir (G)
     sel = "".join(f'<c r="{chr(65 + i)}1" t="inlineStr" s="1"><is><t>{escape(j)}</t></is></c>'
-                  for i, j in enumerate(JUDUL_TEMPLAT))
-    lebar = [5, 38, 22, 24, 34] + [34] * (len(JUDUL_TEMPLAT) - 5)
-    gaya_teks = ' style="2"'                         # kolom NIP (C) berformat Teks
-    kolom = "".join(f'<col min="{i}" max="{i}" width="{w}" customWidth="1"{gaya_teks if i == 3 else ""}/>'
+                  for i, j in enumerate(judul))
+    gaya_teks = ' style="2"'                         # kolom nomor/NIP berformat Teks
+    kolom = "".join(f'<col min="{i}" max="{i}" width="{w}" customWidth="1"{gaya_teks if i == kolom_teks else ""}/>'
                     for i, w in enumerate(lebar, start=1))
     berkas = {
         "[Content_Types].xml": (
@@ -292,7 +292,7 @@ def templat_xlsx():
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            '<sheets><sheet name="Petugas" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+            f'<sheets><sheet name="{escape(lembar)}" sheetId="1" r:id="rId1"/></sheets></workbook>'),
         "xl/_rels/workbook.xml.rels": (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'

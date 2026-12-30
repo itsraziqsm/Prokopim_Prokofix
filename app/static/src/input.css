@@ -142,6 +142,7 @@
   .lencana::before { content: ""; @apply size-1.5 rounded-full bg-current; }
   .lencana-siap          { @apply bg-siap-latar text-siap-teks; }
   .lencana-pengembangan  { @apply bg-dev-latar text-dev-teks; }
+  .lencana-beta          { @apply bg-info-latar text-info-teks; }
   .lencana-peringatan    { @apply bg-dev-latar text-dev-teks; }
   .lencana-gagal         { @apply bg-bahaya-latar text-bahaya-teks; }
   .lencana-netral        { @apply bg-netral-latar text-netral-teks; }

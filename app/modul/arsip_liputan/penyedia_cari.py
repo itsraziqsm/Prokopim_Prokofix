@@ -55,4 +55,4 @@ def _cari(kueri, pengguna_id, batas, mulai=0):
 
 
 def penyedia_cari():
-    return Penyedia("kegiatan", "Kegiatan", "kamera", _cari, modul="arsip_liputan")
+    return Penyedia("arsip-lembur", "Arsip Lembur", "kamera", _cari, modul="arsip_liputan")

@@ -42,7 +42,7 @@ def admin_masuk():
 
 def tim_pembuat(pengguna_id):
     """Tim untuk data BARU = peran pembuat. Dibaca dari DB agar juga benar di thread latar
-    (Seragamkan Berkas). Pengguna tidak dikenal -> tim Admin."""
+    (Seragamkan Berita). Pengguna tidak dikenal -> tim Admin."""
     if pengguna_id is None:
         p = _pengguna()
         return p["peran"] if p else TIM_BAWAAN

@@ -21,6 +21,7 @@ PENDAFTAR = [
     "app.modul.arsip_liputan.penyedia_cari",
     "app.modul.pemecah_spt.penyedia_cari",
     "app.modul.data_podcast.materi.penyedia_cari",
+    "app.modul.data_podcast.kontak.penyedia_cari",
     "app.modul.protokol.boarding_pass.penyedia_cari",
     "app.modul.protokol.jadwal_kegiatan.penyedia_cari",
     "app.modul.kepegawaian.presensi.penyedia_cari",
@@ -32,7 +33,7 @@ PENDAFTAR = [
 @dataclass
 class Penyedia:
     id: str          # dipakai di ?modul=
-    label: str       # judul kelompok, mis. "Kegiatan"
+    label: str       # judul kelompok, mis. "Arsip Lembur"
     ikon: str        # nama ikon di komponen/ikon.html (bawaan tiap hasil)
     cari: Callable   # cari(kueri, pengguna_id, batas, mulai=0) -> (total, [hasil])
     modul: str | None = None   # id alat pemilik hasil: akun yang tidak diberi alat itu tidak menerima kelompok ini
@@ -53,7 +54,7 @@ def ambil_penyedia(penyedia_id):
 
 
 IKON_HASIL = ("kotak-empat", "kamera", "dokumen-pecah", "tanya-jawab", "mikrofon", "gabung", "riwayat", "pengaturan",
-              "pengguna", "cadangan", "plus", "cari")   # ikon yang mungkin dipakai hasil (cetakan <template> di base.html)
+              "pengguna", "cadangan", "plus", "cari", "kontak", "kalender")   # ikon yang mungkin dipakai hasil (cetakan <template> di base.html)
 
 
 # ---------- Bantuan untuk penyedia ----------

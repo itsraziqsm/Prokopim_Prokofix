@@ -9,20 +9,25 @@ Keterangan kolom:
     deskripsi  : satu kalimat singkat untuk kartu di dashboard.
     tujuan     : paragraf singkat di halaman detail modul.
     ikon       : nama ikon SVG (lihat app/templates/komponen/ikon.html).
-    status     : "siap" atau "pengembangan".
+    status     : "siap", "beta", atau "pengembangan".
+                 "beta" = sudah bisa dipakai di main (berlencana Beta) tetapi MATI TOTAL di server/Deploy: blueprint tidak
+                 didaftarkan dan modul tidak ada di daftar mana pun (lihat tersedia()). Mencabut beta = ganti jadi "siap".
     url        : alamat tujuan bila status "siap"; None = pakai halaman /modul/<id>.
     urutan     : urutan pengerjaan (1 = dikerjakan pertama).
     rencana    : daftar rencana fitur (3-5 butir).
-    induk      : id modul induk, atau None untuk modul tingkat atas. Modul yang PUNYA anak (mis. "Lembur", "Podcast")
+    induk      : id modul induk, atau None untuk modul tingkat atas. Modul yang PUNYA anak (mis. "Lembur", "Data")
                  tidak tampil sebagai kartu, melainkan sebagai JUDUL KELOMPOK di halaman Alat; kartu anak-anaknya
                  (mis. "Materi Podcast") tampil di bawah judul itu. Fitur anak baru cukup diberi induk yang sama.
 """
+
+from flask import current_app, has_app_context
 
 NAMA_APLIKASI = "Super App Prokopim"
 
 # Label lencana untuk tiap status
 STATUS_LABEL = {
     "siap": "Siap",
+    "beta": "Beta",
     "pengembangan": "Dalam pengembangan",
 }
 
@@ -130,7 +135,7 @@ MODUL = [
     },
     {
         "id": "seragamkan_berkas",
-        "nama": "Seragamkan Berkas",
+        "nama": "Seragamkan Berita",
         "deskripsi": "Masukkan berita Lembur lama dari Word ke Arsip Lembur dengan format yang seragam.",
         "tujuan": (
             "Membaca berita Lembur lama yang dulu dibuat manual di Word (judul, isi, dan foto), memasukkannya ke "
@@ -150,17 +155,18 @@ MODUL = [
     },
     {
         "id": "data_podcast",
-        "nama": "Podcast",   # id tetap "data_podcast" (blueprint & perintah CLI); yang tampil hanya nama
-        "deskripsi": "Kumpulan alat persiapan podcast: materi pertanyaan dan jawaban per instansi.",
-        "tujuan": "Kelompok alat persiapan podcast. Setiap fitur anak tampil sebagai kartu di bawah judul ini.",
+        "nama": "Data",   # id tetap "data_podcast" (blueprint & perintah CLI); yang tampil hanya nama
+        "jangkar": "data",   # /alat#data (bawaan jangkar = id)
+        "deskripsi": "Pertanyaan, jawaban, dan kontak tiap instansi.",
+        "tujuan": "Kelompok alat pengelola data. Setiap fitur anak tampil sebagai kartu di bawah judul ini.",
         "ikon": "mikrofon",
         "status": "siap",
-        "url": "/podcast",
+        "url": "/data",
         "urutan": 2,
         "induk": None,
         "rencana": [
             "Materi Podcast: pertanyaan & jawaban per instansi",
-            "Fitur persiapan podcast lainnya menyusul",
+            "Kontak OPD: kirim pertanyaan ke kontak tiap OPD",
         ],
     },
     {
@@ -173,8 +179,8 @@ MODUL = [
         ),
         "ikon": "tanya-jawab",
         "status": "siap",
-        "url": "/podcast/materi",
-        "url_baru": "/podcast/materi/baru",   # Alt+Shift+N di halaman alat ini
+        "url": "/data/materi",
+        "url_baru": "/data/materi/baru",   # Alt+Shift+N di halaman alat ini
         "urutan": 1,
         "induk": "data_podcast",
         "rencana": [
@@ -182,6 +188,26 @@ MODUL = [
             "Status instansi: belum ada jawaban, dalam proses, selesai",
             "Mode baca dengan pencarian, filter status, dan cetak",
             "Ekspor Word A4 dengan ringkasan dan tautan ke tiap instansi",
+        ],
+    },
+    {
+        # Data bersama semua akun yang diberi fitur ini + Admin. BETA: tidak aktif di Deploy sampai status "siap"
+        "id": "kontak_opd",
+        "nama": "Kontak OPD",
+        "deskripsi": "Kirim pertanyaan podcast ke kontak OPD lewat WhatsApp atau email, lengkap dengan riwayatnya.",
+        "tujuan": (
+            "Menyimpan kontak tiap OPD, menulis pertanyaan, membukanya di WhatsApp atau email dengan isi yang sudah "
+            "terisi, lalu mencatat mana yang sudah terkirim dan sudah dijawab."
+        ),
+        "ikon": "kontak",
+        "status": "beta",
+        "url": "/data/kontak",
+        "urutan": 2,
+        "induk": "data_podcast",
+        "rencana": [
+            "Daftar OPD dan kontaknya, bisa diimpor dari Excel",
+            "Pertanyaan dikirim lewat WhatsApp atau email ke kontak yang dipilih",
+            "Riwayat pertanyaan beserta jawabannya",
         ],
     },
     {
@@ -323,9 +349,16 @@ MODUL = [
 ]
 
 
+def tersedia(modul_id):
+    """False hanya untuk modul BETA di aplikasi yang mematikan beta (config BETA_AKTIF=False, bawaan di server)."""
+    if not has_app_context() or current_app.config.get("BETA_AKTIF", True):
+        return True
+    return not any(m["id"] == modul_id and m["status"] == "beta" for m in MODUL)
+
+
 def semua_modul():
-    """Mengembalikan semua modul, diurutkan berdasarkan kolom 'urutan'."""
-    return sorted(MODUL, key=lambda m: m["urutan"])
+    """Semua modul yang tersedia (tanpa beta bila dimatikan), diurutkan berdasarkan kolom 'urutan'."""
+    return sorted((m for m in MODUL if tersedia(m["id"])), key=lambda m: m["urutan"])
 
 
 def modul_utama():
@@ -353,4 +386,4 @@ def kelompok_alat():
 
 def cari_modul(modul_id):
     """Mencari modul berdasarkan id. Mengembalikan None jika tidak ada."""
-    return next((m for m in MODUL if m["id"] == modul_id), None)
+    return next((m for m in MODUL if m["id"] == modul_id and tersedia(modul_id)), None)

@@ -1,4 +1,4 @@
-"""Fitur Seragamkan Berkas (kelompok Lembur; alamat /seragamkan).
+"""Fitur Seragamkan Berita (kelompok Lembur; alamat /seragamkan).
 
 Berita Lembur LAMA yang dulu dibuat manual di Word dimasukkan ke Arsip Lembur, lalu Word-nya dibuat ulang dengan format
 kantor yang seragam (judul 20 pt, "Medan (   )", isi 14 pt, lembar foto 14,25 x 9,5 cm bergaris potong).

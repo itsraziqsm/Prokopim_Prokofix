@@ -66,7 +66,7 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url
                                alat itu; DIALOG_BUAT_BARU = pilihan dialog di halaman lain (Lembur, Materi Podcast, Seragamkan); field `induk` (None = tingkat atas). Modul yang
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
-                               Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), "Protokol" (id protokol:
+                               Arsip Lembur, Seragamkan Berita), "Data" (id data_podcast, jangkar data: Materi Podcast, Kontak OPD [beta]), "Protokol" (id protokol:
                                Penggantian Boarding Pass, Jadwal Kegiatan), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
                                /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
@@ -75,7 +75,7 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (placeholder "Dalam pengembangan"),
                                context processor sematan_sidebar()/akar_direktori()/buat_baru(), after_app_request catat_kunjungan,
                                /log, /log/<id>/buka, /modul/<id>,
-                               /pengaturan?tab=umum|lembur|spt|sistem (TAB tautan biasa dirender server + grid kartu navigasi &
+                               /pengaturan?tab=umum|lembur|daftar-nama|sistem (TAB tautan biasa dirender server + grid kartu navigasi &
                                jumlah ringkas; tab tak dikenal/kosong -> tab terakhir di session["tab_pengaturan"] -> umum;
                                TAB_PENGATURAN + TAB_SUB [bagian -> tab, SATU sumber untuk kartu di halaman depan DAN breadcrumb]
                                dekat SUB_PENGATURAN; remah_pengaturan(bagian) = [Pengaturan, <Tab>] -> /pengaturan?tab=<tab>,
@@ -111,6 +111,10 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                lewati|perbarui; BATAS_IMPOR_PETUGAS 5 MB di batas_khusus; dibaca di memori, TIDAK disimpan; galat
                                berkas -> flash + ?impor=1 [dialog-impor-petugas terbuka]; ringkasan + rincian RINCIAN_IMPOR_MAKS
                                baris di flash; catat "Impor petugas" tanpa lokasi), GET /pengaturan/petugas/templat.xlsx
+app/alamat_lama.py             ALAMAT YANG PERNAH DIGANTI, dipasang tanpa batas waktu: blueprint "alamat_lama" /podcast/materi|opd/... -> /data/materi|kontak/...
+                               (307 agar formulir & unggahan dari halaman lama ikut terkirim; hak akses diperiksa di alamat baru; dilewati
+                               progres.mulai), TAB_PENGATURAN_LAMA (spt -> daftar-nama), KELOMPOK_CARI_LAMA (kegiatan -> arsip-lembur).
+                               Mengganti alamat lagi = tambahkan di sini + uji
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
                                Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Presensi, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
@@ -176,9 +180,9 @@ app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM.
                                TABEL_UTAMA) -> tim_terlihat(modul) = tim sendiri + tambahan (lihat & ubah seperti anggota; disimpan
                                per permintaan di g); SELALU kirim modul ke syarat_tim (berkas._syarat_lihat per alat). Admin mengatur di
                                Pengguna (aksi=akses, centang akses_<uid>="modul:tim"; akun Admin ditolak). pilihan_tim_lihat(modul) =
-                               saringan ?tim= & "Tim X" di daftar, tampil bila > 1 tim (juga bukan Admin). JEJAK (tahap 3): kolom diubah_oleh (KOLOM_SUSULAN) di liputan, materi_podcast, spt_buat, boarding_pass diisi akses.pengubah() di SETIAP UPDATE yang memajukan diubah (COALESCE: thread/CLI tanpa pengguna tidak menghapusnya; simpan Lembur tanpa perubahan tidak mengubahnya); makro jejak(r) di ui.html + filter |nama_pengguna (akses.nama_pengguna, semua nama dimuat sekali per permintaan) = "Dibuat oleh X · waktu" + "Diubah terakhir oleh Y · waktu" (data lama tanpa nama); Pemecah SPT & Gabungkan PDF: "oleh X". Admin: saringan ?tim= di /liputan & /podcast/materi, "Pindahkan ke tim…"
+                               saringan ?tim= & "Tim X" di daftar, tampil bila > 1 tim (juga bukan Admin). JEJAK (tahap 3): kolom diubah_oleh (KOLOM_SUSULAN) di liputan, materi_podcast, spt_buat, boarding_pass diisi akses.pengubah() di SETIAP UPDATE yang memajukan diubah (COALESCE: thread/CLI tanpa pengguna tidak menghapusnya; simpan Lembur tanpa perubahan tidak mengubahnya); makro jejak(r) di ui.html + filter |nama_pengguna (akses.nama_pengguna, semua nama dimuat sekali per permintaan) = "Dibuat oleh X · waktu" + "Diubah terakhir oleh Y · waktu" (data lama tanpa nama); Pemecah SPT & Gabungkan PDF: "oleh X". Admin: saringan ?tim= di /liputan & /data/materi, "Pindahkan ke tim…"
                                (POST /liputan/pindah-tim [id=.., tim_tujuan, kembali=detail] dari daftar & panel kegiatan; POST
-                               /podcast/materi/<id>/pindah-tim), keterangan "Tim X" di daftar. Materi: before_request blueprint
+                               /data/materi/<id>/pindah-tim), keterangan "Tim X" di daftar. Materi: before_request blueprint
                                memeriksa setiap rute ber-<materi_id>. Pemilih SPT Lembur = daftar_spt(per_tim=True) (SPT buatan
                                anggota tim) + _spt_terlihat() (juga SPT yang sudah tertaut ke kegiatan yang terlihat)
 app/kelola_akun.py             blueprint "kelola_akun" /pengaturan/pengguna (before_request = Admin saja): POST "" tambah akun (sandi
@@ -413,7 +417,7 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  layanan.simpan SAMA dengan simpan, TANPA redirect/flash/log_proses/_catat_tokoh; pengaturan mati
                                  -> 409; galat validasi -> 422 sebab singkat (SEBAB_GALAT: "judul kosong", "tanggal salah",
                                  "SPT belum dipilih"); OSError pindah folder -> 409 "folder terkunci"
-app/modul/seragamkan_berkas/    Fitur "Seragamkan Berkas" (kelompok Lembur) — blueprint "seragamkan_berkas" di /seragamkan: Word berita
+app/modul/seragamkan_berkas/    Fitur "Seragamkan Berita" (id tetap seragamkan_berkas; kelompok Lembur) — blueprint "seragamkan_berkas" di /seragamkan: Word berita
                                Lembur LAMA (dibuat manual) -> kegiatan Arsip Lembur + Word format seragam. Sesi HANYA milik pengunggah.
   pengurai.py                    logika murni (zipfile + lxml, parser TANPA entitas/DTD/jaringan): judul = paragraf berteks PERTAMA;
                                  isi = paragraf berteks berikutnya SAMPAI foto pertama (baris "Medan (   )" kosong dilewati, teks
@@ -439,11 +443,11 @@ app/modul/seragamkan_berkas/    Fitur "Seragamkan Berkas" (kelompok Lembur) — 
                                  (pratinjau JPEG kecil di memori). Batas kiriman unggah di create_app (batas_khusus)
 app/templates/seragamkan_berkas/ index (zona seret), pratinjau (kartu per berkas + datalist tokoh + foto kecil + isi di <details>),
                                hasil (makro progres lalu tabel per berkas + unduh Word)
-app/modul/data_podcast/        Fitur 3 — INDUK "Podcast" (id data_podcast) = judul kelompok di halaman Alat (#data-podcast); blueprint
-                               "data_podcast" hanya mengalihkan /podcast ke /alat#data-podcast, cli_group "podcast"
+app/modul/data_podcast/        Fitur 3 — INDUK "Data" (id & folder tetap data_podcast; dulu "Podcast") = judul kelompok di halaman Alat (#data); blueprint
+                               "data_podcast" hanya mengalihkan /data ke /alat#data, cli_group "podcast"
                                (flask --app run podcast contoh = materi contoh FIKTIF), SEMUA_BLUEPRINT didaftarkan di create_app.
                                Fitur anak baru = sub-paket baru di sini + modul registry dengan "induk": "data_podcast".
-  materi/                        Fitur anak "Materi Podcast" — blueprint "materi_podcast" di /podcast/materi (data TIM:
+  materi/                        Fitur anak "Materi Podcast" — blueprint "materi_podcast" di /data/materi (data TIM:
                                  anggota tim + Admin). Tabel materi_podcast → materi_instansi → materi_pertanyaan (CASCADE).
     pengurai.py                    logika murni: urai(teks) → blok (paragraf/judul/daftar{bernomor,butir[{isi,anak}]}/tabel),
                                    html(teks) → HTML AMAN (semua teks di-escape, HTML dibangun sendiri), teks_polos(),
@@ -453,9 +457,24 @@ app/modul/data_podcast/        Fitur 3 — INDUK "Podcast" (id data_podcast) = j
                                    satu transaksi (pid milik instansi lain diabaikan), duplikat_materi(), ekspor(), jalur_ekspor()
     ekspor.py                      Word A4 (lihat "Ekspor Word Materi Podcast" di bawah)
     contoh.py                      data contoh fiktif (3 instansi: selesai + daftar bersarang & tabel, dalam proses, belum)
-    routes.py                      /podcast/materi (+ ?q=), /baru, /<id> (+ /simpan, /hapus, /duplikat, /ekspor, /unduh,
+    routes.py                      /data/materi (+ ?q=), /baru, /<id> (+ /simpan, /hapus, /duplikat, /ekspor, /unduh,
                                    /baca), /<id>/instansi (POST tambah), /<id>/instansi/<iid> (GET/POST simpan, /geser,
                                    /hapus), POST /pratinjau (fragmen HTML untuk pratinjau langsung)
+  kontak/                        Fitur anak "Kontak OPD" (id kontak_opd, BETA) — blueprint "kontak_opd" di /data/kontak. DATA BERSAMA semua akun
+                                 yang diberi fitur ini + Admin (tanpa kolom tim). PJ (penanggung jawab) HANYA informasi, bukan ketentuan
+                                 akses. Aplikasi TIDAK mengirim sendiri: membuka wa.me / Gmail / mailto dengan isi terisi; "Terkirim" &
+                                 "Sudah dijawab" ditandai manual (versi otomatis menyusul bila diminta). Tabel opd → opd_kontak,
+                                 opd_pertanyaan → opd_penerima (satu baris = kontak + saluran wa|email, salinan nama/tujuan; ikut kontak
+                                 selama belum terkirim). Nomor & email TIDAK ditulis ke Log dan tidak ikut Cari.
+    teks.py                        murni: nomor_wa() (→ "62…"; None = tidak sah), tampil_nomor(), sebutan() ("Kepala Dinas" + nama OPD tanpa
+                                   singkatan), susun_pesan() ({nama}, {jabatan} di pembuka), tautan_wa/gmail/mailto
+    impor.py                       Excel/CSV (pembaca buat_spt/impor_excel.py): jabatan di kolom OPD & keterangan "(SEKRETARIS)"/"PLT." di kolom
+                                   Nama dipisah; satu OPD beberapa baris = beberapa kontak. Daftar asli berisi nama/nomor, TIDAK di-commit
+    layanan.py                     simpan_opd() (OPD + kontak satu transaksi), impor(), simpan_pertanyaan() (isi terkunci bila sudah ada yang
+                                   terkirim), kalimat_terakhir() (pembuka/penutup terakhir jadi bawaan)
+    routes.py                      "" (daftar), POST /impor, /templat.xlsx, /baru, /<id> (dasbor), /<id>/setelan (aksi=tambah|hapus:<kid>
+                                   menyimpan isian dulu), /<id>/hapus, /<id>/pertanyaan/baru (?salin=), /pertanyaan/<pid> (+ /ubah, /tandai,
+                                   /jawaban, /hapus). Tanpa JS baru
 app/modul/utilitas/            Fitur 4 — INDUK "Utilitas" (id utilitas) = judul kelompok di halaman Alat (#utilitas); blueprint
                                "utilitas" hanya mengalihkan /utilitas ke /alat#utilitas; SEMUA_BLUEPRINT didaftarkan di create_app.
   gabung_dokumen/                Fitur anak "Gabungkan PDF" (id gabung_dokumen) — blueprint "gabung_dokumen" di /utilitas/gabung;
@@ -699,7 +718,7 @@ instance/tmp/buka_word/<id>-<token>/          salinan read-only "Buka Word" (dih
 instance/tmp/gabung_dokumen/<token>/           sesi penyusunan Gabungkan PDF (PDF sumber bernama acak + sesi.json), > 24 jam dihapus
 instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu berkas, nama tersanitasi dari pengguna)
 instance/tmp/perkecil_berkas/<token>/          sesi Perkecil Berkas (sesi.json, sumber/, hasil/), > 24 jam dihapus; tidak dicadangkan
-instance/tmp/seragamkan_berkas/<token>/        sesi Seragamkan Berkas (sesi.json, foto/), > 24 jam dihapus; tidak dicadangkan
+instance/tmp/seragamkan_berkas/<token>/        sesi Seragamkan Berita (sesi.json, foto/), > 24 jam dihapus; tidak dicadangkan
 instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
 instance/data/jadwal_kegiatan/<id>/            Word/PDF Jadwal Kegiatan
 instance/data/presensi/<id>/{foto,hasil}/      foto timestamp (nama acak) & berkas paket Presensi
@@ -736,7 +755,7 @@ tests/test_perkecil_berkas.py  uji Perkecil Berkas (tingkat & target, lantai, sa
                                dilewati, Word rels header/Content_Types, transparansi, alur web [thread di-mock serentak], batas,
                                penolakan per berkas, keamanan, pembersihan 24 jam, log tanpa lokasi, tanpa tabel/Cadangan);
                                tests/fixture_perkecil.py membangun foto, PDF scan/teks/terenkripsi/bertanda tangan, docx bergambar
-tests/test_seragamkan_berkas.py uji Seragamkan Berkas (urai_nama, judul/isi/foto/keterangan, foto di tabel & kembar, tahun, XXE,
+tests/test_seragamkan_berkas.py uji Seragamkan Berita (urai_nama, judul/isi/foto/keterangan, foto di tabel & kembar, tahun, XXE,
                                alur web [thread serentak], duplikat, validasi pratinjau, keamanan & milik pengguna, batas,
                                pembersihan); tests/fixture_seragamkan.py membangun Word lama bergaya manual
 tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari contoh, pengisi & ukuran F4/A4, tata letak PDF lewat
@@ -744,6 +763,9 @@ tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari conto
                                hapus, milik pengguna, Cari, Cadangan)
 tests/test_jadwal_kegiatan.py  uji Jadwal Kegiatan (teks, templat, baris & bagi halaman, tata letak PDF juga dengan font lebar, alur web,
                                data bersama pemegang fitur, bentrok, multipart > 1.000 isian, Cari, Arsip)
+tests/test_alamat_lama.py      uji alamat lama -> baru (halaman, formulir, unggahan berprogres, hak akses, beta di server, tab, kelompok Cari)
+tests/test_kontak_opd.py       uji Kontak OPD (nomor & pesan, impor, setelan, kirim/terkunci/jawaban, data bersama, Cari & Log tanpa nomor)
+                               dan aturan BETA (UjiBeta: mati total di mode server); semua data fiktif
 tests/test_presensi.py         uji Laporan Presensi Mandiri (teks, templat tanpa data contoh, tabel, PDF foto, tata letak LibreOffice, alur
                                web, terkunci/PDF gagal, milik pengguna, Cari, Arsip, Cadangan); semua data fiktif
 tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
@@ -766,10 +788,16 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 - **Kertas dokumen Lembur = F4 (21 x 33 cm, 11907x18711 twip)**: SPT (Buat SPT), Berita Lembur (Arsip Lembur & Seragamkan
   Berkas), dan dokumen Lembur berikutnya (Daftar Hadir Lembur, Undangan, Jadwal Kegiatan). Pemecah SPT tidak mengubah ukuran
   dokumen yang diunggah.
+- **Fitur BETA** (keputusan pengguna): `status="beta"` di registry = dipakai penuh di `main` dengan lencana "Beta", tetapi MATI TOTAL
+  di Deploy (juga untuk Admin) sampai pengguna meminta betanya dicabut (ganti jadi `"siap"`, lalu gabung seperti biasa).
+  Mekanisme: `BETA_AKTIF` di create_app (False bila `SUPERAPP_SERVER` terpasang) → blueprint tidak didaftarkan (404);
+  `modules_registry.tersedia()` menyaring semua_modul()/cari_modul(), dan `fitur.boleh()` False → hilang dari Alat, Beranda,
+  Cari, Buat baru, dan Atur fitur. Kode & tabel kosongnya tetap ikut tergabung. Fitur beta baru: blueprint = id modul,
+  dan jangan menautkan url_for fitur beta dari halaman fitur lain tanpa `boleh_fitur(id)`. Beta saat ini: `kontak_opd`.
 - **Id modul**: huruf kecil dengan tanda hubung/garis bawah (mis. `pemecah_spt`); id yang sama dipakai di `catat()`
   agar nama modul tampil di tabel Log. Modul siap: `status="siap"`, `url` diisi (mis. `/spt`).
 - **Menambah modul**: tambah satu dict di `MODUL` (`app/modules_registry.py`): id, nama, deskripsi,
-  tujuan, ikon, status (`"siap"`/`"pengembangan"`), url (None → `/modul/<id>`), urutan, rencana.
+  tujuan, ikon, status (`"siap"`/`"beta"`/`"pengembangan"`), url (None → `/modul/<id>`), urutan, rencana.
   Modul "pengembangan" tetap bisa diklik → template tunggal `modul_dev.html`; `/modul/<id>` untuk modul "siap" dialihkan ke `url`-nya.
   Lencana status di halaman Alat hanya muncul bila status modul berbeda-beda, dan hanya pada modul yang belum siap.
   Logika modul nyata: buat blueprint sendiri (mis. `app/modul/pemecah_spt/`), daftarkan di `create_app`,

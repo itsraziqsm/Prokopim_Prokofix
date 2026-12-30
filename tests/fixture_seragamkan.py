@@ -1,4 +1,4 @@
-"""Pembuat Word berita LAMA (gaya manual, berantakan) untuk uji Seragamkan Berkas."""
+"""Pembuat Word berita LAMA (gaya manual, berantakan) untuk uji Seragamkan Berita."""
 import io
 import re
 import zipfile

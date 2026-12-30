@@ -179,7 +179,7 @@ def simpan(liputan_id, data, pengguna_id):
     kolom = ("tanggal", "tokoh", "kegiatan", "judul", "isi", "spt_id", "foto_per_lembar", "status", "tautan_sumber")
     nilai = [data[k] for k in kolom]
     if liputan_id is None:
-        # Tim = peran pembuat (akses.tim_pembuat; juga benar di thread Seragamkan Berkas)
+        # Tim = peran pembuat (akses.tim_pembuat; juga benar di thread Seragamkan Berita)
         cur = db.execute(f"INSERT INTO liputan (pengguna_id, tim, {', '.join(kolom)}) VALUES (?, ?{', ?' * len(kolom)})",
                          [pengguna_id, akses.tim_pembuat(pengguna_id)] + nilai)
         liputan_id = cur.lastrowid

@@ -1,4 +1,4 @@
-"""Halaman web Seragamkan Berkas (alamat /seragamkan; kelompok Lembur). Sesi hanya milik pengguna yang mengunggah.
+"""Halaman web Seragamkan Berita (alamat /seragamkan; kelompok Lembur). Sesi hanya milik pengguna yang mengunggah.
 
 Alur: halaman awal (unggah Word lama) -> POST /unggah (urai, simpan sesi) -> /<token> pratinjau (periksa tanggal,
 tokoh, kegiatan, judul; pilih berkas) -> POST /<token>/proses (thread latar) -> /<token> progres lalu hasil.

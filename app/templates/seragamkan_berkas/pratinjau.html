@@ -1,11 +1,11 @@
-{#- Seragamkan Berkas — pratinjau: periksa hasil baca tiap Word lama sebelum dimasukkan ke Arsip Lembur.
+{#- Seragamkan Berita — pratinjau: periksa hasil baca tiap Word lama sebelum dimasukkan ke Arsip Lembur.
     SATU formulir; tiap berkas punya isian berakhiran _<id> (pilih, tanggal, tokoh, kegiatan, judul). -#}
 {% extends "base.html" %}
 {% from "komponen/ui.html" import kembali, field, alert, lencana %}
 {% from "komponen/ikon.html" import ikon %}
-{% block judul %}Periksa berkas · Seragamkan Berkas · {{ nama_aplikasi }}{% endblock %}
+{% block judul %}Periksa berkas · Seragamkan Berita · {{ nama_aplikasi }}{% endblock %}
 
-{% block remah %}{{ kembali("Seragamkan Berkas", url_for('seragamkan_berkas.index')) }}{% endblock %}
+{% block remah %}{{ kembali("Seragamkan Berita", url_for('seragamkan_berkas.index')) }}{% endblock %}
 {% block konten %}
 <h1 class="mb-1">Periksa hasil baca</h1>
 <p class="mb-6 text-redup">{{ sesi.berkas|length }} berkas dibaca</p>

@@ -1,19 +1,19 @@
-{#- Seragamkan Berkas — progres selama dimasukkan (thread latar), lalu hasil per berkas. -#}
+{#- Seragamkan Berita — progres selama dimasukkan (thread latar), lalu hasil per berkas. -#}
 {% extends "base.html" %}
 {% from "komponen/ui.html" import kembali, alert, progres, lencana %}
 {% from "komponen/ikon.html" import ikon %}
 {% set proses = sesi.status == "proses" %}
 {% set diproses = sesi.berkas|selectattr("hasil")|list %}
-{% block judul %}{{ "Memasukkan berkas" if proses else "Hasil" }} · Seragamkan Berkas · {{ nama_aplikasi }}{% endblock %}
+{% block judul %}{{ "Memasukkan berkas" if proses else "Hasil" }} · Seragamkan Berita · {{ nama_aplikasi }}{% endblock %}
 
-{% block remah %}{{ kembali("Seragamkan Berkas", url_for('seragamkan_berkas.index')) }}{% endblock %}
+{% block remah %}{{ kembali("Seragamkan Berita", url_for('seragamkan_berkas.index')) }}{% endblock %}
 {% block konten %}
-<h1 class="mb-1">{{ "Memasukkan ke Arsip Lembur" if proses else "Hasil seragamkan berkas" }}</h1>
+<h1 class="mb-1">{{ "Memasukkan ke Arsip Lembur" if proses else "Hasil seragamkan berita" }}</h1>
 <p class="mb-6 text-redup">{{ sesi.total }} berkas dipilih</p>
 
 {% if proses %}
 <section class="panel max-w-2xl" aria-label="Progres">
-  {{ progres(url_for('seragamkan_berkas.status', token=token), sesi.progres or 0, sesi.total or 1, sesi.tahap, label="Progres seragamkan berkas") }}
+  {{ progres(url_for('seragamkan_berkas.status', token=token), sesi.progres or 0, sesi.total or 1, sesi.tahap, label="Progres seragamkan berita") }}
 </section>
 {% else %}
 {% if sesi.status == "gagal" %}
