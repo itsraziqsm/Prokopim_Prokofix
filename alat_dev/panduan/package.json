@@ -1,0 +1,7 @@
+{
+  "name": "prokopim-panduan-rekam",
+  "private": true,
+  "description": "Alat PENGEMBANGAN untuk merekam video Panduan (bukan bagian aplikasi; jangan dipasang di server).",
+  "scripts": { "rekam": "node rekam.mjs" },
+  "devDependencies": { "playwright": "1.63.0" }
+}
