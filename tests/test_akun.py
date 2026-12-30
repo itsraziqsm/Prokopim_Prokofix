@@ -102,6 +102,39 @@ class UjiFotoProfil(DasarAkun):
         self.assertIn("/masuk", tamu.get("/akun/foto").location)
 
 
+class UjiPosisiFoto(DasarAkun):
+    def kirim(self, **data):
+        return self.klien.post("/akun/foto/posisi", data={"csrf_token": self.token(self.klien, "/akun"), **data})
+
+    def letak(self):
+        return self.db("SELECT foto_posisi FROM pengguna")[0][0]
+
+    def test_simpan_jepit_dan_tampil(self):
+        self.assertEqual(self.kirim(x="10", y="20", zoom="1").status_code, 400)      # belum ada foto
+        self.simpan_profil(foto=(io.BytesIO(_jpeg()), "foto.jpg"))
+        html = self.klien.get("/akun").get_data(as_text=True)
+        self.assertIn("data-geser-foto", html)
+        self.assertIn("kp-garis", html)
+        self.assertNotIn("--fx:", html)                                             # letak bawaan
+        self.assertTrue(self.kirim(x="12.34", y="-5", zoom="9").get_json()["ok"])
+        self.assertEqual(self.letak(), "12.3 0.0 3.00")
+        self.assertIn("--fx:12.3;--fy:0.0;--fz:3.00", self.klien.get("/akun").get_data(as_text=True))
+
+    def test_nilai_cacat_ditolak(self):
+        self.simpan_profil(foto=(io.BytesIO(_jpeg()), "foto.jpg"))
+        for x in ("nan", "inf", "", "1;color:red"):
+            self.assertEqual(self.kirim(x=x, y="1", zoom="1").status_code, 400)
+        self.assertIsNone(self.letak())
+
+    def test_foto_baru_kembali_ke_bawaan(self):
+        self.simpan_profil(foto=(io.BytesIO(_jpeg()), "foto.jpg"))
+        self.kirim(x="1", y="2", zoom="1.5")
+        self.simpan_profil(tanggal_lahir="1990-03-12")
+        self.assertEqual(self.letak(), "1.0 2.0 1.50")                              # tanpa foto baru = tetap
+        self.simpan_profil(foto=(io.BytesIO(_jpeg()), "lain.jpg"))
+        self.assertIsNone(self.letak())
+
+
 class UjiChecklistSandi(DasarAkun):
     def test_checklist_anjuran_ada(self):
         html = self.klien.get("/akun").get_data(as_text=True)

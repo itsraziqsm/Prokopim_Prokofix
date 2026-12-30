@@ -511,6 +511,7 @@ KOLOM_SUSULAN = {
         "aktif": "INTEGER NOT NULL DEFAULT 1",               # 0 = dinonaktifkan Admin (tidak bisa masuk)
         "wajib_ganti_sandi": "INTEGER NOT NULL DEFAULT 0",   # 1 = sandi sementara dari Admin; wajib diganti
         "tanggal_lahir": "TEXT",                             # ISO YYYY-MM-DD; diisi pengguna di /akun (boleh kosong)
+        "foto_posisi": "TEXT",                               # "x y zoom" letak foto di kartu profil (NULL = bawaan)
         "foto": "TEXT",                                      # nama berkas foto profil di instance/data/profil/ (NULL = belum ada)
     },
     "tokoh": {

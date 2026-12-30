@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 
 import click
 from datetime import date
-from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file,
+from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, send_file,
                    session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -298,7 +298,8 @@ def akun():
             if g.pengguna["wajib_ganti_sandi"]:
                 return redirect(url_for("utama.dashboard"))
             return redirect(url_for("auth.akun"))
-    return render_template("auth/akun.html", galat=galat,
+    return render_template("auth/akun.html", galat=galat, posisi_foto=foto_profil.posisi(g.pengguna["foto_posisi"]),
+                           zoom_maks=foto_profil.ZOOM_MAKS,
                            tgl_lahir=_tanggal_lahir_tampil(g.pengguna["tanggal_lahir"])), (400 if galat else 200)
 
 
@@ -323,7 +324,7 @@ def simpan_profil():
     if aksi == "hapus-foto":
         if g.pengguna["foto"]:
             foto_profil.hapus(g.pengguna["foto"])
-            db.execute("UPDATE pengguna SET foto = NULL WHERE id = ?", (uid,))
+            db.execute("UPDATE pengguna SET foto = NULL, foto_posisi = NULL WHERE id = ?", (uid,))
             db.commit()
             flash("Foto profil dihapus.", "sukses")
         return redirect(url_for("auth.akun") + "#profil")
@@ -339,20 +340,34 @@ def simpan_profil():
             flash("Tanggal lahir tidak valid.", "galat")
             return redirect(url_for("auth.akun") + "#profil")
 
-    nama_foto = g.pengguna["foto"]
+    nama_foto, letak = g.pengguna["foto"], g.pengguna["foto_posisi"]
     berkas = request.files.get("foto")
     if berkas and berkas.filename:
         try:
             nama_foto = foto_profil.simpan(uid, berkas.read(foto_profil.MAKS_BYTE + 1))
+            letak = None                            # foto baru mulai dari letak bawaan
         except foto_profil.GalatFoto as e:
             flash(str(e), "galat")
             return redirect(url_for("auth.akun") + "#profil")
 
-    db.execute("UPDATE pengguna SET tanggal_lahir = ?, foto = ? WHERE id = ?", (tgl or None, nama_foto, uid))
+    db.execute("UPDATE pengguna SET tanggal_lahir = ?, foto = ?, foto_posisi = ? WHERE id = ?",
+               (tgl or None, nama_foto, letak, uid))
     db.commit()
     log_proses.catat("akun", "Ubah profil")
     flash("Profil disimpan.", "sukses")
     return redirect(url_for("auth.akun") + "#profil")
+
+
+@bp.route("/akun/foto/posisi", methods=["POST"])
+def simpan_posisi_foto():
+    """Letak foto di kartu profil (digeser/diperbesar di browser, app.js bagian 40). Jawaban JSON."""
+    letak = foto_profil.baca_posisi(*(request.form.get(n) for n in ("x", "y", "zoom")))
+    if letak is None or not g.pengguna["foto"]:
+        return jsonify(ok=False), 400
+    db = ambil_db()
+    db.execute("UPDATE pengguna SET foto_posisi = ? WHERE id = ?", (letak, g.pengguna["id"]))
+    db.commit()
+    return jsonify(ok=True)
 
 
 @bp.route("/akun/foto")

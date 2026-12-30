@@ -163,7 +163,7 @@ app/alat_pengguna.py           alat DISEMATKAN (tabel alat_sematan) & TERAKHIR D
 app/auth.py                    blueprint "auth": /siapkan (akun pertama = Admin), /masuk (akun nonaktif + sandi benar -> 403 "Hubungi
                                Admin"; sandi salah = pesan umum), /keluar, /akun (KARTU PROFIL Circle Role + ganti sandi;
                                checklist sandi = ANJURAN via app.js, tidak memblokir — aturan WAJIB tetap cek_sandi_baru), POST /akun/profil
-                               (ubah foto + tanggal_lahir milik sendiri; aksi=hapus-foto), GET /akun/foto (foto profil wajib-login;
+                               (ubah foto + tanggal_lahir milik sendiri; aksi=hapus-foto), POST /akun/foto/posisi (x, y persen, zoom 1-3 -> pengguna.foto_posisi "x y zoom"; foto baru -> NULL = letak bawaan; JSON), GET /akun/foto (foto profil wajib-login;
                                ENDPOINT_GANTI_SANDI + batas unggah di create_app), CLI reset-sandi, penjaga login (akun nonaktif ->
                                sesi dibuang; wajib_ganti_sandi -> semua halaman selain ENDPOINT_GANTI_SANDI dialihkan ke /akun);
                                periksa_isian_akun() dipakai /siapkan & Pengguna
@@ -208,7 +208,7 @@ app/keamanan.py                CSRF (csrf_field)
 app/db.py                      koneksi SQLite per request (journal WAL + synchronous NORMAL; -wal/-shm jangan dihapus) + SKEMA (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
                                liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh
                                [sebutan], spt_petugas, spt_penandatangan, spt_buat, pengguna [peran, aktif, wajib_ganti_sandi
-                               + tanggal_lahir + foto lewat KOLOM_SUSULAN; data lama -> peran 'admin'], liputan.tim & materi_podcast.tim [KOLOM_SUSULAN], alat_sematan & alat_kunjungan
+                               + tanggal_lahir + foto + foto_posisi lewat KOLOM_SUSULAN; data lama -> peran 'admin'], liputan.tim & materi_podcast.tim [KOLOM_SUSULAN], alat_sematan & alat_kunjungan
                                [per pengguna; ikut Cadangan], pengaturan [nama/nilai;
                                JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan()/simpan_pengaturan();
                                PRAGMA foreign_keys=ON di setiap koneksi
@@ -716,7 +716,8 @@ app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skr
 app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; juga fragmen /arsip/pohon), ui.html (makro), ikon.html (SVG)
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun (kartu-profil .kp-* di input.css: area foto
                                hijau [--profil-latar/--profil-teks] menyempit seperti corong ke lingkaran peran = mask SVG sebanding tinggi
-                               kartu, ukuran cqw terhadap .wadah-kartu-profil; wadah < 32rem = corong menghadap bawah + ubah profil + checklist sandi anjuran)
+                               kartu, ukuran cqw terhadap .wadah-kartu-profil; wadah < 32rem = corong menghadap bawah; .kp-garis = garis tepi lekukan;
+                               [data-atur-foto]/[data-geser-foto] app.js bagian 40 = geser & perbesar foto, simpan sendiri + ubah profil + checklist sandi anjuran)
 app/templates/                 dashboard (Beranda), arsip, panduan (pusat bantuan) + panduan/tutorial.html (video <video data-video-panduan>
                                controls muted loop), alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat

@@ -17,9 +17,21 @@
       <div><p class="kp-label">Username</p><p class="kp-nilai">{{ g.pengguna.nama_pengguna }}</p></div>
       <div><p class="kp-label">Tanggal Lahir</p><p class="kp-nilai">{{ tgl_lahir or "—" }}</p></div>
     </div>
-    <div class="kp-foto">
+    <div class="kp-foto"{% if g.pengguna.foto and posisi_foto %} style="--fx:{{ posisi_foto[0] }};--fy:{{ posisi_foto[1] }};--fz:{{ posisi_foto[2] }}"{% endif %}
+         {%- if g.pengguna.foto and not g.pengguna.wajib_ganti_sandi %} data-atur-foto="{{ url_for('auth.simpan_posisi_foto') }}"{% endif %}>
       {% if g.pengguna.foto %}
-        <img src="{{ url_for('auth.foto_profil_tampil') }}?v={{ g.pengguna.foto }}" alt="Foto profil {{ g.pengguna.nama_lengkap }}">
+        <img src="{{ url_for('auth.foto_profil_tampil') }}?v={{ g.pengguna.foto }}" alt="Foto profil {{ g.pengguna.nama_lengkap }}" draggable="false">
+        <span class="kp-garis" aria-hidden="true"></span>
+        {% if not g.pengguna.wajib_ganti_sandi %}
+        {#- Atur letak foto (app.js bagian 40): seret tombol ini, atau klik lalu seret fotonya. Tersembunyi tanpa JS. -#}
+        <button type="button" class="kp-geser" data-geser-foto aria-pressed="false" hidden data-tidak-dicetak
+                title="Atur posisi foto" aria-label="Atur posisi foto (seret, atau pakai tombol panah)">
+          <span data-ikon-geser>{{ ikon("geser", "size-5") }}</span><span data-ikon-selesai hidden>{{ ikon("centang", "size-5") }}</span>
+        </button>
+        <label class="kp-zoom" data-zoom-foto hidden data-tidak-dicetak>
+          <span>Perbesar</span><input type="range" min="1" max="{{ zoom_maks }}" step="0.05" value="{{ posisi_foto[2] if posisi_foto else 1 }}">
+        </label>
+        {% endif %}
       {% else %}
         <span class="kp-foto-ket">Foto</span>
       {% endif %}

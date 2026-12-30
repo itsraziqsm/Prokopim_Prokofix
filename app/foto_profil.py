@@ -6,6 +6,7 @@ token acak) disimpan di kolom pengguna.foto; token baru tiap unggah = cache pera
 Ditampilkan HANYA lewat rute wajib-login (auth.foto_profil), bukan folder static.
 """
 import io
+import math
 import re
 import secrets
 from pathlib import Path
@@ -16,6 +17,7 @@ from PIL import Image, UnidentifiedImageError
 MAKS_BYTE = 10 * 1024 * 1024        # batas unggahan foto profil
 PIKSEL_MAKS = 60_000_000           # cegah "gambar bom"
 SISI_MAKS = 1024                   # sisi terpanjang hasil (disimpan proporsional)
+ZOOM_MAKS = 3                      # pembesaran foto terbesar di kartu profil
 FORMAT_DITERIMA = {"JPEG", "PNG", "WEBP", "BMP", "MPO"}
 _POLA_NAMA = re.compile(r"\A\d+-[0-9a-f]{16}\.jpg\Z")
 Image.MAX_IMAGE_PIXELS = PIKSEL_MAKS
@@ -74,6 +76,27 @@ def simpan(uid, data):
         if lama.name != nama:
             lama.unlink(missing_ok=True)
     return nama
+
+
+def baca_posisi(x, y, zoom):
+    """Letak foto di kartu profil dari browser -> teks "x y zoom" yang sah; None bila bukan angka.
+    x & y = persen (0 = tepi kiri/atas foto terlihat, 100 = tepi kanan/bawah), zoom = 1 s.d. ZOOM_MAKS."""
+    try:
+        x, y, zoom = float(x), float(y), float(zoom)
+    except (TypeError, ValueError):
+        return None
+    if not all(map(math.isfinite, (x, y, zoom))):     # float("nan") / float("inf") sah di Python, ditolak di sini
+        return None
+    def jepit(n, bawah, atas):
+        return max(bawah, min(atas, n))
+    return f"{jepit(x, 0, 100):.1f} {jepit(y, 0, 100):.1f} {jepit(zoom, 1, ZOOM_MAKS):.2f}"
+
+
+def posisi(teks):
+    """Kolom pengguna.foto_posisi -> (x, y, zoom) untuk templat; None = letak bawaan (diatur CSS)."""
+    bagian = (teks or "").split()
+    sah = baca_posisi(*bagian) if len(bagian) == 3 else None
+    return tuple(sah.split()) if sah else None
 
 
 def hapus(nama):

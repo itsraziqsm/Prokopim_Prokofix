@@ -176,6 +176,7 @@
   --kp-role: calc(var(--kp-t) * 150 / 684);       /* diameter lingkaran peran */
   --kp-corong: calc(var(--kp-t) * 395 / 684);     /* panjang bagian melengkung */
   --kp-lengkung: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 395 684'%3E%3Cpath d='M395 0C367 19 345 45 325 83C306 120 290 151 257 184C205 233 150 267 75 267A75 75 0 0 0 75 417C150 417 205 451 257 500C290 533 306 564 325 601C345 639 367 665 395 684Z'/%3E%3C/svg%3E");
+  --kp-tepi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 684'%3E%3Cpath d='M410 -10L395 0C367 19 345 45 325 83C306 120 290 151 257 184C205 233 150 267 75 267M75 417C150 417 205 451 257 500C290 533 306 564 325 601C345 639 367 665 395 684L410 694' fill='none' stroke='%23000' stroke-width='16'/%3E%3C/svg%3E");
   position: relative; height: var(--kp-t); overflow: hidden;
   border: 1px solid var(--garis); border-radius: 1.5rem; background: var(--permukaan); box-shadow: var(--bayangan);
 }
@@ -190,11 +191,40 @@
   overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
 }
 .kp-foto {
-  position: absolute; inset: 0 0 0 calc(50% - var(--kp-role) / 2); background: var(--profil-latar);
+  position: absolute; inset: 0 0 0 calc(50% - var(--kp-role) / 2); overflow: hidden; background: var(--profil-latar);
   mask: var(--kp-lengkung) left / var(--kp-corong) 100% no-repeat,
         linear-gradient(#000 0 0) right / calc(100% - var(--kp-corong) + 1px) 100% no-repeat;
 }
-.kp-foto img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; display: block; }
+/* Letak foto: --fx/--fy (persen) & --fz (pembesaran) dari pengaturan pengguna; tanpa itu = bawaan. Berupa persen,
+   jadi letaknya tetap sama di semua ukuran kartu. */
+.kp-foto img {
+  --x: var(--fx, 50); --y: var(--fy, var(--kp-y, 25)); --z: var(--fz, 1);
+  position: absolute; max-width: none; width: calc(var(--z) * 100%); height: calc(var(--z) * 100%);
+  left: calc((1 - var(--z)) * var(--x) * 1%); top: calc((1 - var(--z)) * var(--y) * 1%);
+  object-fit: cover; object-position: calc(var(--x) * 1%) calc(var(--y) * 1%); user-select: none;
+}
+/* Garis tepi hijau di sepanjang lekukan, setebal cincin lingkaran peran (separuh luar goresan terpotong mask .kp-foto) */
+.kp-garis {
+  position: absolute; inset: 0; background: var(--profil-latar); pointer-events: none;
+  mask: var(--kp-tepi) left top / calc(var(--kp-t) * 420 / 684) 100% no-repeat;
+}
+.kp-geser {
+  position: absolute; top: 1rem; right: 1rem; width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  display: grid; place-items: center; cursor: grab; touch-action: none;
+  background: var(--permukaan); color: var(--teks); border: 1px solid var(--garis-kuat); box-shadow: var(--bayangan-angkat);
+}
+.kp-geser:hover { background: var(--permukaan-2); }
+.kp-geser[aria-pressed="true"] { background: var(--profil-latar); border-color: var(--profil-latar); color: #fff; cursor: pointer; }
+.kp-geser:focus-visible { border-radius: 50%; }
+.kp-geser[hidden], .kp-zoom[hidden] { display: none; }
+.kp-zoom {
+  position: absolute; right: 1rem; bottom: 1rem; display: flex; align-items: center; gap: .625rem; padding: .5rem .875rem;
+  border-radius: 9999px; background: var(--permukaan); color: var(--teks); font-size: .875rem; font-weight: 600;
+  border: 1px solid var(--garis-kuat); box-shadow: var(--bayangan-angkat); cursor: default;
+}
+.kp-zoom input { width: 8rem; accent-color: var(--profil-latar); cursor: pointer; }
+.kp-foto.kp-atur { cursor: grab; touch-action: none; }
+.kp-foto.kp-seret, .kp-foto.kp-seret * { cursor: grabbing; }
 .kp-foto-ket {
   position: absolute; inset: 0 0 0 var(--kp-corong); display: flex; align-items: center; justify-content: center;
   color: #fff; font-weight: 700; font-size: max(1rem, calc(var(--kp-t) * .048));
@@ -205,10 +235,17 @@
   display: flex; align-items: center; justify-content: center;
   background: var(--permukaan); color: var(--profil-teks); font-weight: 800; line-height: 1; font-size: calc(var(--kp-t) * .1);
 }
+@container (32rem <= width < 54rem) {
+  /* Kartu sedang (tablet): bilah Perbesar dipendekkan agar tidak terpotong lekukan; tulisannya tetap dibaca pembaca layar */
+  .kp-zoom span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .kp-zoom input { width: 5rem; }
+}
 @container (width < 32rem) {
   /* Kartu sempit (ponsel): teks di atas, corong diputar menghadap ke bawah. Acuan ukurannya LEBAR kartu. */
   .kartu-profil {
     --kp-t: 100cqw; height: auto;
+    --kp-y: 0;                /* wajah turun, tidak tertutup lingkaran peran */
+    --kp-tepi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 684 420'%3E%3Cpath d='M-10 410L0 395C19 367 45 345 83 325C120 306 151 290 184 257C233 205 267 150 267 75M417 75C417 150 451 205 500 257C533 290 564 306 601 325C639 345 665 367 684 395L694 410' fill='none' stroke='%23000' stroke-width='16'/%3E%3C/svg%3E");
     --kp-lengkung: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 684 395'%3E%3Cpath d='M0 395C19 367 45 345 83 325C120 306 151 290 184 257C233 205 267 150 267 75A75 75 0 0 1 417 75C417 150 451 205 500 257C533 290 564 306 601 325C639 345 665 367 684 395Z'/%3E%3C/svg%3E");
   }
   .kp-info { position: static; width: auto; padding: 1.5rem 1.5rem 1.25rem; gap: 1rem; }
@@ -219,7 +256,9 @@
     mask: var(--kp-lengkung) top / 100% var(--kp-corong) no-repeat,
           linear-gradient(#000 0 0) bottom / 100% calc(100% - var(--kp-corong) + 1px) no-repeat;
   }
-  .kp-foto img { object-position: 50% 0; }        /* wajah turun, tidak tertutup lingkaran peran */
+  .kp-garis { mask-size: 100% calc(var(--kp-t) * 420 / 684); }
+  .kp-geser { top: auto; bottom: .75rem; right: .75rem; }
+  .kp-zoom { right: auto; left: .75rem; bottom: .875rem; }
   .kp-foto-ket { inset: var(--kp-corong) 0 0 0; font-size: 1.125rem; }
   .kp-role { top: auto; bottom: calc(88cqw - var(--kp-role)); transform: translateX(-50%); }
 }
