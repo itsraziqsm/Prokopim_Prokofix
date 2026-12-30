@@ -72,7 +72,10 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
                                asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
-                               (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (placeholder "Dalam pengembangan"),
+                               (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (PUSAT BANTUAN: 3 kartu
+                               [Sarankan Fitur Baru & Laporkan Bug = Beta "segera hadir"; Hubungi = WhatsApp], FAQ = fungsi tiap
+                               alat dari fitur.kelompok_boleh(), kartu Tutorial) + /panduan/tutorial (video app/panduan_isi.TUTORIAL +
+                               langkah + detail; app/static/panduan/umum/<slug>.mp4+.jpg dari alat_dev/panduan),
                                context processor sematan_sidebar()/akar_direktori()/buat_baru(), after_app_request catat_kunjungan,
                                /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan?tab=umum|lembur|daftar-nama|sistem (TAB tautan biasa dirender server + grid kartu navigasi &
@@ -116,6 +119,12 @@ app/alamat_lama.py             ALAMAT YANG PERNAH DIGANTI, dipasang tanpa batas 
                                progres.mulai), TAB_PENGATURAN_LAMA (spt -> daftar-nama), KELOMPOK_CARI_LAMA (kegiatan -> arsip-lembur).
                                Mengganti alamat lagi = tambahkan di sini + uji
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
+app/panduan_isi.py             isi halaman Panduan: WHATSAPP + wa_link() (0->62) & daftar TUTORIAL (slug=nama berkas video,
+                               judul, ringkas, langkah, detail). FAQ fungsi alat TIDAK di sini (dari registry di routes)
+alat_dev/panduan/              ALAT PENGEMBANGAN (bukan bagian aplikasi; TIDAK dipasang di server): perekam video Panduan
+                               (Playwright + ffmpeg; package.json sendiri). rekam.sh -> server.py (instance sementara + data
+                               FIKTIF + kursor tiruan) -> keluar/*.webm; jadikan.sh -> app/static/panduan/umum/*.mp4+.jpg.
+                               Rekam ulang bila tampilan berubah; hasil MP4 yang di-commit
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
                                Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Presensi, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
                                (_KOLOM; dibungkus _sumber() agar nama kolom sama walau hanya satu alat) -> UNION ALL. daftar(uid,
@@ -701,7 +710,8 @@ app/templat_docx/boarding_pass.docx  TEMPLAT surat pengganti boarding pass (hasi
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; juga fragmen /arsip/pohon), ui.html (makro), ikon.html (SVG)
 app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
-app/templates/                 dashboard (Beranda), arsip, panduan, alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
+app/templates/                 dashboard (Beranda), arsip, panduan (pusat bantuan) + panduan/tutorial.html (video <video data-video-panduan>
+                               controls muted loop), alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
 app/templat_docx/presensi_{nota,pengantar,keterangan}.docx  TEMPLAT paket Presensi (hasil kepegawaian/presensi/templat.py)
 app/static/src/input.css       SUMBER CSS (edit ini); transisi antarhalaman = @view-transition CSS (sidebar & nav-ponsel diam,
