@@ -26,8 +26,10 @@ def csrf_field():
 def periksa_csrf():
     """Dipanggil sebelum setiap request; menolak POST tanpa token yang cocok."""
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
-        dikirim = request.form.get("csrf_token", "")
-        disimpan = session.get("_csrf", "")
+        # Bandingkan sebagai byte: compare_digest melempar TypeError bila str berisi karakter non-ASCII
+        # (token yang dikirim penyerang), yang tanpa ini menjadi Error 500.
+        dikirim = request.form.get("csrf_token", "").encode("utf-8", "ignore")
+        disimpan = session.get("_csrf", "").encode("utf-8", "ignore")
         if not disimpan or not hmac.compare_digest(dikirim, disimpan):
             abort(400, description="Formulir kedaluwarsa atau tidak sah. Muat ulang halaman lalu coba lagi.")
 

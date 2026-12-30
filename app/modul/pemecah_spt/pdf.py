@@ -171,8 +171,32 @@ def _konversi_word(daftar, folder_kerja, pantau):
     return _baca_galat_word(berkas_log)
 
 
+# Profil LibreOffice dikunci agar TIDAK menarik konten luar saat mengonversi .docx yang diunggah pengguna.
+# Tanpa ini, field INCLUDETEXT/INCLUDEPICTURE dan gambar bertaut (file://, http://) di dalam dokumen bisa
+# memaksa server membaca berkas lokal atau menghubungi alamat internal (SSRF) lalu menanamkannya ke PDF hasil.
+#   Update/Link Mode=0            -> taut TIDAK PERNAH diperbarui saat dokumen dibuka
+#   BlockUntrustedRefererLinks    -> konten bertaut dari sumber tak tepercaya diblokir
+#   MacroSecurityLevel=3          -> makro ditolak (sabuk pengaman; berkas .docm sudah ditolak lebih awal)
+PROFIL_AMAN_XCU = """<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+ <item oor:path="/org.openoffice.Office.Writer/Content/Update/Link"><prop oor:name="Mode" oor:op="fuse"><value>0</value></prop></item>
+ <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+ <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
+ <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableActiveContent" oor:op="fuse"><value>true</value></prop></item>
+</oor:items>
+"""
+
+
+def _siapkan_profil_aman(profil: Path):
+    """Tulis registrymodifications.xcu ke profil SEBELUM soffice dijalankan (dibaca saat profil dibuat)."""
+    pengguna = profil / "user"
+    pengguna.mkdir(parents=True, exist_ok=True)
+    (pengguna / "registrymodifications.xcu").write_text(PROFIL_AMAN_XCU, encoding="utf-8")
+
+
 def _konversi_soffice(soffice, daftar, folder_keluar, folder_kerja, pantau):
     profil = folder_kerja / "profil"  # profil terpisah agar tidak bentrok dengan LibreOffice yang sedang dibuka
+    _siapkan_profil_aman(profil)      # kunci: jangan tarik konten luar (file://, http://) dari dokumen unggahan
     _jalankan([str(soffice), f"-env:UserInstallation={profil.resolve().as_uri()}",
                "--headless", "--norestore", "--convert-to", "pdf", "--outdir", str(folder_keluar),
                *[str(d) for d in daftar]],

@@ -81,7 +81,8 @@ def _spt_terlihat(spt_id):
 def _pilihan_spt(spt_terpilih):
     """Daftar pemilih SPT (tim sendiri); SPT yang sedang tertaut tetap dicantumkan walau dari tim lain."""
     daftar = layanan_spt.daftar_spt(semua_pengguna=True, per_tim=True)[:300]
-    spt_terpilih = int(spt_terpilih) if str(spt_terpilih or "").isdigit() else None
+    _st = str(spt_terpilih or "")
+    spt_terpilih = int(_st) if _st.isascii() and _st.isdigit() else None
     if spt_terpilih and all(s["id"] != spt_terpilih for s in daftar):
         spt = _spt_terlihat(spt_terpilih)
         if spt is not None:
@@ -214,8 +215,8 @@ def index():
     bulan = request.args.get("bulan", "")
     status = request.args.get("status", "")
     tokoh = daftar_tokoh.rapikan_nama(request.args.get("tokoh", ""))
-    tahun = tahun if tahun.isdigit() else ""
-    bulan = bulan if bulan.isdigit() and 1 <= int(bulan) <= 12 else ""
+    tahun = tahun if tahun.isascii() and tahun.isdigit() else ""
+    bulan = bulan if bulan.isascii() and bulan.isdigit() and 1 <= int(bulan) <= 12 else ""
     halaman = max(request.args.get("hal", 1, type=int), 1)
     tim = request.args.get("tim", "")      # disaring akses.syarat_tim: hanya tim yang boleh dilihat
     tim_lihat = akses.pilihan_tim_lihat(ID_MODUL)

@@ -204,7 +204,7 @@ def index():
 @bp.route("/baru")
 def baru():
     salin = request.args.get("salin", "")
-    if salin.isdigit():
+    if salin.isascii() and salin.isdigit():
         asal = _milik_atau_404(int(salin))
         isian = dict(asal, nomor="", tanggal_penetapan=date.today().isoformat())
         return _render_form(isian=isian)
@@ -294,7 +294,7 @@ def cek_nomor():
     """Peringatan nomor kembar untuk formulir (JSON). kecuali = id SPT yang sedang diedit."""
     kecuali = request.args.get("kecuali", "")
     batch = None
-    if kecuali.isdigit():
+    if kecuali.isascii() and kecuali.isdigit():
         rekaman = layanan.ambil(int(kecuali), g.pengguna["id"])
         batch = rekaman["batch_id"] if rekaman else None
     sama = layanan.nomor_terpakai(request.args.get("nomor", "")[:150], kecuali_batch=batch)
