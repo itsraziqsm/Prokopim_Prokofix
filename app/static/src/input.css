@@ -161,6 +161,51 @@
   .galat-field { @apply mt-1 text-sm font-medium text-bahaya-teks; }
 }
 
+/* ---------- Kartu profil "Circle Role" (lingkaran role seakan mencubit area foto) ----------
+   Foto memakai object-fit:cover (tidak pernah gepeng walau lebar kartu melar). Gigitan cekung di tepi
+   area foto dibuat dengan mask radial (jari-jari tetap) -> lingkaran role selalu di tengah tepi, tanpa distorsi. */
+.kartu-profil {
+  position: relative; display: flex; align-items: stretch; overflow: hidden;
+  border: 1px solid var(--garis); border-radius: 1.5rem; background: var(--permukaan); min-height: 14rem;
+  --kp-basis: 44%;      /* lebar area foto */
+  --kp-role: 5.5rem;    /* diameter lingkaran role */
+  --kp-gigit: 3.6rem;   /* jari-jari gigitan cekung (> jari-jari role -> ada celah putih memeluk lingkaran) */
+}
+.kp-info { flex: 1 1 auto; min-width: 0; padding: 2rem 2.25rem;
+  display: flex; flex-direction: column; justify-content: center; gap: 1.25rem; }
+.kp-foto {
+  position: relative; flex: 0 0 var(--kp-basis); background: var(--warna-aksen);
+  -webkit-mask: radial-gradient(circle var(--kp-gigit) at left 50%, #0000 calc(var(--kp-gigit) - 1px), #000 var(--kp-gigit));
+          mask: radial-gradient(circle var(--kp-gigit) at left 50%, #0000 calc(var(--kp-gigit) - 1px), #000 var(--kp-gigit));
+}
+.kp-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kp-foto-ket { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  color: var(--teks-pada-aksen); font-weight: 700; }
+.kp-role {
+  position: absolute; top: 50%; left: calc(100% - var(--kp-basis)); transform: translate(-50%, -50%); z-index: 2;
+  width: var(--kp-role); height: var(--kp-role); border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: var(--permukaan); color: var(--warna-aksen); font-weight: 800; font-size: 1.75rem; box-shadow: var(--bayangan);
+}
+.kp-role img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 639px) {
+  /* Ponsel: menumpuk (teks atas, foto bawah); gigitan + lingkaran role pindah ke tepi ATAS area foto, tetap di tengah. */
+  .kartu-profil { flex-direction: column; --kp-basis: 11rem; }
+  .kp-info { padding: 1.5rem 1.5rem .25rem; gap: 1rem; }
+  .kp-foto {
+    -webkit-mask: radial-gradient(circle var(--kp-gigit) at 50% top, #0000 calc(var(--kp-gigit) - 1px), #000 var(--kp-gigit));
+            mask: radial-gradient(circle var(--kp-gigit) at 50% top, #0000 calc(var(--kp-gigit) - 1px), #000 var(--kp-gigit));
+  }
+  .kp-role { left: 50%; top: calc(100% - var(--kp-basis)); }
+}
+
+/* Checklist syarat kata sandi (ANJURAN, tidak memblokir tombol). app.js bagian 39 menilai langsung saat mengetik:
+   titik abu-abu = belum, hijau = terpenuhi. */
+.syarat-sandi { @apply mt-1 grid gap-1 text-sm text-redup; }
+.syarat-sandi li { @apply flex items-center gap-2; }
+.syarat-sandi li::before { content: ""; @apply size-2 shrink-0 rounded-full bg-current; }
+.syarat-sandi li[data-ok="1"] { @apply font-medium text-siap-teks; }
+
 /* ---------- 5. KHUSUS ---------- */
 /* Sidebar ringkas (md ke atas): hanya ikon. Diatur lewat <html data-sidebar="ringkas"> */
 .sidebar { transition: width .2s ease; }

@@ -11,10 +11,12 @@ import secrets
 from urllib.parse import urlparse
 
 import click
-from flask import Blueprint, current_app, flash, g, redirect, render_template, request, session, url_for
+from datetime import date
+from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file,
+                   session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import keamanan, log_proses, peran
+from . import foto_profil, keamanan, log_proses, peran
 from .db import ambil_db
 
 bp = Blueprint("auth", __name__)
@@ -32,7 +34,7 @@ SANDI_UMUM = {
 # Halaman yang boleh dibuka tanpa masuk
 ENDPOINT_PUBLIK = {"auth.masuk", "auth.siapkan", "static"}
 # Satu-satunya halaman yang boleh dibuka selama akun masih memakai kata sandi sementara dari Admin
-ENDPOINT_GANTI_SANDI = {"auth.akun", "auth.keluar"}
+ENDPOINT_GANTI_SANDI = {"auth.akun", "auth.keluar", "auth.foto_profil_tampil"}
 
 
 # ---------- Gambar sisi kanan halaman masuk ----------
@@ -296,7 +298,72 @@ def akun():
             if g.pengguna["wajib_ganti_sandi"]:
                 return redirect(url_for("utama.dashboard"))
             return redirect(url_for("auth.akun"))
-    return render_template("auth/akun.html", galat=galat), (400 if galat else 200)
+    return render_template("auth/akun.html", galat=galat,
+                           tgl_lahir=_tanggal_lahir_tampil(g.pengguna["tanggal_lahir"])), (400 if galat else 200)
+
+
+def _tanggal_lahir_tampil(iso):
+    """ISO 'YYYY-MM-DD' -> '12 Maret 1990' untuk kartu profil; kosong/tak valid -> ''."""
+    from .waktu import BULAN
+    if not iso:
+        return ""
+    try:
+        d = date.fromisoformat(iso)
+    except ValueError:
+        return ""
+    return f"{d.day} {BULAN[d.month - 1]} {d.year}"
+
+
+@bp.route("/akun/profil", methods=["POST"])
+def simpan_profil():
+    """Pengguna mengubah foto & tanggal lahir AKUN SENDIRI (nama/username/peran tetap diatur Admin)."""
+    db, uid = ambil_db(), g.pengguna["id"]
+    aksi = request.form.get("aksi", "")
+
+    if aksi == "hapus-foto":
+        if g.pengguna["foto"]:
+            foto_profil.hapus(g.pengguna["foto"])
+            db.execute("UPDATE pengguna SET foto = NULL WHERE id = ?", (uid,))
+            db.commit()
+            flash("Foto profil dihapus.", "sukses")
+        return redirect(url_for("auth.akun") + "#profil")
+
+    # Tanggal lahir: boleh kosong; bila diisi harus tanggal yang masuk akal (tidak di masa depan).
+    tgl = request.form.get("tanggal_lahir", "").strip()
+    if tgl:
+        try:
+            if date.fromisoformat(tgl) > date.today():
+                flash("Tanggal lahir tidak boleh di masa depan.", "galat")
+                return redirect(url_for("auth.akun") + "#profil")
+        except ValueError:
+            flash("Tanggal lahir tidak valid.", "galat")
+            return redirect(url_for("auth.akun") + "#profil")
+
+    nama_foto = g.pengguna["foto"]
+    berkas = request.files.get("foto")
+    if berkas and berkas.filename:
+        try:
+            nama_foto = foto_profil.simpan(uid, berkas.read(foto_profil.MAKS_BYTE + 1))
+        except foto_profil.GalatFoto as e:
+            flash(str(e), "galat")
+            return redirect(url_for("auth.akun") + "#profil")
+
+    db.execute("UPDATE pengguna SET tanggal_lahir = ?, foto = ? WHERE id = ?", (tgl or None, nama_foto, uid))
+    db.commit()
+    log_proses.catat("akun", "Ubah profil")
+    flash("Profil disimpan.", "sukses")
+    return redirect(url_for("auth.akun") + "#profil")
+
+
+@bp.route("/akun/foto")
+def foto_profil_tampil():
+    """Foto profil pengguna yang sedang masuk (wajib login; bukan folder static)."""
+    p = foto_profil.jalur(g.pengguna["foto"]) if g.pengguna else None
+    if p is None:
+        abort(404)
+    respons = send_file(p, mimetype="image/jpeg")
+    respons.headers["Cache-Control"] = "private, max-age=0, must-revalidate"
+    return respons
 
 
 # ---------- Perintah terminal: lupa kata sandi ----------

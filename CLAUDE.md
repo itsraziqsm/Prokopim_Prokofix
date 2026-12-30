@@ -118,6 +118,8 @@ app/alamat_lama.py             ALAMAT YANG PERNAH DIGANTI, dipasang tanpa batas 
                                (307 agar formulir & unggahan dari halaman lama ikut terkirim; hak akses diperiksa di alamat baru; dilewati
                                progres.mulai), TAB_PENGATURAN_LAMA (spt -> daftar-nama), KELOMPOK_CARI_LAMA (kegiatan -> arsip-lembur).
                                Mengganti alamat lagi = tambahkan di sini + uji
+app/foto_profil.py             foto profil pengguna: simpan JPEG PROPORSIONAL (object-fit:cover saat tampil = anti distorsi) di
+                               instance/data/profil/<uid>-<token>.jpg, nama di pengguna.foto; jalur() aman; dilayani auth.foto_profil_tampil
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
 app/panduan_isi.py             isi halaman Panduan: WHATSAPP + wa_link() (0->62) & daftar TUTORIAL (slug=nama berkas video,
                                judul, ringkas, langkah, detail). FAQ fungsi alat TIDAK di sini (dari registry di routes)
@@ -159,7 +161,10 @@ app/alat_pengguna.py           alat DISEMATKAN (tabel alat_sematan) & TERAKHIR D
                                bisa_disematkan() = kartu registry (bukan judul kelompok); catat_kunjungan() = after_request: GET +
                                200 + text/html pada blueprint yang id-nya kartu modul; MAKS_PRATINJAU 5
 app/auth.py                    blueprint "auth": /siapkan (akun pertama = Admin), /masuk (akun nonaktif + sandi benar -> 403 "Hubungi
-                               Admin"; sandi salah = pesan umum), /keluar, /akun, CLI reset-sandi, penjaga login (akun nonaktif ->
+                               Admin"; sandi salah = pesan umum), /keluar, /akun (KARTU PROFIL Circle Role + ganti sandi;
+                               checklist sandi = ANJURAN via app.js, tidak memblokir — aturan WAJIB tetap cek_sandi_baru), POST /akun/profil
+                               (ubah foto + tanggal_lahir milik sendiri; aksi=hapus-foto), GET /akun/foto (foto profil wajib-login;
+                               ENDPOINT_GANTI_SANDI + batas unggah di create_app), CLI reset-sandi, penjaga login (akun nonaktif ->
                                sesi dibuang; wajib_ganti_sandi -> semua halaman selain ENDPOINT_GANTI_SANDI dialihkan ke /akun);
                                periksa_isian_akun() dipakai /siapkan & Pengguna
 app/peran.py                   MULTI AKUN: PERAN (dokpim, kompim, protokol, admin, penilai; kunci huruf kecil di pengguna.peran),
@@ -203,7 +208,7 @@ app/keamanan.py                CSRF (csrf_field)
 app/db.py                      koneksi SQLite per request (journal WAL + synchronous NORMAL; -wal/-shm jangan dihapus) + SKEMA (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
                                liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh
                                [sebutan], spt_petugas, spt_penandatangan, spt_buat, pengguna [peran, aktif, wajib_ganti_sandi
-                               lewat KOLOM_SUSULAN; data lama -> peran 'admin'], liputan.tim & materi_podcast.tim [KOLOM_SUSULAN], alat_sematan & alat_kunjungan
+                               + tanggal_lahir + foto lewat KOLOM_SUSULAN; data lama -> peran 'admin'], liputan.tim & materi_podcast.tim [KOLOM_SUSULAN], alat_sematan & alat_kunjungan
                                [per pengguna; ikut Cadangan], pengaturan [nama/nilai;
                                JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan()/simpan_pengaturan();
                                PRAGMA foreign_keys=ON di setiap koneksi
@@ -709,7 +714,8 @@ app/templat_docx/jadwal_kegiatan.docx  TEMPLAT Jadwal Kegiatan (hasil protokol/j
 app/templat_docx/boarding_pass.docx  TEMPLAT surat pengganti boarding pass (hasil protokol/boarding_pass/templat.py)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; juga fragmen /arsip/pohon), ui.html (makro), ikon.html (SVG)
-app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun
+app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, akun (kartu-profil .kp-* di input.css: lingkaran
+                               role mencubit area foto lewat mask radial, anti distorsi + ubah profil + checklist sandi anjuran)
 app/templates/                 dashboard (Beranda), arsip, panduan (pusat bantuan) + panduan/tutorial.html (video <video data-video-panduan>
                                controls muted loop), alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
@@ -721,6 +727,7 @@ app/static/img/                logo.png (logo Prokopim polos, latar transparan; 
                                (logo + tulisan PROKOPIM; panel kanan halaman masuk di atas alas --latar-logo karena
                                tulisannya hitam), favicon.png (64 px), gambar halaman masuk opsional: masuk.jpg/.png/.webp
 instance/                      superapp.db + secret_key (tidak ikut git; backup = salin folder ini)
+instance/data/profil/<uid>-<token>.jpg  foto profil pengguna (dilayani /akun/foto; ikut Cadangan: ekstensi jpg)
 instance/data/spt/<id_batch>/  berkas hasil Pemecah SPT
 instance/tmp/                  unggahan sementara selama pratinjau (<token>.docx + .json), dihapus >24 jam
 instance/data/liputan/<tahun>/<MM-Bulan>/<id>/  foto/ (nama acak, versi olahan) dan ekspor/ (satu Word terbaru)

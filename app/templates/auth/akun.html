@@ -9,28 +9,74 @@
 <div class="mb-6 max-w-3xl">{{ alert("Anda masih memakai kata sandi sementara dari Admin. Ganti dulu untuk membuka halaman lain.", "peringatan") }}</div>
 {% endif %}
 
+{#- Kartu profil: lingkaran role (inisial peran) seakan mencubit area foto; foto object-fit:cover (anti distorsi). -#}
+<section id="profil" class="mb-6 max-w-4xl scroll-mt-24" aria-label="Kartu profil">
+  <div class="kartu-profil">
+    <div class="kp-info">
+      <div><p class="text-sm text-redup">Nama</p><p class="text-xl font-extrabold sm:text-2xl">{{ g.pengguna.nama_lengkap }}</p></div>
+      <div><p class="text-sm text-redup">Username</p><p class="text-xl font-extrabold sm:text-2xl">{{ g.pengguna.nama_pengguna }}</p></div>
+      <div><p class="text-sm text-redup">Tanggal Lahir</p><p class="text-xl font-extrabold sm:text-2xl">{{ tgl_lahir or "—" }}</p></div>
+    </div>
+    <div class="kp-foto">
+      {% if g.pengguna.foto %}
+        <img src="{{ url_for('auth.foto_profil_tampil') }}?v={{ g.pengguna.foto }}" alt="Foto profil {{ g.pengguna.nama_lengkap }}">
+      {% else %}
+        <span class="kp-foto-ket">Foto</span>
+      {% endif %}
+    </div>
+    <div class="kp-role" title="Peran: {{ g.pengguna.peran|label_peran }}"
+         aria-label="Peran {{ g.pengguna.peran|label_peran }}">{{ (g.pengguna.peran|label_peran)[:1]|upper }}</div>
+  </div>
+</section>
+
 <div class="grid items-start gap-6 lg:grid-cols-5">
-  <section class="panel lg:col-span-2" aria-labelledby="judul-profil">
-    <h2 id="judul-profil" class="mb-4">Profil</h2>
-    <dl class="grid gap-3">
-      <div><dt class="text-sm text-redup">Nama lengkap</dt><dd class="font-semibold">{{ g.pengguna.nama_lengkap }}</dd></div>
-      <div><dt class="text-sm text-redup">Nama pengguna</dt><dd class="font-semibold">{{ g.pengguna.nama_pengguna }}</dd></div>
-      <div><dt class="text-sm text-redup">Peran</dt><dd class="font-semibold">{{ g.pengguna.peran|label_peran }}</dd></div>
-      <div><dt class="text-sm text-redup">Masuk terakhir</dt><dd>{{ g.pengguna.login_terakhir or "—" }}</dd></div>
-    </dl>
+  {#- Ubah profil: foto + tanggal lahir (nama/username/peran diatur Admin). -#}
+  <section class="panel lg:col-span-2" aria-labelledby="judul-ubah-profil">
+    <h2 id="judul-ubah-profil" class="mb-4">Ubah profil</h2>
+    <form method="post" action="{{ url_for('auth.simpan_profil') }}" enctype="multipart/form-data"
+          class="grid gap-4" data-kirim-sekali data-teks-proses="Menyimpan...">
+      {{ csrf_field() }}
+      <div>
+        <span class="label">Foto profil</span>
+        <input type="file" name="foto" accept="image/jpeg,image/png,image/webp"
+               class="block w-full cursor-pointer rounded-lg border border-garis-kuat bg-permukaan text-sm text-redup
+                      file:mr-3 file:cursor-pointer file:border-0 file:bg-permukaan-2 file:px-4 file:py-2.5
+                      file:font-semibold file:text-teks">
+        <p class="petunjuk">JPG, PNG, atau WebP. Maksimal 10 MB. Foto ditampilkan terpotong rapi, tidak gepeng.</p>
+      </div>
+      {{ field("tanggal_lahir", "Tanggal lahir", tipe="date", nilai=g.pengguna.tanggal_lahir or "", wajib=false) }}
+      <div class="flex flex-wrap gap-2">
+        <button type="submit" class="tombol tombol-primer">Simpan profil</button>
+        {% if g.pengguna.foto %}
+        <button type="submit" name="aksi" value="hapus-foto" class="tombol tombol-teks"
+                data-konfirmasi="Hapus foto profil?" data-konfirmasi-tombol="Hapus">Hapus foto</button>
+        {% endif %}
+      </div>
+    </form>
     <form method="post" action="{{ url_for('auth.keluar') }}" class="mt-6 border-t border-garis pt-5">
       {{ csrf_field() }}
       <button type="submit" class="tombol tombol-sekunder w-full sm:w-auto">{{ ikon("keluar", "size-4") }}<span>Keluar</span></button>
     </form>
   </section>
 
+  {#- Ganti kata sandi + checklist anjuran (tidak memblokir; aturan wajib tetap min 8 & bukan sandi umum). -#}
   <section class="panel lg:col-span-3" aria-labelledby="judul-sandi">
     <h2 id="judul-sandi" class="mb-1">Ganti kata sandi</h2>
     <p class="mb-5 text-sm text-redup">Setelah diganti, sesi di browser atau perangkat lain akan otomatis keluar.</p>
     <form method="post" action="{{ url_for('auth.akun') }}" class="grid gap-5" novalidate>
       {{ csrf_field() }}
       {{ field("sandi_lama", "Kata sandi sementara" if g.pengguna.wajib_ganti_sandi else "Kata sandi saat ini", tipe="password", galat=galat.sandi_lama, autocomplete="current-password") }}
-      {{ field("sandi_baru", "Kata sandi baru", tipe="password", galat=galat.sandi_baru, petunjuk="Minimal 8 karakter.", autocomplete="new-password") }}
+      <div>
+        {{ field("sandi_baru", "Kata sandi baru", tipe="password", galat=galat.sandi_baru, autocomplete="new-password") }}
+        <ul class="syarat-sandi" data-syarat-sandi="#f-sandi_baru" aria-live="polite">
+          <li data-syarat="min">Minimal 12 karakter</li>
+          <li data-syarat="besar">Satu huruf besar</li>
+          <li data-syarat="kecil">Satu huruf kecil</li>
+          <li data-syarat="angka">Satu angka</li>
+          <li data-syarat="simbol">Satu karakter khusus</li>
+        </ul>
+        <p class="petunjuk">Daftar di atas adalah anjuran untuk sandi yang lebih kuat. Minimal wajib: 8 karakter dan bukan sandi umum.</p>
+      </div>
       {{ field("konfirmasi", "Ulangi kata sandi baru", tipe="password", autocomplete="new-password") }}
       <div><button type="submit" class="tombol tombol-primer">Simpan kata sandi</button></div>
     </form>

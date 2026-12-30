@@ -132,6 +132,7 @@ def create_app(konfigurasi=None, instance_path=None):
         "seragamkan_berkas.unggah": seragamkan_berkas.routes.BATAS_UNGGAH,
         "presensi_mandiri.simpan_pegawai": kepegawaian.presensi.routes.BATAS_UNGGAH,
         "utama.impor_petugas": routes.BATAS_IMPOR_PETUGAS,
+        "auth.simpan_profil": auth.foto_profil.MAKS_BYTE + 1 * 1024 * 1024,
         "kontak_opd.impor": data_podcast.kontak.routes.BATAS_IMPOR,
     }
 
