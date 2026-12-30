@@ -1,0 +1,51 @@
+{#- Subhalaman Tutorial: video singkat + langkah + penjelasan detail (info di luar video). -#}
+{% extends "base.html" %}
+{% from "komponen/ikon.html" import ikon %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% block judul %}Tutorial · Panduan · {{ nama_aplikasi }}{% endblock %}
+{% block remah %}{{ breadcrumb([("Panduan", url_for('utama.panduan')), ("Tutorial", None)]) }}{% endblock %}
+
+{% block konten %}
+<header class="mb-2 flex items-center gap-3">
+  <span class="text-aksen">{{ ikon("putar", "size-7") }}</span>
+  <h1>Tutorial</h1>
+</header>
+<p class="mb-6 max-w-2xl text-redup">Video singkat memakai aplikasi, lengkap dengan langkah dan penjelasan
+  tambahan yang tidak dimuat di video. Video tanpa suara — klik untuk memutar.</p>
+
+{#- Daftar lompat cepat -#}
+<nav aria-label="Daftar tutorial" class="mb-6 flex flex-wrap gap-2">
+  {% for t in tutorial %}
+  <a href="#{{ t.slug }}" class="rounded-full border border-garis bg-permukaan px-3 py-1 text-sm text-teks no-underline transition hover:border-garis-kuat">{{ t.judul }}</a>
+  {% endfor %}
+</nav>
+
+<div class="flex flex-col gap-5">
+  {% for t in tutorial %}
+  <section id="{{ t.slug }}" class="panel scroll-mt-24" aria-labelledby="judul-{{ t.slug }}">
+    <h2 id="judul-{{ t.slug }}" class="mb-1 text-lg">{{ loop.index }}. {{ t.judul }}</h2>
+    <p class="mb-4 text-sm text-redup">{{ t.ringkas }}</p>
+    <div class="grid gap-5 md:grid-cols-2">
+      <video class="w-full rounded-lg border border-garis bg-black" controls muted loop playsinline preload="none"
+             poster="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.jpg') }}" data-video-panduan
+             aria-label="Video: {{ t.judul }}">
+        <source src="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.mp4') }}" type="video/mp4">
+        <a data-unduh href="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.mp4') }}">Unduh video</a>
+      </video>
+      <div class="min-w-0">
+        <p class="mb-2 text-sm font-semibold">Langkah</p>
+        <ol class="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-teks marker:text-redup">
+          {% for s in t.langkah %}<li>{{ s }}</li>{% endfor %}
+        </ol>
+        {% if t.detail %}
+        <p class="mb-2 mt-4 text-sm font-semibold">Tahu lebih lanjut</p>
+        <div class="flex flex-col gap-2 text-sm text-redup">
+          {% for d in t.detail %}<p>{{ d }}</p>{% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

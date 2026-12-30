@@ -3486,4 +3486,21 @@
     jadwal.querySelector("[data-wadah-tambah-hari]").hidden = false;
     nomoriJadwal();
   }
+
+  /* ---------- 38. Video tutorial Panduan: putar saat terlihat, jeda saat tidak ----------
+     Video memakai atribut `controls muted loop` (bisa dikontrol manual). Di sini ditambah: otomatis
+     diputar (tanpa suara) saat tergulir ke layar dan dijeda saat keluar — DIMATIKAN bila pengguna
+     memilih "kurangi gerakan". */
+  (function () {
+    var video = Array.prototype.slice.call(document.querySelectorAll("video[data-video-panduan]"));
+    if (!video.length || !("IntersectionObserver" in window)) return;
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var pengamat = new IntersectionObserver(function (entri) {
+      entri.forEach(function (e) {
+        if (e.isIntersecting) e.target.play().catch(function () {});
+        else if (!e.target.paused) e.target.pause();
+      });
+    }, { threshold: 0.5 });
+    video.forEach(function (v) { pengamat.observe(v); });
+  })();
 })();

@@ -56,7 +56,7 @@
                   request.endpoint in ("utama.alat", "utama.modul")
                   or request.blueprint not in (None, "utama", "auth", "cadangan", "kelola_akun", "cari")) }}
       {{ item_nav("Arsip", url_for('utama.arsip'), "arsip", request.endpoint == "utama.arsip") }}
-      {{ item_nav("Panduan", url_for('utama.panduan'), "buku", request.endpoint == "utama.panduan") }}
+      {{ item_nav("Panduan", url_for('utama.panduan'), "buku", request.endpoint in ("utama.panduan", "utama.panduan_tutorial")) }}
     </ul>
 
     {# Disematkan + Direktori: hanya saat menu lebar (md ke atas). Ponsel menyusul. #}

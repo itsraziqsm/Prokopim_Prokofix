@@ -198,10 +198,44 @@ class UjiHalaman(DasarBeranda):
         self.assertIn("1 berkas", html)
         self.assertIn("3 berkas", self.klien.get("/arsip?alat=jahat&hal=-4").get_data(as_text=True))
 
-    def test_panduan_dalam_pengembangan(self):
+    def test_panduan_pusat_bantuan(self):
         html = self.klien.get("/panduan").get_data(as_text=True)
-        self.assertIn("Dalam pengembangan", html)
         self.assertRegex(html, r'href="/panduan" title="Panduan" aria-current="page"')
+        for teks in ("Bagaimana kami bisa membantu", "Sarankan Fitur Baru", "Laporkan Bug", "Hubungi", "Tutorial"):
+            self.assertIn(teks, html)
+        self.assertNotIn("Dalam pengembangan", html)
+        self.assertIn('href="https://wa.me/628176056476', html)        # 0817... -> 62817...
+        self.assertIn("08176056476", html)
+        self.assertIn('href="/panduan/tutorial"', html)
+        for nama in ("Buat SPT", "Arsip Lembur", "Gabungkan PDF"):      # FAQ fungsi alat
+            self.assertIn(nama, html)
+
+    def test_panduan_tutorial_subhalaman(self):
+        html = self.klien.get("/panduan/tutorial").get_data(as_text=True)
+        self.assertRegex(html, r'href="/panduan" title="Panduan" aria-current="page"')   # menu Panduan tetap aktif
+        for slug in ("ganti-sandi", "buka-halaman", "ubah-dokumen", "pencarian", "lebarkan-sidebar"):
+            self.assertIn(f"panduan/umum/{slug}.mp4", html)
+            self.assertIn(f"panduan/umum/{slug}.jpg", html)      # poster
+        self.assertIn("data-video-panduan", html)
+        self.assertIn("Langkah", html)
+
+    def test_wa_link(self):
+        from app.panduan_isi import wa_link
+        self.assertTrue(wa_link("08176056476").startswith("https://wa.me/628176056476?text="))
+        self.assertIn("wa.me/628176056476", wa_link("0817-605-6476"))   # tanda baca dibuang
+
+    def test_panduan_faq_disaring_fitur(self):
+        # Akun biasa tanpa fitur: FAQ kosong, tetapi halaman tetap tampil (bukan galat)
+        self.jadikan_pengguna_biasa()
+        with self.app.app_context():
+            db = ambil_db()
+            db.execute("DELETE FROM akses_fitur")
+            db.commit()
+        r = self.klien.get("/panduan")
+        html = r.get_data(as_text=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Belum ada alat yang diberikan", html)
+        self.assertNotIn("Buat SPT", html)
 
     def test_navigasi_ponsel(self):
         def nav(url):
