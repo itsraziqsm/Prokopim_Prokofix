@@ -9,8 +9,20 @@ from datetime import timedelta
 
 from flask import Flask, render_template, request
 from werkzeug.exceptions import HTTPException
+from werkzeug.routing import IntegerConverter, ValidationError
 
 from .modules_registry import NAMA_APLIKASI, tersedia
+
+
+class IntTerbatas(IntegerConverter):
+    """Konverter <int:...> yang menolak bilangan di luar jangkauan INTEGER SQLite (64-bit). Tanpa ini, id
+    raksasa di jalur URL diteruskan ke basis data dan memicu OverflowError (Error 500); di sini -> 404."""
+
+    def to_python(self, value):
+        angka = super().to_python(value)
+        if angka > 9223372036854775807:
+            raise ValidationError()
+        return angka
 
 
 def _kunci_rahasia(folder):
@@ -119,6 +131,10 @@ def create_app(konfigurasi=None, instance_path=None):
     if konfigurasi:
         app.config.update(konfigurasi)
 
+    # Jalur <int:...> dibatasi agar id raksasa (mis. /liputan/999...9) -> 404, bukan OverflowError SQLite.
+    # Harus dipasang SEBELUM blueprint didaftarkan (konverter dikompilasi saat rute ditambahkan).
+    app.url_map.converters["int"] = IntTerbatas
+
     _pasang_cache_statis(app)
 
     from . import db
@@ -198,5 +214,18 @@ def create_app(konfigurasi=None, instance_path=None):
         if alat:
             judul, pesan = "Fitur belum diberikan", f"{alat['nama']} belum diberikan ke akun Anda. Hubungi Admin."
         return render_template("galat.html", kode=e.code, judul=judul, pesan=pesan), e.code
+
+    # Sabuk pengaman untuk nilai cacat dari pengguna (mis. angka raksasa di parameter yang melebihi jangkauan
+    # SQLite -> OverflowError, atau karakter "angka" non-ASCII seperti "²" yang lolos str.isdigit() lalu
+    # memicu int() -> ValueError). Dicatat lalu dijawab 404/400 yang rapi, bukan Error 500 mentah.
+    @app.errorhandler(OverflowError)
+    @app.errorhandler(ValueError)
+    def galat_nilai(e):
+        kode = 404 if isinstance(e, OverflowError) else 400
+        app.logger.warning("Nilai permintaan tidak valid (%s): %s", type(e).__name__, e)
+        judul = {404: "Halaman tidak ditemukan", 400: "Permintaan tidak valid"}[kode]
+        pesan = {404: "Alamat yang Anda buka tidak tersedia.",
+                 400: "Ada nilai yang tidak valid pada permintaan ini. Muat ulang halaman lalu coba lagi."}[kode]
+        return render_template("galat.html", kode=kode, judul=judul, pesan=pesan), kode
 
     return app

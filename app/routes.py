@@ -12,6 +12,7 @@ from markupsafe import Markup, escape
 
 from . import akses, alat_pengguna, berkas as berkas_hasil, cetak, fitur, log_proses
 from .alamat_lama import TAB_PENGATURAN_LAMA
+from .auth import jalur_lokal_aman
 from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
@@ -87,10 +88,9 @@ def dashboard():
 
 
 def _kembali_aman(url, bawaan):
-    """Alamat kembali hanya jalur lokal aplikasi ("/..."), bukan "//host" atau alamat luar."""
-    if url and url.startswith("/") and not url.startswith("//") and "\\" not in url:
-        return url
-    return bawaan
+    """Alamat kembali hanya jalur lokal aplikasi; bukan "//host" maupun bentuk yang diringkas peramban jadi
+    "//host" (lihat auth.jalur_lokal_aman)."""
+    return url if jalur_lokal_aman(url) else bawaan
 
 
 @bp.route("/alat/sematkan", methods=["POST"])
@@ -241,7 +241,7 @@ def _data_petugas():
     return {"petugas": petugas, "kolom_tugas": max([2] + [len(p["tugas"]) for p in petugas]),
             "pilihan_jabatan": [(j, j) for j in jabatan],      # saring Jabatan di bilah alat
             "tugas_maks": pengaturan_spt.TUGAS_MAKS,
-            "id_ubah": int(ubah) if ubah.isdigit() else None}
+            "id_ubah": int(ubah) if ubah.isascii() and ubah.isdigit() else None}
 
 
 # bagian -> (judul, templat, fungsi data). Judul dipakai breadcrumb & <title>.

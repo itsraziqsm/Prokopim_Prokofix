@@ -6,6 +6,7 @@ Alur:
   3. Sudah masuk                      -> bebas membuka halaman.
 """
 import os
+import re
 import secrets
 from urllib.parse import urlparse
 
@@ -83,11 +84,28 @@ def periksa_isian_akun(nama_lengkap, nama_pengguna):
     return galat
 
 
+def jalur_lokal_aman(tujuan):
+    """True bila `tujuan` adalah jalur internal yang aman untuk pengalihan (bukan ke situs luar).
+
+    Menolak bukan hanya "//host", tetapi juga bentuk yang DIRINGKAS peramban menjadi "//host":
+    karakter kontrol (tab/baris-baru) dan backslash yang dibuang peramban ("/<tab>/evil.com" -> "//evil.com"),
+    serta segmen titik di awal ("/.//evil.com", "/..//evil.com" -> "//evil.com"). Jalur persen seperti
+    "/%09/evil.com" aman karena tetap berada di host ini (tidak diringkas)."""
+    if not tujuan or not tujuan.startswith("/") or tujuan.startswith("//"):
+        return False
+    if any(ord(c) < 0x20 or ord(c) == 0x7f for c in tujuan) or "\\" in tujuan:
+        return False
+    p = urlparse(tujuan)
+    if p.scheme or p.netloc:
+        return False
+    if re.match(r"/\.\.?(/|$)", tujuan):     # /./  /../  /.  /..  -> bisa diringkas jadi //host
+        return False
+    return True
+
+
 def tujuan_aman(tujuan):
-    """Hanya izinkan pengalihan ke halaman di aplikasi ini (mencegah open redirect)."""
-    if tujuan and tujuan.startswith("/") and not tujuan.startswith("//") and not urlparse(tujuan).netloc:
-        return tujuan
-    return url_for("utama.dashboard")
+    """Jalur pengalihan yang sudah dipastikan internal; selain itu kembali ke Beranda (cegah open redirect)."""
+    return tujuan if jalur_lokal_aman(tujuan) else url_for("utama.dashboard")
 
 
 _HASH_TIRUAN = []
@@ -238,6 +256,14 @@ def masuk():
 
 @bp.route("/keluar", methods=["POST"])
 def keluar():
+    # Putar token sesi: cookie lama (mis. yang sempat tersalin/tercuri) langsung tidak berlaku lagi di SEMUA
+    # perangkat. Tanpa ini, session.clear() hanya membuang cookie di peramban ini; cookie bertanda tangan lama
+    # tetap lolos verifikasi karena sesi_token di basis data belum berubah.
+    if g.pengguna is not None:
+        db = ambil_db()
+        db.execute("UPDATE pengguna SET sesi_token = ? WHERE id = ?",
+                   (secrets.token_hex(16), g.pengguna["id"]))
+        db.commit()
     session.clear()
     flash("Anda telah keluar.", "info")
     return redirect(url_for("auth.masuk"))

@@ -211,7 +211,8 @@ app/modul/pemecah_spt/         Fitur 1 — blueprint "pemecah_spt" di /spt:
                                  SPT pertama (kop diketik ulang, halaman didorong Enter; KEMIRIPAN_KOP_MIN),
                                  3) lastRenderedPageBreak; maks. KOP_MAKS elemen berisi di atas judul
   penamaan.py                    nama berkas dari nomor (sanitasi, duplikat → (1),(2) untuk SEMUA anggota)
-  pdf.py                         konversi PDF (Word COM / LibreOffice), deteksi otomatis
+  pdf.py                         konversi PDF (Word COM / LibreOffice), deteksi otomatis; LibreOffice dijalankan dengan
+                                 profil terkunci (_siapkan_profil_aman) agar dokumen unggahan tak menarik konten luar (SSRF/baca berkas lokal)
   layanan.py                     DB & berkas; daftar_spt(), ambil_spt(id) untuk modul lain (Arsip Lembur). daftar_batch()/
                                  ambil_batch() HANYA jenis 'pecah' (batch 'buat' milik Buat SPT tidak tampil/terhapus dari /spt)
   pekerja.py                     pemrosesan batch di thread latar + laporan progres ke DB
@@ -1049,7 +1050,18 @@ gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree de
   (`SANDI_UMUM`), ≥3 karakter berbeda, tidak sama dengan nama pengguna. Dipakai /siapkan, /akun, reset-sandi.
 - `instance/secret_key` dibuat 0600 (izin longgar diperbaiki saat start). Rute `/log/<id>/buka` 404 bila
   `IZINKAN_BUKA_FOLDER` False.
-- Uji: tests/test_keamanan.py.
+- Pengerasan hasil uji keamanan (tests/test_keamanan_perbaikan.py):
+  - Konversi .docx→PDF (pdf.py) memakai profil LibreOffice terkunci (`_siapkan_profil_aman`: Update/Link Mode=0,
+    BlockUntrustedRefererLinks, MacroSecurityLevel=3) → dokumen unggahan TIDAK bisa menarik berkas luar
+    (`file://`/`http://` via INCLUDETEXT/INCLUDEPICTURE/gambar bertaut) = cegah baca berkas lokal & SSRF. Jalur
+    Word (COM, khusus Windows lokal) tidak diubah.
+  - `/keluar` memutar `sesi_token` → cookie lama langsung tak berlaku di semua perangkat.
+  - Open redirect: `auth.jalur_lokal_aman()` (dipakai `tujuan_aman` & `routes._kembali_aman`) menolak jalur yang
+    diringkas peramban jadi `//host` (karakter kontrol, backslash, segmen titik awal `/.//`).
+  - `periksa_csrf` membandingkan token sebagai byte (token non-ASCII → 400, bukan 500 via TypeError).
+  - Masukan angka cacat: konverter `IntTerbatas` (<int:…> raksasa → 404) + errorhandler `OverflowError`/`ValueError`
+    (→ 404/400) + `.isascii()` di parameter GET opsional (mis. `?ubah=`, `?salin=`) agar tidak 500.
+- Uji: tests/test_keamanan.py, tests/test_keamanan_perbaikan.py.
 
 ## Verifikasi sebelum selesai
 1. `npm run build:css` bila ada kelas Tailwind baru.

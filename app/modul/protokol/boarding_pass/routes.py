@@ -145,7 +145,7 @@ def index():
 @bp.route("/baru")
 def baru():
     salin = request.args.get("salin", "")
-    if salin.isdigit():
+    if salin.isascii() and salin.isdigit():
         asal = _milik_atau_404(int(salin))
         return _render_form(isian=dict(asal, nomor="", tanggal_surat=date.today().isoformat()))
     return _render_form()
