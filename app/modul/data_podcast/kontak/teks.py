@@ -53,7 +53,8 @@ def tampil_nomor(wa):
     if not wa.startswith("62"):
         return "+" + wa
     lokal = "0" + wa[2:]
-    return "-".join(b for b in (lokal[:4], lokal[4:8], lokal[8:]) if b)
+    tengah = 8 if len(lokal) > 10 else 7                          # nomor pendek: 0811-000-222, bukan 0811-0002-22
+    return "-".join(b for b in (lokal[:4], lokal[4:tengah], lokal[tengah:]) if b)
 
 
 def email_sah(email):

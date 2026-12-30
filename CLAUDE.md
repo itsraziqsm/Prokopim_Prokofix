@@ -759,6 +759,8 @@ tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari conto
                                hapus, milik pengguna, Cari, Cadangan)
 tests/test_jadwal_kegiatan.py  uji Jadwal Kegiatan (teks, templat, baris & bagi halaman, tata letak PDF juga dengan font lebar, alur web,
                                data bersama pemegang fitur, bentrok, multipart > 1.000 isian, Cari, Arsip)
+tests/test_kontak_opd.py       uji Kontak OPD (nomor & pesan, impor, setelan, kirim/terkunci/jawaban, data bersama, Cari & Log tanpa nomor)
+                               dan aturan BETA (UjiBeta: mati total di mode server); semua data fiktif
 tests/test_presensi.py         uji Laporan Presensi Mandiri (teks, templat tanpa data contoh, tabel, PDF foto, tata letak LibreOffice, alur
                                web, terkunci/PDF gagal, milik pengguna, Cari, Arsip, Cadangan); semua data fiktif
 tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
