@@ -85,7 +85,71 @@ async function simpan(ctx, page, nama) {
   console.log("OK", nama);
 }
 
-// ---------- Topik: Ganti kata sandi ----------
+// Pindahkan kursor tiruan ke dalam <dialog open> (top layer) agar tetap terlihat di atas panel modal.
+async function keDialog(page) {
+  await page.evaluate(() => {
+    const k = document.getElementById("__kursor"), d = document.querySelector("dialog[open]");
+    if (k && d) d.appendChild(k);
+  });
+}
+async function klikNav(page, sel, durasi) {   // klik yang berpindah halaman
+  await Promise.all([page.waitForNavigation().catch(() => {}), klik(page, sel, durasi)]);
+  await suntik(page);
+}
+
+// ---------- 1. Membuka halaman / alat ----------
+async function tBukaHalaman(browser, state) {
+  const ctx = await konteks(browser, state);
+  const page = await ctx.newPage();
+  await pergi(page, `${DASAR}/`); await tidur(700);
+  await keKe(page, 'nav[aria-label="Navigasi utama"] a[href="/"]', 400); await tidur(250);
+  await keKe(page, 'nav[aria-label="Navigasi utama"] a[href="/arsip"]', 350); await tidur(250);
+  await klikNav(page, 'nav[aria-label="Navigasi utama"] a[href="/alat"]', 400); await tidur(800);
+  await klikNav(page, 'a[href="/buat-spt"]', 550); await tidur(1200);
+  await simpan(ctx, page, "buka-halaman");
+}
+
+// ---------- 2. Mengubah dokumen yang sudah dibuat ----------
+async function tUbahDokumen(browser, state) {
+  const ctx = await konteks(browser, state);
+  const page = await ctx.newPage();
+  await pergi(page, `${DASAR}/arsip`); await tidur(750);
+  await klikNav(page, 'table a[href^="/liputan/"]', 500); await tidur(800);
+  const judul = await keKe(page, 'input[name=judul]', 500);
+  await judul.click(); await page.keyboard.press("End");
+  await page.keyboard.type(" (Revisi)", { delay: 55 }); await tidur(350);
+  await Promise.all([page.waitForNavigation().catch(() => {}),
+                     klik(page, 'button:has-text("Buat ulang Word")', 550)]);
+  await suntik(page); await tidur(2600);   // proses + hasil
+  await simpan(ctx, page, "ubah-dokumen");
+}
+
+// ---------- 3. Membuka panel pencarian ----------
+async function tPencarian(browser, state) {
+  const ctx = await konteks(browser, state);
+  const page = await ctx.newPage();
+  await pergi(page, `${DASAR}/`); await tidur(700);
+  await klik(page, "[data-buka-cari]", 480);
+  await page.waitForSelector("#dialog-cari[open]"); await tidur(250);
+  await keDialog(page);
+  await klik(page, "#cari-global", 300);
+  await page.keyboard.type("rapat koordinasi", { delay: 70 });
+  await page.waitForSelector("#cari-daftar a, #cari-daftar [role=option]", { timeout: 4000 }).catch(() => {});
+  await tidur(900);
+  await keKe(page, "#cari-daftar a, #cari-daftar [role=option]", 500); await tidur(1200);
+  await simpan(ctx, page, "pencarian");
+}
+
+// ---------- 4. Melebarkan menu samping ----------
+async function tSidebar(browser, state) {
+  const ctx = await konteks(browser, state);
+  const page = await ctx.newPage();
+  await pergi(page, `${DASAR}/`); await tidur(900);
+  await klik(page, "#tombol-sidebar", 500); await tidur(2000);   // sidebar melebar: label + direktori
+  await simpan(ctx, page, "lebarkan-sidebar");
+}
+
+// ---------- 5. Ganti kata sandi (TERAKHIR: mengubah sandi memutar sesi -> cookie demo mati) ----------
 async function tGantiSandi(browser, state) {
   const ctx = await konteks(browser, state);
   const page = await ctx.newPage();
@@ -95,7 +159,7 @@ async function tGantiSandi(browser, state) {
   await ketik(page, 'input[name=konfirmasi]', "prokopim-baru-27");
   await Promise.all([page.waitForNavigation().catch(() => {}),
                      klik(page, 'button:has-text("Simpan kata sandi")', 520)]);
-  await suntik(page); await tidur(1300);  // tampilkan notifikasi sukses
+  await suntik(page); await tidur(1300);   // tampilkan notifikasi sukses
   await simpan(ctx, page, "ganti-sandi");
 }
 
@@ -111,7 +175,15 @@ async function main() {
   const state = await masuk.storageState();
   await masuk.close();
 
-  await tGantiSandi(browser, state);
+  const hanya = process.argv[4];   // opsional: rekam satu topik saja
+  const topik = {
+    "buka-halaman": tBukaHalaman, "ubah-dokumen": tUbahDokumen, "pencarian": tPencarian,
+    "lebarkan-sidebar": tSidebar, "ganti-sandi": tGantiSandi,
+  };
+  for (const [nama, fn] of Object.entries(topik)) {
+    if (hanya && hanya !== nama) continue;
+    await fn(browser, state);
+  }
   await browser.close();
 }
 main().catch((e) => { console.error(e); process.exit(1); });
