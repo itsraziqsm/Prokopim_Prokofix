@@ -206,7 +206,9 @@ class UjiHalaman(DasarBeranda):
         self.assertNotIn("Dalam pengembangan", html)
         self.assertIn('href="https://wa.me/628176056476', html)        # 0817... -> 62817...
         self.assertIn("08176056476", html)
-        self.assertIn('href="/panduan/tutorial"', html)
+        # Satu kartu Tutorial per video (menuju bagiannya di subhalaman)
+        for slug in ("buka-halaman", "ganti-sandi", "pencarian"):
+            self.assertIn(f'href="/panduan/tutorial#{slug}"', html)
         for nama in ("Buat SPT", "Arsip Lembur", "Gabungkan PDF"):      # FAQ fungsi alat
             self.assertIn(nama, html)
 

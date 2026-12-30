@@ -73,26 +73,31 @@
     {% endif %}
   </section>
 
-  {#- Tutorial: kartu masuk ke subhalaman video. -#}
+  {#- Tutorial: satu kartu per video, masing-masing menuju bagiannya di subhalaman. -#}
   <section aria-labelledby="judul-tutorial" class="grid content-start gap-3">
     <h2 id="judul-tutorial" class="flex items-center gap-2 text-lg">
       <span class="text-aksen">{{ ikon("putar", "size-6") }}</span>Tutorial</h2>
-    <a href="{{ url_for('utama.panduan_tutorial') }}"
-       class="group block overflow-hidden rounded-xl border border-garis bg-permukaan text-teks no-underline shadow-kartu transition hover:border-garis-kuat hover:shadow-angkat">
-      <span class="relative block">
-        <img src="{{ url_for('static', filename='panduan/umum/buka-halaman.jpg') }}" alt=""
-             class="aspect-video w-full object-cover" width="1280" height="800" loading="lazy">
-        <span class="absolute inset-0 flex items-center justify-center bg-black/15 transition group-hover:bg-black/25">
-          <span class="flex size-14 items-center justify-center rounded-full bg-white/90 text-aksen shadow-angkat">
-            {{ ikon("putar", "size-8") }}</span>
-        </span>
-      </span>
-      <span class="block p-4">
-        <span class="font-semibold">Video singkat memakai aplikasi</span>
-        <span class="mt-1 block text-sm text-redup">{{ tutorial|length }} video: ganti kata sandi, pencarian,
-          mengubah dokumen, dan lainnya — lengkap dengan langkah tertulis.</span>
-      </span>
-    </a>
+    <ul role="list" class="flex flex-col gap-3">
+      {% for t in tutorial %}
+      <li>
+        <a href="{{ url_for('utama.panduan_tutorial', _anchor=t.slug) }}"
+           class="group flex gap-3 rounded-xl border border-garis bg-permukaan p-2.5 text-teks no-underline shadow-kartu transition hover:border-garis-kuat hover:shadow-angkat">
+          <span class="relative shrink-0">
+            <img src="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.jpg') }}" alt=""
+                 class="aspect-video w-28 rounded-md object-cover" width="1280" height="800" loading="lazy">
+            <span class="absolute inset-0 flex items-center justify-center">
+              <span class="flex size-7 items-center justify-center rounded-full bg-white/90 text-aksen shadow-angkat">
+                {{ ikon("putar", "size-4") }}</span>
+            </span>
+          </span>
+          <span class="min-w-0 flex-1 self-center">
+            <span class="block font-medium leading-snug">{{ t.judul }}</span>
+            <span class="mt-0.5 block text-xs text-redup">{{ t.ringkas }}</span>
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
   </section>
 </div>
 {% endblock %}
