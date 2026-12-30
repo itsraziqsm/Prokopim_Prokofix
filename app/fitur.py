@@ -11,7 +11,7 @@ from flask import abort, g, request
 
 from . import peran
 from .db import ambil_db
-from .modules_registry import anak_dari, cari_modul, kelompok_alat, semua_modul
+from .modules_registry import anak_dari, cari_modul, kelompok_alat, semua_modul, tersedia
 
 # Alat yang tidak bisa dipakai tanpa alat lain -> alat itu ikut diberikan saat disimpan
 PERLU = {
@@ -43,7 +43,9 @@ def milik_semua():
 
 
 def boleh(modul_id):
-    """Akun yang sedang masuk boleh memakai alat ini?"""
+    """Akun yang sedang masuk boleh memakai alat ini? (Alat beta yang dimatikan: tidak, juga untuk Admin.)"""
+    if not tersedia(modul_id):
+        return False
     try:
         p = g.get("pengguna")
     except RuntimeError:            # di luar konteks aplikasi

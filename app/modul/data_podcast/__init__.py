@@ -12,13 +12,13 @@ Perintah terminal (cli_group "podcast"):
 import click
 from flask import Blueprint, redirect, url_for
 
-from . import materi
+from . import kontak, materi
 
 bp = Blueprint("data_podcast", __name__, url_prefix="/podcast", cli_group="podcast")
 ID_MODUL = "data_podcast"
 
 # Semua blueprint paket ini (induk + anak), didaftarkan di create_app
-SEMUA_BLUEPRINT = [bp, materi.bp]
+SEMUA_BLUEPRINT = [bp, materi.bp, kontak.bp]
 
 
 @bp.route("")

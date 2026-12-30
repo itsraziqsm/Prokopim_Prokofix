@@ -21,6 +21,7 @@ PENDAFTAR = [
     "app.modul.arsip_liputan.penyedia_cari",
     "app.modul.pemecah_spt.penyedia_cari",
     "app.modul.data_podcast.materi.penyedia_cari",
+    "app.modul.data_podcast.kontak.penyedia_cari",
     "app.modul.protokol.boarding_pass.penyedia_cari",
     "app.modul.protokol.jadwal_kegiatan.penyedia_cari",
     "app.modul.kepegawaian.presensi.penyedia_cari",
@@ -53,7 +54,7 @@ def ambil_penyedia(penyedia_id):
 
 
 IKON_HASIL = ("kotak-empat", "kamera", "dokumen-pecah", "tanya-jawab", "mikrofon", "gabung", "riwayat", "pengaturan",
-              "pengguna", "cadangan", "plus", "cari")   # ikon yang mungkin dipakai hasil (cetakan <template> di base.html)
+              "pengguna", "cadangan", "plus", "cari", "kontak", "kalender")   # ikon yang mungkin dipakai hasil (cetakan <template> di base.html)
 
 
 # ---------- Bantuan untuk penyedia ----------

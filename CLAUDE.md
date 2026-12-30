@@ -66,7 +66,7 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url
                                alat itu; DIALOG_BUAT_BARU = pilihan dialog di halaman lain (Lembur, Materi Podcast, Seragamkan); field `induk` (None = tingkat atas). Modul yang
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
-                               Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast), "Protokol" (id protokol:
+                               Arsip Lembur, Seragamkan Berkas), "Podcast" (id data_podcast: Materi Podcast, Kontak OPD [beta]), "Protokol" (id protokol:
                                Penggantian Boarding Pass, Jadwal Kegiatan), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
                                /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
@@ -456,6 +456,21 @@ app/modul/data_podcast/        Fitur 3 — INDUK "Podcast" (id data_podcast) = j
     routes.py                      /podcast/materi (+ ?q=), /baru, /<id> (+ /simpan, /hapus, /duplikat, /ekspor, /unduh,
                                    /baca), /<id>/instansi (POST tambah), /<id>/instansi/<iid> (GET/POST simpan, /geser,
                                    /hapus), POST /pratinjau (fragmen HTML untuk pratinjau langsung)
+  kontak/                        Fitur anak "Kontak OPD" (id kontak_opd, BETA) — blueprint "kontak_opd" di /podcast/opd. DATA BERSAMA semua akun
+                                 yang diberi fitur ini + Admin (tanpa kolom tim). PJ (penanggung jawab) HANYA informasi, bukan ketentuan
+                                 akses. Aplikasi TIDAK mengirim sendiri: membuka wa.me / Gmail / mailto dengan isi terisi; "Terkirim" &
+                                 "Sudah dijawab" ditandai manual (versi otomatis menyusul bila diminta). Tabel opd → opd_kontak,
+                                 opd_pertanyaan → opd_penerima (satu baris = kontak + saluran wa|email, salinan nama/tujuan; ikut kontak
+                                 selama belum terkirim). Nomor & email TIDAK ditulis ke Log dan tidak ikut Cari.
+    teks.py                        murni: nomor_wa() (→ "62…"; None = tidak sah), tampil_nomor(), sebutan() ("Kepala Dinas" + nama OPD tanpa
+                                   singkatan), susun_pesan() ({nama}, {jabatan} di pembuka), tautan_wa/gmail/mailto
+    impor.py                       Excel/CSV (pembaca buat_spt/impor_excel.py): jabatan di kolom OPD & keterangan "(SEKRETARIS)"/"PLT." di kolom
+                                   Nama dipisah; satu OPD beberapa baris = beberapa kontak. Daftar asli berisi nama/nomor, TIDAK di-commit
+    layanan.py                     simpan_opd() (OPD + kontak satu transaksi), impor(), simpan_pertanyaan() (isi terkunci bila sudah ada yang
+                                   terkirim), kalimat_terakhir() (pembuka/penutup terakhir jadi bawaan)
+    routes.py                      "" (daftar), POST /impor, /templat.xlsx, /baru, /<id> (dasbor), /<id>/setelan (aksi=tambah|hapus:<kid>
+                                   menyimpan isian dulu), /<id>/hapus, /<id>/pertanyaan/baru (?salin=), /pertanyaan/<pid> (+ /ubah, /tandai,
+                                   /jawaban, /hapus). Tanpa JS baru
 app/modul/utilitas/            Fitur 4 — INDUK "Utilitas" (id utilitas) = judul kelompok di halaman Alat (#utilitas); blueprint
                                "utilitas" hanya mengalihkan /utilitas ke /alat#utilitas; SEMUA_BLUEPRINT didaftarkan di create_app.
   gabung_dokumen/                Fitur anak "Gabungkan PDF" (id gabung_dokumen) — blueprint "gabung_dokumen" di /utilitas/gabung;
@@ -766,10 +781,16 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 - **Kertas dokumen Lembur = F4 (21 x 33 cm, 11907x18711 twip)**: SPT (Buat SPT), Berita Lembur (Arsip Lembur & Seragamkan
   Berkas), dan dokumen Lembur berikutnya (Daftar Hadir Lembur, Undangan, Jadwal Kegiatan). Pemecah SPT tidak mengubah ukuran
   dokumen yang diunggah.
+- **Fitur BETA** (keputusan pengguna): `status="beta"` di registry = dipakai penuh di `main` dengan lencana "Beta", tetapi MATI TOTAL
+  di Deploy (juga untuk Admin) sampai pengguna meminta betanya dicabut (ganti jadi `"siap"`, lalu gabung seperti biasa).
+  Mekanisme: `BETA_AKTIF` di create_app (False bila `SUPERAPP_SERVER` terpasang) → blueprint tidak didaftarkan (404);
+  `modules_registry.tersedia()` menyaring semua_modul()/cari_modul(), dan `fitur.boleh()` False → hilang dari Alat, Beranda,
+  Cari, Buat baru, dan Atur fitur. Kode & tabel kosongnya tetap ikut tergabung. Fitur beta baru: blueprint = id modul,
+  dan jangan menautkan url_for fitur beta dari halaman fitur lain tanpa `boleh_fitur(id)`. Beta saat ini: `kontak_opd`.
 - **Id modul**: huruf kecil dengan tanda hubung/garis bawah (mis. `pemecah_spt`); id yang sama dipakai di `catat()`
   agar nama modul tampil di tabel Log. Modul siap: `status="siap"`, `url` diisi (mis. `/spt`).
 - **Menambah modul**: tambah satu dict di `MODUL` (`app/modules_registry.py`): id, nama, deskripsi,
-  tujuan, ikon, status (`"siap"`/`"pengembangan"`), url (None → `/modul/<id>`), urutan, rencana.
+  tujuan, ikon, status (`"siap"`/`"beta"`/`"pengembangan"`), url (None → `/modul/<id>`), urutan, rencana.
   Modul "pengembangan" tetap bisa diklik → template tunggal `modul_dev.html`; `/modul/<id>` untuk modul "siap" dialihkan ke `url`-nya.
   Lencana status di halaman Alat hanya muncul bila status modul berbeda-beda, dan hanya pada modul yang belum siap.
   Logika modul nyata: buat blueprint sendiri (mis. `app/modul/pemecah_spt/`), daftarkan di `create_app`,

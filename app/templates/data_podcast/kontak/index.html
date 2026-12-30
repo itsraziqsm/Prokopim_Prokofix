@@ -1,0 +1,74 @@
+{#- Kontak OPD: daftar OPD (pilih -> dasbor OPD), saring di browser, impor Excel. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb, lencana %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Kontak OPD · {{ nama_aplikasi }}{% endblock %}
+
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat', _anchor='data-podcast')), ("Kontak OPD", None)]) }}{% endblock %}
+{% block konten %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <div class="flex items-center gap-3"><h1>Kontak OPD</h1>{{ lencana("beta", "Beta") }}</div>
+  <div class="flex flex-wrap gap-3">
+    <a href="{{ url_for('kontak_opd.index', impor=1) }}" class="tombol tombol-sekunder" data-buka-dialog="#dialog-impor-kontak">{{ ikon("unggah", "size-4") }}<span>Impor Excel</span></a>
+    <a href="{{ url_for('kontak_opd.baru') }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Tambah OPD</span></a>
+  </div>
+</div>
+
+{% if daftar %}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+  <div class="w-full sm:max-w-sm">
+    <label for="f-saring-opd" class="sr-only">Cari OPD, nama kontak, atau PJ</label>
+    <input id="f-saring-opd" type="search" class="input" placeholder="Cari OPD, nama kontak, atau PJ" autocomplete="off"
+           data-saring="#wadah-opd" data-saring-hitung="#jumlah-tampil-opd">
+  </div>
+  <p class="text-sm text-redup" aria-live="polite">Menampilkan <span id="jumlah-tampil-opd" class="font-semibold text-teks">{{ daftar|length }}</span> dari {{ daftar|length }} OPD</p>
+</div>
+<div id="wadah-opd">
+  <ul role="list" class="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+    {% for o in daftar %}
+    <li class="grid min-w-0" id="opd-{{ o.id }}" data-saring-teks="{{ o.nama }} {{ o.nama_kontak or '' }} {{ o.pj }}">
+      <a href="{{ url_for('kontak_opd.dasbor', opd_id=o.id) }}"
+         class="flex min-w-0 flex-col gap-1.5 rounded-xl border border-garis bg-permukaan p-4 text-teks no-underline shadow-kartu transition hover:border-garis-kuat hover:shadow-angkat focus-visible:rounded-xl">
+        <span class="font-semibold wrap-break-word">{{ o.nama }}</span>
+        <span class="text-sm text-redup wrap-break-word">{{ o.nama_kontak or "Belum ada kontak" }}</span>
+        <span class="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-sm text-redup">
+          {% if o.pj %}<span>PJ: {{ o.pj }}</span>{% endif %}
+          {% if o.jumlah_pertanyaan %}<span>{{ o.jumlah_pertanyaan }} pertanyaan</span>{% endif %}
+          {% if o.menunggu %}{{ lencana("peringatan", o.menunggu ~ " menunggu jawaban") }}{% endif %}
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hidden text-redup" data-saring-kosong>Tidak ada OPD yang cocok.</p>
+</div>
+{% else %}
+<p class="text-redup">Belum ada OPD. Impor daftar kontak dari Excel, atau tambahkan satu per satu.</p>
+{% endif %}
+
+<dialog id="dialog-impor-kontak" aria-labelledby="judul-dialog-impor-kontak" {% if request.args.get("impor") %}open data-dialog-awal{% endif %}
+        class="m-auto w-11/12 max-w-xl overflow-y-auto rounded-xl border border-garis bg-permukaan p-0 text-teks shadow-angkat backdrop:bg-tirai">
+  <form method="post" action="{{ url_for('kontak_opd.impor') }}" enctype="multipart/form-data" class="grid gap-4 p-6" data-kirim-sekali data-teks-proses="Mengimpor…">
+    {{ csrf_field() }}
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="judul-dialog-impor-kontak" class="text-lg">Impor dari Excel</h2>
+      <button type="submit" formmethod="dialog" formnovalidate class="-m-1 grid size-8 cursor-pointer place-items-center rounded-md text-redup hover:bg-permukaan-2 hover:text-teks" aria-label="Tutup">{{ ikon("silang", "size-4") }}</button>
+    </div>
+    <div>
+      <label for="f-berkas-impor" class="label">Berkas Excel (.xlsx) atau CSV</label>
+      <input id="f-berkas-impor" name="berkas" type="file" accept=".xlsx,.csv" required class="input py-2" aria-describedby="p-berkas-impor">
+      <p id="p-berkas-impor" class="petunjuk">Lembar pertama dibaca. Kolom yang dikenali: OPD, Nama, Jabatan, No. HP/WA, Email, PJ, Catatan.
+        <a href="{{ url_for('kontak_opd.templat') }}" class="font-medium text-aksen">Unduh templat</a></p>
+    </div>
+    <fieldset class="grid gap-2">
+      <legend class="label">Kontak yang sudah ada</legend>
+      <label class="inline-flex items-center gap-2.5 text-sm"><input type="radio" name="bila_ada" value="lewati" checked class="size-4 accent-aksen"> Lewati</label>
+      <label class="inline-flex items-center gap-2.5 text-sm"><input type="radio" name="bila_ada" value="perbarui" class="size-4 accent-aksen"> Perbarui dengan isi berkas</label>
+    </fieldset>
+    <div class="flex flex-wrap justify-end gap-3 pt-2">
+      <button type="submit" formmethod="dialog" formnovalidate class="tombol tombol-sekunder">Batal</button>
+      <button type="submit" class="tombol tombol-primer">{{ ikon("unggah", "size-4") }}<span>Impor</span></button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

@@ -252,6 +252,56 @@ CREATE TABLE IF NOT EXISTS jadwal_kegiatan (
 );
 CREATE INDEX IF NOT EXISTS idx_jadwal_kegiatan_tanggal ON jadwal_kegiatan (tanggal_awal DESC, id DESC);
 
+-- Podcast > Kontak OPD. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
+CREATE TABLE IF NOT EXISTS opd (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    nama         TEXT NOT NULL,                -- mis. "Dinas Contoh Kota Medan (DISCON)"
+    nama_normal  TEXT NOT NULL UNIQUE,         -- pembanding: huruf kecil tanpa spasi/tanda baca
+    pj           TEXT NOT NULL DEFAULT '',     -- penanggung jawab: HANYA informasi, tanpa pengaruh hak akses
+    pengguna_id  INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,
+    dibuat       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh  INTEGER
+);
+CREATE TABLE IF NOT EXISTS opd_kontak (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    opd_id    INTEGER NOT NULL REFERENCES opd(id) ON DELETE CASCADE,
+    nama      TEXT NOT NULL,
+    jabatan   TEXT NOT NULL DEFAULT '',        -- mis. "Kepala Dinas", "Sekretaris"
+    wa        TEXT NOT NULL DEFAULT '',        -- format internasional tanpa tanda: "62812..."
+    email     TEXT NOT NULL DEFAULT '',
+    catatan   TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_opd_kontak_opd ON opd_kontak (opd_id, id);
+CREATE TABLE IF NOT EXISTS opd_pertanyaan (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    opd_id       INTEGER NOT NULL REFERENCES opd(id) ON DELETE CASCADE,
+    perihal      TEXT NOT NULL,                -- judul di riwayat & subjek email
+    pembuka      TEXT NOT NULL DEFAULT '',     -- boleh berisi {nama} dan {jabatan}
+    pertanyaan   TEXT NOT NULL,
+    penutup      TEXT NOT NULL DEFAULT '',
+    dijawab      INTEGER NOT NULL DEFAULT 0,   -- ditandai manual
+    jawaban      TEXT NOT NULL DEFAULT '',
+    pengguna_id  INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,
+    dibuat       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh  INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_opd_pertanyaan_opd ON opd_pertanyaan (opd_id, id DESC);
+-- Satu baris = satu kontak lewat satu saluran. Nama & tujuan disalin agar riwayat tetap benar bila kontak diubah.
+CREATE TABLE IF NOT EXISTS opd_penerima (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    pertanyaan_id  INTEGER NOT NULL REFERENCES opd_pertanyaan(id) ON DELETE CASCADE,
+    kontak_id      INTEGER REFERENCES opd_kontak(id) ON DELETE SET NULL,
+    saluran        TEXT NOT NULL,              -- wa | email
+    nama           TEXT NOT NULL,
+    jabatan        TEXT NOT NULL DEFAULT '',
+    tujuan         TEXT NOT NULL,              -- nomor WA atau alamat email
+    dikirim        TEXT,                       -- waktu ditandai terkirim (manual); NULL = belum
+    dikirim_oleh   INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_opd_penerima_pertanyaan ON opd_penerima (pertanyaan_id, id);
+
 -- Kepegawaian > Laporan Presensi Mandiri: satu paket = satu bulan. Hanya milik pembuatnya (Admin melihat semua).
 -- Berkas di instance/data/presensi/<id>/{foto,hasil} (folder dihitung dari id, tanpa kolom jalur).
 CREATE TABLE IF NOT EXISTS presensi_paket (

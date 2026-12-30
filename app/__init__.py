@@ -10,7 +10,7 @@ from datetime import timedelta
 from flask import Flask, render_template, request
 from werkzeug.exceptions import HTTPException
 
-from .modules_registry import NAMA_APLIKASI
+from .modules_registry import NAMA_APLIKASI, tersedia
 
 
 def _kunci_rahasia(folder):
@@ -88,6 +88,9 @@ def create_app(konfigurasi=None, instance_path=None):
         # True HANYA bila aplikasi di belakang proxy di mesin yang sama (Cloudflare Tunnel/nginx): IP asli
         # pengunjung untuk pembatas percobaan masuk dibaca dari header proxy (lihat keamanan.ip_klien)
         PERCAYA_PROXY=False,
+        # Fitur berstatus "beta" (modules_registry.py) hanya hidup di luar server: layanan Deploy memasang
+        # SUPERAPP_SERVER=1, sehingga beta di sana mati total walau kodenya ikut tergabung.
+        BETA_AKTIF=os.environ.get("SUPERAPP_SERVER", "").strip().lower() not in ("1", "true", "ya", "yes"),
     )
     # Folder templat Word (ikut dicadangkan); bisa diganti lewat konfigurasi (dipakai uji)
     app.config["FOLDER_TEMPLAT"] = os.path.join(app.root_path, "templat_docx")
@@ -113,6 +116,7 @@ def create_app(konfigurasi=None, instance_path=None):
         "seragamkan_berkas.unggah": seragamkan_berkas.routes.BATAS_UNGGAH,
         "presensi_mandiri.simpan_pegawai": kepegawaian.presensi.routes.BATAS_UNGGAH,
         "utama.impor_petugas": routes.BATAS_IMPOR_PETUGAS,
+        "kontak_opd.impor": data_podcast.kontak.routes.BATAS_IMPOR,
     }
 
     @app.before_request
@@ -139,7 +143,10 @@ def create_app(konfigurasi=None, instance_path=None):
     app.register_blueprint(seragamkan_berkas.bp)
     for bp in (data_podcast.SEMUA_BLUEPRINT + protokol.SEMUA_BLUEPRINT + utilitas.SEMUA_BLUEPRINT
                + kepegawaian.SEMUA_BLUEPRINT):   # induk + fitur anaknya
-        app.register_blueprint(bp)
+        with app.app_context():
+            aktif = tersedia(bp.name)
+        if aktif:                                # fitur beta di server: alamatnya tidak ada sama sekali (404)
+            app.register_blueprint(bp)
 
     # Tersedia otomatis di SEMUA template Jinja
     from .keamanan import csp_nonce, csrf_field, pasang_header_keamanan

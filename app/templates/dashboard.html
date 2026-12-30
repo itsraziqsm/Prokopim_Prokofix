@@ -2,7 +2,7 @@
     dan Histori berkas = berkas hasil yang DIBUAT pengguna ini (maks. 10, bisa dicari lewat ?berkas=).
     Data: routes.dashboard (app/alat_pengguna.py, app/berkas.py). -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import alert, tombol_pin with context %}
+{% from "komponen/ui.html" import alert, lencana, tombol_pin with context %}
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Beranda · {{ nama_aplikasi }}{% endblock %}
 
@@ -16,6 +16,7 @@
             transition hover:border-garis-kuat hover:shadow-angkat focus-visible:rounded-xl">
     <span class="text-aksen">{{ ikon(m.ikon, "size-6") }}</span>
     <span class="pr-8 font-semibold">{{ m.nama }}</span>
+    {% if m.status == "beta" %}<span>{{ lencana("beta", "Beta") }}</span>{% endif %}
     {% if meta %}<span class="text-sm text-redup">{{ meta }}</span>{% endif %}
   </a>
   {{ tombol_pin(m, m.id in id_sematan, url_for('utama.dashboard', fokus=awalan ~ m.id), "absolute top-2.5 right-2.5", awalan ~ m.id) }}

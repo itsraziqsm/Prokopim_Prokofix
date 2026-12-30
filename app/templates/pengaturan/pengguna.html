@@ -27,7 +27,7 @@
     <div class="mt-1.5 grid gap-2">
       {% for m in k.modul %}
       <label class="flex items-start gap-2 text-sm">
-        <input type="checkbox" class="mt-0.5 size-4 shrink-0 accent-aksen" name="{{ nama }}" value="{{ m.id }}" {% if m.id in terpilih %}checked{% endif %}><span>{{ m.nama }}</span>
+        <input type="checkbox" class="mt-0.5 size-4 shrink-0 accent-aksen" name="{{ nama }}" value="{{ m.id }}" {% if m.id in terpilih %}checked{% endif %}><span>{{ m.nama }}{% if m.status == "beta" %} (Beta){% endif %}</span>
       </label>
       {% endfor %}
     </div>

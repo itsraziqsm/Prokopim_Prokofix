@@ -1,0 +1,69 @@
+{#- Setelan kontak satu OPD (juga formulir Tambah OPD). SATU formulir: tombol Tambah/Hapus kontak menyimpan isian dulu. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import kembali, field %}
+{% from "komponen/ikon.html" import ikon %}
+{% set judul_halaman = "Setelan kontak" if opd else "Tambah OPD" %}
+{% block judul %}{{ judul_halaman }} · Kontak OPD · {{ nama_aplikasi }}{% endblock %}
+
+{% block remah %}{{ kembali(opd.nama if opd else "Kontak OPD", url_for('kontak_opd.dasbor', opd_id=opd.id) if opd else url_for('kontak_opd.index')) }}{% endblock %}
+
+{% macro isian_kontak(akhiran, k) -%}
+{{ field("nama" ~ akhiran, "Nama", nilai=k.nama, galat=galat["nama" ~ akhiran], wajib=false, autocomplete="off", placeholder="Mis. Budi Contoh, S.Sos.") }}
+{{ field("jabatan" ~ akhiran, "Jabatan (opsional)", nilai=k.jabatan, wajib=false, autocomplete="off", placeholder="Mis. Kepala Dinas atau Sekretaris") }}
+{{ field("wa" ~ akhiran, "Nomor WhatsApp", nilai=(k.wa if ("wa" ~ akhiran) in galat else k.wa|nomor_wa), galat=galat["wa" ~ akhiran], wajib=false, autocomplete="off", placeholder="Mis. 0812-3456-7890") }}
+{{ field("email" ~ akhiran, "Email", nilai=k.email, galat=galat["email" ~ akhiran], wajib=false, autocomplete="off", placeholder="Mis. dinas@contoh.go.id") }}
+<div class="sm:col-span-2">{{ field("catatan" ~ akhiran, "Catatan (opsional)", nilai=k.catatan, wajib=false, autocomplete="off") }}</div>
+{%- endmacro %}
+
+{% block konten %}
+<h1 class="mb-6">{{ judul_halaman }}</h1>
+<div class="grid max-w-4xl grid-cols-1 gap-6">
+  <form id="form-setelan" method="post" class="grid min-w-0 grid-cols-1 gap-6" data-jaga-perubahan data-kirim-sekali>
+    {{ csrf_field() }}
+    {# Tombol kirim pertama = Enter di isian mana pun #}
+    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Simpan</button>
+    <section class="panel grid gap-4 sm:grid-cols-2" aria-labelledby="judul-data-opd">
+      <h2 id="judul-data-opd" class="text-lg sm:col-span-2">Data OPD</h2>
+      <div class="sm:col-span-2">{{ field("nama_opd", "Nama OPD", nilai=isian.nama, galat=galat.nama_opd, autocomplete="off", placeholder="Mis. Dinas Pariwisata Kota Medan (DISPAR)") }}</div>
+      {{ field("pj", "Penanggung jawab (opsional)", nilai=isian.pj, wajib=false, autocomplete="off") }}
+    </section>
+
+    {% set ns = namespace(baru=None, lama=0) %}
+    {% for k in isian.kontak %}
+    {% if k.id %}
+    {% set ns.lama = ns.lama + 1 %}
+    <section class="panel grid gap-4 sm:grid-cols-2" id="kontak-{{ k.id }}" aria-labelledby="judul-kontak-{{ k.id }}">
+      <div class="flex items-center justify-between gap-3 sm:col-span-2">
+        <h2 id="judul-kontak-{{ k.id }}" class="text-lg">Kontak {{ ns.lama }}</h2>
+        <button type="submit" name="aksi" value="hapus:{{ k.id }}" class="tombol tombol-teks min-h-9 px-2 text-bahaya-teks" aria-label="Hapus kontak {{ k.nama }}"
+                data-konfirmasi="Hapus kontak &quot;{{ k.nama }}&quot;? Riwayat yang sudah terkirim tetap ada." data-konfirmasi-judul="Hapus kontak" data-konfirmasi-tombol="Hapus">{{ ikon("hapus", "size-4") }}<span>Hapus</span></button>
+      </div>
+      {{ isian_kontak("_" ~ k.id, k) }}
+    </section>
+    {% else %}{% set ns.baru = k %}{% endif %}
+    {% endfor %}
+
+    {% if ns.baru or not ns.lama or request.args.get("tambah") %}
+    <section class="panel grid scroll-mt-6 gap-4 sm:grid-cols-2" id="kontak-baru" aria-labelledby="judul-kontak-baru">
+      <h2 id="judul-kontak-baru" class="text-lg sm:col-span-2">{{ "Kontak baru" if ns.lama else "Kontak" }}</h2>
+      {{ isian_kontak("_baru", ns.baru or {"nama": "", "jabatan": "", "wa": "", "email": "", "catatan": ""}) }}
+    </section>
+    {% endif %}
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="submit" class="tombol tombol-primer">Simpan</button>
+      <button type="submit" name="aksi" value="tambah" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah kontak lain</span></button>
+      <p class="text-sm text-redup" data-tanda-berubah hidden>Ada perubahan yang belum disimpan.</p>
+    </div>
+  </form>
+
+  {% if opd %}
+  <form method="post" action="{{ url_for('kontak_opd.hapus_opd', opd_id=opd.id) }}" class="border-t border-garis pt-6"
+        data-konfirmasi="Hapus &quot;{{ opd.nama }}&quot; beserta semua kontak dan riwayat pertanyaannya? Data ini juga hilang untuk pengguna lain."
+        data-konfirmasi-judul="Hapus OPD" data-konfirmasi-tombol="Hapus">
+    {{ csrf_field() }}
+    <button type="submit" class="tombol tombol-sekunder text-bahaya-teks">{{ ikon("hapus", "size-4") }}<span>Hapus OPD ini</span></button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

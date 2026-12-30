@@ -9,7 +9,9 @@ Keterangan kolom:
     deskripsi  : satu kalimat singkat untuk kartu di dashboard.
     tujuan     : paragraf singkat di halaman detail modul.
     ikon       : nama ikon SVG (lihat app/templates/komponen/ikon.html).
-    status     : "siap" atau "pengembangan".
+    status     : "siap", "beta", atau "pengembangan".
+                 "beta" = sudah bisa dipakai di main (berlencana Beta) tetapi MATI TOTAL di server/Deploy: blueprint tidak
+                 didaftarkan dan modul tidak ada di daftar mana pun (lihat tersedia()). Mencabut beta = ganti jadi "siap".
     url        : alamat tujuan bila status "siap"; None = pakai halaman /modul/<id>.
     urutan     : urutan pengerjaan (1 = dikerjakan pertama).
     rencana    : daftar rencana fitur (3-5 butir).
@@ -18,11 +20,14 @@ Keterangan kolom:
                  (mis. "Materi Podcast") tampil di bawah judul itu. Fitur anak baru cukup diberi induk yang sama.
 """
 
+from flask import current_app, has_app_context
+
 NAMA_APLIKASI = "Super App Prokopim"
 
 # Label lencana untuk tiap status
 STATUS_LABEL = {
     "siap": "Siap",
+    "beta": "Beta",
     "pengembangan": "Dalam pengembangan",
 }
 
@@ -185,6 +190,26 @@ MODUL = [
         ],
     },
     {
+        # Data bersama semua akun yang diberi fitur ini + Admin. BETA: tidak aktif di Deploy sampai status "siap"
+        "id": "kontak_opd",
+        "nama": "Kontak OPD",
+        "deskripsi": "Kirim pertanyaan podcast ke kontak OPD lewat WhatsApp atau email, lengkap dengan riwayatnya.",
+        "tujuan": (
+            "Menyimpan kontak tiap OPD, menulis pertanyaan, membukanya di WhatsApp atau email dengan isi yang sudah "
+            "terisi, lalu mencatat mana yang sudah terkirim dan sudah dijawab."
+        ),
+        "ikon": "kontak",
+        "status": "beta",
+        "url": "/podcast/opd",
+        "urutan": 2,
+        "induk": "data_podcast",
+        "rencana": [
+            "Daftar OPD dan kontaknya, bisa diimpor dari Excel",
+            "Pertanyaan dikirim lewat WhatsApp atau email ke kontak yang dipilih",
+            "Riwayat pertanyaan beserta jawabannya",
+        ],
+    },
+    {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /utilitas dialihkan ke /alat#utilitas
         "id": "utilitas",
         "nama": "Utilitas",
@@ -323,9 +348,16 @@ MODUL = [
 ]
 
 
+def tersedia(modul_id):
+    """False hanya untuk modul BETA di aplikasi yang mematikan beta (config BETA_AKTIF=False, bawaan di server)."""
+    if not has_app_context() or current_app.config.get("BETA_AKTIF", True):
+        return True
+    return not any(m["id"] == modul_id and m["status"] == "beta" for m in MODUL)
+
+
 def semua_modul():
-    """Mengembalikan semua modul, diurutkan berdasarkan kolom 'urutan'."""
-    return sorted(MODUL, key=lambda m: m["urutan"])
+    """Semua modul yang tersedia (tanpa beta bila dimatikan), diurutkan berdasarkan kolom 'urutan'."""
+    return sorted((m for m in MODUL if tersedia(m["id"])), key=lambda m: m["urutan"])
 
 
 def modul_utama():
@@ -353,4 +385,4 @@ def kelompok_alat():
 
 def cari_modul(modul_id):
     """Mencari modul berdasarkan id. Mengembalikan None jika tidak ada."""
-    return next((m for m in MODUL if m["id"] == modul_id), None)
+    return next((m for m in MODUL if m["id"] == modul_id and tersedia(modul_id)), None)
