@@ -74,7 +74,7 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
                                (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (PUSAT BANTUAN: 3 kartu
                                [Sarankan Fitur Baru & Laporkan Bug = Beta (app/masukan), hilang bila BETA_AKTIF False; Hubungi = WhatsApp], FAQ = fungsi tiap
-                               alat dari fitur.kelompok_boleh(), kartu Tutorial) + /panduan/tutorial (video app/panduan_isi.TUTORIAL +
+                               alat dari fitur.kelompok_boleh(), kartu Tutorial [judul saja]) + /panduan/tutorial/<slug> (SATU halaman per tutorial, tutorial lain di samping; /panduan/tutorial lama -> /panduan; isi app/panduan_isi.TUTORIAL: video +
                                langkah + detail; app/static/panduan/umum/<slug>.mp4+.jpg dari alat_dev/panduan),
                                context processor sematan_sidebar()/akar_direktori()/buat_baru(), after_app_request catat_kunjungan,
                                /log, /log/<id>/buka, /modul/<id>,
@@ -735,7 +735,7 @@ app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, a
                                kartu, ukuran cqw terhadap .wadah-kartu-profil; wadah < 32rem = corong menghadap bawah; .kp-garis = garis tepi lekukan;
                                [data-atur-foto]/[data-geser-foto] app.js bagian 40 = geser & perbesar foto, simpan sendiri + ubah profil + checklist sandi anjuran)
 app/templates/                 dashboard (Beranda), arsip, panduan (pusat bantuan) + panduan/tutorial.html (video <video data-video-panduan>
-                               controls muted loop), alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
+                               autoplay muted loop TANPA controls [permintaan pengguna: hanya videonya]; klik/Spasi = jeda; halaman max-w-7xl lewat {% set lebar_isi %}), alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
 app/templat_docx/presensi_{nota,pengantar,keterangan}.docx  TEMPLAT paket Presensi (hasil kepegawaian/presensi/templat.py)
 app/static/src/input.css       SUMBER CSS (edit ini); transisi antarhalaman = @view-transition CSS (sidebar & nav-ponsel diam,
@@ -1021,7 +1021,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Pengaturan aktif untuk /pengaturan*, /log*, blueprint cadangan & kelola_akun (blueprint non-modul baru WAJIB ditambahkan ke pengecualian "Alat" di sidebar.html & nav_ponsel.html). Bawaan menu **tertutup** (ringkas) kecuali
   `localStorage["sidebar"] == "lebar"`. PONSEL (< md): sidebar disembunyikan, gantinya
   `komponen/nav_ponsel.html` = kapsul mengambang di tengah bawah (`.nav-ponsel`, jarak bawah ikut safe-area; viewport-fit=cover)
-  berisi IKON SAJA (aria-label) Beranda, Alat, Pengaturan (aturan aktif sama dengan sidebar); konten diberi pb-28 di bawah md agar tidak tertutup;
+  berisi IKON SAJA (aria-label) Beranda, Alat, Panduan, [Notifikasi], Pengaturan (aturan aktif sama dengan sidebar); konten diberi pb-28 di bawah md agar tidak tertutup;
   elemen sticky bawah di ponsel memakai bottom-24 md:bottom-0. Akun bisa dibuka dari kartu "Akun" di Pengaturan.
 - **Beranda** (/): sapaan + tanggal, peringatan cadangan, baris geser "Disematkan" & "Terakhir dipakai" (maks. 5 kartu, tombol pin
   di luar tautan kartu, makro `tombol_pin` di ui.html — impor `with context` karena csrf_field), lalu panel "Histori berkas" (maks. 10

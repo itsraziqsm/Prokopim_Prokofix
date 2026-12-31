@@ -2,10 +2,12 @@
 (app/berkas.py, app/alat_pengguna.py)."""
 import re
 import unittest
+from html import escape
 
 from app import berkas, alat_pengguna
 from app.cadangan import basisdata
 from app.db import ambil_db
+from app.panduan_isi import TUTORIAL
 from tests.test_aplikasi import DasarUji
 
 
@@ -206,20 +208,30 @@ class UjiHalaman(DasarBeranda):
         self.assertNotIn("Dalam pengembangan", html)
         self.assertIn('href="https://wa.me/628176056476', html)        # 0817... -> 62817...
         self.assertIn("08176056476", html)
-        # Satu kartu Tutorial per video (menuju bagiannya di subhalaman)
-        for slug in ("buka-halaman", "ganti-sandi", "pencarian"):
-            self.assertIn(f'href="/panduan/tutorial#{slug}"', html)
+        # Satu kartu Tutorial per video: judul saja, menuju halamannya sendiri
+        for t in TUTORIAL:
+            self.assertIn(f'href="/panduan/tutorial/{t["slug"]}"', html)
+            self.assertNotIn(t["ringkas"], html)
         for nama in ("Buat SPT", "Arsip Lembur", "Gabungkan PDF"):      # FAQ fungsi alat
             self.assertIn(nama, html)
 
-    def test_panduan_tutorial_subhalaman(self):
-        html = self.klien.get("/panduan/tutorial").get_data(as_text=True)
-        self.assertRegex(html, r'href="/panduan" title="Panduan" aria-current="page"')   # menu Panduan tetap aktif
-        for slug in ("ganti-sandi", "buka-halaman", "ubah-dokumen", "pencarian", "lebarkan-sidebar"):
-            self.assertIn(f"panduan/umum/{slug}.mp4", html)
-            self.assertIn(f"panduan/umum/{slug}.jpg", html)      # poster
-        self.assertIn("data-video-panduan", html)
-        self.assertIn("Langkah", html)
+    def test_panduan_tutorial_satu_per_halaman(self):
+        for t in TUTORIAL:
+            html = self.klien.get(f"/panduan/tutorial/{t['slug']}").get_data(as_text=True)
+            self.assertRegex(html, r'href="/panduan" title="Panduan" aria-current="page"')   # menu Panduan tetap aktif
+            self.assertIn(f"<h1>{escape(t['judul'])}</h1>", html)
+            self.assertEqual(html.count("<video"), 1)
+            self.assertIn(f"panduan/umum/{t['slug']}.mp4", html)
+            self.assertNotRegex(html, r"<video[^>]*\bcontrols\b")                            # hanya videonya
+            for x in TUTORIAL:                                                               # yang lain di samping
+                self.assertEqual(f'href="/panduan/tutorial/{x["slug"]}"' in html, x is not t)
+        self.assertEqual(self.klien.get("/panduan/tutorial/asing").status_code, 404)
+        self.assertEqual(self.klien.get("/panduan/tutorial").location, "/panduan#judul-tutorial")   # alamat lama
+
+    def test_panduan_di_menu_ponsel(self):
+        html = self.klien.get("/panduan").get_data(as_text=True)
+        nav = html[html.index("nav-ponsel fixed"):]
+        self.assertRegex(nav[:nav.index("</nav>")], r'href="/panduan" aria-current="page" aria-label="Panduan"')
 
     def test_wa_link(self):
         from app.panduan_isi import wa_link
@@ -246,7 +258,7 @@ class UjiHalaman(DasarBeranda):
             self.assertIsNotNone(m, url)
             return m.group(1)
         isi = nav("/")
-        self.assertEqual(re.findall(r'href="([^"]+)"', isi), ["/", "/alat", "/pengaturan"])
+        self.assertEqual(re.findall(r'href="([^"]+)"', isi), ["/", "/alat", "/panduan", "/pengaturan"])
         self.assertRegex(isi, r'href="/" aria-current="page"')
         for url, aktif in (("/buat-spt", "/alat"), ("/log", "/pengaturan"), ("/pengaturan/tampilan", "/pengaturan")):
             isi = nav(url)

@@ -1,4 +1,4 @@
-{#- Navigasi ponsel (< md): kapsul mengambang di tengah bawah, menggantikan sidebar. Hanya ikon (label lewat aria-label/title): Beranda, Alat, Pengaturan.
+{#- Navigasi ponsel (< md): kapsul mengambang di tengah bawah, menggantikan sidebar. Hanya ikon (label lewat aria-label/title): Beranda, Alat, Panduan, Pengaturan.
     Aturan "aktif" SAMA dengan sidebar.html (Alat = semua blueprint modul; Pengaturan = semua hal teknis). -#}
 {% from "komponen/ikon.html" import ikon %}
 
@@ -23,6 +23,7 @@
   <ul role="list" class="flex items-center gap-1">
     {{ item("Beranda", url_for('utama.dashboard'), "rumah", di_beranda) }}
     {{ item("Alat", url_for('utama.alat'), "kotak-empat", di_alat) }}
+    {{ item("Panduan", url_for('utama.panduan'), "buku", request.path.startswith(url_for('utama.panduan'))) }}
     {% if config.BETA_AKTIF and adalah_admin() %}
     {{ item("Notifikasi", url_for('masukan.notifikasi'), "lonceng", request.endpoint == "masukan.notifikasi", jumlah_notifikasi()) }}
     {% endif %}

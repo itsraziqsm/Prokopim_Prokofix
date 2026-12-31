@@ -3495,21 +3495,23 @@
     nomoriJadwal();
   }
 
-  /* ---------- 38. Video tutorial Panduan: putar saat terlihat, jeda saat tidak ----------
-     Video memakai atribut `controls muted loop` (bisa dikontrol manual). Di sini ditambah: otomatis
-     diputar (tanpa suara) saat tergulir ke layar dan dijeda saat keluar — DIMATIKAN bila pengguna
-     memilih "kurangi gerakan". */
+  /* ---------- 38. Video tutorial Panduan: <video data-video-panduan autoplay muted loop> TANPA bilah kendali ----------
+     Klik (atau Spasi/Enter saat terfokus) = jeda / putar. Tidak berputar sendiri bila pengguna memilih "kurangi gerakan". */
   (function () {
-    var video = Array.prototype.slice.call(document.querySelectorAll("video[data-video-panduan]"));
-    if (!video.length || !("IntersectionObserver" in window)) return;
-    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    var pengamat = new IntersectionObserver(function (entri) {
-      entri.forEach(function (e) {
-        if (e.isIntersecting) e.target.play().catch(function () {});
-        else if (!e.target.paused) e.target.pause();
+    var tenang = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.querySelectorAll("video[data-video-panduan]").forEach(function (v) {
+      var ganti = function () {
+        if (v.paused) v.play().catch(function () {});
+        else v.pause();
+      };
+      if (tenang) { v.autoplay = false; v.pause(); }
+      v.addEventListener("click", ganti);
+      v.addEventListener("keydown", function (e) {
+        if (e.key !== " " && e.key !== "Enter") return;
+        e.preventDefault();
+        ganti();
       });
-    }, { threshold: 0.5 });
-    video.forEach(function (v) { pengamat.observe(v); });
+    });
   })();
 
   /* ---------- 39. Checklist anjuran kata sandi: <ul class="syarat-sandi" data-syarat-sandi="#input"> ----------

@@ -162,9 +162,19 @@ def panduan():
 
 
 @bp.route("/panduan/tutorial")
-def panduan_tutorial():
-    """Subhalaman Tutorial: video singkat + langkah + penjelasan detail (info di luar video)."""
-    return render_template("panduan/tutorial.html", tutorial=panduan_isi.TUTORIAL)
+def panduan_tutorial_daftar():
+    """Alamat lama (semua tutorial dalam satu halaman) -> daftar tutorial di Panduan."""
+    return redirect(url_for("utama.panduan", _anchor="judul-tutorial"))
+
+
+@bp.route("/panduan/tutorial/<slug>")
+def panduan_tutorial(slug):
+    """Satu tutorial = satu halaman: video besar + langkah + penjelasan; tutorial lain di samping."""
+    t = panduan_isi.PETA_TUTORIAL.get(slug)
+    if t is None:
+        abort(404)
+    return render_template("panduan/tutorial.html", t=t,
+                           lainnya=[x for x in panduan_isi.TUTORIAL if x["slug"] != slug])
 
 
 @bp.route("/alat")
