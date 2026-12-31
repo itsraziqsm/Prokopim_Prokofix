@@ -62,6 +62,14 @@
       perbaruiTombolSidebar();
     });
     perbaruiTombolSidebar();
+    // Ctrl+Q: ciutkan/lebarkan sidebar (sama dengan tombol). Hanya saat sidebar tampil (md ke atas).
+    document.addEventListener("keydown", function (e) {
+      if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing || e.repeat) return;
+      if (e.code !== "KeyQ" && String(e.key).toLowerCase() !== "q") return;
+      if (tombolSidebar.offsetParent === null) return;
+      e.preventDefault();
+      tombolSidebar.click();
+    });
   }
 
   /* ---------- 3. Notifikasi pop-up (kanan atas) ----------
