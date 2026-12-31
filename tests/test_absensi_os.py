@@ -186,7 +186,9 @@ class UjiWeb(DasarWeb):
         return self.klien.post(url, data={"csrf_token": self.token(ALAMAT + "/baru"), **data})
 
     def isi_daftar(self, *nama):
-        return self.kirim(DAFTAR, {"nama_os_baru": "\n".join(nama)})
+        for n in nama:
+            r = self.kirim(DAFTAR, {"nama_os_baru": n, "jabatan_os_baru": "Staf"})
+        return r
 
     def baru(self, bulan=12):
         r = self.kirim(ALAMAT + "/baru", {"bulan": str(bulan), "tahun": "2026"})
@@ -200,19 +202,37 @@ class UjiWeb(DasarWeb):
                 "libur": ["2026-12-24", "2026-12-25"], "ikut": ids, **{f"ada_{i}": "1" for i in ids}, **ubah}
 
     def test_daftar_pegawai(self):
-        self.assertEqual(self.isi_daftar("BUDI CONTOH", "Andi Contoh", "", "budi contoh").status_code, 302)
-        self.assertEqual([p["nama"] for p in self.sql("SELECT nama FROM pegawai_os ORDER BY id")], ["Budi Contoh", "Andi Contoh"])
-        self.assertEqual(self.isi_daftar("  ").status_code, 400)
-        r = self.kirim(DAFTAR + "/2", {"aksi": "simpan", "nama_os_2": "Budi Contoh"})
+        self.assertEqual(self.kirim(DAFTAR, {"nama_os_baru": "BUDI CONTOH", "bagian_os_baru": "Bagian Contoh", "uraian_os_baru": "Pramusaji",
+                                             "jabatan_os_baru": "Staf"}).status_code, 302)
+        self.assertEqual([tuple(p.values()) for p in self.sql("SELECT nama, bagian, uraian, jabatan FROM pegawai_os")],
+                         [("Budi Contoh", "Bagian Contoh", "Pramusaji", "Staf")])
+        r = self.isi_daftar("budi contoh")                                   # nama kembar: modal Tambah tetap terbuka
         self.assertEqual(r.status_code, 400)
+        self.assertRegex(r.get_data(as_text=True), r'id="dialog-tambah-os"[^>]*open')
         self.assertIn("sudah ada di daftar", r.get_data(as_text=True))
-        self.kirim(DAFTAR + "/2", {"aksi": "simpan", "nama_os_2": "Citra Contoh"})
-        self.kirim(DAFTAR + "/1", {"aksi": "hapus"})
+        r = self.kirim(DAFTAR + "/1", {"aksi": "simpan", "nama_os_1": "", "jabatan_os_1": ""})
+        self.assertEqual(r.status_code, 400)
+        for harap in ("Isi nama lengkap.", "Isi jabatan.", 'id="dialog-ubah-os"'):
+            self.assertIn(harap, r.get_data(as_text=True))
+        self.assertIn('value="Pramusaji"', self.klien.get(DAFTAR + "?ubah=1").get_data(as_text=True))
+        self.kirim(DAFTAR + "/1", {"aksi": "simpan", "nama_os_1": "Budi Contoh Jr", "jabatan_os_1": "Koordinator"})
+        self.isi_daftar("Andi Contoh", "Citra Contoh")
         html = self.klien.get(DAFTAR).get_data(as_text=True)
-        self.assertIn("Citra Contoh", html)
-        self.assertEqual(len(self.sql("SELECT 1 FROM pegawai_os")), 1)
-        self.assertIn("Daftar pegawai OS", self.klien.get("/pengaturan?tab=daftar-nama").get_data(as_text=True))
+        for harap in ("Nama Lengkap", "Bagian", "Uraian Tugas", "Jabatan", "Budi Contoh Jr", '<option value="Koordinator">'):
+            self.assertIn(harap, html)
+        self.kirim(DAFTAR + "/hapus", {"pegawai": ["2", "3", "x"]})
+        self.assertEqual([p["nama"] for p in self.sql("SELECT nama FROM pegawai_os")], ["Budi Contoh Jr"])
+        self.assertEqual(self.kirim(DAFTAR + "/1", {"aksi": "naik"}).status_code, 400)
         self.assertEqual(self.kirim(DAFTAR + "/99", {"aksi": "hapus"}).status_code, 404)
+        self.assertIn("Daftar pegawai OS", self.klien.get("/pengaturan?tab=daftar-nama").get_data(as_text=True))
+
+    def test_tabel_versi_pertama(self):
+        """Tabel pegawai_os yang hanya berkolom nama mendapat kolom baru tanpa kehilangan isi."""
+        self.isi_daftar("Andi Contoh")
+        for k in ("bagian", "uraian", "jabatan"):
+            self.sql(f"ALTER TABLE pegawai_os DROP COLUMN {k}")
+        create_app({"TESTING": True}, instance_path=self.app.instance_path)
+        self.assertEqual([tuple(p.values()) for p in self.sql("SELECT nama, bagian, uraian, jabatan FROM pegawai_os")], [("Andi Contoh", "", "", "Staf")])
 
     def test_alur(self):
         self.isi_daftar("Andi Contoh", "Budi Contoh")
@@ -298,7 +318,7 @@ class UjiHakAkses(DasarMultiAkun):
         self.tambah("citra", "dokpim", fitur=["absensi_os"])
         self.tambah("eka", "protokol", fitur=["jadwal_kegiatan"])
         citra, eka = self.klien_baru("citra"), self.klien_baru("eka")
-        self.assertEqual(self.kirim(self.klien, DAFTAR, nama_os_baru="Andi Contoh").status_code, 302)
+        self.assertEqual(self.kirim(self.klien, DAFTAR, nama_os_baru="Andi Contoh", jabatan_os_baru="Staf").status_code, 302)
         self.assertEqual(self.kirim(citra, DAFTAR, nama_os_baru="Budi Contoh").status_code, 403)      # hanya Admin
         self.assertEqual(self.kirim(citra, DAFTAR + "/1", aksi="hapus").status_code, 403)
         html = citra.get(DAFTAR).get_data(as_text=True)

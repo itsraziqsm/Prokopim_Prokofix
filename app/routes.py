@@ -251,16 +251,21 @@ def _data_cari_berita():
             "sumber": cari_berita.daftar_sumber(), "penanda": cari_berita.PENANDA}
 
 
+def _id_ubah():
+    """?ubah=<id> yang sah (baris yang modal Ubah-nya dibuka), atau None."""
+    ubah = request.args.get("ubah", "")
+    return int(ubah) if ubah.isascii() and ubah.isdigit() else None
+
+
 def _data_petugas():
     """Tabel Daftar petugas: tiap baris + daftar tugasnya. Kolom "Uraian Tugas" = maks. jumlah tugas, minimal 2
     (Uraian Tugas 3 dst. hanya tampil bila ada petugas yang punya lebih dari dua tugas)."""
     petugas = [dict(b, tugas=pengaturan_spt.daftar_tugas(b["uraian"])) for b in pengaturan_spt.daftar_petugas()]
-    ubah = request.args.get("ubah", "")
     jabatan = sorted({p["jabatan"] for p in petugas if p["jabatan"]}, key=str.casefold)
     return {"petugas": petugas, "kolom_tugas": max([2] + [len(p["tugas"]) for p in petugas]),
             "pilihan_jabatan": [(j, j) for j in jabatan],      # saring Jabatan di bilah alat
             "tugas_maks": pengaturan_spt.TUGAS_MAKS,
-            "id_ubah": int(ubah) if ubah.isascii() and ubah.isdigit() else None}
+            "id_ubah": _id_ubah()}
 
 
 # bagian -> (judul, templat, fungsi data). Judul dipakai breadcrumb & <title>.
@@ -274,7 +279,7 @@ SUB_PENGATURAN = {
     "penandatangan": ("Penandatangan SPT", "pengaturan/penandatangan.html",
                       lambda: {"penandatangan": pengaturan_spt.daftar_penandatangan(),
                                "petugas_pilihan": pengaturan_spt.pilihan_petugas_ttd()}),
-    "pegawai_os": ("Daftar pegawai OS", "pengaturan/pegawai_os.html", lambda: {"pegawai_os": daftar_os.daftar()}),
+    "pegawai_os": ("Daftar pegawai OS", "pengaturan/pegawai_os.html", lambda: {**daftar_os.data_tabel(), "id_ubah": _id_ubah()}),
 }
 
 
@@ -647,48 +652,56 @@ def pengaturan_pegawai_os():
     return _halaman_sub("pegawai_os")
 
 
+def _simpan_pegawai_os(akhiran, pegawai_id=None):
+    """Tambah/ubah. Isian ditolak -> halaman yang sama dengan modalnya tetap terbuka (galat.pegawai_os = yang diubah)."""
+    data = daftar_os.baca(request.form, akhiran)
+    try:
+        daftar_os.simpan(data, pegawai_id)
+    except pengaturan_spt.GalatIsian as e:
+        flash("Pegawai OS belum disimpan. Periksa isian yang ditandai.", "galat")
+        return _halaman_sub("pegawai_os", galat={**_galat_berakhiran(e.galat, akhiran), "pegawai_os": pegawai_id},
+                            isian={f"{k}{akhiran}": v for k, v in data.items()}, status_kode=400)
+    log_proses.catat("absensi_os", "Ubah pegawai OS" if pegawai_id else "Tambah pegawai OS", detail=data["nama"])
+    flash(f"“{data['nama']}” " + ("disimpan." if pegawai_id else "ditambahkan."), "sukses")
+    return _ke(".pengaturan_pegawai_os")
+
+
+def _hapus_pegawai_os(*ids):
+    nama = daftar_os.hapus(*ids)
+    if nama:
+        log_proses.catat("absensi_os", "Hapus pegawai OS", detail=", ".join(nama)[:300])
+        flash((f"“{nama[0]}”" if len(nama) == 1 else f"{len(nama)} pegawai OS")
+              + " dihapus dari daftar. Absensi yang sudah dibuat tidak berubah.", "sukses")
+    else:
+        flash("Tidak ada pegawai yang dipilih.", "info")
+    return _ke(".pengaturan_pegawai_os")
+
+
 @bp.route("/pengaturan/pegawai-os", methods=["POST"])
 def tambah_pegawai_os():
-    """Satu nama per baris; nama yang sudah ada dilewati."""
     _pegawai_os_tersedia()
-    isian = request.form.get("nama_os_baru", "")
-    try:
-        masuk, lewat = daftar_os.tambah(isian)
-    except pengaturan_spt.GalatIsian as e:
-        return _halaman_sub("pegawai_os", galat=_galat_berakhiran(e.galat, "_os_baru"), isian={"nama_os_baru": isian},
-                            status_kode=400)
-    if masuk:
-        log_proses.catat("absensi_os", "Tambah pegawai OS", detail=", ".join(masuk)[:300])
-        flash(f"“{masuk[0]}” ditambahkan." if len(masuk) == 1 else f"{len(masuk)} pegawai OS ditambahkan.", "sukses")
-    if lewat:
-        flash("Sudah ada di daftar: " + ", ".join(lewat[:5]) + (f" dan {len(lewat) - 5} lainnya" if len(lewat) > 5 else "") + ".", "info")
-    return _ke(".pengaturan_pegawai_os")
+    return _simpan_pegawai_os("_os_baru")
+
+
+@bp.route("/pengaturan/pegawai-os/hapus", methods=["POST"])
+def hapus_pegawai_os_terpilih():
+    _pegawai_os_tersedia()
+    return _hapus_pegawai_os(*sorted({int(i) for i in request.form.getlist("pegawai")
+                                      if i.isascii() and i.isdigit() and len(i) < 10}))
 
 
 @bp.route("/pengaturan/pegawai-os/<int:pegawai_id>", methods=["POST"])
 def aksi_pegawai_os(pegawai_id):
-    """aksi = simpan (nama_os_<id>) | hapus. Absensi yang sudah tersimpan tidak kehilangan pegawainya."""
+    """aksi = simpan (kolom berakhiran _os_<id>) | hapus."""
     _pegawai_os_tersedia()
-    entri = daftar_os.ambil(pegawai_id)
-    if entri is None:
+    if daftar_os.ambil(pegawai_id) is None:
         abort(404)
-    aksi, kolom = request.form.get("aksi", ""), f"nama_os_{pegawai_id}"
+    aksi = request.form.get("aksi", "")
     if aksi == "simpan":
-        try:
-            nama = daftar_os.ubah(pegawai_id, request.form.get(kolom, ""))
-        except pengaturan_spt.GalatIsian as e:
-            flash(f"“{entri['nama']}” belum disimpan.", "galat")
-            return _halaman_sub("pegawai_os", galat={kolom: e.galat["nama"]}, isian={kolom: request.form.get(kolom, "")},
-                                status_kode=400)
-        log_proses.catat("absensi_os", "Ubah pegawai OS", detail=nama)
-        flash(f"“{nama}” disimpan.", "sukses")
-    elif aksi == "hapus":
-        daftar_os.hapus(pegawai_id)
-        log_proses.catat("absensi_os", "Hapus pegawai OS", detail=entri["nama"])
-        flash(f"“{entri['nama']}” dihapus dari daftar. Absensi yang sudah dibuat tidak berubah.", "sukses")
-    else:
-        abort(400)
-    return _ke(".pengaturan_pegawai_os")
+        return _simpan_pegawai_os(f"_os_{pegawai_id}", pegawai_id)
+    if aksi == "hapus":
+        return _hapus_pegawai_os(pegawai_id)
+    abort(400)
 
 
 @bp.route("/pengaturan/penandatangan", methods=["POST"])

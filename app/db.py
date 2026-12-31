@@ -392,6 +392,9 @@ CREATE TABLE IF NOT EXISTS presensi_berkas (
 CREATE TABLE IF NOT EXISTS pegawai_os (
     id      INTEGER PRIMARY KEY AUTOINCREMENT,
     nama    TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    bagian  TEXT NOT NULL DEFAULT '',
+    uraian  TEXT NOT NULL DEFAULT '',               -- uraian tugas
+    jabatan TEXT NOT NULL DEFAULT 'Staf',
     dibuat  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
 );
 CREATE TABLE IF NOT EXISTS absensi_os (
@@ -559,6 +562,8 @@ def tutup_db(_error=None):
 # Kolom yang ditambahkan setelah tabelnya pertama kali dibuat. CREATE TABLE IF NOT EXISTS tidak
 # menambah kolom ke tabel lama, jadi kolom ini ditambahkan lewat ALTER TABLE bila belum ada.
 KOLOM_SUSULAN = {
+    "pegawai_os": {"bagian": "TEXT NOT NULL DEFAULT ''", "uraian": "TEXT NOT NULL DEFAULT ''",
+                   "jabatan": "TEXT NOT NULL DEFAULT 'Staf'"},
     "presensi_paket": {"foto_per_halaman": "INTEGER NOT NULL DEFAULT 9"},
     "spt_batch": {
         "progres": "INTEGER NOT NULL DEFAULT 0",

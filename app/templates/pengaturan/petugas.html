@@ -1,6 +1,7 @@
 {% extends "pengaturan/_sub.html" %}
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/ui.html" import field %}
+{% from "pengaturan/_daftar.html" import kepala, pilih_saring, halaman_tabel %}
 
 {#- Satu baris isian tugas (nomor diperbarui app.js saat baris ditambah/dihapus). -#}
 {% macro isian_tugas(nama, no, nilai) -%}
@@ -50,10 +51,6 @@
 </div>
 {%- endmacro %}
 
-{% macro kepala(label, kelas="") -%}
-<th scope="col" class="border-b border-garis bg-permukaan-2 px-4 py-3 text-left text-xs font-semibold text-redup {{ kelas }}">{{ label }}</th>
-{%- endmacro %}
-
 {#- Modal isian petugas (Tambah / Ubah). buka = dibuka otomatis saat halaman dimuat (app.js bagian 32: <dialog open
     data-dialog-awal> diubah jadi modal). Batal = formmethod="dialog" (tutup tanpa mengirim). -#}
 {% macro modal_petugas(id, judul, aksi, akhiran, p, buka, tombol) -%}
@@ -74,15 +71,6 @@
 </dialog>
 {%- endmacro %}
 
-{#- Pilihan saring di bilah alat (app.js bagian 11: select[data-saring-pilih] + item data-saring-<kunci>). -#}
-{% macro pilih_saring(id, label, kunci, pilihan) -%}
-<label for="{{ id }}" class="sr-only">{{ label }}</label>
-<select id="{{ id }}" class="input w-auto min-w-0 max-w-full min-h-10 py-2 text-sm sm:max-w-60" data-saring-pilih="#wadah-petugas" data-saring-kunci="{{ kunci }}"
-        data-saring-hitung="#jumlah-tampil-petugas">
-  {% for nilai, teks in pilihan %}<option value="{{ nilai }}">{{ teks }}</option>{% endfor %}
-</select>
-{%- endmacro %}
-
 {% block keterangan %}<p class="text-redup">Saran kolom Nama di tabel petugas Buat SPT. Memilih petugas mengisi jabatan dan uraian tugas pertamanya; NIP dicetak di bawah nama bila ada.</p>{% endblock %}
 
 {% block isi_sub %}
@@ -95,9 +83,9 @@
   {#- Bilah alat: saring status & jabatan, urutkan, lalu Tambah petugas (modal; tanpa JS = ?tambah=1) -#}
   <div class="flex flex-wrap items-center gap-2 px-5 pt-5">
     {% if petugas %}
-    {{ pilih_saring("saring-status-petugas", "Saring status", "status",
+    {{ pilih_saring("petugas", "saring-status-petugas", "Saring status", "status",
                     [("", "Semua petugas"), ("aktif", "Aktif"), ("nonaktif", "Nonaktif"), ("ikut", "Selalu ikut di SPT")]) }}
-    {{ pilih_saring("saring-jabatan-petugas", "Saring jabatan", "jabatan",
+    {{ pilih_saring("petugas", "saring-jabatan-petugas", "Saring jabatan", "jabatan",
                     [("", "Semua jabatan")] + pilihan_jabatan) }}
     <label for="urut-petugas" class="sr-only">Urutkan</label>
     <select id="urut-petugas" class="input w-auto min-h-10 py-2 text-sm" data-urut-pilih="#tabel-petugas">
@@ -207,24 +195,7 @@
     </table>
     <p class="hidden px-5 py-4 text-sm text-redup" data-saring-kosong>Tidak ada petugas yang cocok.</p>
   </div>
-  {#- Halaman tabel (app.js bagian 34); tanpa JS tetap tersembunyi dan semua baris tampil -#}
-  <nav class="-mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-garis px-5 py-3 text-sm"
-       aria-label="Halaman daftar petugas" data-halaman-tabel="#tabel-petugas" data-ingat="petugas-per-halaman" hidden>
-    <div class="flex items-center gap-2">
-      <label for="ukuran-halaman-petugas" class="text-redup">Baris per halaman</label>
-      <select id="ukuran-halaman-petugas" class="input w-auto min-h-9 py-1.5 text-sm" data-ukuran-halaman>
-        <option value="10" selected>10</option>
-        <option value="25">25</option>
-        <option value="50">50</option>
-        <option value="0">Semua</option>
-      </select>
-    </div>
-    <div class="flex items-center gap-2">
-      <p class="tabular-nums text-redup" aria-live="polite" data-halaman-info></p>
-      <button type="button" class="tombol tombol-sekunder min-h-9 px-2" data-halaman-sebelum aria-label="Halaman sebelumnya" title="Sebelumnya">{{ ikon("caret-kiri", "size-4") }}</button>
-      <button type="button" class="tombol tombol-sekunder min-h-9 px-2" data-halaman-berikut aria-label="Halaman berikutnya" title="Berikutnya">{{ ikon("chevron-kanan", "size-4") }}</button>
-    </div>
-  </nav>
+  {{ halaman_tabel("petugas", "Halaman daftar petugas") }}
   {% else %}
   <p class="px-5 pb-5 text-sm text-redup">Belum ada petugas terdaftar.</p>
   {% endif %}

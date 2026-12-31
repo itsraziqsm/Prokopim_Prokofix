@@ -1,58 +1,148 @@
+{#- Daftar pegawai OS: tabel & modal bergaya Daftar petugas (petugas.html). -#}
 {% extends "pengaturan/_sub.html" %}
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/ui.html" import field %}
-{% from "pengaturan/_daftar.html" import kepala_daftar %}
+{% from "pengaturan/_daftar.html" import kepala, pilih_saring, halaman_tabel %}
+
+{#- Modal isian (Tambah / Ubah). akhiran "_os_baru" | "_os_<id>"; isian = nilai kiriman yang ditolak (galat 400). -#}
+{% macro modal_os(id, judul, aksi, akhiran, p, buka, tombol) -%}
+{% set ada = ("nama" ~ akhiran) in isian %}
+<dialog id="{{ id }}" aria-labelledby="judul-{{ id }}" {% if buka %}open data-dialog-awal{% endif %}
+        class="m-auto w-11/12 max-w-2xl overflow-y-auto rounded-xl border border-garis bg-permukaan p-0 text-teks shadow-angkat backdrop:bg-tirai">
+  <form method="post" action="{{ aksi }}" class="grid gap-3 p-6 sm:grid-cols-2">
+    {{ csrf_field() }}
+    <div class="flex items-center justify-between gap-3 sm:col-span-2">
+      <h2 id="judul-{{ id }}" class="text-lg">{{ judul }}</h2>
+      <button type="submit" formmethod="dialog" formnovalidate class="-m-1 grid size-8 cursor-pointer place-items-center rounded-md text-redup hover:bg-permukaan-2 hover:text-teks" aria-label="Tutup">{{ ikon("silang", "size-4") }}</button>
+    </div>
+    {% for k, label, wajib in [("nama", "Nama lengkap", true), ("bagian", "Bagian (opsional)", false),
+                               ("uraian", "Uraian tugas (opsional)", false), ("jabatan", "Jabatan", true)] %}
+    {{ field(k ~ akhiran, label, nilai=isian[k ~ akhiran] if ada else (p[k] if p else ("Staf" if k == "jabatan" else "")),
+             galat=galat[k ~ akhiran], wajib=wajib, autocomplete="off") }}
+    {% endfor %}
+    <div class="flex flex-wrap justify-end gap-3 pt-2 sm:col-span-2">
+      <button type="submit" formmethod="dialog" formnovalidate class="tombol tombol-sekunder">Batal</button>
+      <button type="submit" {% if p %}name="aksi" value="simpan"{% endif %} class="tombol tombol-primer">{{ tombol }}</button>
+    </div>
+  </form>
+</dialog>
+{%- endmacro %}
 
 {% block keterangan %}<p class="text-redup">Tampil otomatis di Absensi OS setiap bulan.</p>{% endblock %}
 
 {% block isi_sub %}
-{% if boleh_ubah %}
-<section class="panel max-w-4xl" aria-labelledby="judul-tambah-os">
-  <form method="post" action="{{ url_for('utama.tambah_pegawai_os') }}" class="grid gap-3">
-    {{ csrf_field() }}
-    <h2 id="judul-tambah-os" class="text-lg">Tambah pegawai OS</h2>
-    <div>
-      <label for="f-nama_os_baru" class="label">Nama (satu per baris)</label>
-      <textarea id="f-nama_os_baru" name="nama_os_baru" rows="3" class="input min-h-24" autocomplete="off" required
-                {% if galat.nama_os_baru %}aria-invalid="true" aria-describedby="g-nama_os_baru"{% endif %}>{{ isian.nama_os_baru }}</textarea>
-      {% if galat.nama_os_baru %}<p id="g-nama_os_baru" class="galat-field">{{ galat.nama_os_baru }}</p>{% endif %}
-    </div>
-    <div><button type="submit" class="tombol tombol-sekunder">{{ ikon("plus", "size-4") }}<span>Tambah</span></button></div>
-  </form>
-</section>
-{% endif %}
+{% set id_ubah = galat.pegawai_os or id_ubah %}
+{% set p_ubah = (pegawai_os|selectattr("id", "equalto", id_ubah)|first) if id_ubah else None %}
+{% set buka_tambah = (request.args.get("tambah") or galat) and not p_ubah %}
 
-<section id="daftar-pegawai-os" class="panel {{ 'mt-6' if boleh_ubah }} grid max-w-4xl gap-4" aria-labelledby="judul-pegawai-os">
-  {{ kepala_daftar("pegawai-os", "Pegawai OS", pegawai_os|length, "Cari nama") }}
-  {% if pegawai_os %}
-  <div id="wadah-pegawai-os">
-    <ul role="list" class="divide-y divide-garis border-y border-garis">
-      {% for p in pegawai_os %}
-      {% set kn = "nama_os_" ~ p.id %}
-      <li class="flex flex-wrap items-start gap-x-4 gap-y-1 py-2" data-saring-teks="{{ p.nama }}">
-        {% if boleh_ubah %}
-        <details class="min-w-0 flex-1 basis-56 py-1.5" {% if galat[kn] %}open{% endif %}>
-          <summary class="cursor-pointer font-medium wrap-break-word">{{ p.nama }}</summary>
-          <form method="post" action="{{ url_for('utama.aksi_pegawai_os', pegawai_id=p.id) }}" class="mt-3 flex flex-wrap items-start gap-3">
-            {{ csrf_field() }}
-            <div class="min-w-0 flex-1 basis-56">{{ field(kn, "Nama", nilai=isian[kn] if kn in isian else p.nama, galat=galat[kn], autocomplete="off", label_tersembunyi=true) }}</div>
-            <button type="submit" name="aksi" value="simpan" class="tombol tombol-sekunder">Simpan</button>
-          </form>
-        </details>
-        <form method="post" action="{{ url_for('utama.aksi_pegawai_os', pegawai_id=p.id) }}">
-          {{ csrf_field() }}
-          <button type="submit" name="aksi" value="hapus" class="tombol tombol-teks min-h-9 px-2 text-bahaya-teks" aria-label="Hapus {{ p.nama }}" title="Hapus"
-                  data-konfirmasi="Hapus &quot;{{ p.nama }}&quot; dari daftar? Absensi yang sudah dibuat tidak berubah."
-                  data-konfirmasi-judul="Hapus pegawai OS" data-konfirmasi-tombol="Hapus">{{ ikon("hapus", "size-4") }}</button>
-        </form>
-        {% else %}<span class="py-1.5 font-medium wrap-break-word">{{ p.nama }}</span>{% endif %}
-      </li>
-      {% endfor %}
-    </ul>
-    <p class="hidden py-3 text-sm text-redup" data-saring-kosong>Tidak ada pegawai yang cocok.</p>
+<section id="daftar-pegawai-os" class="panel grid min-w-0 grid-cols-1 gap-4 p-0!" aria-labelledby="judul-pegawai-os">
+  <h2 id="judul-pegawai-os" class="sr-only">Pegawai OS terdaftar</h2>
+  <div class="flex flex-wrap items-center gap-2 px-5 pt-5">
+    {% if pegawai_os %}
+    {{ pilih_saring("pegawai-os", "saring-bagian-os", "Saring bagian", "bagian", [("", "Semua bagian")] + pilihan_bagian) }}
+    {{ pilih_saring("pegawai-os", "saring-jabatan-os", "Saring jabatan", "jabatan", [("", "Semua jabatan")] + pilihan_jabatan) }}
+    <label for="urut-os" class="sr-only">Urutkan</label>
+    <select id="urut-os" class="input w-auto min-h-10 py-2 text-sm" data-urut-pilih="#tabel-pegawai-os">
+      <option value="">Nama A–Z</option>
+      <option value="turun">Nama Z–A</option>
+    </select>
+    {% endif %}
+    {% if boleh_ubah %}
+    <a href="{{ url_for('utama.pengaturan_pegawai_os', tambah=1) }}" class="tombol tombol-primer ml-auto min-h-10"
+       data-buka-dialog="#dialog-tambah-os">{{ ikon("plus", "size-4") }}<span>Tambah pegawai OS</span></a>
+    {% endif %}
   </div>
+
+  {% if pegawai_os %}
+  <div class="mx-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg border border-garis px-3 py-3">
+    <div class="w-full sm:max-w-xs">
+      <label for="f-saring-os" class="sr-only">Cari nama, bagian, uraian tugas, atau jabatan</label>
+      <div class="relative">
+        <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-redup">{{ ikon("cari", "size-4") }}</span>
+        <input id="f-saring-os" type="search" class="input min-h-10 py-2 pl-9 text-sm" placeholder="Cari pegawai OS" autocomplete="off"
+               data-saring="#wadah-pegawai-os" data-saring-hitung="#jumlah-tampil-pegawai-os">
+      </div>
+    </div>
+    {% set teks_jumlah %}<p class="text-sm text-redup" aria-live="polite">Menampilkan <span id="jumlah-tampil-pegawai-os" class="font-semibold text-teks">{{ pegawai_os|length }}</span> dari {{ pegawai_os|length }} pegawai</p>{% endset %}
+    {% if boleh_ubah %}
+    <form id="form-pilih-os" method="post" action="{{ url_for('utama.hapus_pegawai_os_terpilih') }}"
+          class="flex flex-wrap items-center gap-x-4 gap-y-2"
+          data-konfirmasi="Hapus {n} pegawai OS dari daftar? Absensi yang sudah dibuat tidak berubah."
+          data-konfirmasi-judul="Hapus pegawai OS" data-konfirmasi-tombol="Hapus">
+      {{ csrf_field() }}
+      <button type="submit" class="tombol tombol-sekunder min-h-9" data-perlu-pilihan>{{ ikon("hapus", "size-4") }}<span>Hapus terpilih (<span data-jumlah-dipilih>0</span>)</span></button>
+      {{ teks_jumlah }}
+    </form>
+    {% else %}{{ teks_jumlah }}{% endif %}
+  </div>
+
+  <div id="wadah-pegawai-os" class="relative overflow-x-auto border-t border-garis" tabindex="0" role="region"
+       aria-label="Tabel pegawai OS (geser untuk melihat semua kolom)">
+    <table id="tabel-pegawai-os" class="w-full border-separate border-spacing-0 text-sm">
+      <thead>
+        <tr>
+          {% if boleh_ubah %}
+          <th scope="col" class="sticky left-0 z-10 w-12 border-b border-garis bg-permukaan-2 px-4 py-3">
+            <input type="checkbox" class="size-4 accent-aksen align-middle" data-pilih-semua aria-label="Pilih semua pegawai OS">
+          </th>
+          {% endif %}
+          {{ kepala("Nama Lengkap", "sel-lekat sticky z-10 min-w-44 md:min-w-56 " ~ ("left-12" if boleh_ubah else "left-0")) }}
+          {{ kepala("Bagian", "min-w-56") }}
+          {{ kepala("Uraian Tugas", "min-w-48") }}
+          {{ kepala("Jabatan", "min-w-40") }}
+          {% if boleh_ubah %}<th scope="col" class="right-0 z-10 border-b border-garis bg-permukaan-2 px-2 py-3 md:sticky md:border-l"><span class="sr-only">Aksi</span></th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in pegawai_os %}
+      {% set inisial = (p.nama.split()[:2]|map("first")|join)|upper %}
+      {% set sel = "border-b border-garis bg-permukaan px-4 py-3 align-middle transition-colors group-hover:bg-permukaan-2" %}
+      <tr id="baris-os-{{ p.id }}" class="group" data-saring-teks="{{ p.nama }} {{ p.bagian }} {{ p.uraian }} {{ p.jabatan }}"
+          data-saring-bagian="{{ p.bagian }}" data-saring-jabatan="{{ p.jabatan }}" data-urut-nilai="{{ p.nama }}">
+        {% if boleh_ubah %}
+        <td class="sticky left-0 {{ sel }}">
+          <input type="checkbox" name="pegawai" value="{{ p.id }}" form="form-pilih-os" class="size-4 accent-aksen align-middle"
+                 data-pilih-item aria-label="Pilih {{ p.nama }}">
+        </td>
+        {% endif %}
+        <td class="sel-lekat sticky {{ 'left-12' if boleh_ubah else 'left-0' }} {{ sel }}">
+          <div class="flex items-center gap-3">
+            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-aksen-lembut text-xs font-semibold text-aksen" aria-hidden="true">{{ inisial or "?" }}</span>
+            <p class="min-w-0 font-semibold wrap-break-word">{{ p.nama }}</p>
+          </div>
+        </td>
+        {% for nilai in (p.bagian, p.uraian, p.jabatan) %}
+        <td class="{{ sel }} wrap-break-word {{ 'text-redup' if not nilai }}">{{ nilai or "–" }}</td>
+        {% endfor %}
+        {% if boleh_ubah %}
+        <td class="right-0 {{ sel }} px-2! whitespace-nowrap md:sticky md:border-l">
+          <form method="post" action="{{ url_for('utama.aksi_pegawai_os', pegawai_id=p.id) }}" class="flex gap-0.5">
+            {{ csrf_field() }}
+            <a href="{{ url_for('utama.pengaturan_pegawai_os', ubah=p.id) }}" class="tombol tombol-teks min-h-9 px-2"
+               aria-label="Ubah {{ p.nama }}" title="Ubah">{{ ikon("dokumen-tulis", "size-4") }}</a>
+            <button type="submit" name="aksi" value="hapus" class="tombol tombol-teks min-h-9 px-2 text-bahaya-teks"
+                    aria-label="Hapus {{ p.nama }} dari daftar" title="Hapus dari daftar"
+                    data-konfirmasi="Hapus &quot;{{ p.nama }}&quot; dari daftar? Absensi yang sudah dibuat tidak berubah."
+                    data-konfirmasi-judul="Hapus pegawai OS" data-konfirmasi-tombol="Hapus">{{ ikon("hapus", "size-4") }}</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="hidden px-5 py-4 text-sm text-redup" data-saring-kosong>Tidak ada pegawai yang cocok.</p>
+  </div>
+  {{ halaman_tabel("pegawai-os", "Halaman daftar pegawai OS") }}
   {% else %}
-  <p class="text-sm text-redup">Belum ada pegawai OS.</p>
+  <p class="px-5 pb-5 text-sm text-redup">Belum ada pegawai OS.</p>
   {% endif %}
 </section>
+
+{% if boleh_ubah %}
+{{ modal_os("dialog-tambah-os", "Tambah pegawai OS", url_for("utama.tambah_pegawai_os"), "_os_baru", None, buka_tambah, "Tambah") }}
+{% if p_ubah %}
+{{ modal_os("dialog-ubah-os", "Ubah pegawai OS", url_for("utama.aksi_pegawai_os", pegawai_id=p_ubah.id), "_os_" ~ p_ubah.id, p_ubah, true, "Simpan") }}
+{% endif %}
+{% endif %}
 {% endblock %}
