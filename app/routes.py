@@ -16,7 +16,7 @@ from .auth import jalur_lokal_aman
 from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
-from .modul.kepegawaian.absensi_os import pegawai as daftar_os
+from .modul.kepegawaian.absensi_os import impor as impor_os, pegawai as daftar_os
 from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul, tersedia
 from .peran import PERAN, adalah_admin, label as label_peran, tolak_bukan_admin
 from .ringkasan import perlu_cadangan
@@ -681,6 +681,38 @@ def _hapus_pegawai_os(*ids):
 def tambah_pegawai_os():
     _pegawai_os_tersedia()
     return _simpan_pegawai_os("_os_baru")
+
+
+@bp.route("/pengaturan/pegawai-os/impor", methods=["POST"])
+def impor_pegawai_os():
+    """Impor dari Excel (.xlsx)/CSV (lembar pertama), pola sama dengan impor petugas. Berkas tidak disimpan."""
+    _pegawai_os_tersedia()
+    berkas = request.files.get("berkas")
+    kembali = url_for(".pengaturan_pegawai_os", impor=1)
+    if berkas is None or not berkas.filename:
+        flash("Pilih berkas Excel (.xlsx) atau CSV.", "galat")
+        return redirect(kembali)
+    try:
+        baris, dilewati = impor_os.baris_pegawai(impor_os.baca_tabel(berkas.read(BATAS_IMPOR_PETUGAS + 1), berkas.filename))
+    except impor_os.GalatImpor as e:
+        flash(str(e), "galat")
+        return redirect(kembali)
+    hasil = daftar_os.impor(baris, perbarui=request.form.get("bila_ada") == "perbarui")
+    dilewati = sorted(dilewati + hasil["dilewati"])
+    ringkas = f"{len(hasil['ditambah'])} ditambah · {len(hasil['diperbarui'])} diperbarui · {len(dilewati)} dilewati"
+    log_proses.catat("absensi_os", "Impor pegawai OS", detail=ringkas)
+    berubah = hasil["ditambah"] or hasil["diperbarui"]
+    flash(("Impor selesai: " if berubah else "Tidak ada pegawai yang berubah: ") + ringkas + ".", "sukses" if berubah else "info")
+    if dilewati:
+        flash("Dilewati: " + _rincian(dilewati) + ".", "info")
+    return _ke(".pengaturan_pegawai_os")
+
+
+@bp.route("/pengaturan/pegawai-os/templat.xlsx")
+def templat_pegawai_os():
+    _pegawai_os_tersedia()
+    return send_file(io.BytesIO(impor_os.templat()), as_attachment=True, download_name="Templat daftar pegawai OS.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @bp.route("/pengaturan/pegawai-os/hapus", methods=["POST"])

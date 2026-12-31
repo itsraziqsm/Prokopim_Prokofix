@@ -2,7 +2,9 @@
 kotak kosong untuk paraf) dan "Rekap". Kertas F4 mendatar. Murni, tanpa Flask.
 
 Excel tidak punya kode kertas F4 baku; dipakai 14 = Folio (21,6 x 33 cm), ukuran terdekat yang dikenal semua printer.
-PDF-nya dipotong tepat 21 x 33 cm (layanan.pas_f4). Kolom Tidak Hadir & Jumlah Hadir = rumus, jadi tetap benar bila
+PDF-nya dipotong tepat 21 x 33 cm (layanan.pas_f4).
+Tiap lembar mengisi halaman sepenuh mungkin (margin kertas F4 5 mm = batas aman area cetak printer). Excel hanya bisa MENGECILKAN
+agar muat, tidak membesarkan; karena itu ukuran aslinya dibuat sedikit lebih besar dari area cetak dengan perbandingan yang sama. Kolom Tidak Hadir & Jumlah Hadir = rumus, jadi tetap benar bila
 angkanya diubah di Excel.
 """
 import zipfile
@@ -12,6 +14,9 @@ from . import teks
 
 KERTAS_FOLIO = 14
 MERAH = "FFFF0000"
+MARGIN = (0.2, 0.32)            # inci: kiri/kanan, atas/bawah (3 mm atas/bawah terpotong saat Folio dijadikan F4)
+AREA = (936 - 144 * MARGIN[0], 612 - 144 * MARGIN[1])           # poin: area cetak Folio mendatar
+REKAP_PER_LEMBAR = 24           # lebih dari ini -> "Rekap 2", dst. (huruf tetap terbaca)
 PEGAWAI_PER_LEMBAR = 16         # lebih dari ini -> lembar kerja "Daftar Hadir 2", dst.
 NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -19,26 +24,29 @@ KEPALA = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 JENIS_BERKAS = "application/vnd.openxmlformats-officedocument.spreadsheetml."
 
 # ---------- Gaya: nama -> (huruf, latar, garis, format angka, rata datar, rata tegak, lipat) ----------
-_HURUF = {"a8": ("Arial", 8, 0), "a10": ("Arial", 10, 0), "a11b": ("Arial", 11, 1), "a12": ("Arial", 12, 0),
-          "a12b": ("Arial", 12, 1), "a14b": ("Arial", 14, 1), "c9": ("Calibri", 9, 0), "c9b": ("Calibri", 9, 1),
-          "c11": ("Calibri", 11, 0), "c11b": ("Calibri", 11, 1), "c12b": ("Calibri", 12, 1)}
+_HURUF = {"a10": ("Arial", 10, 0), "a13": ("Arial", 13, 0), "a15": ("Arial", 15, 0), "a17": ("Arial", 17, 0), "a15b": ("Arial", 15, 1),
+          "a20b": ("Arial", 20, 1),
+          # Rekap: ukuran dikalikan skala halaman (lihat _rekap)
+          "c10": ("Calibri", 10, 0), "c10b": ("Calibri", 10, 1), "c11": ("Calibri", 11, 0), "c11b": ("Calibri", 11, 1),
+          "c13b": ("Calibri", 13, 1)}
 _GAYA = {
     "biasa": ("a10", 0, 0, 0, None, None, 0),
-    "judul": ("a14b", 0, 0, 0, "center", "center", 0), "bagian": ("a14b", 0, 0, 0, "left", "center", 0),
-    "bulan": ("a12", 0, 0, 0, "right", "center", 0), "sel8": ("a8", 0, 1, 0, "center", "center", 1),
-    "nama": ("a10", 0, 1, 0, "left", "center", 1), "kotak": ("a10", 0, 1, 0, "center", "center", 0),
-    "libur": ("a10", 1, 1, 0, "center", "center", 0), "ket": ("a10", 0, 0, 0, "left", "center", 0),
-    "ttd1": ("a12b", 0, 0, 0, "center", "center", 0), "ttd": ("a11b", 0, 0, 0, "center", "center", 0),
-    "r_judul": ("c12b", 0, 0, 0, "center", "center", 0), "r_bagian": ("c11b", 0, 0, 0, "left", "center", 0),
-    "r_bulan": ("c11", 0, 0, 0, "right", "center", 0), "r_kepala": ("c9b", 0, 1, 0, "center", "center", 1),
-    "r_sel": ("c9", 0, 1, 164, "center", "center", 0), "r_teks": ("c9", 0, 1, 0, "center", "center", 1),
+    "judul": ("a20b", 0, 0, 0, "center", "center", 0), "bagian": ("a20b", 0, 0, 0, "left", "center", 0),
+    "bulan": ("a17", 0, 0, 0, "right", "center", 0), "sel": ("a13", 0, 1, 0, "center", "center", 1),
+    "nama": ("a15", 0, 1, 0, "left", "center", 1), "kotak": ("a10", 0, 1, 0, "center", "center", 0),
+    "libur": ("a10", 1, 1, 0, "center", "center", 0), "ket": ("a13", 0, 0, 0, "left", "center", 0),
+    "ttd1": ("a15b", 0, 0, 0, "center", "center", 0), "ttd": ("a15b", 0, 0, 0, "center", "center", 0),
+    "r_judul": ("c13b", 0, 0, 0, "center", "center", 0), "r_bagian": ("c11b", 0, 0, 0, "left", "center", 0),
+    "r_bulan": ("c11", 0, 0, 0, "right", "center", 0), "r_kepala": ("c10b", 0, 1, 0, "center", "center", 1),
+    "r_nama": ("c11", 0, 1, 0, "left", "center", 1), "r_sel": ("c11", 0, 1, 164, "center", "center", 0), "r_teks": ("c10", 0, 1, 0, "center", "center", 1),
     "r_ttd": ("c11b", 0, 0, 0, "center", "center", 0),
 }
 _NOMOR_GAYA = {n: i for i, n in enumerate(_GAYA)}
 
 
-def _gaya_xml():
-    huruf = "".join(f'<font>{"<b/>" if tebal else ""}<sz val="{ukuran}"/><name val="{nama}"/></font>'
+def _gaya_xml(skala):
+    """skala = pembesar huruf lembar Rekap (Calibri)."""
+    huruf = "".join(f'<font>{"<b/>" if tebal else ""}<sz val="{round(ukuran * skala * 2) / 2 if nama == "Calibri" else ukuran}"/><name val="{nama}"/></font>'
                     for nama, ukuran, tebal in _HURUF.values())
     urut = list(_HURUF)
     garis = "".join(f'<{s} style="thin"><color auto="1"/></{s}>' for s in ("left", "right", "top", "bottom"))
@@ -69,6 +77,11 @@ def kolom(n):
     return s
 
 
+def lebar_poin(lebar):
+    """Lebar kolom -> poin. Excel memakai 5,25 poin per satuan (Arial 10), LibreOffice sekitar 5,5: diambil tengahnya."""
+    return 5.35 * lebar
+
+
 class _Lembar:
     def __init__(self, lebar):
         self.lebar, self.baris, self.gabung = lebar, {}, []
@@ -96,7 +109,7 @@ class _Lembar:
     def tinggi(self, r, pt):
         self.baris.setdefault(r, [None, {}])[0] = pt
 
-    def xml(self, margin, aktif=False):
+    def xml(self, aktif=False):
         cols = "".join(f'<col min="{i}" max="{i}" width="{l}" customWidth="1"/>' for i, l in enumerate(self.lebar, 1))
         baris = "".join(
             f'<row r="{r}"' + (f' ht="{t}" customHeight="1"' if t else "") + ">" + "".join(s for _k, s in sorted(sel.items())) + "</row>"
@@ -106,7 +119,7 @@ class _Lembar:
                 f'<cols>{cols}</cols><sheetData>{baris}</sheetData>'
                 f'<mergeCells count="{len(self.gabung)}">' + "".join(f'<mergeCell ref="{g}"/>' for g in self.gabung) + "</mergeCells>"
                 '<printOptions horizontalCentered="1"/>'
-                f'<pageMargins left="{margin}" right="{margin}" top="{margin}" bottom="{margin}" header="0.2" footer="0.2"/>'
+                f'<pageMargins left="{MARGIN[0]}" right="{MARGIN[0]}" top="{MARGIN[1]}" bottom="{MARGIN[1]}" header="0.1" footer="0.1"/>'
                 f'<pageSetup paperSize="{KERTAS_FOLIO}" orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>')
 
 
@@ -115,23 +128,32 @@ def _daftar_hadir(data, pegawai, mulai, terakhir):
     """Satu lembar kerja = satu halaman F4; tanda tangan hanya di lembar terakhir."""
     hari = teks.tanggal_bulan(data["bulan"])
     akhir = 3 + len(hari)
-    lbr = _Lembar([5.5, 26, 9, *[7.6] * len(hari)])
+    # Lebar total tetap (bulan 28 hari = kotak lebih lebar); tinggi baris pegawai = sisa tinggi halaman pada skala lebar itu
+    lebar = [6, 34, 9, *[round(236 / len(hari), 2)] * len(hari)]
+    lbr = _Lembar(lebar)
+    tinggi_halaman = AREA[1] * sum(map(lebar_poin, lebar)) / AREA[0]
+    ttd = data["penandatangan"]
+    jabatan, identitas = [b.upper() for b in _jabatan_pendek(ttd["jabatan"])], _identitas(ttd)
+    baris_ttd = max(len(jabatan) + 4 + len(identitas), 6) if terakhir else 0
+    tinggi_baris = (tinggi_halaman - 3 * 27 - 10 - 22 - 22 * baris_ttd) / (2 * max(len(pegawai), 1))
+    tinggi_baris = round(min(max(tinggi_baris, 20), 60), 2)
     lbr.lebur(1, 1, 1, akhir, "REKAP HADIR TENAGA ALIH DAYA / OUTSOURCING BAGIAN UMUM", "judul")
     lbr.lebur(2, 1, 2, akhir, "SETDA KOTA MEDAN", "judul")
     lbr.lebur(4, 1, 4, 20, "BAGIAN : BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN", "bagian")
     lbr.lebur(4, 21, 4, akhir, f"BULAN : {teks.periode_teks(data['bulan'])}", "bulan")
     for r in (1, 2, 4):
-        lbr.tinggi(r, 21)
+        lbr.tinggi(r, 27)
+    lbr.tinggi(3, 10)
     for k, judul in enumerate(("NO", "NAMA", "", *(d.day for d in hari)), 1):
-        lbr.sel(5, k, judul or None, "sel8")
-    lbr.tinggi(5, 18.75)
+        lbr.sel(5, k, judul or None, "sel")
+    lbr.tinggi(5, 22)
     r = 6
     for no, o in enumerate(pegawai, mulai):
-        lbr.lebur(r, 1, r + 1, 1, no, "sel8")
+        lbr.lebur(r, 1, r + 1, 1, no, "sel")
         lbr.lebur(r, 2, r + 1, 2, o["nama"], "nama")
         for i, sesi in enumerate(("Pagi", "Sore")):
-            lbr.sel(r + i, 3, sesi, "sel8")
-            lbr.tinggi(r + i, 24.75)
+            lbr.sel(r + i, 3, sesi, "sel")
+            lbr.tinggi(r + i, tinggi_baris)
             for k, d in enumerate(hari, 4):
                 libur = d.weekday() > 4 or d.isoformat() in data["libur"]
                 lbr.sel(r + i, k, None, "libur" if libur else "kotak")
@@ -140,17 +162,15 @@ def _daftar_hadir(data, pegawai, mulai, terakhir):
         return lbr
     for i, ket in enumerate(("Keterangan:", "T   : Terlambat", "TL  : Tugas Lapangan", "TK : Tanpa Keterangan", "I    : Izin", "S   : Sakit")):
         lbr.sel(r + i, 2, ket, "ket")
-    ttd = data["penandatangan"]
     kiri = akhir - 10
     lbr.lebur(r, kiri, r, akhir, "Mengetahui,", "ttd1")
-    jabatan = [b.upper() for b in _jabatan_pendek(ttd["jabatan"])]
     for i, baris in enumerate(jabatan, 1):
         lbr.lebur(r + i, kiri, r + i, akhir, baris, "ttd")
     nama = r + len(jabatan) + 4
-    for i, isi in enumerate(_identitas(ttd)):
+    for i, isi in enumerate(identitas):
         lbr.lebur(nama + i, kiri, nama + i, akhir, isi, "ttd")
-    for i in range(r, max(nama + 3, r + 6)):
-        lbr.tinggi(i, 20)
+    for i in range(r, r + baris_ttd):
+        lbr.tinggi(i, 22)
     return lbr
 
 
@@ -171,8 +191,43 @@ def _identitas(ttd):
 
 
 # ---------- Lembar 2: rekap ----------
-def _rekap(data):
-    lbr = _Lembar([6.7, 38, 9.2, 9.2, 10.2, 8.2, 8.2, 8.2, 26])
+LEBAR_REKAP = (6.5, 48, 11.5, 12.5, 11.5, 12.5, 12.5, 12.5, 50)
+SKALA_REKAP = (1.45, 0.4)       # pembesar huruf paling besar & paling kecil
+RUANG_TTD = 62                  # poin kosong untuk tanda tangan & cap
+
+
+def _tetap(skala):
+    return {"judul": 18 * skala, "jarak": 8 * skala, "bagian": 18 * skala, "kepala1": 18 * skala, "kepala2": 29 * skala, "ttd": 15.5 * skala}
+
+
+def _tinggi_rekap(data, pegawai, terakhir, skala):
+    """([tinggi baris tiap pegawai], sisa tinggi halaman; negatif = tidak muat)."""
+    tetap = _tetap(skala)
+    # Nama & keterangan panjang dilipat: perkiraan huruf per baris dari lebar kolom (huruf rata-rata 0,55 x ukuran)
+    muat = [max(int((lebar_poin(LEBAR_REKAP[k]) - 6) / (0.55 * ukuran * skala)), 1) for k, ukuran in ((1, 11), (8, 10))]
+    baris = [(max(-(-len(o["nama"]) // muat[0]), -(-len(o["keterangan"]) // muat[1]), 1) * 14.5 + 3.5) * skala for o in pegawai]
+    ttd = data["penandatangan"]
+    blok = RUANG_TTD + tetap["jarak"] + (1 + len(teks.baris_jabatan(ttd["jabatan"])) + len(_identitas(ttd))) * tetap["ttd"] if terakhir else 0
+    penuh = AREA[1] * sum(map(lebar_poin, LEBAR_REKAP)) / AREA[0]
+    return baris, penuh - blok - 2 * tetap["judul"] - sum(tetap[k] for k in ("jarak", "bagian", "kepala1", "kepala2")) - sum(baris)
+
+
+def _semua_rekap(data):
+    """([lembar], skala): huruf terbesar yang masih muat di semua lembar."""
+    n, semua = REKAP_PER_LEMBAR, data["pegawai"]
+    bagian = [(semua[i:i + n], i, i + n >= len(semua)) for i in range(0, len(semua) or 1, n)]
+    skala, kecil = SKALA_REKAP
+    while skala > kecil and any(_tinggi_rekap(data, p, akhir, skala)[1] < 0 for p, _i, akhir in bagian):
+        skala -= 0.02
+    return [_rekap(data, p, i, akhir, skala) for p, i, akhir in bagian], skala
+
+
+def _rekap(data, pegawai, mulai, terakhir, skala):
+    """Satu lembar kerja; sisa tinggi halaman dibagi ke baris pegawai. Tanda tangan hanya di lembar terakhir."""
+    tetap = _tetap(skala)
+    tinggi_pegawai, sisa = _tinggi_rekap(data, pegawai, terakhir, skala)
+    tambah = min(max(sisa, 0) / max(len(pegawai), 1), 14 * skala)
+    lbr = _Lembar(LEBAR_REKAP)
     lbr.lebur(1, 1, 1, 9, "REKAP HADIR TENAGA ALIH DAYA / OUTSOURCING", "r_judul")
     lbr.lebur(2, 1, 2, 9, "SETDA KOTA MEDAN", "r_judul")
     lbr.lebur(4, 1, 4, 6, "BAGIAN : BAGIAN PROTOKOL DAN KOMUNIKASI PIMPINAN", "r_bagian")
@@ -182,35 +237,30 @@ def _rekap(data):
     lbr.lebur(5, 6, 5, 8, "KETERANGAN TIDAK HADIR", "r_kepala")
     for k, judul in ((6, "SAKIT"), (7, "IZIN"), (8, "TANPA KET")):
         lbr.sel(6, k, judul, "r_kepala")
-    for r, t in ((1, 16), (2, 16), (4, 18), (5, 22), (6, 26)):
-        lbr.tinggi(r, t)
+    for r, t in enumerate(("judul", "judul", "jarak", "bagian", "kepala1", "kepala2"), 1):
+        lbr.tinggi(r, round(tetap[t], 2))
     kerja = teks.hari_kerja(data["bulan"], data["libur"])
     r = 7
-    for no, o in enumerate(data["pegawai"], 1):
+    for i, o in enumerate(pegawai):
         absen = teks.tidak_hadir(o)
-        lbr.sel(r, 1, no, "r_sel")
-        lbr.sel(r, 2, o["nama"], "nama")
+        lbr.sel(r, 1, mulai + i + 1, "r_sel")
+        lbr.sel(r, 2, o["nama"], "r_nama")
         lbr.sel(r, 3, kerja, "r_sel")
         lbr.sel(r, 4, kerja - absen, "r_sel", rumus=f"C{r}-E{r}")
         lbr.sel(r, 5, absen, "r_sel", rumus=f"SUM(F{r}:H{r})")
         for k, alasan in enumerate(teks.ALASAN, 6):
             lbr.sel(r, k, o[alasan], "r_sel")
         lbr.sel(r, 9, o["keterangan"] or "-", "r_teks")
-        # Tinggi baris eksplisit: nama & keterangan panjang dilipat (kira-kira 34 dan 24 huruf per baris)
-        lipatan = max(-(-len(o["nama"]) // 34), -(-len(o["keterangan"]) // 24))
-        lbr.tinggi(r, 18 if lipatan < 2 else 13 * lipatan + 2)
+        lbr.tinggi(r, round(tinggi_pegawai[i] + tambah, 2))
         r += 1
-    r += 1
-    lbr.lebur(r, 1, r, 9, "MENGETAHUI", "r_ttd")
-    jabatan = teks.baris_jabatan(data["penandatangan"]["jabatan"])
-    for i, baris in enumerate(jabatan, 1):
-        lbr.lebur(r + i, 1, r + i, 9, baris.upper(), "r_ttd")
-    nama = r + len(jabatan) + 5
-    identitas = _identitas(data["penandatangan"])
-    for i, isi in enumerate(identitas):
-        lbr.lebur(nama + i, 1, nama + i, 9, isi, "r_ttd")
-    for i in range(r, nama + len(identitas)):
-        lbr.tinggi(i, 15)
+    if not terakhir:
+        return lbr
+    lbr.tinggi(r, round(tetap["jarak"], 2))
+    jabatan = [b.upper() for b in teks.baris_jabatan(data["penandatangan"]["jabatan"])]
+    for isi in ("MENGETAHUI", *jabatan, None, *_identitas(data["penandatangan"])):
+        r += 1
+        lbr.lebur(r, 1, r, 9, isi, "r_ttd")
+        lbr.tinggi(r, round(tetap["ttd"], 2) if isi else RUANG_TTD)
     return lbr
 
 
@@ -219,8 +269,9 @@ def buat_excel(tujuan, data):
     pegawai, n = data["pegawai"], PEGAWAI_PER_LEMBAR
     awal = range(0, len(pegawai) or 1, n)
     lembar = [("Daftar Hadir" + (f" {i // n + 1}" if i else ""),
-               _daftar_hadir(data, pegawai[i:i + n], i + 1, i == awal[-1]).xml(0.4, aktif=i == 0)) for i in awal]
-    lembar.append(("Rekap", _rekap(data).xml(0.6)))
+               _daftar_hadir(data, pegawai[i:i + n], i + 1, i == awal[-1]).xml(aktif=i == 0)) for i in awal]
+    rekap, skala = _semua_rekap(data)
+    lembar += [("Rekap" + (f" {i}" if i > 1 else ""), lbr.xml()) for i, lbr in enumerate(rekap, 1)]
     nomor = range(1, len(lembar) + 1)
     berkas = {
         "[Content_Types].xml": (
@@ -241,7 +292,7 @@ def buat_excel(tujuan, data):
             f'{KEPALA}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             + "".join(f'<Relationship Id="rId{i}" Type="{NS_R}/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in nomor)
             + f'<Relationship Id="rId{len(lembar) + 1}" Type="{NS_R}/styles" Target="styles.xml"/></Relationships>'),
-        "xl/styles.xml": _gaya_xml(),
+        "xl/styles.xml": _gaya_xml(skala),
         **{f"xl/worksheets/sheet{i}.xml": xml for i, (_n, xml) in zip(nomor, lembar)},
     }
     with zipfile.ZipFile(tujuan, "w", zipfile.ZIP_DEFLATED) as z:

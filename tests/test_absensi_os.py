@@ -7,6 +7,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -15,13 +16,15 @@ from unittest import mock
 
 from docx import Document
 from lxml import etree
+from PIL import Image
 from pypdf import PdfReader
 
 from app import create_app
 from app.cadangan import basisdata
-from app.modul.kepegawaian.absensi_os import excel, layanan, teks
+from app.modul.kepegawaian.absensi_os import excel, impor, layanan, teks
 from app.modul.pemecah_spt import pdf
 from tests.test_cari_berita import AKAR, DasarWeb
+from tests.test_impor_petugas import buat_xlsx
 from tests.test_multi_akun import DasarMultiAkun
 
 ALAMAT = "/kepegawaian/absensi-os"
@@ -101,9 +104,30 @@ class UjiExcel(unittest.TestCase):
         self.assertIn("Mengetahui,", [t for t, _s in dua.values()])
         self.assertNotIn("AF5", satu)                                                                 # Februari: 28 kolom
 
+    def periksa_tepi(self, jalur):
+        """Isi memenuhi lebar kertas (tepi kiri & kanan < 8 mm), tetapi tidak ada yang mendekati/keluar tepi (>= 4 mm)."""
+        if not shutil.which("pdftoppm"):
+            return
+        subprocess.run(["pdftoppm", "-r", "72", "-png", str(jalur), str(self.tmp / "hal")], check=True)
+        for g in sorted(self.tmp.glob("hal-*.png")):
+            with Image.open(g) as im:
+                kiri, atas, kanan, bawah = im.convert("L").point(lambda v: 255 if v < 200 else 0).getbbox()
+                tepi = [v / 72 * 25.4 for v in (kiri, atas, im.width - kanan, im.height - bawah)]
+            self.assertGreaterEqual(min(tepi), 4, g.name)
+            self.assertLess(max(tepi[0], tepi[2]), 8, g.name)
+            g.unlink()
+
+    def test_rekap_lembar_tambahan(self):
+        with self.buat(data(30)) as z:
+            nama = [s.get("name") for s in etree.fromstring(z.read("xl/workbook.xml")).iter(N + "sheet")]
+            satu, dua = lembar(z, 3)[1], lembar(z, 4)[1]
+        self.assertEqual(nama, ["Daftar Hadir", "Daftar Hadir 2", "Rekap", "Rekap 2"])
+        self.assertEqual((satu["A30"][0], dua["A7"][0], dua["A12"][0]), ("24", "25", "30"))
+        self.assertEqual([sum(t == "MENGETAHUI" for t, _s in x.values()) for x in (satu, dua)], [0, 1])
+
     @unittest.skipUnless(pdf.cari_soffice(), "LibreOffice tidak tersedia")
     def test_pdf_f4(self):
-        for jumlah, halaman in ((8, 2), (30, 3)):
+        for jumlah, halaman in ((1, 2), (8, 2), (16, 2), (30, 4)):
             with self.subTest(jumlah=jumlah):
                 d = data(jumlah)
                 d["pegawai"][0] = orang("Nama Pegawai Contoh Yang Sangat Panjang Sekali", izin=1, keterangan="Keperluan keluarga " * 4)
@@ -115,8 +139,10 @@ class UjiExcel(unittest.TestCase):
                 self.assertEqual(len(hal), halaman)
                 for h in hal:
                     self.assertEqual([round(float(x) / 72 * 25.4) for x in (h.mediabox.width, h.mediabox.height)], [330, 210])
-                self.assertIn("Contoh Pejabat", hal[-1].extract_text())
-                self.assertIn("Contoh Pejabat", hal[-2].extract_text())
+                teks_hal = [h.extract_text() for h in hal]
+                self.assertEqual(sum("Contoh Pejabat" in t for t in teks_hal), 2)                     # sekali per jenis lembar
+                self.assertIn("Contoh Pejabat", teks_hal[-1])
+                self.periksa_tepi(jalur)
                 jalur.unlink()
 
 
@@ -226,6 +252,41 @@ class UjiWeb(DasarWeb):
         self.assertEqual(self.kirim(DAFTAR + "/99", {"aksi": "hapus"}).status_code, 404)
         self.assertIn("Daftar pegawai OS", self.klien.get("/pengaturan?tab=daftar-nama").get_data(as_text=True))
 
+    def impor(self, isi, nama="daftar.xlsx", **lain):
+        return self.klien.post(DAFTAR + "/impor", content_type="multipart/form-data", follow_redirects=True,
+                               data={"csrf_token": self.token(ALAMAT + "/baru"), "berkas": (io.BytesIO(isi), nama), **lain}).get_data(as_text=True)
+
+    def isi_tabel(self):
+        return [tuple(p.values()) for p in self.sql("SELECT nama, bagian, uraian, jabatan FROM pegawai_os ORDER BY nama")]
+
+    def test_impor(self):
+        html = self.klien.get(DAFTAR + "?impor=1").get_data(as_text=True)
+        self.assertIn("Impor Excel", html)
+        self.assertRegex(html, r'id="dialog-impor-os"[^>]*open')
+        self.isi_daftar("Andi Contoh")
+        berkas = buat_xlsx([["DAFTAR PEGAWAI"], ["No", "Nama Lengkap", "Bagian", "Uraian Tugas", "Jabatan"],
+                            ["1", "ANDI CONTOH", "Protokol", "Pramusaji", "Koordinator"], ["2", "BUDI CONTOH", "Protokol", "Supir", ""],
+                            ["3", "budi contoh", "", "", ""], ["4", "", "Protokol", "", ""]])
+        html = self.impor(berkas)
+        self.assertIn("1 ditambah · 0 diperbarui · 3 dilewati", html)
+        self.assertIn("nama sama dengan baris 4", html)
+        self.assertEqual(self.isi_tabel(), [("Andi Contoh", "", "", "Staf"), ("Budi Contoh", "Protokol", "Supir", "Staf")])
+        self.assertIn("0 ditambah · 2 diperbarui", self.impor(berkas, bila_ada="perbarui"))
+        self.assertEqual(self.isi_tabel()[0], ("Andi Contoh", "Protokol", "Pramusaji", "Koordinator"))
+        for isi, nama, pesan in ((b"x", "a.xls", "xlsx"), (b"Bagian,Jabatan\nA,B\n", "a.csv", "Kolom “Nama” tidak ditemukan"),
+                                 (b"Nama,Jabatan\n,\n", "a.csv", "Tidak ada nama pegawai")):
+            self.assertIn(pesan, self.impor(isi, nama))
+        self.assertEqual(len(self.isi_tabel()), 2)
+        templat = self.klien.get(DAFTAR + "/templat.xlsx").data
+        self.assertEqual(impor.baca_tabel(templat, "t.xlsx")[0], list(impor.JUDUL))
+
+    def test_impor_dari_daftar_hadir(self):
+        """Excel daftar hadir OS (juga buatan aplikasi ini) bisa langsung diimpor: hanya nama pegawainya yang masuk."""
+        with tempfile.TemporaryDirectory() as t:
+            excel.buat_excel(Path(t) / "h.xlsx", data(3))
+            self.impor((Path(t) / "h.xlsx").read_bytes())
+        self.assertEqual([b[0] for b in self.isi_tabel()], ["Pegawai Contoh 1", "Pegawai Contoh 2", "Pegawai Contoh 3"])
+
     def test_tabel_versi_pertama(self):
         """Tabel pegawai_os yang hanya berkolom nama mendapat kolom baru tanpa kehilangan isi."""
         self.isi_daftar("Andi Contoh")
@@ -321,7 +382,9 @@ class UjiHakAkses(DasarMultiAkun):
         self.assertEqual(self.kirim(self.klien, DAFTAR, nama_os_baru="Andi Contoh", jabatan_os_baru="Staf").status_code, 302)
         self.assertEqual(self.kirim(citra, DAFTAR, nama_os_baru="Budi Contoh").status_code, 403)      # hanya Admin
         self.assertEqual(self.kirim(citra, DAFTAR + "/1", aksi="hapus").status_code, 403)
+        self.assertEqual(self.kirim(citra, DAFTAR + "/impor").status_code, 403)
         html = citra.get(DAFTAR).get_data(as_text=True)
+        self.assertNotIn("Impor Excel", html)
         self.assertIn("Andi Contoh", html)
         self.assertNotIn("nama_os_baru", html)
         self.assertEqual(self.kirim(citra, ALAMAT + "/baru", bulan="12", tahun="2026").status_code, 302)

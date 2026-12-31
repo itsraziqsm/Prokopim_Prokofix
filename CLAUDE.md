@@ -668,12 +668,13 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
                                  outsourcing = nota dinas (Word, A4) + Excel daftar hadir & rekap (F4 MENDATAR) + PDF masing-masing & gabungan. DATA BERSAMA
                                  pemegang fitur + Admin (berkas.ALAT_TERBUKA; bentrok() dari jadwal_kegiatan). Satu rekaman per bulan (bulan UNIQUE).
     pegawai.py                     tabel pegawai_os (nama, bagian, uraian, jabatan [bawaan "Staf"]; absensi hanya memakai nama) = Pengaturan › Daftar Nama › "Daftar pegawai OS" (/pengaturan/pegawai-os, rute di app/routes.py,
-                                   HANYA Admin mengubah; tabel & modal = desain Daftar petugas, makro kepala/pilih_saring/halaman_tabel di pengaturan/_daftar.html; 404 & kartu hilang bila betanya mati lewat tersedia("absensi_os"))
+                                   HANYA Admin mengubah; tabel & modal = desain Daftar petugas, "Impor Excel" [impor.py: kolom No, Nama (wajib), Bagian, Uraian Tugas, Jabatan (kosong = Staf); POST /impor, /templat.xlsx; Excel daftar hadir OS juga terbaca], makro kepala/pilih_saring/halaman_tabel di pengaturan/_daftar.html; 404 & kartu hilang bila betanya mati lewat tersedia("absensi_os"))
     teks.py                        murni: hari_kerja() = Senin–Jumat dikurangi libur yang dicentang; AWALAN_NOMOR "800/"; baris_jabatan()
     templat.py                     python -m app.modul.kepegawaian.absensi_os.templat contoh.docx → app/templat_docx/absensi_os_nota.docx (contoh berisi NIP,
                                    TIDAK di-commit; salah ketik kop dibetulkan)
     excel.py                       .xlsx dari XML tanpa paket: Sabtu/Minggu/libur merah, kotak Pagi/Sore KOSONG untuk paraf, kertas 14 = Folio (kode Excel
-                                   terdekat dengan F4), tiap lembar kerja = satu halaman, > 16 pegawai = "Daftar Hadir 2"; Hadir/Tidak Hadir = rumus
+                                   terdekat dengan F4), tiap lembar kerja = satu halaman, > 16 pegawai = "Daftar Hadir 2", > 24 = "Rekap 2"; UKURAN DIMAKSIMALKAN (margin ±5 mm): ukuran asli sengaja sedikit
+                                   lebih besar dari area cetak karena fitToPage hanya mengecilkan, huruf rekap = terbesar yang muat; Hadir/Tidak Hadir = rumus
     layanan.py                     pegawai = salinan JSON (nama ikut Pengaturan selama masih terdaftar; pegawai baru ikut otomatis hanya sebelum berkas
                                    dibuat); pas_f4() memotong PDF Folio jadi tepat 21 x 33 cm; PDF Excel lewat pemecah_spt/pdf.py (Excel COM [BELUM diuji di
                                    Windows] / LibreOffice CALC — server perlu paket libreoffice-calc)
