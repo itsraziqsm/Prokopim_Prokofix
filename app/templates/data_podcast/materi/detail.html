@@ -1,7 +1,7 @@
 {#- Halaman kerja satu materi: ringkasan instansi (urut ulang naik/turun), tambah instansi,
     ubah judul/keterangan, Word (ekspor & unduh), duplikat, hapus. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import kembali, field, alert, jejak %}
+{% from "komponen/ui.html" import kembali, field, alert, jejak, tombol_pratinjau %}
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}{{ materi.judul }} · Materi Podcast · {{ nama_aplikasi }}{% endblock %}
 
@@ -98,12 +98,13 @@
         <button type="submit" data-tombol-progres="{{ 'Membuat ulang Word…' if ada_ekspor else 'Membuat Word…' }}" class="tombol w-full {{ 'tombol-primer' if not ada_ekspor or perlu_ekspor_ulang else 'tombol-sekunder' }}">
           {{ ikon("dokumen-pecah", "size-4") }}<span>{{ "Ekspor ulang Word" if ada_ekspor else "Ekspor Word" }}</span></button>
       </form>
+      {{ tombol_pratinjau(url_for('materi_podcast.pratinjau_word', materi_id=materi.id), 'form-judul-materi') }}
       {% if ada_ekspor %}
       <a data-unduh href="{{ url_for('materi_podcast.unduh', materi_id=materi.id) }}" class="tombol w-full {{ 'tombol-sekunder' if perlu_ekspor_ulang else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
       {% endif %}
     </section>
 
-    <form method="post" action="{{ url_for('materi_podcast.simpan', materi_id=materi.id) }}" class="panel grid gap-4 p-5!" novalidate
+    <form id="form-judul-materi" method="post" action="{{ url_for('materi_podcast.simpan', materi_id=materi.id) }}" class="panel grid gap-4 p-5!" novalidate
           aria-labelledby="judul-ubah">
       {{ csrf_field() }}
       <h2 id="judul-ubah" class="text-lg">Judul & keterangan</h2>

@@ -368,6 +368,17 @@ def cetak_word(liputan_id):
     return cetak.jawab_pdf(jalur, g.pengguna["id"], "Word dibuat ulang.")
 
 
+@bp.route("/<int:liputan_id>/pratinjau", methods=["POST"])
+def pratinjau(liputan_id):
+    """Buka Pratinjau (app.js bagian 45): PDF sementara dari isian yang dikirim + foto tersimpan, TANPA menyimpan. Butir wajib
+    selain tanggal & judul boleh belum lengkap."""
+    liputan = _liputan_atau_404(liputan_id)
+    data, galat = _baca_form()
+    if galat:
+        return cetak.tolak_pratinjau(galat)
+    return cetak.jawab_pratinjau(lambda kerja: layanan.susun_pratinjau({**dict(liputan), **data}, kerja), g.pengguna["id"])
+
+
 @bp.route("/<int:liputan_id>/ekspor", methods=["POST"])
 def ekspor(liputan_id):
     """Simpan isian formulir (bila dikirim bersama), lalu buat Word terbaru."""

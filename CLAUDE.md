@@ -160,6 +160,10 @@ app/cetak.py                   CETAK LANGSUNG Ctrl+P: siapkan(sumber .docx|.pdf,
                                simpan-otomatis + wajib lengkap + ekspor), /buat-spt/<id>/cetak & /protokol/boarding-pass/<id>/cetak
                                (simpan_dan_buat; PDF hasil dipakai bila ada), /utilitas/gabung/hasil/<id>/cetak (PDF hasil);
                                GET /cetak/<token> (utama.cetak_pdf, INLINE). Pemecah SPT tidak memakai Ctrl+P
+                               BUKA PRATINJAU (penyimpanan PDF sama): jawab_pratinjau(susun, uid) = susun(folder kerja instance/tmp/pratinjau) ->
+                               [(label, jalur .pdf|.docx)] -> JSON {ok, dokumen: [{label, url}]}; tolak_pratinjau(galat) = 422. Rute POST
+                               <alat>/pratinjau (tanpa id: Buat SPT, Boarding Pass, Jadwal, Kata Sambutan, Surat Disposisi; ber-id: Lembur, Materi,
+                               Presensi, Absensi OS) + layanan.susun_pratinjau(): memakai isian yang DIKIRIM, TANPA menyimpan apa pun (dijaga uji)
 app/progres.py                 PROGRES TOMBOL dalam SATU permintaan (memori proses, tanpa DB): kode modul memanggil progres.tahap("Membuat PDF…",
                                90, langkah=3) / progres.maju(n) / `for x in progres.tiap(daftar, "Mengolah foto…", 95)`; di luar permintaan
                                bertoken (CLI, thread, uji) tidak melakukan apa-apa. Batas langkah sungguhan; di dalam satu langkah merayap
@@ -859,6 +863,7 @@ tests/test_presensi.py         uji Laporan Presensi Mandiri (teks, templat tanpa
 tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
                                galat isian 422, tanpa pengonversi 409 + folder dibersihkan, PDF inline no-store, token milik
                                sendiri/kedaluwarsa/tak sah, saklar; konversi PDF di-mock)
+tests/test_pratinjau.py        uji Buka Pratinjau kesembilan alat (PDF dari isian terkirim, database & folder data tidak berubah, galat, letak tombol)
 tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fiktif dibangun sendiri: NAMA/NIP, judul bagian, rich
                                text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
                                + "Ambil dari daftar petugas" di Penandatangan
@@ -971,6 +976,11 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   JSON -> PDF dimuat di iframe tersembunyi `#bingkai-cetak` (1px, opacity 0 — BUKAN display:none) lalu contentWindow.print();
   gagal -> PDF di tab baru; berhasil -> event "tersimpan" ke penjaga perubahan. Saklar "Ambil alih Ctrl+P" di Pengaturan ›
   Tampilan (`localStorage["cetak-ctrl-p"]` = "mati"); halaman lain/saklar mati/dialog modal = cetak bawaan browser.
+- **Buka Pratinjau** (app.js bagian 45; makro `tombol_pratinjau(url, id_form)` di ui.html): WAJIB ada tepat di bawah tombol Buat/Buat
+  ulang setiap alat penghasil dokumen; dokumen asli (PDF) dibuka selayar penuh di `<dialog id="dialog-pratinjau">` (base.html), beberapa
+  dokumen = pilihan di atas, ponsel tanpa penampil PDF = tombol ke tab baru. TATA LETAK (keputusan pengguna): dua sisi dengan
+  pratinjau langsung HANYA untuk isian sedikit yang letaknya di kertas penting (Kata Sambutan, Surat Disposisi); alat lain satu
+  halaman penuh + Buka Pratinjau.
 - **Cari global** (app.js bagian 23; `<dialog id="dialog-cari">` di base.html, hanya bila login): dibuka Ctrl+F/Cmd+F
   (bisa dimatikan di Pengaturan → "Ambil alih Ctrl+F", `localStorage["cari-ctrl-f"]` = "mati"; bawaan aktif), Ctrl+K, atau
   `/` di luar isian, atau tombol sidebar `[data-buka-cari]` (tautan /cari tanpa JS). TIDAK mengambil alih saat

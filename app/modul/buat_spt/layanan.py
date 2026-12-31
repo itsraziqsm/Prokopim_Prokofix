@@ -141,7 +141,7 @@ def nilai_hadir(isian):
             "pptk_nip": pptk.get("nip", "")}
 
 
-def _buat_berkas(isian, kerja):
+def buat_berkas(isian, kerja):
     """Word (+ PDF) SPT — dan Daftar Hadir bila dipilih — di folder kerja.
     Mengembalikan dict {docx, pdf, hadir_docx, hadir_pdf (nama|None), status, catatan}."""
     nama = bersihkan(isian["nomor"])
@@ -209,13 +209,22 @@ def _buat_batch(db, pengguna_id, isian):
     return cur.lastrowid, folder
 
 
+def susun_pratinjau(isian, kerja):
+    """[(label, jalur)] PDF untuk Buka Pratinjau (Word bila PDF gagal: dicoba lagi & dijelaskan app/cetak.py). Tidak menyimpan."""
+    b = buat_berkas({**isian, "format_keluaran": "keduanya"}, kerja)
+    hasil = [("SPT", kerja / (b["pdf"] or b["docx"]))]
+    if b["hadir_docx"]:
+        hasil.append(("Daftar Hadir", kerja / (b["hadir_pdf"] or b["hadir_docx"])))
+    return hasil
+
+
 def simpan_dan_buat(spt_buat_id, isian, pengguna_id):
     """Simpan isian lalu buat berkasnya. spt_buat_id None = SPT baru. Mengembalikan (id, rekaman).
     Templat rusak -> dokumen.GalatTemplat; berkas lama terkunci -> GalatBerkas (isian tidak disimpan)."""
     db = ambil_db()
     kerja = _folder_kerja()
     try:
-        berkas = _buat_berkas(isian, kerja)
+        berkas = buat_berkas(isian, kerja)
         progres.tahap("Menyimpan…", 98)
         nama_docx, nama_pdf, status, catatan = berkas["docx"], berkas["pdf"], berkas["status"], berkas["catatan"]
         lama = ambil(spt_buat_id, pengguna_id) if spt_buat_id else None

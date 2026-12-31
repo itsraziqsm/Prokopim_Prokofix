@@ -124,11 +124,21 @@ def buat(bulan, pengguna_id):
         return db.execute("SELECT id FROM absensi_os WHERE bulan = ?", (bulan,)).fetchone()["id"], False
 
 
+def _penandatangan(absensi, isian):
+    """(baris | None, salinan). Penandatangan yang sudah dihapus dari Pengaturan: salinan lama tetap dipakai."""
+    ttd = pengaturan.ambil_penandatangan(isian["penandatangan_id"]) if isian["penandatangan_id"] else None
+    return ttd, pengaturan.salinan_penandatangan(ttd) if ttd else absensi["penandatangan"]
+
+
+def dengan_isian(absensi, isian):
+    """Absensi seolah-olah isian formulir sudah disimpan (untuk Buka Pratinjau)."""
+    return {**absensi, **isian, "penandatangan": _penandatangan(absensi, isian)[1],
+            "hari_kerja": teks.hari_kerja(absensi["bulan"], isian["libur"])}
+
+
 def simpan(absensi, isian):
     """isian: libur, nomor, tanggal, penandatangan_id, pegawai. diubah & perlu_buat hanya naik bila ada yang berbeda."""
-    ttd = pengaturan.ambil_penandatangan(isian["penandatangan_id"]) if isian["penandatangan_id"] else None
-    # Penandatangan yang sudah dihapus dari Pengaturan: salinan lama tetap dipakai
-    salinan = pengaturan.salinan_penandatangan(ttd) if ttd else absensi["penandatangan"]
+    ttd, salinan = _penandatangan(absensi, isian)
     baru = {**{k: isian[k] for k in ("libur", "nomor", "tanggal", "pegawai")}, "penandatangan": salinan}
     if all(absensi[k] == v for k, v in baru.items()):
         return False
@@ -178,33 +188,48 @@ def _gabungkan(daftar_pdf, tujuan, judul):
     tulis.write(str(tujuan))
 
 
+def _susun(absensi, kerja, dengan_gabungan=True):
+    """Tulis semua dokumen ke folder kerja -> (asli {jenis: Word/Excel}, jadi {jenis: PDF}, sebab PDF tidak lengkap | None)."""
+    bulan, ttd = absensi["bulan"], absensi["penandatangan"]
+    asli = {j: kerja / (teks.nama_berkas(j, bulan) + e) for j, e in (("nota", ".docx"), ("daftar", ".xlsx"))}
+    progres.tahap("Menyusun berkas…", 15)
+    dokumen.buat_word(Path(current_app.config["FOLDER_TEMPLAT"]) / NAMA_TEMPLAT, asli["nota"], {
+        "periode": absensi["periode"], "nomor": absensi["nomor"], "tanggal": teks.tanggal_nota(absensi["tanggal"], bulan),
+        "ttd_jabatan": "\n".join(teks.baris_jabatan(ttd["jabatan"])), "ttd_nama": ttd["nama"],
+        "ttd_pangkat": ttd.get("pangkat") or "", "ttd_nip": ttd.get("nip") or ""})
+    excel.buat_excel(asli["daftar"], {**absensi, "pegawai": [o for o in absensi["pegawai"] if o["ikut"]]})
+    progres.tahap("Membuat PDF…", 85, len(asli))
+    hasil = pdf.konversi_ke_pdf(list(asli.values()), kerja, lambda n, _: progres.maju(n))
+    jadi = {j: a.with_suffix(".pdf") for j, a in asli.items() if a.with_suffix(".pdf").is_file()}
+    if "daftar" in jadi:
+        pas_f4(jadi["daftar"])
+    if len(jadi) < len(asli):
+        return asli, jadi, hasil.galat or "Sebagian PDF tidak dapat dibuat."
+    if dengan_gabungan:
+        progres.tahap("Menggabungkan…", 95)
+        nama = teks.nama_berkas("gabungan", bulan)
+        jadi["gabungan"] = kerja / f"{nama}.pdf"
+        _gabungkan([(jadi[j], teks.JENIS[j]) for j in asli], jadi["gabungan"], nama)
+    return asli, jadi, None
+
+
+def susun_pratinjau(absensi, kerja):
+    """[(label, jalur PDF)] untuk Buka Pratinjau; tidak menyimpan apa pun."""
+    asli, jadi, sebab = _susun(absensi, kerja, dengan_gabungan=False)
+    if sebab:
+        raise GalatBerkas(sebab)
+    return [(teks.JENIS[j], jadi[j]) for j in asli]
+
+
 def buat_berkas(absensi):
     """Buat ulang semua berkas. Mengembalikan catatan (None = lengkap)."""
     akar_tmp = Path(current_app.instance_path) / "tmp" / "absensi_os"
     akar_tmp.mkdir(parents=True, exist_ok=True)
     kerja = Path(tempfile.mkdtemp(prefix="kerja-", dir=akar_tmp))
-    bulan, ttd, db = absensi["bulan"], absensi["penandatangan"], ambil_db()
-    asli = {j: kerja / (teks.nama_berkas(j, bulan) + e) for j, e in (("nota", ".docx"), ("daftar", ".xlsx"))}
+    db = ambil_db()
     try:
-        progres.tahap("Menyusun berkas…", 15)
-        dokumen.buat_word(Path(current_app.config["FOLDER_TEMPLAT"]) / NAMA_TEMPLAT, asli["nota"], {
-            "periode": absensi["periode"], "nomor": absensi["nomor"], "tanggal": teks.tanggal_nota(absensi["tanggal"], bulan),
-            "ttd_jabatan": "\n".join(teks.baris_jabatan(ttd["jabatan"])), "ttd_nama": ttd["nama"],
-            "ttd_pangkat": ttd.get("pangkat") or "", "ttd_nip": ttd.get("nip") or ""})
-        excel.buat_excel(asli["daftar"], {**absensi, "pegawai": [o for o in absensi["pegawai"] if o["ikut"]]})
-        progres.tahap("Membuat PDF…", 85, len(asli))
-        hasil = pdf.konversi_ke_pdf(list(asli.values()), kerja, lambda n, _: progres.maju(n))
-        jadi = {j: a.with_suffix(".pdf") for j, a in asli.items() if a.with_suffix(".pdf").is_file()}
-        catatan = None
-        if "daftar" in jadi:
-            pas_f4(jadi["daftar"])
-        if len(jadi) == len(asli):
-            progres.tahap("Menggabungkan…", 95)
-            nama = teks.nama_berkas("gabungan", bulan)
-            jadi["gabungan"] = kerja / f"{nama}.pdf"
-            _gabungkan([(jadi[j], teks.JENIS[j]) for j in asli], jadi["gabungan"], nama)
-        else:
-            catatan = (hasil.galat or "Sebagian PDF tidak dapat dibuat.") + " Word dan Excel tetap tersedia."
+        asli, jadi, sebab = _susun(absensi, kerja)
+        catatan = f"{sebab} Word dan Excel tetap tersedia." if sebab else None
         progres.tahap("Menyimpan…", 98)
         db.execute("DELETE FROM absensi_os_berkas WHERE absensi_id = ?", (absensi["id"],))
         for jenis in teks.JENIS:

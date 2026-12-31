@@ -280,17 +280,33 @@ def hapus_foto(liputan_id, foto):
 
 
 # ---------- Ekspor ----------
-def ekspor(liputan):
-    """Buat Word terbaru di instance/data/liputan/<id>/ekspor/. Mengembalikan (jalur, info)."""
+def _foto_ekspor(liputan_id):
     foto = []
-    for f in daftar_foto(liputan["id"]):
-        jalur = jalur_aman(liputan["id"], "foto", f["nama_berkas"])
+    for f in daftar_foto(liputan_id):
+        jalur = jalur_aman(liputan_id, "foto", f["nama_berkas"])
         if jalur is not None:
             foto.append({**dict(f), "jalur": jalur})
+    return foto
+
+
+def _nama_word(liputan):
+    return f"{nama_ekspor(liputan['tanggal'], liputan['tokoh'], liputan['kegiatan'], liputan['judul'])}.docx"
+
+
+def susun_pratinjau(liputan, kerja):
+    """[(label, jalur Word)] di folder kerja untuk Buka Pratinjau; Word tersimpan & database tidak disentuh."""
+    tujuan = kerja / _nama_word(liputan)
+    ekspor_word.buat_dokumen(liputan, _foto_ekspor(liputan["id"]), tujuan)
+    return [("Berita", tujuan)]
+
+
+def ekspor(liputan):
+    """Buat Word terbaru di instance/data/liputan/<id>/ekspor/. Mengembalikan (jalur, info)."""
+    foto = _foto_ekspor(liputan["id"])
     folder = folder_liputan(liputan["id"]) / "ekspor"
     if folder.is_dir():
         shutil.rmtree(folder)       # hanya simpan satu Word terbaru
-    tujuan = folder / f"{nama_ekspor(liputan['tanggal'], liputan['tokoh'], liputan['kegiatan'], liputan['judul'])}.docx"
+    tujuan = folder / _nama_word(liputan)
     info = ekspor_word.buat_dokumen(dict(liputan), foto, tujuan)
     db = ambil_db()
     db.execute("UPDATE liputan SET berkas_ekspor = ?, diekspor = datetime('now', 'localtime') WHERE id = ?",

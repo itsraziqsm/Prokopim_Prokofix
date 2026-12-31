@@ -140,6 +140,15 @@ def proses_baru():
     return _proses(None)
 
 
+@bp.route("/pratinjau", methods=["POST"])
+def pratinjau():
+    """Buka Pratinjau (app.js bagian 45): PDF sementara dari isian yang dikirim, TANPA menyimpan. JSON {ok, dokumen}."""
+    isian, galat, _galat_baris = _baca_form()
+    if galat:
+        return cetak.tolak_pratinjau(galat)
+    return cetak.jawab_pratinjau(lambda kerja: layanan.susun_pratinjau(isian, kerja), g.pengguna["id"])
+
+
 @bp.route("/<int:jadwal_id>")
 def detail(jadwal_id):
     return _render_form(_ambil_atau_404(jadwal_id))

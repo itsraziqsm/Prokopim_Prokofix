@@ -7,7 +7,7 @@ from datetime import date
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 
-from .... import akses, log_proses, progres
+from .... import akses, cetak, log_proses, progres
 from ....waktu import BULAN
 from ...buat_spt import pengaturan
 from ...pemecah_spt import pdf
@@ -148,6 +148,19 @@ def proses(absensi_id):
                      detail=f"{absensi['periode']} · {sum(o['ikut'] for o in absensi['pegawai'])} pegawai")
     flash(f"Berkas dibuat, dengan catatan: {catatan}" if catatan else "Berkas absensi dibuat.", "info" if catatan else "sukses")
     return redirect(url_for(".detail", absensi_id=absensi_id) + "#hasil")
+
+
+@bp.route("/<int:absensi_id>/pratinjau", methods=["POST"])
+def pratinjau(absensi_id):
+    """Buka Pratinjau (app.js bagian 45): nota dinas & daftar hadir dari isian yang dikirim, TANPA menyimpan."""
+    absensi = _ambil_atau_404(absensi_id)
+    isian, galat = _baca_form(absensi)
+    absensi = layanan.dengan_isian(absensi, isian)
+    nama = {f"pegawai_{o['id']}": o["nama"] + ": " for o in isian["pegawai"]}
+    kurang = [nama.get(k, "") + pesan for k, pesan in galat.items()] or layanan.kekurangan(absensi)
+    if kurang:
+        return cetak.tolak_pratinjau(kurang)
+    return cetak.jawab_pratinjau(lambda kerja: layanan.susun_pratinjau(absensi, kerja), g.pengguna["id"])
 
 
 # ---------- Unduh & hapus ----------

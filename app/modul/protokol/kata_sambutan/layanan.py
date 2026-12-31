@@ -77,7 +77,7 @@ def _folder_kerja():
     return Path(tempfile.mkdtemp(prefix="kerja-", dir=akar))
 
 
-def _buat_berkas(isian, kerja):
+def buat_berkas(isian, kerja):
     """Word (+ PDF) di folder kerja -> (nama_docx|None, nama_pdf|None, jumlah halaman|None, status, catatan)."""
     nama = bersihkan(isian["judul"], "Kata Sambutan")
     jalur_docx, jalur_pdf = kerja / f"{nama}.docx", kerja / f"{nama}.pdf"
@@ -103,13 +103,19 @@ def _buat_berkas(isian, kerja):
     return nama_docx, nama_pdf, halaman, status, catatan
 
 
+def susun_pratinjau(isian, kerja):
+    """[(label, jalur)] PDF untuk Buka Pratinjau (Word bila PDF gagal: dicoba lagi & dijelaskan app/cetak.py). Tidak menyimpan."""
+    nama_docx, nama_pdf, *_ = buat_berkas({**isian, "format_keluaran": "keduanya"}, kerja)
+    return [("Naskah", kerja / (nama_pdf or nama_docx))]
+
+
 def simpan_dan_buat(naskah_id, isian, pengguna_id):
     """Simpan isian lalu buat berkasnya. naskah_id None = naskah baru. Berkas lama terkunci -> GalatBerkas (tidak disimpan)."""
     db = ambil_db()
     kerja = _folder_kerja()
     folder_baru = None
     try:
-        nama_docx, nama_pdf, halaman, status, catatan = _buat_berkas(isian, kerja)
+        nama_docx, nama_pdf, halaman, status, catatan = buat_berkas(isian, kerja)
         progres.tahap("Menyimpan…", 98)
         kolom = {"judul": isian["judul"], "isi": json.dumps(isian["isi"], ensure_ascii=False),
                  "cuplikan": naskah.teks_polos(isian["isi"]), **{k: isian[k] for k in PENGATURAN},

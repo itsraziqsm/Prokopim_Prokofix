@@ -81,6 +81,12 @@
 <button type="button" class="tombol tombol-sekunder w-full" hidden data-tombol-cetak>{{ ikon("cetak", "size-4") }}<span>Cetak dokumen</span></button>
 {%- endmacro %}
 
+{#- "Buka Pratinjau" tepat di bawah tombol Buat / Buat ulang: dokumen dari isian form #id_form dibuka selayar penuh TANPA
+    menyimpan (app.js bagian 45, app/cetak.py jawab_pratinjau). Tersembunyi sampai JS aktif. -#}
+{% macro tombol_pratinjau(url, id_form) -%}
+<button type="button" class="tombol tombol-sekunder w-full" hidden data-tombol-pratinjau="{{ url }}" data-form-pratinjau="{{ id_form }}">{{ ikon("mata", "size-4") }}<span>Buka Pratinjau</span></button>
+{%- endmacro %}
+
 {# Breadcrumb & kembali() ditulis di {% block remah %}: tampil di bilah paling atas konten (base.html).
    Rumah (Beranda) › induk sebagai keping / ... / halaman ini (warna aksen, dipotong bila kepanjangan). #}
 {% macro keping_remah(label, url, nama_ikon=None) -%}

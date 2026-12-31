@@ -1,7 +1,7 @@
 {#- Formulir jadwal baru / tersimpan. Kiri: judul, lalu satu panel per tanggal berisi daftar kegiatan (app.js bagian 37
     [data-editor-jadwal]); kanan: keluaran, tombol Buat, hasil. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak with context %}
+{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak, tombol_pratinjau with context %}
 {% from "komponen/ikon.html" import ikon %}
 {% set judul_halaman = rekaman.rentang if rekaman else "Jadwal baru" %}
 {% set label_tombol = "Buat ulang jadwal" if rekaman else "Buat jadwal" %}
@@ -99,6 +99,7 @@
     {% if not ada_templat %}{{ alert("Templat app/templat_docx/jadwal_kegiatan.docx tidak ditemukan. Lihat README di folder itu.", "galat") }}{% endif %}
     <button type="submit" form="form-jadwal" class="tombol tombol-primer w-full"
             data-tombol-progres="{{ label_proses }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ label_tombol }}</span></button>
+    {{ tombol_pratinjau(url_for('jadwal_kegiatan.pratinjau'), 'form-jadwal') }}
   </section>
 
   {% if rekaman %}

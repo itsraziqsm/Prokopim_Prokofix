@@ -1,7 +1,7 @@
 {#- Formulir naskah baru / tersimpan. Kiri: naskah [editor], keluaran, hasil; kanan: pratinjau halaman di atas gambar kertas
     berkop (app.js bagian 42 [data-editor-naskah]). Gambar kop & garis batas HANYA panduan di layar. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak with context %}
+{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak, tombol_pratinjau with context %}
 {% from "komponen/ikon.html" import ikon %}
 {% set lebar_isi = "max-w-7xl" %}
 {% set judul_halaman = rekaman.judul if rekaman else "Naskah baru" %}
@@ -86,6 +86,7 @@
     </fieldset>
     <button type="submit" class="tombol tombol-primer w-full"
             data-tombol-progres="{{ 'Membuat ulang naskah…' if rekaman else 'Membuat naskah…' }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ label_tombol }}</span></button>
+    {{ tombol_pratinjau(url_for('kata_sambutan.pratinjau'), 'form-naskah') }}
   </section>
 </form>
 

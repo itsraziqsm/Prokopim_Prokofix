@@ -1,6 +1,6 @@
 {#- Formulir SPT baru / SPT tersimpan (edit ulang). Kiri: isian; kanan: keluaran, tombol Buat, dan hasil. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak with context %}
+{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak, tombol_pratinjau with context %}
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/tokoh.html" import combobox_tokoh %}
 {% set judul_halaman = ("SPT " ~ rekaman.nomor) if rekaman else "SPT baru" %}
@@ -92,6 +92,7 @@
     {% if not ada_templat %}{{ alert("Templat app/templat_docx/spt.docx tidak ditemukan. Lihat README di folder itu.", "galat") }}{% endif %}
     <button type="submit" form="form-spt" class="tombol tombol-primer w-full"
             data-tombol-progres="{{ 'Membuat ulang SPT…' if rekaman else 'Membuat SPT…' }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ "Buat ulang SPT" if rekaman else "Buat SPT" }}</span></button>
+    {{ tombol_pratinjau(url_for('buat_spt.pratinjau'), 'form-spt') }}
   </section>
 
   {% if rekaman %}

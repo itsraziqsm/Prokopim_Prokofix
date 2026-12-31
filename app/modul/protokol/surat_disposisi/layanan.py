@@ -77,7 +77,7 @@ def _folder_kerja():
     return Path(tempfile.mkdtemp(prefix="kerja-", dir=akar))
 
 
-def _buat_berkas(isian, kerja):
+def buat_berkas(isian, kerja):
     """Word (+ PDF) di folder kerja -> (nama_docx|None, nama_pdf|None, status, catatan)."""
     nama = bersihkan(lembar.nama(isian), "Surat Disposisi")
     jalur_docx, jalur_pdf = kerja / f"{nama}.docx", kerja / f"{nama}.pdf"
@@ -99,13 +99,19 @@ def _buat_berkas(isian, kerja):
     return nama_docx, nama_pdf, status, catatan
 
 
+def susun_pratinjau(isian, kerja):
+    """[(label, jalur)] PDF untuk Buka Pratinjau (Word bila PDF gagal: dicoba lagi & dijelaskan app/cetak.py). Tidak menyimpan."""
+    nama_docx, nama_pdf, *_ = buat_berkas({**isian, "format_keluaran": "keduanya"}, kerja)
+    return [("Lembar", kerja / (nama_pdf or nama_docx))]
+
+
 def simpan_dan_buat(disposisi_id, isian, pengguna_id):
     """Simpan isian lalu buat berkasnya. disposisi_id None = lembar baru. Berkas lama terkunci -> GalatBerkas (tidak disimpan)."""
     db = ambil_db()
     kerja = _folder_kerja()
     folder_baru = None
     try:
-        nama_docx, nama_pdf, status, catatan = _buat_berkas(isian, kerja)
+        nama_docx, nama_pdf, status, catatan = buat_berkas(isian, kerja)
         progres.tahap("Menyimpan…", 98)
         kolom = {**{k: isian[k] for k in ISIAN},
                  "format_keluaran": isian["format_keluaran"], "nama_docx": nama_docx, "nama_pdf": nama_pdf,

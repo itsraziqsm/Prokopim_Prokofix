@@ -268,6 +268,14 @@ def nama_berkas(judul, keterangan):
     return f"{dasar or 'Materi Podcast'}.docx"
 
 
+def susun_pratinjau(materi, kerja):
+    """[(label, jalur Word)] di folder kerja untuk Buka Pratinjau; Word tersimpan & database tidak disentuh."""
+    tujuan = kerja / nama_berkas(materi["judul"], materi["keterangan"])
+    progres.tahap("Menyusun Word…", 30)
+    ekspor_word.buat_dokumen(materi, muat_lengkap(materi["id"]), tujuan)
+    return [("Materi", tujuan)]
+
+
 def ekspor(materi):
     """Buat Word terbaru di instance/data/podcast/<id>/ekspor/ (hanya satu Word terbaru disimpan)."""
     instansi = muat_lengkap(materi["id"])

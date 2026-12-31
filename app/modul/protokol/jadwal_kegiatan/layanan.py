@@ -87,7 +87,7 @@ def _folder_kerja():
     return Path(tempfile.mkdtemp(prefix="kerja-", dir=akar))
 
 
-def _buat_berkas(isian, kerja):
+def buat_berkas(isian, kerja):
     """Word (+ PDF) di folder kerja. Mengembalikan (nama_docx|None, nama_pdf|None, status, catatan)."""
     nama = bersihkan(teks.nama_dasar(isian["judul"], [h["tanggal"] for h in isian["hari"]]), "Jadwal Kegiatan")
     jalur_docx = kerja / f"{nama}.docx"
@@ -109,6 +109,12 @@ def _buat_berkas(isian, kerja):
     return nama_docx, nama_pdf, status, catatan
 
 
+def susun_pratinjau(isian, kerja):
+    """[(label, jalur)] PDF untuk Buka Pratinjau (Word bila PDF gagal: dicoba lagi & dijelaskan app/cetak.py). Tidak menyimpan."""
+    nama_docx, nama_pdf, *_ = buat_berkas({**isian, "format_keluaran": "keduanya"}, kerja)
+    return [("Jadwal", kerja / (nama_pdf or nama_docx))]
+
+
 def simpan_dan_buat(jadwal_id, isian, pengguna_id):
     """Simpan isian lalu buat berkasnya. jadwal_id None = jadwal baru. Mengembalikan rekaman tersimpan.
     Templat rusak -> dokumen.GalatTemplat; berkas lama terkunci -> GalatBerkas (isian tidak disimpan)."""
@@ -116,7 +122,7 @@ def simpan_dan_buat(jadwal_id, isian, pengguna_id):
     kerja = _folder_kerja()
     folder_baru = None
     try:
-        nama_docx, nama_pdf, status, catatan = _buat_berkas(isian, kerja)
+        nama_docx, nama_pdf, status, catatan = buat_berkas(isian, kerja)
         progres.tahap("Menyimpan…", 98)
         tanggal = [h["tanggal"] for h in isian["hari"]]
         nilai = (isian["judul"], json.dumps(isian["hari"], ensure_ascii=False), min(tanggal), max(tanggal),

@@ -146,11 +146,11 @@ def pohon_arsip():
 
 @bp.route("/cetak/<token>")
 def cetak_pdf(token):
-    """PDF sementara untuk Ctrl+P (app/cetak.py), ditampilkan INLINE agar bisa dicetak dari iframe. Hanya pemiliknya."""
+    """PDF sementara untuk Ctrl+P & Buka Pratinjau (app/cetak.py), ditampilkan INLINE agar bisa dicetak dari iframe. Hanya pemiliknya."""
     jalur = cetak.jalur_pdf(token, g.pengguna["id"])
     if jalur is None:
         abort(404)
-    respons = send_file(jalur, mimetype="application/pdf", download_name="cetak.pdf")
+    respons = send_file(jalur, mimetype="application/pdf", download_name=cetak.nama_unduhan(token))
     respons.headers["Cache-Control"] = "no-store"
     return respons
 
