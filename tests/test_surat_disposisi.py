@@ -66,15 +66,16 @@ class UjiJs(unittest.TestCase):
         teks = [*CONTOH.values(), "", "  a  b ", "satu\ndua\n\ntiga", "W" * 90, "a/" * 40, "Café – “rapat” " * 9, "kata " * 150, "x-y/z" * 20]
         kasus = [(t, k, h, u) for t in teks for k in lembar.KOLOM for h in lembar.LEBAR_HURUF for u in (8, 11, 14)]
         kode = (f"{murni}\nvar L = {json.dumps(lembar.data_js())}, K = {json.dumps(kasus)};\nconsole.log(JSON.stringify(K.map(function (x) "
-                "{ var h = periksaKolom(x[0], L, x[1], x[2], x[3]); return [h.baris, h.tersedia, h.saran]; })))")
+                "{ var h = periksaKolom(x[0], L, x[1], x[2], x[3]); return [h.baris, h.tersedia, h.saran, jarakAtas(L, x[1], h.baris.length, x[3])]; })))")
         berkas = Path(tempfile.mkdtemp(prefix="superapp-uji-"))
         self.addCleanup(shutil.rmtree, berkas, ignore_errors=True)
         (berkas / "u.js").write_text(kode, encoding="utf-8")
         hasil = json.loads(subprocess.run(["node", str(berkas / "u.js")], capture_output=True, text=True, check=True).stdout)
-        for (t, k, h, u), (baris, tersedia, saran) in zip(kasus, hasil):
+        for (t, k, h, u), (baris, tersedia, saran, atas) in zip(kasus, hasil):
             rapi = "\n".join(" ".join(b.split()) for b in t.strip().split("\n"))
             self.assertEqual(baris, lembar.bagi_baris(rapi, k, h, u), (t, k, h, u))
             self.assertEqual(tersedia, lembar.muat(k, u))
+            self.assertAlmostEqual(atas / 72 * 2.54, lembar.jarak_atas(k, len(baris), u), 6)
             galat = lembar.tidak_muat(isian(**{k: rapi}, huruf=h, ukuran=u)).get(k)
             self.assertEqual(bool(galat), len(baris) > tersedia)
             self.assertEqual(saran, int(m.group(1)) if (m := re.search(r"huruf (\d+)", galat or "")) else None)
@@ -99,7 +100,7 @@ class UjiDokumen(unittest.TestCase):
         """Tiap kolom diisi sampai penuh: selalu satu halaman, setiap kata di dalam area kolomnya, jumlah baris sesuai hitungan."""
         jalur, isi, (gx, gy) = [], {}, lembar.GESER
         with Image.open(AKAR / "app/static/img/lembar-disposisi.png") as g:
-            formulir_kosong = g.convert("L").resize((1650, 2100))                 # 100 px/cm
+            formulir_kosong = g.convert("L").resize(tuple(round(x * 100) for x in lembar.FORMULIR))      # 100 px/cm
         # Garis & judul kolom dilebarkan AMAN ke segala arah (dikurangi 0,1 mm = ketelitian piksel)
         terlarang = formulir_kosong.point(lambda v: 255 if v < 128 else 0).filter(ImageFilter.MaxFilter(2 * round(lembar.AMAN * 100 - 1) + 1))
         for h in lembar.LEBAR_HURUF:
@@ -125,19 +126,40 @@ class UjiDokumen(unittest.TestCase):
                 for i, k in enumerate(lembar.KOLOM):
                     kiri, atas, lebar, tinggi = lembar.area(k)
                     kiri, atas = kiri + gx, atas + gy
+                    n = len(lembar.bagi_baris(isi[j][k], k, isi[j]["huruf"], isi[j]["ukuran"]))
+                    awal = atas + lembar.jarak_atas(k, n, isi[j]["ukuran"])
                     milik = [c for c, t in kata if t.startswith(f"K{i}")]
                     self.assertEqual(len(milik), len(isi[j][k].split()), k)
                     self.assertGreaterEqual(min(c[0] for c in milik), kiri - 0.03, k)
                     self.assertLessEqual(max(c[2] for c in milik), kiri + lebar + 0.05, k)
-                    self.assertGreaterEqual(min(c[1] for c in milik), atas - 0.05, k)
-                    self.assertLess(min(c[1] for c in milik), atas + 0.15, k)
+                    self.assertGreaterEqual(min(c[1] for c in milik), awal - 0.05, k)
+                    self.assertLess(min(c[1] for c in milik), awal + 0.15, k)
                     self.assertLessEqual(max(c[3] for c in milik), atas + tinggi + 0.08, k)
-                    self.assertEqual(len({round(c[1], 1) for c in milik}), len(lembar.bagi_baris(isi[j][k], k, isi[j]["huruf"], isi[j]["ukuran"])), k)
+                    self.assertEqual(len({round(c[1], 1) for c in milik}), n, k)
                 subprocess.run(["pdftoppm", "-r", "254", "-gray", "-singlefile", str(j.with_suffix(".pdf")), str(j.with_suffix(""))], check=True)
                 with Image.open(j.with_suffix(".pgm")) as g:
                     tinta = ImageChops.offset(g.convert("L").point(lambda v: 255 if v < 128 else 0), -round(gx * 100), -round(gy * 100))
-                sentuh = ImageChops.multiply(tinta.crop((0, 0, 1650, 2100)), terlarang).getbbox()
+                sentuh = ImageChops.multiply(tinta.crop((0, 0, *terlarang.size)), terlarang).getbbox()
                 self.assertIsNone(sentuh, f"teks < 2 mm dari garis/judul di {sentuh}")
+
+    @unittest.skipUnless(pdf.pengonversi_tersedia() and shutil.which("pdftoppm"), "LibreOffice/pdftoppm tidak tersedia")
+    def test_tengah_kotak_dan_rata_kiri(self):
+        """Isi pendek: tepat di tengah kotak (mendatar & tegak); asal surat & perihal mulai di tepi kirinya."""
+        teks = {**dict.fromkeys(lembar.KOLOM, "HOH"), "perihal": "Isi"}
+        dokumen.buat_word(self.folder / "t.docx", isian(**teks))
+        self.assertIsNone(pdf.konversi_ke_pdf([self.folder / "t.docx"], self.folder).galat)
+        subprocess.run(["pdftoppm", "-r", "254", "-gray", "-singlefile", str(self.folder / "t.pdf"), str(self.folder / "t")], check=True)
+        with Image.open(self.folder / "t.pgm") as g:
+            tinta = g.convert("L").point(lambda v: 255 if v < 128 else 0)
+        for k, (_l, kiri, kanan, (ga, gb, *_), *_r) in lembar.KOLOM.items():
+            x0, x1, y0, y1 = (round((v / lembar.SKALA + g) * 100) for v, g in zip((kiri, kanan, ga, gb), (lembar.GESER[0],) * 2 + (lembar.GESER[1],) * 2))
+            a, b, c, d = tinta.crop((x0, y0, x1, y1)).getbbox()
+            if k in lembar.RATA_KIRI:
+                tepi = (lembar.RATA_KIRI[k] - kiri) / lembar.SKALA * 100
+                self.assertTrue(tepi - 1 <= a <= tepi + 5, (k, a, tepi))
+            else:
+                self.assertAlmostEqual((a + c) / 2, (x1 - x0) / 2, delta=2, msg=k)       # 0,2 mm
+                self.assertAlmostEqual((b + d) / 2, (y1 - y0) / 2, delta=3, msg=k)
 
 
 # ====================== Web ======================

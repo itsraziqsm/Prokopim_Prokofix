@@ -6,31 +6,37 @@ memberi tahu sebelum dicetak bahwa sebuah kolom tidak muat lagi.
 """
 import re
 
-KERTAS = (16.5, 21.0)                       # cm, F5 tegak
-# Kertas formulir yang dipakai bukan F5 murni: hasil cetak jatuh 6 mm terlalu ke atas & ke kiri (diukur pengguna), jadi isi
-# Word/PDF digeser sebanyak ini (cm: ke kanan, ke bawah). Pratinjau tetap menunjukkan letaknya di formulir.
-GESER = (0.6, 0.6)
+KERTAS = (16.5, 21.0)                       # cm, F5 tegak = halaman Word/PDF
+# KALIBRASI dari foto cetakan percobaan di kertas asli (Desember 2026; ketelitian +-0,2 mm). Angka letak di bawah memakai satuan
+# gambar pindaian formulir (lebar gambar = 16,5); formulir aslinya SKALA kali lebih kecil. GESER = letak pojok kiri atas gambar itu
+# di halaman (cm: ke kanan, ke bawah). Bila cetakan meleset lagi, cukup ubah GESER.
+SKALA = 1.0245
+GESER = (0.22, 0.92)
+FORMULIR = tuple(round(x / SKALA, 3) for x in KERTAS)      # cm, ukuran gambar formulir di pratinjau
 # Batas aman 2 mm dari teks ke garis & judul kolom di segala arah: selisih kertas s.d. 2 mm tidak menyentuh apa pun (dijaga uji)
 AMAN = 0.2
 JARAK = AMAN + 0.03                         # cm, dari tengah garis kolom ke teks (0,03 = setengah tebal garis)
-# Tinggi area teks (cm dari tepi atas): di bawah judul kolom yang sudah tercetak sampai di atas garis berikutnya
-_BARIS1, _PERIHAL, _BARIS2 = (2.3, 3.65), (4.98, 6.66), (7.6, 9.39)
-# id: (label, garis kiri, garis kanan, (atas, bawah), tebal, maks. huruf, boleh beberapa baris). Diukur dari hasil pindai
-# formulir kosong. "Diajukan / Diteruskan" dan "Instruksi / Informasi" sengaja tidak ada: ditulis tangan.
+# Tiap baris formulir: (garis atas, garis bawah, awal, akhir area teks yang aman = di bawah judul kolom s.d. di atas garis bawah)
+_BARIS1, _PERIHAL, _BARIS2 = (1.64, 3.89, 2.33, 3.66), (3.89, 6.90, 5.0, 6.67), (6.90, 9.62, 7.6, 9.39)
+# id: (label, garis kiri, garis kanan, baris, tebal, maks. huruf, boleh beberapa baris). Diukur dari hasil pindai formulir kosong.
+# "Diajukan / Diteruskan" dan "Instruksi / Informasi" sengaja tidak ada: ditulis tangan.
 KOLOM = {
     "indeks": ("Indeks", 2.06, 4.60, _BARIS1, False, 100, False),
     "kode": ("Kode", 4.60, 7.68, _BARIS1, True, 100, False),
     "nomor_urut": ("Nomor Urut", 7.68, 11.29, _BARIS1, True, 100, False),
     "tgl_penyelesaian": ("Tgl. Penyelesaian", 11.29, 14.93, _BARIS1, False, 100, False),
-    "perihal": ("Perihal / Isi Ringkas", 2.33, 14.93, _PERIHAL, False, 1000, True),
+    "perihal": ("Perihal / Isi Ringkas", 2.06, 14.93, _PERIHAL, False, 1000, True),
     "asal": ("Asal Surat", 2.06, 6.48, _BARIS2, True, 300, True),
     "tanggal": ("Tanggal", 6.48, 9.10, _BARIS2, False, 100, False),
     "nomor": ("Nomor", 9.10, 11.67, _BARIS2, False, 150, False),
     "lampiran": ("Lampiran", 11.67, 14.93, _BARIS2, False, 100, False),
 }
+# Rata kiri & mulai tepat di bawah judulnya: perihal sejajar huruf "I" pada "Isi Ringkas", asal surat 0,1 mm dari ujung kiri garis.
+# Kolom lain di tengah kotaknya (mendatar & tegak).
+RATA_KIRI = {"perihal": 2.56, "asal": 2.065}
 UKURAN = (8, 9, 10, 11, 12, 13, 14)
 BAWAAN = {"huruf": "Arial", "ukuran": 11}
-TINGGI_BARIS = 1.15                         # x ukuran huruf
+TINGGI_BARIS = 1.12                         # x ukuran huruf
 LEBAR_LAIN = 1536                           # huruf di luar tabel (mis. é, –)
 _KENDALI = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff\u200b\ud800-\udfff]")
 
@@ -67,9 +73,24 @@ def rapikan(teks, kolom):
 
 
 def area(kolom):
-    """(kiri, atas, lebar, tinggi) area teks dalam cm."""
-    _l, kiri, kanan, (atas, bawah), *_ = KOLOM[kolom]
-    return round(kiri + JARAK, 2), atas, round(kanan - kiri - 2 * JARAK, 2), round(bawah - atas, 2)
+    """(kiri, atas, lebar, tinggi) area teks yang aman, cm dari pojok gambar formulir."""
+    _l, kiri, kanan, (_ga, _gb, atas, bawah), *_ = KOLOM[kolom]
+    x = RATA_KIRI[kolom] / SKALA if kolom in RATA_KIRI else kiri / SKALA + JARAK
+    return round(x, 3), round(atas / SKALA, 3), round(kanan / SKALA - JARAK - x, 3), round((bawah - atas) / SKALA, 3)
+
+
+def pusat(kolom):
+    """Jarak (cm) dari atas area teks ke tengah kotak di antara dua garis; None untuk kolom rata kiri."""
+    garis_atas, garis_bawah, atas, _b = KOLOM[kolom][3]
+    return None if kolom in RATA_KIRI else round(((garis_atas + garis_bawah) / 2 - atas) / SKALA, 3)
+
+
+def jarak_atas(kolom, jumlah, ukuran):
+    """Jarak (cm) dari atas area ke baris pertama supaya teks di tengah kotak, tanpa keluar dari area aman. SAMA dengan app.js."""
+    if pusat(kolom) is None:
+        return 0
+    tinggi = jumlah * ukuran * TINGGI_BARIS / 72 * 2.54
+    return max(0, min(pusat(kolom) - tinggi / 2, area(kolom)[3] - tinggi))
 
 
 def muat(kolom, ukuran):
@@ -128,7 +149,8 @@ def tidak_muat(isian):
 
 def data_js():
     """Bahan hitungan yang sama untuk app.js (atribut data-lembar di formulir)."""
-    return {"kolom": {k: {"lebar": area(k)[2] / 2.54 * 72, "tinggi": area(k)[3] / 2.54 * 72, "tebal": int(v[4])} for k, v in KOLOM.items()},
+    return {"kolom": {k: {"lebar": area(k)[2] / 2.54 * 72, "tinggi": area(k)[3] / 2.54 * 72, "tebal": int(v[4]),
+                          "pusat": None if pusat(k) is None else pusat(k) / 2.54 * 72} for k, v in KOLOM.items()},
             "huruf": LEBAR_HURUF, "lain": LEBAR_LAIN, "baris": TINGGI_BARIS, "ukuran": UKURAN}
 
 

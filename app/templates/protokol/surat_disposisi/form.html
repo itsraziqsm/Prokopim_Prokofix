@@ -124,10 +124,10 @@
     <h2 id="judul-pratinjau" class="text-lg">Pratinjau</h2>
     <p class="text-sm text-redup" aria-live="polite" data-ringkas-muat></p>
   </div>
-  <div class="rounded-lg border border-garis bg-permukaan-2 p-4" data-tanpa-sorot data-wadah-kertas style="--lebar: {{ n.KERTAS[0] }}cm; --tinggi: {{ n.KERTAS[1] }}cm">
+  <div class="rounded-lg border border-garis bg-permukaan-2 p-4" data-tanpa-sorot data-wadah-kertas style="--lebar: {{ n.FORMULIR[0] }}cm; --tinggi: {{ n.FORMULIR[1] }}cm">
     <figure class="bingkai-kertas"><div class="kertas"><img src="{{ url_for('static', filename='img/lembar-disposisi.png') }}" alt="Lembar disposisi kosong" class="kertas-kop h-full">
       {% for k in n.KOLOM %}{% set kiri, atas, lebar, tinggi = n.area(k) %}
-      <div class="kertas-kolom" data-kolom="{{ k }}" style="left: {{ kiri }}cm; top: {{ atas }}cm; width: {{ lebar }}cm; height: {{ tinggi }}cm"></div>
+      <div class="kertas-kolom" data-kolom="{{ k }}" style="left: {{ kiri }}cm; top: {{ atas }}cm; width: {{ lebar }}cm; height: {{ tinggi }}cm{% if k not in n.RATA_KIRI %}; text-align: center{% endif %}"></div>
       {% endfor %}
     </div></figure>
   </div>

@@ -5,7 +5,7 @@ tidak menggeser kolom lain. Baris sudah dibagi lembar.bagi_baris(); lebar bingka
 membaginya lagi.
 """
 from docx import Document
-from docx.enum.text import WD_BREAK, WD_LINE_SPACING
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_LINE_SPACING
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt
@@ -41,9 +41,14 @@ def buat_word(tujuan, isian):
         if not baris:
             continue
         par = dok.add_paragraph()
-        kiri, atas, lebar, tinggi = lembar.area(k)
+        kiri, atas, lebar, _t = lembar.area(k)
+        atas += lembar.jarak_atas(k, len(baris), isian["ukuran"])
+        tinggi = len(baris) * isian["ukuran"] * lembar.TINGGI_BARIS / 72 * 2.54
+        if k not in lembar.RATA_KIRI:
+            par.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            kiri -= _LONGGAR / 2            # bingkai melebar ke dua sisi agar tengahnya tetap
         bingkai = OxmlElement("w:framePr")
-        for nama, nilai in (("w", _twip(lebar + _LONGGAR)), ("h", _twip(tinggi)), ("hRule", "exact"), ("hSpace", "0"), ("wrap", "around"),
+        for nama, nilai in (("w", _twip(lebar + _LONGGAR)), ("h", _twip(tinggi + 0.02)), ("hRule", "exact"), ("hSpace", "0"), ("wrap", "around"),
                             ("vAnchor", "page"), ("hAnchor", "page"), ("x", _twip(kiri + lembar.GESER[0])), ("y", _twip(atas + lembar.GESER[1]))):
             bingkai.set(qn(f"w:{nama}"), nilai)
         par._p.get_or_add_pPr().insert_element_before(bingkai, "w:widowControl", "w:spacing", "w:ind", "w:jc", "w:rPr")

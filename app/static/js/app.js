@@ -4082,6 +4082,11 @@
     return hasil;
   }
   function barisMuat(L, k, ukuran) { return Math.floor(L.kolom[k].tinggi / (ukuran * L.baris)); }
+  // Jarak (pt) dari atas area ke baris pertama: teks di tengah kotak tanpa keluar dari area aman (kolom rata kiri: 0)
+  function jarakAtas(L, k, jumlah, ukuran) {
+    var K = L.kolom[k], tinggi = jumlah * ukuran * L.baris;
+    return K.pusat === null ? 0 : Math.max(0, Math.min(K.pusat - tinggi / 2, K.tinggi - tinggi));
+  }
   // {baris, tersedia, sisa: perkiraan huruf yang masih muat, saran: ukuran huruf terbesar yang muat | null}
   function periksaKolom(teks, L, k, huruf, ukuran) {
     var baris = bagiBaris(teks, L, k, huruf, ukuran), tersedia = barisMuat(L, k, ukuran), saran = null;
@@ -4105,6 +4110,7 @@
         var kotak = panel.querySelector('[data-kolom="' + k + '"]'), info = form.querySelector('[data-muat="' + k + '"]');
         var lama = document.getElementById("g-" + k);
         kotak.style.fontFamily = huruf === "Arial" ? 'Arial, "Liberation Sans", sans-serif' : '"Times New Roman", "Liberation Serif", serif';
+        kotak.style.paddingTop = jarakAtas(L, k, h.baris.length, ukuran) + "pt";
         kotak.style.fontSize = ukuran + "pt";
         kotak.style.lineHeight = ukuran * L.baris + "pt";
         kotak.style.fontWeight = L.kolom[k].tebal ? "700" : "400";
