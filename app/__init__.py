@@ -146,6 +146,8 @@ def create_app(konfigurasi=None, instance_path=None):
         if request.blueprint == "jadwal_kegiatan":
             request.max_form_parts = protokol.jadwal_kegiatan.routes.BATAS_BAGIAN_FORM
             request.max_form_memory_size = protokol.jadwal_kegiatan.routes.BATAS_TEKS_FORM
+        if request.blueprint == "kata_sambutan":
+            request.max_form_memory_size = protokol.kata_sambutan.routes.BATAS_TEKS_FORM
 
     app.register_blueprint(auth.bp)
     app.before_request(progres.mulai)           # setelah penjaga login: progres tombol (app/progres.py)

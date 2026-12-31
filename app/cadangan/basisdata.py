@@ -24,7 +24,7 @@ TABEL_UTAMA = ("pengguna", "log_proses", "spt_batch", "spt", "liputan", "liputan
                "materi_instansi", "materi_pertanyaan", "gabung_hasil", "sumber_cari", "tokoh", "spt_buat", "spt_petugas",
                "spt_penandatangan", "boarding_pass", "alat_sematan", "alat_kunjungan", "akses_tambahan", "akses_fitur",
                "presensi_paket", "presensi_pegawai", "presensi_tanggal", "presensi_foto", "presensi_berkas",
-               "jadwal_kegiatan", "opd", "opd_kontak", "opd_pertanyaan", "opd_penerima", "masukan", "masukan_lampiran",
+               "jadwal_kegiatan", "kata_sambutan", "opd", "opd_kontak", "opd_pertanyaan", "opd_penerima", "masukan", "masukan_lampiran",
                "masukan_dibaca")
 LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch": "batch SPT", "spt": "SPT",
                "liputan": "lembur", "liputan_foto": "foto lembur", "materi_podcast": "materi podcast",
@@ -36,7 +36,7 @@ LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch":
                "akses_tambahan": "akses tambahan akun", "akses_fitur": "fitur akun", "presensi_paket": "paket presensi",
                "presensi_pegawai": "pegawai di paket presensi", "presensi_tanggal": "tanggal tidak presensi",
                "presensi_foto": "foto timestamp", "presensi_berkas": "berkas paket presensi",
-               "jadwal_kegiatan": "jadwal kegiatan", "opd": "OPD", "opd_kontak": "kontak OPD",
+               "jadwal_kegiatan": "jadwal kegiatan", "kata_sambutan": "kata sambutan", "opd": "OPD", "opd_kontak": "kontak OPD",
                "opd_pertanyaan": "pertanyaan ke OPD", "opd_penerima": "penerima pertanyaan OPD",
                "masukan": "laporan & saran", "masukan_lampiran": "lampiran masukan",
                "masukan_dibaca": "tanda baca notifikasi"}

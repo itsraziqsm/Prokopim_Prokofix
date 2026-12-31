@@ -252,6 +252,29 @@ CREATE TABLE IF NOT EXISTS jadwal_kegiatan (
 );
 CREATE INDEX IF NOT EXISTS idx_jadwal_kegiatan_tanggal ON jadwal_kegiatan (tanggal_awal DESC, id DESC);
 
+-- Protokol > Kata Sambutan. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
+-- Berkas di instance/data/kata_sambutan/<id>/ (folder dihitung dari id, tanpa kolom jalur).
+CREATE TABLE IF NOT EXISTS kata_sambutan (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengguna_id      INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,   -- pembuat
+    judul            TEXT NOT NULL,                -- nama naskah (tidak ikut dicetak)
+    isi              TEXT NOT NULL DEFAULT '[]',   -- JSON [{rata, potongan: [{t, b, i, u}]}] (lihat naskah.py)
+    cuplikan         TEXT NOT NULL DEFAULT '',     -- teks polos naskah (untuk pencarian)
+    huruf            TEXT NOT NULL DEFAULT 'Times New Roman',
+    ukuran           INTEGER NOT NULL DEFAULT 12,  -- poin
+    spasi            TEXT NOT NULL DEFAULT '1.5',
+    lanjutan         TEXT NOT NULL DEFAULT 'polos', -- kertas halaman 2 dst.: polos | berkop
+    format_keluaran  TEXT NOT NULL DEFAULT 'keduanya', -- word | pdf | keduanya
+    nama_docx        TEXT,
+    nama_pdf         TEXT,
+    halaman          INTEGER,                      -- jumlah halaman PDF (NULL bila PDF tidak dibuat)
+    status           TEXT NOT NULL DEFAULT 'sukses', -- sukses | sebagian (PDF gagal, Word saja)
+    catatan          TEXT,
+    dibuat           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh      INTEGER                       -- pengguna terakhir yang mengubah
+);
+
 -- Data > Kontak OPD. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
 CREATE TABLE IF NOT EXISTS opd (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,

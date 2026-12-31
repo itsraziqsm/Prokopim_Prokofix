@@ -458,6 +458,7 @@ class UjiFitur(DasarMultiAkun):
     ALAMAT = {"buat_spt": "/buat-spt", "daftar_hadir": "/daftar-hadir", "pemecah_spt": "/spt", "arsip_liputan": "/liputan",
               "seragamkan_berkas": "/seragamkan", "materi_podcast": "/data/materi", "kontak_opd": "/data/kontak", "gabung_dokumen": "/utilitas/gabung",
               "perkecil_berkas": "/utilitas/perkecil", "boarding_pass": "/protokol/boarding-pass", "jadwal_kegiatan": "/protokol/jadwal",
+              "kata_sambutan": "/protokol/kata-sambutan",
               "presensi_mandiri": "/kepegawaian/presensi"}
 
     def atur(self, *fitur, nama="citra"):

@@ -67,7 +67,7 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url
                                punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berita), "Data" (id data_podcast, jangkar data: Materi Podcast, Kontak OPD [beta]), "Protokol" (id protokol:
-                               Penggantian Boarding Pass, Jadwal Kegiatan), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
+                               Penggantian Boarding Pass, Jadwal Kegiatan, Kata Sambutan [beta]), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
                                /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
@@ -421,7 +421,7 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  layanan.ekspor() → dibuat ulang, PermissionError (Word lama terbuka) → gagal; satu gagal tidak
                                  menghentikan yang lain. catat("Buat ulang Word massal") TANPA lokasi; pesan_selesai() = notifikasi
   buka_word.py                   "Buka Word" (tanpa Flask; dipakai juga Pemecah SPT): SALINAN sementara Word di
-                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT, "bp" = Boarding Pass, "dh" = Daftar Hadir, "jk" = Jadwal Kegiatan; JENIS_SAH;
+                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT, "bp" = Boarding Pass, "dh" = Daftar Hadir, "jk" = Jadwal Kegiatan, "ks" = Kata Sambutan; JENIS_SAH;
                                  PDF juga boleh disalin)
                                  <nama asli>.docx, read-only (Word membuka Read-Only, Ctrl+S = Simpan Sebagai); berkas asli TIDAK
                                  PERNAH dibuka. siapkan_salinan() memakai ulang salinan yang mtime-nya >= Word asli (copy2; umur =
@@ -619,6 +619,18 @@ app/templates/protokol/boarding_pass/ index (riwayat: centang + Hapus terpilih, 
                                    (urutan tanggal pemilik kegiatan); BATAS_BAGIAN_FORM/BATAS_TEKS_FORM dipasang di create_app
 app/templates/protokol/jadwal_kegiatan/ index, form (app.js bagian 37 form[data-editor-jadwal]: tambah/naik/turun/hapus kegiatan & tanggal,
                                tanggal baru = besoknya, tahun di ujung judul mengikuti tanggal)
+  kata_sambutan/                 Fitur anak "Kata Sambutan" (id kata_sambutan, BETA) — blueprint "kata_sambutan" di /protokol/kata-sambutan: naskah sambutan di
+                                 kertas F5 (16,5 x 21 cm) yang SUDAH berkop "WALI KOTA MEDAN" → hasil HANYA teks, kop tidak pernah dicetak. DATA BERSAMA
+                                 pemegang fitur + Admin (berkas.ALAT_TERBUKA; bentrok() dari jadwal_kegiatan). Batas teks = kotak merah dari pengguna.
+    naskah.py                      murni: SATU sumber ukuran kertas & area teks (cm; ATAS_BERKOP 4,85 | ATAS_POLOS 1,8), HURUF/UKURAN/SPASI/LANJUTAN,
+                                   urai() JSON [{rata, potongan [{t, b, i, u}]}] (paragraf kosong = Enter; TANPA HTML), tinggi_baris() twip
+    dokumen.py                     Word dari nol; halaman 2 dst. kertas polos (bawaan) mulai lebih atas = header khusus halaman pertama mendorong teks;
+                                   keepLines (paragraf pindah utuh), tinggi baris atLeast supaya jumlah baris = pratinjau
+    layanan.py, routes.py          tabel kata_sambutan (+ halaman = jumlah halaman PDF), berkas instance/data/kata_sambutan/<id>/; rute seperti Jadwal
+                                   Kegiatan (isian "isi" JSON, hapus naskah=<id>, salinan "ks")
+app/templates/protokol/kata_sambutan/ index, form (app.js bagian 42 form[data-editor-naskah]: editor contenteditable [tebal/miring/garis bawah/rata, Tab,
+                               tempel dari Word dibersihkan] → JSON → pratinjau per halaman di atas app/static/img/kop-wali-kota.png [panduan di
+                               layar saja]; bagiHalaman() di antara penanda <naskah-murni> WAJIB sama dengan hasil Word; paragraf > 1 halaman diberi tahu)
 app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman Alat; SEMUA_BLUEPRINT didaftarkan di create_app.
   presensi/                      Fitur anak "Laporan Presensi Mandiri" (id presensi_mandiri) — blueprint "presensi_mandiri" di
                                  /kepegawaian/presensi: paket bulanan PPPK Paruh Waktu yang tidak presensi = 1. Nota Dinas, 2. Surat
@@ -759,6 +771,7 @@ instance/surel.json                            pengaturan email masukan + sandi 
 instance/data/masukan/<id>/                    lampiran laporan bug & saran fitur
 instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
 instance/data/jadwal_kegiatan/<id>/            Word/PDF Jadwal Kegiatan
+instance/data/kata_sambutan/<id>/              Word/PDF Kata Sambutan
 instance/data/presensi/<id>/{foto,hasil}/      foto timestamp (nama acak) & berkas paket Presensi
 instance/tmp/cetak/<token>/                    PDF sementara Ctrl+P (cetak.pdf + pemilik.json), > 1 jam dihapus
 instance/tmp/buat_ulang_lembur/<token>.json    status "Buat ulang Word terpilih" Arsip Lembur, > 24 jam dihapus
@@ -801,6 +814,8 @@ tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari conto
                                hapus, milik pengguna, Cari, Cadangan)
 tests/test_jadwal_kegiatan.py  uji Jadwal Kegiatan (teks, templat, baris & bagi halaman, tata letak PDF juga dengan font lebar, alur web,
                                data bersama pemegang fitur, bentrok, multipart > 1.000 isian, Cari, Arsip)
+tests/test_kata_sambutan.py   uji Kata Sambutan (urai isi, Word tanpa kop, kata di PDF tidak keluar batas & paragraf utuh, bagiHalaman lewat node,
+                               alur web, data bersama & bentrok, Cari, Arsip)
 tests/test_alamat_lama.py      uji alamat lama -> baru (halaman, formulir, unggahan berprogres, hak akses, beta di server, tab, kelompok Cari)
 tests/test_kontak_opd.py       uji Kontak OPD (nomor & pesan, impor, setelan, kirim/terkunci/jawaban, data bersama, Cari & Log tanpa nomor)
                                dan aturan BETA (UjiBeta: mati total di mode server); semua data fiktif
@@ -832,7 +847,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Mekanisme: `BETA_AKTIF` di create_app (False bila `SUPERAPP_SERVER` terpasang) → blueprint tidak didaftarkan (404);
   `modules_registry.tersedia()` menyaring semua_modul()/cari_modul(), dan `fitur.boleh()` False → hilang dari Alat, Beranda,
   Cari, Buat baru, dan Atur fitur. Kode & tabel kosongnya tetap ikut tergabung. Fitur beta baru: blueprint = id modul,
-  dan jangan menautkan url_for fitur beta dari halaman fitur lain tanpa `boleh_fitur(id)`. Beta saat ini: `kontak_opd`, dan `app/masukan`
+  dan jangan menautkan url_for fitur beta dari halaman fitur lain tanpa `boleh_fitur(id)`. Beta saat ini: `kontak_opd`, `kata_sambutan`, dan `app/masukan`
   (bukan modul registry: dijaga langsung lewat `BETA_AKTIF`).
 - **Id modul**: huruf kecil dengan tanda hubung/garis bawah (mis. `pemecah_spt`); id yang sama dipakai di `catat()`
   agar nama modul tampil di tabel Log. Modul siap: `status="siap"`, `url` diisi (mis. `/spt`).

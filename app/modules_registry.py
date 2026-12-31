@@ -314,6 +314,27 @@ MODUL = [
         ],
     },
     {
+        # Data bersama semua akun yang diberi fitur ini + Admin. BETA: tidak aktif di Deploy sampai status "siap"
+        "id": "kata_sambutan",
+        "nama": "Kata Sambutan",
+        "deskripsi": "Naskah sambutan yang pas di kertas F5 berkop, dengan pratinjau tiap halaman.",
+        "tujuan": (
+            "Menulis naskah sambutan untuk dicetak di kertas F5 yang sudah berkop: teks dijaga di dalam batas kertas, "
+            "pembagian halamannya terlihat sambil mengetik, hasilnya Word dan/atau PDF tanpa kop."
+        ),
+        "ikon": "naskah",
+        "status": "beta",
+        "url": "/protokol/kata-sambutan",
+        "url_baru": "/protokol/kata-sambutan/baru",   # Alt+Shift+N di halaman alat ini
+        "urutan": 3,
+        "induk": "protokol",
+        "rencana": [
+            "Rata teks, tebal, miring, garis bawah, ukuran huruf, dan spasi",
+            "Pratinjau per halaman di atas gambar kertas berkop",
+            "Paragraf yang tidak muat pindah utuh ke halaman berikutnya",
+        ],
+    },
+    {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /alat#kepegawaian
         "id": "kepegawaian",
         "nama": "Kepegawaian",

@@ -1,0 +1,137 @@
+{#- Formulir naskah baru / tersimpan. Kiri: naskah [editor], keluaran, hasil; kanan: pratinjau halaman di atas gambar kertas
+    berkop (app.js bagian 42 [data-editor-naskah]). Gambar kop & garis batas HANYA panduan di layar. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak with context %}
+{% from "komponen/ikon.html" import ikon %}
+{% set lebar_isi = "max-w-7xl" %}
+{% set judul_halaman = rekaman.judul if rekaman else "Naskah baru" %}
+{% set label_tombol = "Buat ulang naskah" if rekaman else "Buat naskah" %}
+{% block judul %}{{ judul_halaman }} · Kata Sambutan · {{ nama_aplikasi }}{% endblock %}
+
+{% macro pilihan(nama, label, isi, terpilih, lebar) -%}
+<div class="{{ lebar }}">
+  <label for="f-{{ nama }}" class="label">{{ label }}</label>
+  <select id="f-{{ nama }}" name="{{ nama }}" class="input">
+    {% for nilai, teks in isi %}<option value="{{ nilai }}"{% if nilai|string == terpilih|string %} selected{% endif %}>{{ teks }}</option>{% endfor %}
+  </select>
+</div>
+{%- endmacro %}
+
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Kata Sambutan", url_for('kata_sambutan.index')), (judul_halaman, None)]) }}{% endblock %}
+{% block konten %}
+<h1 class="mb-6 wrap-break-word">{{ judul_halaman }}</h1>
+{% if peringatan %}
+<div class="mb-6">{{ alert(peringatan ~ " Isian Anda di bawah belum disimpan. Klik Buat ulang naskah untuk menimpa perubahan itu, atau muat ulang halaman ini untuk memakai versi terbaru.", "peringatan") }}</div>
+{% endif %}
+
+<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+{# Di bawah lg urutannya: naskah, pratinjau, keluaran, hasil #}
+<div class="min-w-0 grid-cols-1 gap-6 max-lg:contents lg:grid">
+<form class="min-w-0 grid-cols-1 gap-6 max-lg:contents lg:grid" id="form-naskah" method="post" novalidate data-jaga-perubahan data-editor-naskah
+      {% if rekaman %}data-cetak-url="{{ url_for('kata_sambutan.cetak_naskah', naskah_id=rekaman.id) }}"{% endif %}
+      action="{{ url_for('kata_sambutan.proses_ulang', naskah_id=rekaman.id) if rekaman else url_for('kata_sambutan.proses_baru') }}">
+  {{ csrf_field() }}
+  {% if rekaman %}<input type="hidden" name="versi" value="{{ versi }}">{% endif %}
+  <input type="hidden" name="isi" value="{{ isi_json }}" data-isi-naskah>
+
+  <section class="panel grid min-w-0 grid-cols-1 gap-5 max-lg:order-1" aria-label="Naskah">
+    {{ field("judul", "Nama naskah", nilai=isian.judul, galat=galat.judul, petunjuk="Untuk nama berkas, tidak ikut dicetak.", autocomplete="off", placeholder="Sambutan pembukaan lomba kebersihan") }}
+    <div class="grid grid-cols-5 gap-4">
+      {{ pilihan("huruf", "Huruf", pilihan_huruf, isian.huruf, "col-span-3") }}
+      {{ pilihan("ukuran", "Ukuran", pilihan_ukuran, isian.ukuran, "col-span-2") }}
+      {{ pilihan("spasi", "Spasi baris", pilihan_spasi, isian.spasi, "col-span-2") }}
+      {{ pilihan("lanjutan", "Halaman 2 dst.", n.LANJUTAN.items(), isian.lanjutan, "col-span-3") }}
+    </div>
+
+    <div>
+      <span id="label-naskah" class="label">Isi naskah</span>
+      <noscript>{{ alert("Editor naskah memerlukan JavaScript.", "peringatan") }}</noscript>
+      <div class="editor-naskah overflow-hidden rounded-lg border border-garis-kuat bg-permukaan" hidden data-wadah-editor{% if galat.isi %} data-galat{% endif %}>
+        <div role="toolbar" aria-label="Format teks" aria-controls="editor-naskah" class="flex flex-wrap gap-1 border-b border-garis px-2 py-1.5">
+          {% for kode, label, contoh in (("bold", "Tebal (Ctrl+B)", "font-bold"), ("italic", "Miring (Ctrl+I)", "italic font-serif"), ("underline", "Garis bawah (Ctrl+U)", "underline")) %}
+          <button type="button" class="tombol tombol-teks min-h-9 min-w-9 px-2 aria-pressed:bg-aksen-lembut aria-pressed:text-aksen" data-perintah="{{ kode }}" aria-pressed="false" title="{{ label }}" aria-label="{{ label }}"><span aria-hidden="true" class="{{ contoh }}">{{ {"bold": "B", "italic": "I", "underline": "U"}[kode] }}</span></button>
+          {% endfor %}
+          <span class="mx-1 w-px self-stretch bg-garis" aria-hidden="true"></span>
+          {% for kode, rata, label in (("justifyLeft", "kiri", "Rata kiri"), ("justifyCenter", "tengah", "Rata tengah"), ("justifyRight", "kanan", "Rata kanan"), ("justifyFull", "penuh", "Rata kiri-kanan")) %}
+          <button type="button" class="tombol tombol-teks min-h-9 min-w-9 px-2 aria-pressed:bg-aksen-lembut aria-pressed:text-aksen" data-perintah="{{ kode }}" data-rata="{{ rata }}" aria-pressed="false" title="{{ label }}" aria-label="{{ label }}">{{ ikon("rata-" ~ rata, "size-4") }}</button>
+          {% endfor %}
+        </div>
+        <div id="editor-naskah" class="editor-naskah-isi resize-y overflow-y-auto px-4 py-3 focus-visible:outline-none" contenteditable="true"
+             role="textbox" aria-multiline="true" aria-labelledby="label-naskah" aria-describedby="p-naskah{% if galat.isi %} g-naskah{% endif %}"
+             spellcheck="false" data-tanpa-sorot data-isi-editor></div>
+      </div>
+      <p id="p-naskah" class="sr-only">Enter membuat paragraf baru, Tab menjorokkan baris, Shift+Tab keluar dari isian ini.</p>
+      {% if galat.isi %}<p id="g-naskah" class="galat-field">{{ galat.isi }}</p>{% endif %}
+    </div>
+    <p class="text-sm text-redup" data-tanda-berubah hidden>Ada perubahan yang belum dibuat menjadi dokumen.</p>
+  </section>
+
+  <section class="panel grid grid-cols-1 gap-4 max-lg:order-3" aria-labelledby="judul-keluaran">
+    <h2 id="judul-keluaran" class="text-lg">Keluaran</h2>
+    <fieldset>
+      <legend class="label">Format</legend>
+      <div class="grid gap-2 sm:grid-cols-3">
+        {% for nilai, label in format_label.items() %}
+        <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-garis bg-permukaan px-3 py-2 transition-colors
+                      hover:border-garis-kuat has-checked:border-aksen has-checked:bg-aksen-lembut
+                      has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-aksen">
+          <input type="radio" name="format" value="{{ nilai }}" class="size-4 accent-aksen focus-visible:outline-none" {% if isian.format_keluaran == nilai %}checked{% endif %}>
+          <span class="font-medium">{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      {% if not pengonversi %}
+      <div class="mt-3">{{ alert("Microsoft Word dan LibreOffice tidak ditemukan, jadi PDF belum bisa dibuat. Bila memilih PDF, hasilnya tetap berupa Word.", "peringatan") }}</div>
+      {% endif %}
+    </fieldset>
+    <button type="submit" class="tombol tombol-primer w-full"
+            data-tombol-progres="{{ 'Membuat ulang naskah…' if rekaman else 'Membuat naskah…' }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ label_tombol }}</span></button>
+  </section>
+</form>
+
+  {% if rekaman %}
+  <section id="hasil" class="panel grid grid-cols-1 gap-3 max-lg:order-4" aria-labelledby="judul-hasil">
+    <h2 id="judul-hasil" class="text-lg">Hasil</h2>
+    {{ jejak(rekaman) }}
+    {% if rekaman.status == "sebagian" and rekaman.catatan %}{{ alert(rekaman.catatan, "peringatan") }}{% endif %}
+    {% if boleh_buka %}{{ tombol_buka_dokumen(
+         url_for('kata_sambutan.buka', naskah_id=rekaman.id, jenis='docx') if rekaman.jalur_docx,
+         url_for('kata_sambutan.buka', naskah_id=rekaman.id, jenis='pdf') if rekaman.jalur_pdf) }}{% endif %}
+    {% if rekaman.jalur_docx or rekaman.jalur_pdf %}{{ tombol_cetak() }}{% endif %}
+    {% if rekaman.jalur_docx %}
+    <a data-unduh href="{{ url_for('kata_sambutan.unduh', naskah_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    {% endif %}
+    {% if rekaman.jalur_pdf %}
+    <a data-unduh href="{{ url_for('kata_sambutan.unduh', naskah_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF</span></a>
+    {% endif %}
+    {% if not rekaman.jalur_docx and not rekaman.jalur_pdf %}<p class="text-sm text-redup">Berkas tidak ditemukan. Buat ulang naskah.</p>{% endif %}
+    <div class="grid gap-1 border-t border-garis pt-3">
+      <a href="{{ url_for('kata_sambutan.baru', salin=rekaman.id) }}" class="tombol tombol-teks justify-start">{{ ikon("salin", "size-4") }}<span>Duplikat</span></a>
+      <form method="post" action="{{ url_for('kata_sambutan.hapus') }}"
+            data-konfirmasi="Hapus naskah {{ rekaman.judul }} beserta berkas Word/PDF-nya? Naskah ini juga hilang untuk pengguna lain."
+            data-konfirmasi-judul="Hapus naskah" data-konfirmasi-tombol="Hapus">
+        {{ csrf_field() }}
+        <input type="hidden" name="naskah" value="{{ rekaman.id }}">
+        <button type="submit" class="tombol tombol-teks w-full justify-start text-bahaya-teks">{{ ikon("hapus", "size-4") }}<span>Hapus</span></button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+<section aria-labelledby="judul-pratinjau" class="min-w-0 max-lg:order-2 lg:sticky lg:top-0 lg:-mt-6 lg:flex lg:max-h-dvh lg:flex-col lg:py-6" hidden data-pratinjau-naskah>
+  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id="judul-pratinjau" class="text-lg">Pratinjau</h2>
+    <p class="text-sm text-redup tabular-nums" aria-live="polite" data-jumlah-halaman></p>
+  </div>
+  <div class="mb-3 rounded-lg bg-dev-latar px-3 py-2 text-sm text-dev-teks" hidden data-paragraf-panjang></div>
+  <div class="relative min-h-0 rounded-lg border border-garis bg-permukaan-2 p-4 lg:overflow-y-auto" tabindex="0" role="region" aria-label="Halaman naskah"
+       data-tanpa-sorot data-daftar-halaman
+       style="--lebar: {{ n.KERTAS[0] }}cm; --tinggi: {{ n.KERTAS[1] }}cm; --samping: {{ n.MARGIN_SAMPING }}cm; --bawah: {{ n.MARGIN_BAWAH }}cm; --atas-berkop: {{ n.ATAS_BERKOP }}cm; --atas-polos: {{ n.ATAS_POLOS }}cm"></div>
+  <template id="cetakan-halaman">
+    <figure class="bingkai-kertas"><div class="kertas"><img src="{{ url_for('static', filename='img/kop-wali-kota.png') }}" alt="" class="kertas-kop"><div class="kertas-teks"></div></div>
+      <figcaption class="mt-2 text-center text-xs text-redup tabular-nums"></figcaption></figure>
+  </template>
+</section>
+</div>
+{% endblock %}

@@ -27,11 +27,11 @@ from .waktu import BULAN
 # Alat yang berkasnya dibagi bersama satu tim (kolom tim)
 ALAT_BERSAMA = ("arsip_liputan", "materi_podcast")
 # Alat yang berkasnya terlihat oleh SEMUA akun yang diberi alat itu (tanpa tim; _gabungan sudah menyaring fitur)
-ALAT_TERBUKA = ("jadwal_kegiatan",)
+ALAT_TERBUKA = ("jadwal_kegiatan", "kata_sambutan")
 
 # Urutan alat di pohon Direktori & filter Arsip (id modul registry)
 ALAT_BERKAS = ("arsip_liputan", "buat_spt", "daftar_hadir", "pemecah_spt", "materi_podcast", "boarding_pass",
-               "jadwal_kegiatan", "presensi_mandiri", "gabung_dokumen")
+               "jadwal_kegiatan", "kata_sambutan", "presensi_mandiri", "gabung_dokumen")
 
 
 def alat_terlihat():
@@ -66,6 +66,9 @@ _SUMBER = {
     "jadwal_kegiatan": """SELECT 'jadwal_kegiatan', jk.id, NULL, COALESCE(jk.nama_docx, jk.nama_pdf), jk.nama_docx IS NOT NULL,
         jk.nama_pdf IS NOT NULL, jk.diubah, jk.tanggal_awal, jk.pengguna_id, NULL
         FROM jadwal_kegiatan jk WHERE COALESCE(jk.nama_docx, jk.nama_pdf) IS NOT NULL""",
+    "kata_sambutan": """SELECT 'kata_sambutan', ks.id, NULL, COALESCE(ks.nama_docx, ks.nama_pdf), ks.nama_docx IS NOT NULL,
+        ks.nama_pdf IS NOT NULL, ks.diubah, NULL, ks.pengguna_id, NULL
+        FROM kata_sambutan ks WHERE COALESCE(ks.nama_docx, ks.nama_pdf) IS NOT NULL""",
     "presensi_mandiri": """SELECT 'presensi_mandiri', pb.id, pk.id, COALESCE(pb.nama_docx, pb.nama_pdf),
         pb.nama_docx IS NOT NULL, pb.nama_pdf IS NOT NULL, pb.dibuat, NULL, pk.pengguna_id, NULL
         FROM presensi_berkas pb JOIN presensi_paket pk ON pk.id = pb.paket_id""",
@@ -108,6 +111,9 @@ def _url(alat, ref, grup, word, pdf):
     if alat == "jadwal_kegiatan":
         u = lambda j: url_for("jadwal_kegiatan.unduh", jadwal_id=ref, jenis=j)  # noqa: E731
         return url_for("jadwal_kegiatan.detail", jadwal_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
+    if alat == "kata_sambutan":
+        u = lambda j: url_for("kata_sambutan.unduh", naskah_id=ref, jenis=j)  # noqa: E731
+        return url_for("kata_sambutan.detail", naskah_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
     if alat == "presensi_mandiri":
         u = lambda j: url_for("presensi_mandiri.unduh", berkas_id=ref, jenis=j)  # noqa: E731
         return url_for("presensi_mandiri.detail", paket_id=grup) + "#hasil", word and u("docx"), pdf and u("pdf")
