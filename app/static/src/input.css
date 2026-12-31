@@ -495,6 +495,10 @@ mark { background: var(--tanda-latar); color: var(--tanda-teks); border-radius: 
 .kertas-kop { position: absolute; inset: 0 0 auto; width: 100%; max-width: none; }
 .kertas-teks { position: absolute; left: var(--samping); right: var(--samping); bottom: var(--bawah); outline: 1px dashed #b91c1c; outline-offset: 1px; overflow: hidden; }
 .kertas-teks > div { overflow: hidden; }
+/* Surat Disposisi (app.js bagian 44): area tiap kolom; isinya boleh melebihi area supaya kelebihannya terlihat */
+.kertas-kolom { position: absolute; white-space: pre; outline: 1px dashed #b91c1c; font-kerning: none; font-variant-ligatures: none; text-rendering: geometricPrecision; }
+.kertas-kolom[data-penuh] { outline: 2px solid #b91c1c; background: #fee2e2; }
+.kertas-kolom .lebih { color: #b91c1c; }
 .kertas-ukur { position: absolute; visibility: hidden; top: 0; left: 0; width: calc(var(--lebar) - 2 * var(--samping)); }
 .kertas-teks p, .kertas-ukur p { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 1.27cm; font-family: var(--huruf); font-size: var(--ukuran);
   line-height: var(--baris); font-kerning: none; font-variant-ligatures: none; text-rendering: geometricPrecision; }

@@ -1,0 +1,136 @@
+{#- Formulir lembar baru / tersimpan. Kiri: isi kolom, keluaran, hasil; kanan: pratinjau di atas gambar formulir kosong
+    (app.js bagian 44 [data-editor-disposisi]). Gambar formulir & garis batas HANYA panduan di layar. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb, alert, tombol_buka_dokumen, tombol_cetak, jejak with context %}
+{% from "komponen/ikon.html" import ikon %}
+{% set lebar_isi = "max-w-7xl" %}
+{% set judul_halaman = rekaman.nama if rekaman else "Lembar baru" %}
+{% set label_tombol = "Buat ulang lembar" if rekaman else "Buat lembar" %}
+{% block judul %}{{ judul_halaman }} · Surat Disposisi · {{ nama_aplikasi }}{% endblock %}
+
+{% macro pilihan(nama, label, isi, terpilih, lebar) -%}
+<div class="{{ lebar }}">
+  <label for="f-{{ nama }}" class="label">{{ label }}</label>
+  <select id="f-{{ nama }}" name="{{ nama }}" class="input">
+    {% for nilai, teks in isi %}<option value="{{ nilai }}"{% if nilai|string == terpilih|string %} selected{% endif %}>{{ teks }}</option>{% endfor %}
+  </select>
+</div>
+{%- endmacro %}
+
+{#- Satu kolom lembar. [data-muat] diisi app.js: baris terpakai & perkiraan sisa huruf, atau pesan tidak muat. -#}
+{% macro isian_kolom(k, contoh="", baris=0, lebar="") -%}
+{% set g = galat.get(k) %}
+<div class="{{ lebar }}">
+  <label for="f-{{ k }}" class="label">{{ n.KOLOM[k][0] }}</label>
+  {% if baris %}<textarea id="f-{{ k }}" name="{{ k }}" rows="{{ baris }}"{% else %}<input id="f-{{ k }}" name="{{ k }}" type="text" value="{{ isian[k] }}"{% endif %}
+    class="input" maxlength="{{ n.KOLOM[k][5] }}" autocomplete="off"{% if contoh %} placeholder="{{ contoh }}"{% endif %}{% if k == "perihal" %} required{% endif %}{% if g %} aria-invalid="true"{% endif %}
+    aria-describedby="m-{{ k }}{% if g %} g-{{ k }}{% endif %}">{% if baris %}
+{{ isian[k] }}</textarea>{% endif %}
+  <p id="m-{{ k }}" class="petunjuk tabular-nums" data-muat="{{ k }}"></p>
+  {% if g %}<p id="g-{{ k }}" class="galat-field"{% if isian[k] %} data-galat-muat{% endif %}>{{ g }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Surat Disposisi", url_for('surat_disposisi.index')), (judul_halaman, None)]) }}{% endblock %}
+{% block konten %}
+<h1 class="mb-6 wrap-break-word">{{ judul_halaman }}</h1>
+{% if peringatan %}
+<div class="mb-6">{{ alert(peringatan ~ " Isian Anda di bawah belum disimpan. Klik Buat ulang lembar untuk menimpa perubahan itu, atau muat ulang halaman ini untuk memakai versi terbaru.", "peringatan") }}</div>
+{% endif %}
+
+<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+{# Di bawah lg urutannya: isi kolom, pratinjau, keluaran, hasil #}
+<div class="min-w-0 grid-cols-1 gap-6 max-lg:contents lg:grid">
+<form class="min-w-0 grid-cols-1 gap-6 max-lg:contents lg:grid" id="form-disposisi" method="post" novalidate data-jaga-perubahan data-editor-disposisi data-lembar="{{ data_lembar }}"
+      {% if rekaman %}data-cetak-url="{{ url_for('surat_disposisi.cetak_lembar', disposisi_id=rekaman.id) }}"{% endif %}
+      action="{{ url_for('surat_disposisi.proses_ulang', disposisi_id=rekaman.id) if rekaman else url_for('surat_disposisi.proses_baru') }}">
+  {{ csrf_field() }}
+  {% if rekaman %}<input type="hidden" name="versi" value="{{ versi }}">{% endif %}
+
+  <section class="panel grid min-w-0 grid-cols-1 gap-5 max-lg:order-1" aria-label="Isi kolom">
+    <div class="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+      {{ isian_kolom("indeks") }}
+      {{ isian_kolom("kode", "400.14.1.3") }}
+      {{ isian_kolom("nomor_urut", "1234") }}
+      {{ isian_kolom("tgl_penyelesaian", "31/12/2026") }}
+      {{ isian_kolom("perihal", baris=3, lebar="sm:col-span-2") }}
+      {{ isian_kolom("asal", "Dinas Pariwisata Kota Medan", baris=2, lebar="sm:col-span-2") }}
+      {{ isian_kolom("tanggal", "31/12/2026") }}
+      {{ isian_kolom("nomor", "500.13.3/1234/2026") }}
+      {{ isian_kolom("lampiran", "1 berkas") }}
+    </div>
+    <div class="grid grid-cols-5 gap-4 border-t border-garis pt-5">
+      {{ pilihan("huruf", "Huruf", pilihan_huruf, isian.huruf, "col-span-3") }}
+      {{ pilihan("ukuran", "Ukuran", pilihan_ukuran, isian.ukuran, "col-span-2") }}
+    </div>
+    <p class="text-sm text-redup" data-tanda-berubah hidden>Ada perubahan yang belum dibuat menjadi dokumen.</p>
+  </section>
+
+  <section class="panel grid grid-cols-1 gap-4 max-lg:order-3" aria-labelledby="judul-keluaran">
+    <h2 id="judul-keluaran" class="text-lg">Keluaran</h2>
+    <fieldset>
+      <legend class="label">Format</legend>
+      <div class="grid gap-2 sm:grid-cols-3">
+        {% for nilai, label in format_label.items() %}
+        <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-garis bg-permukaan px-3 py-2 transition-colors
+                      hover:border-garis-kuat has-checked:border-aksen has-checked:bg-aksen-lembut
+                      has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-aksen">
+          <input type="radio" name="format" value="{{ nilai }}" class="size-4 accent-aksen focus-visible:outline-none" {% if isian.format_keluaran == nilai %}checked{% endif %}>
+          <span class="font-medium">{{ label }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      {% if not pengonversi %}
+      <div class="mt-3">{{ alert("Microsoft Word dan LibreOffice tidak ditemukan, jadi PDF belum bisa dibuat. Bila memilih PDF, hasilnya tetap berupa Word.", "peringatan") }}</div>
+      {% endif %}
+    </fieldset>
+    <button type="submit" class="tombol tombol-primer w-full"
+            data-tombol-progres="{{ 'Membuat ulang lembar…' if rekaman else 'Membuat lembar…' }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ label_tombol }}</span></button>
+  </section>
+</form>
+
+  {% if rekaman %}
+  <section id="hasil" class="panel grid grid-cols-1 gap-3 max-lg:order-4" aria-labelledby="judul-hasil">
+    <h2 id="judul-hasil" class="text-lg">Hasil</h2>
+    {{ jejak(rekaman) }}
+    {% if rekaman.status == "sebagian" and rekaman.catatan %}{{ alert(rekaman.catatan, "peringatan") }}{% endif %}
+    {% if boleh_buka %}{{ tombol_buka_dokumen(
+         url_for('surat_disposisi.buka', disposisi_id=rekaman.id, jenis='docx') if rekaman.jalur_docx,
+         url_for('surat_disposisi.buka', disposisi_id=rekaman.id, jenis='pdf') if rekaman.jalur_pdf) }}{% endif %}
+    {% if rekaman.jalur_docx or rekaman.jalur_pdf %}{{ tombol_cetak() }}{% endif %}
+    {% if rekaman.jalur_docx %}
+    <a data-unduh href="{{ url_for('surat_disposisi.unduh', disposisi_id=rekaman.id, jenis='docx') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh Word</span></a>
+    {% endif %}
+    {% if rekaman.jalur_pdf %}
+    <a data-unduh href="{{ url_for('surat_disposisi.unduh', disposisi_id=rekaman.id, jenis='pdf') }}" class="tombol tombol-sekunder w-full">{{ ikon("unduh", "size-4") }}<span>Unduh PDF</span></a>
+    {% endif %}
+    {% if not rekaman.jalur_docx and not rekaman.jalur_pdf %}<p class="text-sm text-redup">Berkas tidak ditemukan. Buat ulang lembar.</p>{% endif %}
+    <div class="grid gap-1 border-t border-garis pt-3">
+      <a href="{{ url_for('surat_disposisi.baru', salin=rekaman.id) }}" class="tombol tombol-teks justify-start">{{ ikon("salin", "size-4") }}<span>Duplikat</span></a>
+      <form method="post" action="{{ url_for('surat_disposisi.hapus') }}"
+            data-konfirmasi="Hapus lembar {{ rekaman.nama }} beserta berkas Word/PDF-nya? Lembar ini juga hilang untuk pengguna lain."
+            data-konfirmasi-judul="Hapus lembar" data-konfirmasi-tombol="Hapus">
+        {{ csrf_field() }}
+        <input type="hidden" name="disposisi" value="{{ rekaman.id }}">
+        <button type="submit" class="tombol tombol-teks w-full justify-start text-bahaya-teks">{{ ikon("hapus", "size-4") }}<span>Hapus</span></button>
+      </form>
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+<section aria-labelledby="judul-pratinjau" class="min-w-0 max-lg:order-2 lg:sticky lg:top-0 lg:-mt-6 lg:py-6" hidden data-pratinjau-disposisi>
+  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id="judul-pratinjau" class="text-lg">Pratinjau</h2>
+    <p class="text-sm text-redup" aria-live="polite" data-ringkas-muat></p>
+  </div>
+  <div class="rounded-lg border border-garis bg-permukaan-2 p-4" data-tanpa-sorot data-wadah-kertas style="--lebar: {{ n.KERTAS[0] }}cm; --tinggi: {{ n.KERTAS[1] }}cm">
+    <figure class="bingkai-kertas"><div class="kertas"><img src="{{ url_for('static', filename='img/lembar-disposisi.png') }}" alt="Lembar disposisi kosong" class="kertas-kop h-full">
+      {% for k in n.KOLOM %}{% set kiri, atas, lebar, tinggi = n.area(k) %}
+      <div class="kertas-kolom" data-kolom="{{ k }}" style="left: {{ kiri }}cm; top: {{ atas }}cm; width: {{ lebar }}cm; height: {{ tinggi }}cm"></div>
+      {% endfor %}
+    </div></figure>
+  </div>
+</section>
+</div>
+{% endblock %}

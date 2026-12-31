@@ -25,6 +25,7 @@ PENDAFTAR = [
     "app.modul.protokol.boarding_pass.penyedia_cari",
     "app.modul.protokol.jadwal_kegiatan.penyedia_cari",
     "app.modul.protokol.kata_sambutan.penyedia_cari",
+    "app.modul.protokol.surat_disposisi.penyedia_cari",
     "app.modul.kepegawaian.presensi.penyedia_cari",
     "app.modul.kepegawaian.absensi_os.penyedia_cari",
     "app.modul.utilitas.gabung_dokumen.penyedia_cari",

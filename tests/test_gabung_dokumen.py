@@ -366,7 +366,7 @@ class UjiKelompok(DasarWeb):
         with self.app.app_context():
             kelompok = kelompok_alat()
         self.assertEqual([(k["induk"]["id"], [m["id"] for m in k["modul"]]) for k in kelompok],
-                         [("berita", ["buat_spt", "daftar_hadir", "pemecah_spt", "arsip_liputan", "seragamkan_berkas"]), ("data_podcast", ["materi_podcast", "kontak_opd"]), ("protokol", ["boarding_pass", "jadwal_kegiatan", "kata_sambutan"]),
+                         [("berita", ["buat_spt", "daftar_hadir", "pemecah_spt", "arsip_liputan", "seragamkan_berkas"]), ("data_podcast", ["materi_podcast", "kontak_opd"]), ("protokol", ["boarding_pass", "jadwal_kegiatan", "kata_sambutan", "surat_disposisi"]),
                           ("utilitas", ["gabung_dokumen", "perkecil_berkas"]),
                       ("kepegawaian", ["presensi_mandiri", "absensi_os"])])
         alat = self.klien.get("/alat").get_data(as_text=True)

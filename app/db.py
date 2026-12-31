@@ -275,6 +275,32 @@ CREATE TABLE IF NOT EXISTS kata_sambutan (
     diubah_oleh      INTEGER                       -- pengguna terakhir yang mengubah
 );
 
+-- Protokol > Surat Disposisi. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
+-- Berkas di instance/data/surat_disposisi/<id>/ (folder dihitung dari id, tanpa kolom jalur).
+CREATE TABLE IF NOT EXISTS surat_disposisi (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengguna_id      INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,   -- pembuat
+    indeks           TEXT NOT NULL DEFAULT '',     -- kolom lembar, teks apa adanya (lihat lembar.py KOLOM)
+    kode             TEXT NOT NULL DEFAULT '',
+    nomor_urut       TEXT NOT NULL DEFAULT '',
+    tgl_penyelesaian TEXT NOT NULL DEFAULT '',
+    perihal          TEXT NOT NULL,
+    asal             TEXT NOT NULL DEFAULT '',
+    tanggal          TEXT NOT NULL DEFAULT '',
+    nomor            TEXT NOT NULL DEFAULT '',
+    lampiran         TEXT NOT NULL DEFAULT '',
+    huruf            TEXT NOT NULL DEFAULT 'Arial',
+    ukuran           INTEGER NOT NULL DEFAULT 11,  -- poin
+    format_keluaran  TEXT NOT NULL DEFAULT 'keduanya', -- word | pdf | keduanya
+    nama_docx        TEXT,
+    nama_pdf         TEXT,
+    status           TEXT NOT NULL DEFAULT 'sukses', -- sukses | sebagian (PDF gagal, Word saja)
+    catatan          TEXT,
+    dibuat           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh      INTEGER                       -- pengguna terakhir yang mengubah
+);
+
 -- Data > Kontak OPD. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
 CREATE TABLE IF NOT EXISTS opd (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,

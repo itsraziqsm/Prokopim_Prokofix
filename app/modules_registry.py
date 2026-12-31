@@ -335,6 +335,27 @@ MODUL = [
         ],
     },
     {
+        # Data bersama semua akun yang diberi fitur ini + Admin. BETA: tidak aktif di Deploy sampai status "siap"
+        "id": "surat_disposisi",
+        "nama": "Surat Disposisi",
+        "deskripsi": "Isi kolom Lembar Disposisi F5 yang sudah tercetak, dengan pratinjau letaknya.",
+        "tujuan": (
+            "Mengisi Lembar Disposisi yang garis dan judul kolomnya sudah tercetak di kertas F5: tiap isian jatuh tepat di "
+            "kolomnya, dan kolom yang tidak muat lagi diberi tahu sambil mengetik."
+        ),
+        "ikon": "disposisi",
+        "status": "beta",
+        "url": "/protokol/surat-disposisi",
+        "url_baru": "/protokol/surat-disposisi/baru",   # Alt+Shift+N di halaman alat ini
+        "urutan": 4,
+        "induk": "protokol",
+        "rencana": [
+            "Pratinjau di atas gambar formulir kosong",
+            "Sisa tempat tiap kolom terlihat sambil mengetik",
+            "Keluaran Word dan/atau PDF F5, hanya isi kolom",
+        ],
+    },
+    {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /alat#kepegawaian
         "id": "kepegawaian",
         "nama": "Kepegawaian",
