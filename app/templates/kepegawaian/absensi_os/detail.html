@@ -1,0 +1,165 @@
+{#- Absensi OS satu bulan: SATU formulir. Kiri: tanggal libur (kalender seperti Presensi Mandiri), pegawai yang tidak hadir,
+    nota dinas; kanan: tombol Buat & hasil. Hitungan hari diperbarui langsung oleh app.js bagian 43 (server tetap menghitung ulang). -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb, alert, jejak with context %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Absensi OS {{ absensi.periode }} · {{ nama_aplikasi }}{% endblock %}
+{% set nama_bulan = absensi.periode.split(" ")[0] %}
+{% set ikut = isian.pegawai|selectattr("ikut")|list %}
+
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Absensi OS", url_for('absensi_os.index')), (absensi.periode, None)]) }}{% endblock %}
+{% block konten %}
+<h1 class="mb-6">Absensi OS {{ absensi.periode }}</h1>
+{% if peringatan %}<div class="mb-6">{{ alert(peringatan, "peringatan") }}</div>{% endif %}
+
+<form method="post" action="{{ url_for('absensi_os.simpan', absensi_id=absensi.id) }}" novalidate data-jaga-perubahan data-absensi-os
+      class="grid grid-cols-1 items-start gap-6 xl:grid-cols-3 xl:gap-8">
+  {{ csrf_field() }}
+  <input type="hidden" name="versi" value="{{ versi }}">
+  {# Enter di isian = Simpan biasa, bukan Buat berkas #}
+  <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Simpan</button>
+
+  <div class="grid min-w-0 grid-cols-1 gap-6 xl:col-span-2">
+    <section class="panel min-w-0 p-4! sm:p-6!" aria-labelledby="judul-libur">
+      <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="judul-libur" class="text-lg">Tanggal libur, {{ absensi.periode }}</h2>
+        <p class="text-redup" aria-live="polite"><span class="font-semibold tabular-nums text-teks" data-hari-kerja>{{ isian.hari_kerja }}</span> hari kerja</p>
+      </div>
+      <div class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-redup sm:gap-2 sm:text-sm" aria-hidden="true">
+        {% for h in hari_judul %}<span class="pb-1">{{ h[:3] }}<span class="hidden lg:inline">{{ h[3:] }}</span></span>{% endfor %}
+      </div>
+      <div class="grid grid-cols-7 gap-1 sm:gap-2">
+        {% for baris in minggu %}{% for d in baris %}
+        {% if d and d.weekday() > 4 %}
+        <div class="flex min-h-14 min-w-0 flex-col items-center justify-center rounded-lg bg-permukaan-2 p-1 text-redup sm:min-h-16">
+          <span class="text-sm font-semibold tabular-nums">{{ d.day }}</span><span class="text-xs">Libur</span>
+        </div>
+        {% elif d %}
+        <label class="relative flex min-h-14 min-w-0 cursor-pointer select-none flex-col items-center justify-center rounded-lg border border-garis-kuat bg-permukaan p-1 transition-colors sm:min-h-16
+                      hover:border-aksen has-checked:border-aksen has-checked:bg-aksen has-checked:text-pada-aksen
+                      has-focus-visible:outline-3 has-focus-visible:outline-offset-1 has-focus-visible:outline-aksen">
+          <input type="checkbox" name="libur" value="{{ d.isoformat() }}" class="peer sr-only" data-libur
+                 aria-label="{{ hari_judul[d.weekday()] }} {{ d.day }} {{ nama_bulan }} libur" {% if d.isoformat() in isian.libur %}checked{% endif %}>
+          <span class="text-sm font-semibold tabular-nums" aria-hidden="true">{{ d.day }}</span>
+          <span class="hidden text-xs peer-checked:block" aria-hidden="true">Libur</span>
+        </label>
+        {% else %}<span></span>{% endif %}
+        {% endfor %}{% endfor %}
+      </div>
+    </section>
+
+    <section id="pegawai" class="panel min-w-0 overflow-hidden p-0!" aria-labelledby="judul-pegawai">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+        <h2 id="judul-pegawai" class="text-lg">Pegawai{% if ikut %} <span class="font-normal text-redup">({{ ikut|length }})</span>{% endif %}</h2>
+        {% if adalah_admin() %}<a href="{{ url_for('utama.pengaturan_pegawai_os') }}" class="text-sm font-medium">Ubah daftar pegawai</a>{% endif %}
+      </div>
+      {% if isian.pegawai %}
+      <div class="relative overflow-x-auto border-t border-garis" tabindex="0" role="region" aria-label="Pegawai dan jumlah hari tidak hadir (geser untuk melihat semua kolom)">
+        <table class="w-full min-w-2xl border-collapse text-left text-sm">
+          <thead class="bg-permukaan-2 text-redup">
+            <tr>
+              <th scope="col" class="px-4 py-3 font-semibold sm:pl-6">Nama</th>
+              {% for l in alasan.values() %}<th scope="col" class="w-20 px-2 py-3 font-semibold whitespace-nowrap">{{ l }}</th>{% endfor %}
+              <th scope="col" class="w-16 px-2 py-3 text-center font-semibold">Hadir</th>
+              <th scope="col" class="px-2 py-3 font-semibold sm:pr-6">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-garis">
+            {% for o in isian.pegawai %}
+            {% set g_o = galat["pegawai_" ~ o.id] %}
+            <tr class="group/baris" data-baris-pegawai>
+              <td class="px-4 py-2 sm:pl-6">
+                <label class="flex min-h-10 cursor-pointer items-center gap-2.5">
+                  <input type="checkbox" name="ikut" value="{{ o.id }}" class="size-4 shrink-0 accent-aksen" data-ikut aria-label="Sertakan {{ o.nama }}" {% if o.ikut %}checked{% endif %}>
+                  <span class="font-medium wrap-break-word group-has-[[data-ikut]:not(:checked)]/baris:text-redup">{{ o.nama }}</span>
+                </label>
+                <input type="hidden" name="ada_{{ o.id }}" value="1">
+                {% if g_o %}<p id="g-{{ o.id }}" class="galat-field">{{ g_o }}</p>{% endif %}
+              </td>
+              {% for k, l in alasan.items() %}
+              <td class="px-2 py-2"><input type="number" inputmode="numeric" min="0" max="31" name="{{ k }}_{{ o.id }}" value="{{ o[k] or '' }}" placeholder="0" class="input px-2 text-center tabular-nums"
+                         data-absen aria-label="{{ l }}, {{ o.nama }} (hari)" {% if g_o %}aria-invalid="true" aria-describedby="g-{{ o.id }}"{% endif %}></td>
+              {% endfor %}
+              <td class="px-2 py-2 text-center font-semibold tabular-nums" data-hadir>{{ isian.hari_kerja - tidak_hadir(o) if o.ikut else "–" }}</td>
+              <td class="px-2 py-2 sm:pr-6"><input type="text" name="keterangan_{{ o.id }}" value="{{ o.keterangan }}" maxlength="{{ keterangan_maks }}" class="input min-w-28" autocomplete="off" aria-label="Keterangan, {{ o.nama }}"></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="border-t border-garis px-5 py-6 text-redup sm:px-6">Daftar pegawai OS masih kosong.
+        {% if adalah_admin() %}<a href="{{ url_for('utama.pengaturan_pegawai_os') }}">Isi di Pengaturan</a>{% else %}Minta Admin mengisinya di Pengaturan.{% endif %}</p>
+      {% endif %}
+    </section>
+
+    <section class="panel grid min-w-0 gap-4 p-5! sm:grid-cols-2 sm:p-6!" aria-labelledby="judul-nota">
+      <h2 id="judul-nota" class="text-lg sm:col-span-2">Nota dinas</h2>
+      <div class="min-w-0">
+        <label for="f-nomor" class="label">Nomor</label>
+        <div class="flex min-w-0">
+          <span id="awalan-nomor" class="flex shrink-0 items-center rounded-l-lg border border-r-0 border-garis-kuat bg-permukaan-2 px-3 text-sm text-redup">{{ awalan }}</span>
+          <input id="f-nomor" name="nomor" class="input min-w-0 rounded-l-none" value="{{ isian.nomor }}" maxlength="100" autocomplete="off" aria-describedby="awalan-nomor">
+        </div>
+      </div>
+      <div class="min-w-0">
+        <label for="f-tanggal" class="label">Tanggal</label>
+        <input id="f-tanggal" name="tanggal" type="date" class="input" value="{{ isian.tanggal }}" {% if galat.tanggal %}aria-invalid="true" aria-describedby="g-tanggal"{% endif %}>
+        {% if galat.tanggal %}<p id="g-tanggal" class="galat-field">{{ galat.tanggal }}</p>{% endif %}
+      </div>
+      <div class="min-w-0 sm:col-span-2">
+        <label for="f-ttd" class="label">Penandatangan</label>
+        {% if ttd or absensi.penandatangan.nama %}
+        {% set ada_ttd = isian.penandatangan_id in ttd|map(attribute="id")|list %}
+        <select id="f-ttd" name="penandatangan_id" class="input truncate">
+          {% if not ada_ttd %}<option value="">{{ absensi.penandatangan.nama or "Pilih penandatangan" }}</option>{% endif %}
+          {% for t in ttd %}<option value="{{ t.id }}" {% if t.id == isian.penandatangan_id %}selected{% endif %}>{{ t.nama }} · {{ t.jabatan.split("\n")[0] }}</option>{% endfor %}
+        </select>
+        {% else %}
+        {{ alert("Belum ada penandatangan.", "peringatan", url_for('utama.pengaturan_penandatangan'), "Tambahkan di Pengaturan") }}
+        {% endif %}
+      </div>
+      <p class="text-sm text-redup sm:col-span-2">Nomor atau tanggal yang kosong dicetak kosong, untuk diisi dengan tangan.</p>
+    </section>
+  </div>
+
+  <aside id="hasil" class="grid min-w-0 grid-cols-1 content-start gap-6" aria-label="Berkas">
+    <section class="panel grid min-w-0 gap-3 p-5!" aria-labelledby="judul-hasil">
+      <h2 id="judul-hasil" class="text-lg">Berkas</h2>
+      {% if not pengonversi %}{{ alert("Microsoft Office dan LibreOffice tidak ditemukan, jadi hanya Word dan Excel yang dibuat.", "peringatan") }}{% endif %}
+      {% if berkas %}
+      {% if absensi.status == "sebagian" and absensi.catatan %}{{ alert(absensi.catatan, "peringatan") }}{% endif %}
+      {% if absensi.perlu_buat %}{{ alert("Ada perubahan setelah berkas terakhir dibuat.", "peringatan") }}{% endif %}
+      <ul role="list" class="divide-y divide-garis">
+        {% for b in berkas %}
+        <li class="flex items-center justify-between gap-x-2 py-1.5">
+          <span class="min-w-0"><span class="font-medium">{{ b.label }}</span>{% if b.jenis != "gabungan" %} <span class="text-sm text-redup">{{ "A4" if b.jenis == "nota" else "F4" }}</span>{% endif %}</span>
+          <span class="flex shrink-0 gap-1">
+            {% set asli = "Word" if b.jenis == "nota" else "Excel" %}
+            {% if b.jalur_asli %}<a data-unduh href="{{ url_for('absensi_os.unduh', berkas_id=b.id, jenis='asli') }}" class="tombol tombol-teks min-h-9 px-2 text-sm" aria-label="Unduh {{ asli }} {{ b.label }}">{{ asli }}</a>{% endif %}
+            {% if b.jalur_pdf %}<a data-unduh href="{{ url_for('absensi_os.unduh', berkas_id=b.id, jenis='pdf') }}" class="tombol tombol-teks min-h-9 px-2 text-sm" aria-label="Unduh PDF {{ b.label }}">PDF</a>{% endif %}
+            {% if not b.jalur_asli and not b.jalur_pdf %}<span class="text-sm text-redup">Tidak ditemukan</span>{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      <a data-unduh href="{{ url_for('absensi_os.unduh_zip', absensi_id=absensi.id) }}" class="tombol w-full {{ 'tombol-sekunder' if absensi.perlu_buat else 'tombol-primer' }}">{{ ikon("unduh", "size-4") }}<span>Unduh semua (ZIP)</span></a>
+      {% endif %}
+      <button type="submit" formaction="{{ url_for('absensi_os.proses', absensi_id=absensi.id) }}"
+              class="tombol w-full {{ 'tombol-primer' if absensi.perlu_buat or not berkas else 'tombol-sekunder' }}"
+              data-tombol-progres="Membuat berkas…" {% if not isian.pegawai %}disabled{% endif %}>{{ ikon("dokumen-tulis", "size-4") }}<span>{{ "Buat ulang berkas" if berkas else "Buat berkas" }}</span></button>
+      <button type="submit" class="tombol tombol-sekunder w-full">Simpan saja</button>
+      <p class="text-sm text-redup" data-tanda-berubah hidden>Ada perubahan yang belum disimpan.</p>
+    </section>
+    <div class="grid gap-2">
+      {{ jejak(absensi) }}
+      <button type="submit" form="form-hapus" class="tombol tombol-teks -ml-3 justify-self-start text-bahaya-teks">{{ ikon("hapus", "size-4") }}<span>Hapus absensi</span></button>
+    </div>
+  </aside>
+</form>
+<form id="form-hapus" method="post" action="{{ url_for('absensi_os.hapus') }}"
+      data-konfirmasi="Hapus absensi {{ absensi.periode }} beserta semua berkasnya?" data-konfirmasi-judul="Hapus absensi" data-konfirmasi-tombol="Hapus">
+  {{ csrf_field() }}
+  <input type="hidden" name="absensi" value="{{ absensi.id }}">
+</form>
+{% endblock %}

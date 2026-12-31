@@ -1,8 +1,9 @@
-"""Konversi .docx -> .pdf TANPA paket Python tambahan.
+"""Konversi .docx (dan .xlsx buatan aplikasi) -> .pdf TANPA paket Python tambahan.
 
 Urutan pengonversi:
     1. Windows dengan Microsoft Word terpasang -> PowerShell + COM (Word dibuka SEKALI untuk semua berkas)
     2. LibreOffice (`soffice --headless`) -> Linux/Ubuntu, atau Windows tanpa Word
+Berkas .xlsx: Microsoft Excel dengan cara yang sama, lalu LibreOffice (Calc).
 Bila tidak ada keduanya, konversi dilewati dan pemanggil tetap memakai hasil Word.
 """
 import os
@@ -71,6 +72,14 @@ try {
 }
 """
 
+# Skrip yang sama untuk Excel (berkas .xlsx): yang berbeda hanya nama objek & argumen panggilannya
+SKRIP_EXCEL = SKRIP_WORD
+for _lama, _baru in (("'Word.Application'", "'Excel.Application'"), ("'DisplayAlerts' 0", "'DisplayAlerts' $false"),
+                     ("'Documents'", "'Workbooks'"), ("@($bagian[0], $false, $true)", "@($bagian[0], 0, $true)"),
+                     ("@($bagian[1], 17)", "@(0, $bagian[1])"), ("'Close' @(0)", "'Close' @($false)"),
+                     ("'Quit' @(0)", "'Quit' @()")):
+    SKRIP_EXCEL = SKRIP_EXCEL.replace(_lama, _baru)
+
 LOKASI_SOFFICE = [
     r"C:\Program Files\LibreOffice\program\soffice.exe",
     r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
@@ -92,16 +101,24 @@ def _batas_waktu(jumlah):
     return 90 + 30 * jumlah
 
 
-def word_tersedia():
-    """True bila Windows dan Microsoft Word terdaftar sebagai objek COM."""
+def _com_tersedia(progid):
+    """True bila Windows dan program Office itu terdaftar sebagai objek COM."""
     if os.name != "nt" or not shutil.which("powershell"):
         return False
     try:
         import winreg
-        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"Word.Application\CLSID"))
+        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, progid + r"\CLSID"))
         return True
     except OSError:
         return False
+
+
+def word_tersedia():
+    return _com_tersedia("Word.Application")
+
+
+def excel_tersedia():
+    return _com_tersedia("Excel.Application")
 
 
 def cari_soffice():
@@ -157,13 +174,13 @@ def _baca_galat_word(berkas_log):
     return pesan
 
 
-def _konversi_word(daftar, folder_kerja, pantau):
-    """Jalankan skrip Word. Mengembalikan daftar alasan kegagalan dari Word (boleh kosong)."""
+def _konversi_word(daftar, folder_kerja, pantau, skrip=SKRIP_WORD):
+    """Jalankan skrip Word (atau Excel). Mengembalikan daftar alasan kegagalannya (boleh kosong)."""
     berkas_daftar = folder_kerja / "daftar.txt"
     berkas_daftar.write_text(
         "\n".join(f"{d.resolve()}\t{d.with_suffix('.pdf').resolve()}" for d in daftar), encoding="utf-8")
     berkas_skrip = folder_kerja / "konversi.ps1"
-    berkas_skrip.write_text(SKRIP_WORD, encoding="utf-8-sig")
+    berkas_skrip.write_text(skrip, encoding="utf-8-sig")
     berkas_log = folder_kerja / "gagal.log"
     _jalankan(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                "-File", str(berkas_skrip), "-Daftar", str(berkas_daftar), "-Log", str(berkas_log)],
@@ -223,14 +240,20 @@ def konversi_ke_pdf(daftar_docx, folder_keluar, saat_progres=None):
     dipakai, galat, alasan = None, None, []
     with tempfile.TemporaryDirectory(prefix="superapp-pdf-") as tmp:
         kerja = Path(tmp)
-        if word_tersedia():
-            dipakai = "Microsoft Word"
+        excel = [d for d in daftar if d.suffix.lower() == ".xlsx"]
+        for berkas, ada, nama, skrip in (([d for d in daftar if d not in excel], word_tersedia, "Microsoft Word", SKRIP_WORD),
+                                         (excel, excel_tersedia, "Microsoft Excel", SKRIP_EXCEL)):
+            if not berkas or not ada():
+                continue
+            dipakai = nama if dipakai is None else f"{dipakai} + {nama}"
+            folder_office = kerja / nama
+            folder_office.mkdir()
             try:
-                alasan = _konversi_word(daftar, kerja, pantau_dengan("Microsoft Word"))
+                alasan += _konversi_word(berkas, folder_office, pantau_dengan(nama), skrip)
             except subprocess.TimeoutExpired:
-                galat = "Waktu konversi PDF lewat Microsoft Word habis."
+                galat = f"Waktu konversi PDF lewat {nama} habis."
             except OSError as e:
-                galat = f"Microsoft Word tidak dapat dijalankan ({e})."
+                galat = f"{nama} tidak dapat dijalankan ({e})."
         soffice = cari_soffice()
         if belum() and soffice:   # tanpa Word, atau Word gagal untuk sebagian berkas
             dipakai = "LibreOffice" if dipakai is None else f"{dipakai} + LibreOffice"

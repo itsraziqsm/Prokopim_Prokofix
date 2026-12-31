@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Absensi OS · {{ nama_aplikasi }}{% endblock %}
+
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Absensi OS", None)]) }}{% endblock %}
+{% block konten %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <h1>Absensi OS</h1>
+  <a href="{{ url_for('absensi_os.baru') }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Absensi baru</span></a>
+</div>
+
+{% if riwayat %}
+<form method="post" action="{{ url_for('absensi_os.hapus') }}"
+      data-konfirmasi="Hapus {n} absensi terpilih beserta semua berkasnya?"
+      data-konfirmasi-judul="Hapus absensi" data-konfirmasi-tombol="Hapus">
+  {{ csrf_field() }}
+  <div class="panel overflow-hidden p-0!">
+    <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label="Daftar absensi (geser untuk melihat semua kolom)">
+      <table class="w-full min-w-2xl border-collapse text-left text-sm">
+        <thead class="bg-permukaan-2 text-redup">
+          <tr>
+            <th scope="col" class="w-12 px-4 py-3"><input type="checkbox" class="size-4 accent-aksen" data-pilih-semua aria-label="Pilih semua absensi"></th>
+            <th scope="col" class="px-4 py-3 font-semibold">Bulan</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Hari kerja</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Pegawai</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Diubah</th>
+            <th scope="col" class="px-4 py-3 font-semibold">Berkas</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-garis">
+          {% for a in riwayat %}
+          <tr>
+            <td class="px-4 py-3"><input type="checkbox" name="absensi" value="{{ a.id }}" class="size-4 accent-aksen" data-pilih-item aria-label="Pilih absensi {{ a.periode }}"></td>
+            <td class="whitespace-nowrap px-4 py-3"><a href="{{ url_for('absensi_os.detail', absensi_id=a.id) }}" class="font-medium">{{ a.periode }}</a></td>
+            <td class="px-4 py-3 tabular-nums">{{ a.hari_kerja }}</td>
+            <td class="px-4 py-3 tabular-nums">{{ a.pegawai|selectattr("ikut")|list|length }}</td>
+            <td class="whitespace-nowrap px-4 py-3 text-redup">{{ a.diubah|waktu_singkat }}</td>
+            <td class="whitespace-nowrap px-4 py-2">
+              {% if a.jumlah_berkas %}
+              <a data-unduh href="{{ url_for('absensi_os.unduh_zip', absensi_id=a.id) }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh ZIP absensi {{ a.periode }}">{{ ikon("unduh", "size-4") }}<span>ZIP</span></a>
+              {% if a.perlu_buat %}<span class="lencana lencana-peringatan ml-1">Perlu dibuat ulang</span>{% endif %}
+              {% else %}<span class="text-redup">Belum dibuat</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="mt-4 flex flex-wrap items-center gap-3">
+    <button type="submit" class="tombol tombol-sekunder" data-perlu-pilihan>{{ ikon("hapus", "size-4") }}<span>Hapus terpilih</span></button>
+    <p class="text-sm text-redup" aria-live="polite"><span data-jumlah-dipilih>0</span> dipilih</p>
+  </div>
+</form>
+{% else %}
+<p class="text-redup">Belum ada absensi yang dibuat.</p>
+{% endif %}
+{% endblock %}

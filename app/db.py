@@ -387,6 +387,41 @@ CREATE TABLE IF NOT EXISTS presensi_berkas (
     UNIQUE (paket_id, jenis)
 );
 
+-- Kepegawaian > Absensi OS (pegawai outsourcing). Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
+-- Berkas di instance/data/absensi_os/<id>/ (folder dihitung dari id, tanpa kolom jalur).
+CREATE TABLE IF NOT EXISTS pegawai_os (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    nama    TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    dibuat  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE TABLE IF NOT EXISTS absensi_os (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengguna_id       INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,   -- pembuat
+    bulan             TEXT NOT NULL UNIQUE,         -- YYYY-MM: satu rekaman per bulan
+    libur             TEXT NOT NULL DEFAULT '[]',   -- JSON tanggal libur/cuti bersama selain Sabtu & Minggu
+    nomor             TEXT NOT NULL DEFAULT '',     -- sambungan "800/"
+    tanggal           TEXT NOT NULL DEFAULT '',     -- tanggal nota dinas (ISO; kosong = diisi tangan)
+    penandatangan_id  INTEGER REFERENCES spt_penandatangan(id) ON DELETE SET NULL,
+    penandatangan     TEXT NOT NULL DEFAULT '{}',   -- JSON salinan {jabatan, nama, pangkat, nip}
+    pegawai           TEXT NOT NULL DEFAULT '[]',   -- JSON salinan [{id, nama, ikut, sakit, izin, tanpa, keterangan}]
+    cuplikan          TEXT NOT NULL DEFAULT '',     -- bulan & nama pegawai (untuk pencarian)
+    status            TEXT NOT NULL DEFAULT 'sukses', -- sukses | sebagian (PDF gagal)
+    catatan           TEXT,
+    perlu_buat        INTEGER NOT NULL DEFAULT 1,   -- 1 = ada perubahan setelah berkas terakhir dibuat
+    dibuat            TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah            TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh       INTEGER
+);
+CREATE TABLE IF NOT EXISTS absensi_os_berkas (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    absensi_id  INTEGER NOT NULL REFERENCES absensi_os(id) ON DELETE CASCADE,
+    jenis       TEXT NOT NULL,                      -- nota | daftar | gabungan
+    nama_asli   TEXT,                               -- .docx | .xlsx
+    nama_pdf    TEXT,
+    dibuat      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (absensi_id, jenis)
+);
+
 -- Beranda & sidebar: alat yang disematkan pengguna, dan kapan terakhir halaman alat dibuka (modul_id = id registry)
 CREATE TABLE IF NOT EXISTS alat_sematan (
     pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,

@@ -99,6 +99,12 @@
              jumlah.penandatangan ~ " penandatangan" if jumlah.penandatangan else "Belum ada penandatangan") }}
     {% endif %}
 
+    {% if tab_sub.pegawai_os == tab and ada_absensi_os %}
+    {{ kartu("Daftar pegawai OS", url_for('utama.pengaturan_pegawai_os'), "pengguna",
+             "Nama pegawai outsourcing untuk Absensi OS.",
+             jumlah.pegawai_os ~ " pegawai" if jumlah.pegawai_os else "Belum ada pegawai") }}
+    {% endif %}
+
     {% if tab_sub.log == tab %}
     {{ kartu("Log proses", url_for('utama.log'), "riwayat", "Riwayat pekerjaan setiap alat beserta lokasi berkasnya.") }}
     {% endif %}

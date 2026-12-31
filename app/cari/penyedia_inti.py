@@ -6,7 +6,7 @@ from flask import current_app, url_for
 
 from .. import fitur
 from ..db import ambil_db
-from ..modules_registry import cari_modul, semua_modul
+from ..modules_registry import cari_modul, semua_modul, tersedia
 from ..peran import adalah_admin
 from ..waktu import waktu_singkat
 from . import kueri as modul_kueri
@@ -39,6 +39,9 @@ def _halaman_tetap():
          url_for("utama.pengaturan_penandatangan"), "pengaturan"),
         ("Akun", "Nama, kata sandi, dan keluar", "profil sandi password", url_for("auth.akun"), "pengguna"),
     ] + ([
+        ("Pengaturan › Daftar pegawai OS", "Nama pegawai outsourcing untuk Absensi OS", "os outsourcing alih daya absensi",
+         url_for("utama.pengaturan_pegawai_os"), "pengaturan"),
+    ] if tersedia("absensi_os") else []) + ([
         ("Kegiatan baru", "Arsip Lembur: tambah kegiatan", "liputan berita", url_for("arsip_liputan.baru"), "plus"),
     ] if fitur.boleh("arsip_liputan") else []) + ([   # halaman khusus Admin hanya ditawarkan kepada Admin
         ("Cadangan", "Buat dan unduh cadangan data", "backup", url_for("cadangan.index"), "cadangan"),

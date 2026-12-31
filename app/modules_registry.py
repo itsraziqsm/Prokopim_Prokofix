@@ -367,6 +367,27 @@ MODUL = [
             "Empat berkas sekali buat, unduh satuan atau ZIP",
         ],
     },
+    {
+        # Data bersama semua akun yang diberi fitur ini + Admin. BETA: tidak aktif di Deploy sampai status "siap"
+        "id": "absensi_os",
+        "nama": "Absensi OS",
+        "deskripsi": "Nota dinas, daftar hadir, dan rekap bulanan pegawai outsourcing.",
+        "tujuan": (
+            "Cukup pilih bulan, centang tanggal libur, dan isi yang tidak hadir, lalu nota dinas (Word A4) serta daftar "
+            "hadir dan rekap (Excel F4) dibuat sekaligus beserta PDF-nya."
+        ),
+        "ikon": "kalender",
+        "status": "beta",
+        "url": "/kepegawaian/absensi-os",
+        "url_baru": "/kepegawaian/absensi-os/baru",   # Alt+Shift+N di halaman alat ini
+        "urutan": 2,
+        "induk": "kepegawaian",
+        "rencana": [
+            "Tanggal libur dicentang di kalender, hari kerja dihitung otomatis",
+            "Pegawai diambil dari Daftar pegawai OS di Pengaturan",
+            "Nota dinas, daftar hadir, dan rekap sekali buat",
+        ],
+    },
 ]
 
 

@@ -459,7 +459,7 @@ class UjiFitur(DasarMultiAkun):
               "seragamkan_berkas": "/seragamkan", "materi_podcast": "/data/materi", "kontak_opd": "/data/kontak", "gabung_dokumen": "/utilitas/gabung",
               "perkecil_berkas": "/utilitas/perkecil", "boarding_pass": "/protokol/boarding-pass", "jadwal_kegiatan": "/protokol/jadwal",
               "kata_sambutan": "/protokol/kata-sambutan",
-              "presensi_mandiri": "/kepegawaian/presensi"}
+              "presensi_mandiri": "/kepegawaian/presensi", "absensi_os": "/kepegawaian/absensi-os"}
 
     def atur(self, *fitur, nama="citra"):
         return self.aksi(nama, aksi="fitur", **{f"fitur_{self.uid(nama)}": list(fitur)})

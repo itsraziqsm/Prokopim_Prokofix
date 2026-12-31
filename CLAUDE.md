@@ -68,7 +68,7 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url
                                anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berita), "Data" (id data_podcast, jangkar data: Materi Podcast, Kontak OPD [beta]), "Protokol" (id protokol:
                                Penggantian Boarding Pass, Jadwal Kegiatan, Kata Sambutan [beta]), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
-                               /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
+                               /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri], Absensi OS [beta]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
                                asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
@@ -664,6 +664,21 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
                                    SEMUA aksi menyimpan kalender hari="YYYY-MM-DD:masuk", pasangan foto_<fid>, dan foto baru), /hapus,
                                    /<id>/foto/<fid>, /<id>/lembar-foto/<4|6|9> ("Lihat": PDF foto di tab baru, mutu = PDF gabungan, tidak
                                    disimpan), /unduh/<berkas_id>/<docx|pdf>, POST /hapus (paket=<id>). Batas unggah di create_app
+  absensi_os/                    Fitur anak "Absensi OS" (id absensi_os, BETA) — blueprint "absensi_os" di /kepegawaian/absensi-os: paket bulanan pegawai
+                                 outsourcing = nota dinas (Word, A4) + Excel daftar hadir & rekap (F4 MENDATAR) + PDF masing-masing & gabungan. DATA BERSAMA
+                                 pemegang fitur + Admin (berkas.ALAT_TERBUKA; bentrok() dari jadwal_kegiatan). Satu rekaman per bulan (bulan UNIQUE).
+    pegawai.py                     tabel pegawai_os (nama saja) = Pengaturan › Daftar Nama › "Daftar pegawai OS" (/pengaturan/pegawai-os, rute di app/routes.py,
+                                   HANYA Admin mengubah; 404 & kartu hilang bila betanya mati lewat tersedia("absensi_os"))
+    teks.py                        murni: hari_kerja() = Senin–Jumat dikurangi libur yang dicentang; AWALAN_NOMOR "800/"; baris_jabatan()
+    templat.py                     python -m app.modul.kepegawaian.absensi_os.templat contoh.docx → app/templat_docx/absensi_os_nota.docx (contoh berisi NIP,
+                                   TIDAK di-commit; salah ketik kop dibetulkan)
+    excel.py                       .xlsx dari XML tanpa paket: Sabtu/Minggu/libur merah, kotak Pagi/Sore KOSONG untuk paraf, kertas 14 = Folio (kode Excel
+                                   terdekat dengan F4), tiap lembar kerja = satu halaman, > 16 pegawai = "Daftar Hadir 2"; Hadir/Tidak Hadir = rumus
+    layanan.py                     pegawai = salinan JSON (nama ikut Pengaturan selama masih terdaftar; pegawai baru ikut otomatis hanya sebelum berkas
+                                   dibuat); pas_f4() memotong PDF Folio jadi tepat 21 x 33 cm; PDF Excel lewat pemecah_spt/pdf.py (Excel COM [BELUM diuji di
+                                   Windows] / LibreOffice CALC — server perlu paket libreoffice-calc)
+app/templates/kepegawaian/absensi_os/ index, baru (pilih bulan), detail (kalender libur, tidak hadir, nota dinas; app.js bagian 43 form[data-absensi-os]
+                               menghitung hari kerja & hadir langsung)
 app/templates/kepegawaian/presensi/ index, baru, detail (pegawai, surat, berkas; dialog Tambah pegawai), pegawai (kalender + foto; app.js
                                bagian 36 form[data-presensi]: tanggal tiap foto dipilih lewat TOMBOL + MODAL #dialog-pasangan, BUKAN dropdown
                                (permintaan pengguna); modal hanya memuat presensi yang dicentang & belum punya foto; satu presensi =
@@ -739,6 +754,7 @@ app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat 
 app/templat_docx/spt.docx      TEMPLAT SPT berpenanda (hasil templat.py; ikut Cadangan seperti templat lain)
 app/templat_docx/daftar_hadir.docx  TEMPLAT Daftar Hadir Lembur (hasil templat_hadir.py; boleh disunting di Word, penanda tetap)
 app/templat_docx/jadwal_kegiatan.docx  TEMPLAT Jadwal Kegiatan (hasil protokol/jadwal_kegiatan/templat.py)
+app/templat_docx/absensi_os_nota.docx  TEMPLAT nota dinas Absensi OS (hasil kepegawaian/absensi_os/templat.py)
 app/templat_docx/boarding_pass.docx  TEMPLAT surat pengganti boarding pass (hasil protokol/boarding_pass/templat.py)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; juga fragmen /arsip/pohon), ui.html (makro), ikon.html (SVG)
@@ -772,6 +788,7 @@ instance/data/masukan/<id>/                    lampiran laporan bug & saran fitu
 instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
 instance/data/jadwal_kegiatan/<id>/            Word/PDF Jadwal Kegiatan
 instance/data/kata_sambutan/<id>/              Word/PDF Kata Sambutan
+instance/data/absensi_os/<id>/                 Word/Excel/PDF Absensi OS
 instance/data/presensi/<id>/{foto,hasil}/      foto timestamp (nama acak) & berkas paket Presensi
 instance/tmp/cetak/<token>/                    PDF sementara Ctrl+P (cetak.pdf + pemilik.json), > 1 jam dihapus
 instance/tmp/buat_ulang_lembur/<token>.json    status "Buat ulang Word terpilih" Arsip Lembur, > 24 jam dihapus
@@ -820,6 +837,8 @@ tests/test_alamat_lama.py      uji alamat lama -> baru (halaman, formulir, ungga
 tests/test_kontak_opd.py       uji Kontak OPD (nomor & pesan, impor, setelan, kirim/terkunci/jawaban, data bersama, Cari & Log tanpa nomor)
                                dan aturan BETA (UjiBeta: mati total di mode server); semua data fiktif
 tests/test_masukan.py          uji Laporkan Bug & Sarankan Fitur (isian, lampiran, log per akun, notifikasi, hak akses, email SMTP di-mock, mati di server)
+tests/test_absensi_os.py       uji Absensi OS (hari kerja, templat tanpa data contoh, Excel & PDF F4, daftar pegawai OS khusus Admin, bentrok, beta mati di
+                               server); semua data fiktif
 tests/test_presensi.py         uji Laporan Presensi Mandiri (teks, templat tanpa data contoh, tabel, PDF foto, tata letak LibreOffice, alur
                                web, terkunci/PDF gagal, milik pengguna, Cari, Arsip, Cadangan); semua data fiktif
 tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
@@ -847,7 +866,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Mekanisme: `BETA_AKTIF` di create_app (False bila `SUPERAPP_SERVER` terpasang) → blueprint tidak didaftarkan (404);
   `modules_registry.tersedia()` menyaring semua_modul()/cari_modul(), dan `fitur.boleh()` False → hilang dari Alat, Beranda,
   Cari, Buat baru, dan Atur fitur. Kode & tabel kosongnya tetap ikut tergabung. Fitur beta baru: blueprint = id modul,
-  dan jangan menautkan url_for fitur beta dari halaman fitur lain tanpa `boleh_fitur(id)`. Beta saat ini: `kontak_opd`, `kata_sambutan`, dan `app/masukan`
+  dan jangan menautkan url_for fitur beta dari halaman fitur lain tanpa `boleh_fitur(id)`. Beta saat ini: `kontak_opd`, `kata_sambutan`, `absensi_os`, dan `app/masukan`
   (bukan modul registry: dijaga langsung lewat `BETA_AKTIF`).
 - **Id modul**: huruf kecil dengan tanda hubung/garis bawah (mis. `pemecah_spt`); id yang sama dipakai di `catat()`
   agar nama modul tampil di tabel Log. Modul siap: `status="siap"`, `url` diisi (mis. `/spt`).

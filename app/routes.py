@@ -16,7 +16,8 @@ from .auth import jalur_lokal_aman
 from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
-from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul
+from .modul.kepegawaian.absensi_os import pegawai as daftar_os
+from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul, tersedia
 from .peran import PERAN, adalah_admin, label as label_peran, tolak_bukan_admin
 from .ringkasan import perlu_cadangan
 from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
@@ -273,6 +274,7 @@ SUB_PENGATURAN = {
     "penandatangan": ("Penandatangan SPT", "pengaturan/penandatangan.html",
                       lambda: {"penandatangan": pengaturan_spt.daftar_penandatangan(),
                                "petugas_pilihan": pengaturan_spt.pilihan_petugas_ttd()}),
+    "pegawai_os": ("Daftar pegawai OS", "pengaturan/pegawai_os.html", lambda: {"pegawai_os": daftar_os.daftar()}),
 }
 
 
@@ -285,6 +287,7 @@ TAB_SUB = {
     "tampilan": "umum", "akun": "umum",
     "arsip_lembur": "lembur", "cari_berita": "lembur",
     "tokoh": "daftar-nama", "petugas": "daftar-nama", "penandatangan": "daftar-nama",
+    "pegawai_os": "daftar-nama",
     "log": "sistem", "pengguna": "sistem", "cadangan": "sistem", "surel": "sistem",
 }
 KUNCI_TAB_SESI = "tab_pengaturan"   # tab terakhir yang dibuka (cookie sesi Flask; bukan data rahasia)
@@ -366,7 +369,9 @@ def pengaturan():
         jumlah={"sumber": hitung("SELECT COUNT(*) FROM sumber_cari WHERE aktif = 1"),
                 "tokoh": hitung("SELECT COUNT(*) FROM tokoh"),
                 "petugas": hitung("SELECT COUNT(*) FROM spt_petugas WHERE aktif = 1"),
-                "penandatangan": hitung("SELECT COUNT(*) FROM spt_penandatangan")},
+                "penandatangan": hitung("SELECT COUNT(*) FROM spt_penandatangan"),
+                "pegawai_os": hitung("SELECT COUNT(*) FROM pegawai_os")},
+        ada_absensi_os=tersedia("absensi_os"),
         simpan_otomatis=layanan_lembur.simpan_otomatis_aktif(),
         perlu_cadangan=adalah_admin() and perlu_cadangan(datetime.now()))
 
@@ -628,6 +633,62 @@ def aksi_petugas(petugas_id):
     else:
         abort(400)
     return _ke(".pengaturan_petugas")
+
+
+# ---------- Daftar pegawai OS (dipakai alat Absensi OS; ikut mati bersama alatnya selama masih beta) ----------
+def _pegawai_os_tersedia():
+    if not tersedia("absensi_os"):
+        abort(404)
+
+
+@bp.route("/pengaturan/pegawai-os")
+def pengaturan_pegawai_os():
+    _pegawai_os_tersedia()
+    return _halaman_sub("pegawai_os")
+
+
+@bp.route("/pengaturan/pegawai-os", methods=["POST"])
+def tambah_pegawai_os():
+    """Satu nama per baris; nama yang sudah ada dilewati."""
+    _pegawai_os_tersedia()
+    isian = request.form.get("nama_os_baru", "")
+    try:
+        masuk, lewat = daftar_os.tambah(isian)
+    except pengaturan_spt.GalatIsian as e:
+        return _halaman_sub("pegawai_os", galat=_galat_berakhiran(e.galat, "_os_baru"), isian={"nama_os_baru": isian},
+                            status_kode=400)
+    if masuk:
+        log_proses.catat("absensi_os", "Tambah pegawai OS", detail=", ".join(masuk)[:300])
+        flash(f"“{masuk[0]}” ditambahkan." if len(masuk) == 1 else f"{len(masuk)} pegawai OS ditambahkan.", "sukses")
+    if lewat:
+        flash("Sudah ada di daftar: " + ", ".join(lewat[:5]) + (f" dan {len(lewat) - 5} lainnya" if len(lewat) > 5 else "") + ".", "info")
+    return _ke(".pengaturan_pegawai_os")
+
+
+@bp.route("/pengaturan/pegawai-os/<int:pegawai_id>", methods=["POST"])
+def aksi_pegawai_os(pegawai_id):
+    """aksi = simpan (nama_os_<id>) | hapus. Absensi yang sudah tersimpan tidak kehilangan pegawainya."""
+    _pegawai_os_tersedia()
+    entri = daftar_os.ambil(pegawai_id)
+    if entri is None:
+        abort(404)
+    aksi, kolom = request.form.get("aksi", ""), f"nama_os_{pegawai_id}"
+    if aksi == "simpan":
+        try:
+            nama = daftar_os.ubah(pegawai_id, request.form.get(kolom, ""))
+        except pengaturan_spt.GalatIsian as e:
+            flash(f"“{entri['nama']}” belum disimpan.", "galat")
+            return _halaman_sub("pegawai_os", galat={kolom: e.galat["nama"]}, isian={kolom: request.form.get(kolom, "")},
+                                status_kode=400)
+        log_proses.catat("absensi_os", "Ubah pegawai OS", detail=nama)
+        flash(f"“{nama}” disimpan.", "sukses")
+    elif aksi == "hapus":
+        daftar_os.hapus(pegawai_id)
+        log_proses.catat("absensi_os", "Hapus pegawai OS", detail=entri["nama"])
+        flash(f"“{entri['nama']}” dihapus dari daftar. Absensi yang sudah dibuat tidak berubah.", "sukses")
+    else:
+        abort(400)
+    return _ke(".pengaturan_pegawai_os")
 
 
 @bp.route("/pengaturan/penandatangan", methods=["POST"])
