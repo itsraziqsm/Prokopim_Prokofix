@@ -634,7 +634,8 @@ app/templates/protokol/kata_sambutan/ index, form (app.js bagian 42 form[data-ed
   surat_disposisi/               Fitur anak "Surat Disposisi" (id surat_disposisi, BETA) — blueprint "surat_disposisi" di /protokol/surat-disposisi: mengisi
                                  LEMBAR DISPOSISI F5 yang garis & judul kolomnya SUDAH tercetak → hasil HANYA isi kolom. "Diajukan/Diteruskan" dan
                                  "Instruksi/Informasi" = tulisan tangan (tanpa isian). DATA BERSAMA pemegang fitur + Admin (berkas.ALAT_TERBUKA; bentrok()).
-    lembar.py                      murni, SATU sumber: KOLOM (letak cm, diukur dari pindaian formulir kosong), LEBAR_HURUF, bagi_baris() (baris dibagi
+    lembar.py                      murni, SATU sumber: KOLOM (letak cm, diukur dari pindaian formulir kosong), GESER (kertas asli bukan F5 murni: isi Word/PDF digeser 6 mm ke kanan & 6 mm ke bawah,
+                                   hasil ukur pengguna; pratinjau tidak digeser), AMAN (teks WAJIB >= 2 mm dari garis & judul, diuji per piksel), LEBAR_HURUF, bagi_baris() (baris dibagi
                                    SENDIRI, bukan oleh Word; nomor surat patah setelah "/" atau "-"), tidak_muat() = kolom kelebihan DITOLAK (400) + saran ukuran
     dokumen.py                     Word: satu paragraf berbingkai (w:framePr, terkunci ke tepi kertas) per kolom, ganti baris ditulis eksplisit
     layanan.py, routes.py          tabel surat_disposisi (satu kolom per isian), berkas instance/data/surat_disposisi/<id>/; rute seperti Kata Sambutan

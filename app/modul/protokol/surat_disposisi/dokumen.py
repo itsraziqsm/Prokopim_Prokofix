@@ -44,7 +44,7 @@ def buat_word(tujuan, isian):
         kiri, atas, lebar, tinggi = lembar.area(k)
         bingkai = OxmlElement("w:framePr")
         for nama, nilai in (("w", _twip(lebar + _LONGGAR)), ("h", _twip(tinggi)), ("hRule", "exact"), ("hSpace", "0"), ("wrap", "around"),
-                            ("vAnchor", "page"), ("hAnchor", "page"), ("x", _twip(kiri)), ("y", _twip(atas))):
+                            ("vAnchor", "page"), ("hAnchor", "page"), ("x", _twip(kiri + lembar.GESER[0])), ("y", _twip(atas + lembar.GESER[1]))):
             bingkai.set(qn(f"w:{nama}"), nilai)
         par._p.get_or_add_pPr().insert_element_before(bingkai, "w:widowControl", "w:spacing", "w:ind", "w:jc", "w:rPr")
         for i, teks in enumerate(baris):

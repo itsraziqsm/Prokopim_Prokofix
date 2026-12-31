@@ -7,9 +7,14 @@ memberi tahu sebelum dicetak bahwa sebuah kolom tidak muat lagi.
 import re
 
 KERTAS = (16.5, 21.0)                       # cm, F5 tegak
-JARAK = 0.15                                # cm, dari garis kolom ke teks
+# Kertas formulir yang dipakai bukan F5 murni: hasil cetak jatuh 6 mm terlalu ke atas & ke kiri (diukur pengguna), jadi isi
+# Word/PDF digeser sebanyak ini (cm: ke kanan, ke bawah). Pratinjau tetap menunjukkan letaknya di formulir.
+GESER = (0.6, 0.6)
+# Batas aman 2 mm dari teks ke garis & judul kolom di segala arah: selisih kertas s.d. 2 mm tidak menyentuh apa pun (dijaga uji)
+AMAN = 0.2
+JARAK = AMAN + 0.03                         # cm, dari tengah garis kolom ke teks (0,03 = setengah tebal garis)
 # Tinggi area teks (cm dari tepi atas): di bawah judul kolom yang sudah tercetak sampai di atas garis berikutnya
-_BARIS1, _PERIHAL, _BARIS2 = (2.3, 3.82), (4.95, 6.83), (7.5, 9.54)
+_BARIS1, _PERIHAL, _BARIS2 = (2.3, 3.65), (4.98, 6.66), (7.6, 9.39)
 # id: (label, garis kiri, garis kanan, (atas, bawah), tebal, maks. huruf, boleh beberapa baris). Diukur dari hasil pindai
 # formulir kosong. "Diajukan / Diteruskan" dan "Instruksi / Informasi" sengaja tidak ada: ditulis tangan.
 KOLOM = {
@@ -17,7 +22,7 @@ KOLOM = {
     "kode": ("Kode", 4.60, 7.68, _BARIS1, True, 100, False),
     "nomor_urut": ("Nomor Urut", 7.68, 11.29, _BARIS1, True, 100, False),
     "tgl_penyelesaian": ("Tgl. Penyelesaian", 11.29, 14.93, _BARIS1, False, 100, False),
-    "perihal": ("Perihal / Isi Ringkas", 2.41, 14.93, _PERIHAL, False, 1000, True),
+    "perihal": ("Perihal / Isi Ringkas", 2.33, 14.93, _PERIHAL, False, 1000, True),
     "asal": ("Asal Surat", 2.06, 6.48, _BARIS2, True, 300, True),
     "tanggal": ("Tanggal", 6.48, 9.10, _BARIS2, False, 100, False),
     "nomor": ("Nomor", 9.10, 11.67, _BARIS2, False, 150, False),

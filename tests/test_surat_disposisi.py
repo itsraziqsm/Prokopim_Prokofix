@@ -1,5 +1,5 @@
 """Uji Surat Disposisi (kelompok Protokol, beta): pembagian baris & pemeriksaan muat (server = app.js), Word hanya berisi isi
-kolom, letak kata di PDF (tiap kolom di dalam areanya, bagian tulisan tangan kosong), alur web, data bersama, Cari, Arsip,
+kolom, letak kata di PDF (tiap kolom di dalam areanya setelah digeser, minimal 2 mm dari garis & judul, bagian tulisan tangan kosong), alur web, data bersama, Cari, Arsip,
 Cadangan. Semua data fiktif.
 Jalankan: python -m unittest -v tests.test_surat_disposisi"""
 import json
@@ -11,6 +11,8 @@ import unittest
 import zipfile
 from pathlib import Path
 from unittest import mock
+
+from PIL import Image, ImageChops, ImageFilter
 
 from app.cadangan import basisdata
 from app.modul.arsip_liputan import buka_word as bw
@@ -46,7 +48,7 @@ class UjiLembar(unittest.TestCase):
 
     def test_tidak_muat(self):
         self.assertEqual(lembar.tidak_muat(isian(**CONTOH)), {})
-        galat = lembar.tidak_muat(isian(**{**CONTOH, "nomor": "500.13.3/12345678/DISCONTOH/SEKRE/XII/2026/TAMBAHAN"}, ukuran=14))
+        galat = lembar.tidak_muat(isian(**{**CONTOH, "nomor": "500.13.3/1234/DISCON/SEKRE/XII/2026"}, ukuran=14))
         self.assertEqual(list(galat), ["nomor"])
         self.assertIn("pakai ukuran huruf", galat["nomor"])
         self.assertTrue(lembar.tidak_muat(isian(perihal="kata " * 200))["perihal"].endswith("Ringkas isinya."))
@@ -95,14 +97,18 @@ class UjiDokumen(unittest.TestCase):
     @unittest.skipUnless(pdf.pengonversi_tersedia() and shutil.which("pdftotext"), "LibreOffice/pdftotext tidak tersedia")
     def test_letak_di_pdf(self):
         """Tiap kolom diisi sampai penuh: selalu satu halaman, setiap kata di dalam area kolomnya, jumlah baris sesuai hitungan."""
-        jalur, isi = [], {}
+        jalur, isi, (gx, gy) = [], {}, lembar.GESER
+        with Image.open(AKAR / "app/static/img/lembar-disposisi.png") as g:
+            formulir_kosong = g.convert("L").resize((1650, 2100))                 # 100 px/cm
+        # Garis & judul kolom dilebarkan AMAN ke segala arah (dikurangi 0,1 mm = ketelitian piksel)
+        terlarang = formulir_kosong.point(lambda v: 255 if v < 128 else 0).filter(ImageFilter.MaxFilter(2 * round(lembar.AMAN * 100 - 1) + 1))
         for h in lembar.LEBAR_HURUF:
-            for u in (8, 11, 14):
+            for u in (8, 10, 11, 14):
                 data = {}
                 for i, k in enumerate(lembar.KOLOM):
                     teks = ""                                                  # kata bertanda kolom: K<i>
-                    while len(lembar.bagi_baris(f"{teks} K{i}Wim".strip(), k, h, u)) <= lembar.muat(k, u):
-                        teks = f"{teks} K{i}Wim".strip()
+                    while len(lembar.bagi_baris(f"{teks} K{i}Wjg".strip(), k, h, u)) <= lembar.muat(k, u):
+                        teks = f"{teks} K{i}Wjg".strip()
                     data[k] = teks
                 j = self.folder / f"{h[:5]}{u}.docx"
                 isi[j] = isian(**data, huruf=h, ukuran=u)
@@ -118,6 +124,7 @@ class UjiDokumen(unittest.TestCase):
                         re.findall(r'xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<', xml)]
                 for i, k in enumerate(lembar.KOLOM):
                     kiri, atas, lebar, tinggi = lembar.area(k)
+                    kiri, atas = kiri + gx, atas + gy
                     milik = [c for c, t in kata if t.startswith(f"K{i}")]
                     self.assertEqual(len(milik), len(isi[j][k].split()), k)
                     self.assertGreaterEqual(min(c[0] for c in milik), kiri - 0.03, k)
@@ -126,6 +133,11 @@ class UjiDokumen(unittest.TestCase):
                     self.assertLess(min(c[1] for c in milik), atas + 0.15, k)
                     self.assertLessEqual(max(c[3] for c in milik), atas + tinggi + 0.08, k)
                     self.assertEqual(len({round(c[1], 1) for c in milik}), len(lembar.bagi_baris(isi[j][k], k, isi[j]["huruf"], isi[j]["ukuran"])), k)
+                subprocess.run(["pdftoppm", "-r", "254", "-gray", "-singlefile", str(j.with_suffix(".pdf")), str(j.with_suffix(""))], check=True)
+                with Image.open(j.with_suffix(".pgm")) as g:
+                    tinta = ImageChops.offset(g.convert("L").point(lambda v: 255 if v < 128 else 0), -round(gx * 100), -round(gy * 100))
+                sentuh = ImageChops.multiply(tinta.crop((0, 0, 1650, 2100)), terlarang).getbbox()
+                self.assertIsNone(sentuh, f"teks < 2 mm dari garis/judul di {sentuh}")
 
 
 # ====================== Web ======================
