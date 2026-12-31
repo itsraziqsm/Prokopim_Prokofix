@@ -1,0 +1,43 @@
+{#- Makro isian formulir masukan. k = isian.Kolom (label, wajib, maks, pilihan); label bertanda "(opsional)" bila tidak wajib. -#}
+{% macro _label(k) -%}{{ k.label }}{% if not k.wajib %} <span class="font-normal text-redup">(opsional)</span>{% endif %}{%- endmacro %}
+
+{% macro _galat(nama, galat) -%}{% if galat %}<p id="g-{{ nama }}" class="galat-field">{{ galat }}</p>{% endif %}{%- endmacro %}
+
+{% macro _atribut(k, galat) -%}
+id="f-{{ k.nama }}" name="{{ k.nama }}" maxlength="{{ k.maks }}" {% if k.wajib %}required{% endif %} data-ringkas="{{ k.label }}"
+{%- if galat %} aria-invalid="true" aria-describedby="g-{{ k.nama }}"{% endif %}
+{%- endmacro %}
+
+{% macro teks(k, isian, galat, contoh="", daftar=None) -%}
+<div>
+  <label for="f-{{ k.nama }}" class="label">{{ _label(k) }}</label>
+  <input type="text" class="input" value="{{ isian[k.nama] or '' }}" placeholder="{{ contoh }}" autocomplete="off"
+         {% if daftar %}list="{{ daftar }}"{% endif %} {{ _atribut(k, galat[k.nama]) }}>
+  {{ _galat(k.nama, galat[k.nama]) }}
+</div>
+{%- endmacro %}
+
+{% macro area(k, isian, galat, contoh="", baris=4) -%}
+<div>
+  <label for="f-{{ k.nama }}" class="label">{{ _label(k) }}</label>
+  <textarea class="input" rows="{{ baris }}" placeholder="{{ contoh }}" {{ _atribut(k, galat[k.nama]) }}>
+{{ isian[k.nama] or '' }}</textarea>
+  {{ _galat(k.nama, galat[k.nama]) }}
+</div>
+{%- endmacro %}
+
+{#- Pilihan tunggal sebagai kotak yang bisa diklik (radio asli di dalamnya) -#}
+{% macro pilihan(k, isian, galat) -%}
+<fieldset class="min-w-0" data-ringkas="{{ k.label }}" {% if galat[k.nama] %}aria-describedby="g-{{ k.nama }}"{% endif %}>
+  <legend class="label">{{ _label(k) }}</legend>
+  <div class="flex flex-wrap gap-2">
+    {% for nilai, label in k.pilihan.items() %}
+    <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-garis-kuat bg-permukaan px-3 py-2 text-sm font-medium transition-colors hover:bg-permukaan-2 has-checked:border-aksen has-checked:bg-aksen-lembut">
+      <input type="radio" name="{{ k.nama }}" value="{{ nilai }}" class="size-4 accent-aksen" required
+             {% if isian[k.nama] == nilai %}checked{% endif %} {% if galat[k.nama] %}aria-invalid="true"{% endif %}><span>{{ label }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  {{ _galat(k.nama, galat[k.nama]) }}
+</fieldset>
+{%- endmacro %}

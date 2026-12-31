@@ -24,7 +24,7 @@ from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
 bp = Blueprint("utama", __name__)
 
 # Nama tampilan untuk sumber log yang bukan modul
-NAMA_SUMBER_LOG = {"akun": "Akun", "sistem": "Sistem", "cadangan": "Cadangan"}
+NAMA_SUMBER_LOG = {"akun": "Akun", "sistem": "Sistem", "cadangan": "Cadangan", "masukan": "Masukan"}
 
 
 def nama_sumber(modul_id):
@@ -275,7 +275,7 @@ TAB_SUB = {
     "tampilan": "umum", "akun": "umum",
     "arsip_lembur": "lembur", "cari_berita": "lembur",
     "tokoh": "daftar-nama", "petugas": "daftar-nama", "penandatangan": "daftar-nama",
-    "log": "sistem", "pengguna": "sistem", "cadangan": "sistem",
+    "log": "sistem", "pengguna": "sistem", "cadangan": "sistem", "surel": "sistem",
 }
 KUNCI_TAB_SESI = "tab_pengaturan"   # tab terakhir yang dibuka (cookie sesi Flask; bukan data rahasia)
 

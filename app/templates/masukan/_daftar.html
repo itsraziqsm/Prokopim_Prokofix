@@ -1,0 +1,38 @@
+{#- Daftar masukan (Kiriman saya & Notifikasi). untuk_admin: nama pengirim + tanda belum dibaca. -#}
+{% from "komponen/ikon.html" import ikon %}
+{% from "komponen/ui.html" import lencana %}
+{% macro daftar_masukan(baris, status, jenis, untuk_admin=false) -%}
+<ul role="list" class="panel divide-y divide-garis p-0! sm:p-0!">
+  {% for m in baris %}
+  {% set baru = untuk_admin and not m.dibaca %}
+  <li>
+    <a href="{{ url_for('masukan.rincian', masukan_id=m.id) }}"
+       class="flex items-start gap-3 px-4 py-3.5 text-teks no-underline transition-colors hover:bg-permukaan-2 sm:px-5">
+      <span class="mt-0.5 {{ 'text-aksen' if baru or not untuk_admin else 'text-redup' }}">{{ ikon("bug" if m.jenis == "bug" else "ide", "size-5") }}</span>
+      <span class="min-w-0 flex-1">
+        <span class="block wrap-anywhere {{ 'font-semibold' if baru or not untuk_admin }}">{{ m.judul }}{% if baru %}<span class="sr-only"> (belum dibaca)</span>{% endif %}</span>
+        <span class="block text-sm text-redup wrap-anywhere">{{ jenis[m.jenis] }} #{{ m.id }}
+          {%- if untuk_admin %} · {{ m.nama_pengirim or "akun terhapus" }}{% endif %} · {{ m.dibuat|waktu_singkat }}
+          {%- if m.kegentingan == "tinggi" %} · <strong class="font-semibold text-bahaya-teks">Kegentingan tinggi</strong>{% endif %}
+          {%- if untuk_admin and m.surel == "gagal" %} · <strong class="font-semibold text-bahaya-teks">Email gagal</strong>{% endif %}</span>
+        {% if m.balasan and not untuk_admin %}<span class="mt-1 block truncate text-sm">Balasan: {{ m.balasan }}</span>{% endif %}
+      </span>
+      <span class="flex shrink-0 items-center gap-2">
+        {{ lencana(status[m.status][1], status[m.status][0]) }}
+        {% if untuk_admin %}<span class="size-2 rounded-full {{ 'bg-aksen' if baru }}" aria-hidden="true"></span>{% endif %}
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+
+{% macro halaman(hal, jumlah, url_ke) -%}
+{% if jumlah > 1 %}
+<nav aria-label="Halaman" class="mt-4 flex items-center justify-between gap-3 text-sm">
+  {% if hal > 1 %}<a class="tombol tombol-sekunder" href="{{ url_ke(hal - 1) }}">Sebelumnya</a>{% else %}<span></span>{% endif %}
+  <span class="text-redup">Halaman {{ hal }} dari {{ jumlah }}</span>
+  {% if hal < jumlah %}<a class="tombol tombol-sekunder" href="{{ url_ke(hal + 1) }}">Berikutnya</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}

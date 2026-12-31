@@ -395,6 +395,37 @@ CREATE TABLE IF NOT EXISTS akses_fitur (
     PRIMARY KEY (pengguna_id, modul)
 );
 
+-- Masukan pengguna (app/masukan/): laporan bug & saran fitur. isian = JSON kolom formulir; catatan = log teknis
+-- (laporan bug saja); surel = status email: mati (belum diatur) | antre | terkirim | gagal.
+CREATE TABLE IF NOT EXISTS masukan (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    jenis        TEXT NOT NULL,                       -- bug | fitur
+    pengguna_id  INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,
+    judul        TEXT NOT NULL,
+    isian        TEXT NOT NULL DEFAULT '{}',
+    catatan      TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL DEFAULT 'baru',        -- baru | diproses | selesai | ditolak
+    balasan      TEXT NOT NULL DEFAULT '',
+    surel        TEXT NOT NULL DEFAULT 'mati',
+    surel_galat  TEXT,
+    dibuat       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh  INTEGER
+);
+CREATE TABLE IF NOT EXISTS masukan_lampiran (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    masukan_id   INTEGER NOT NULL REFERENCES masukan(id) ON DELETE CASCADE,
+    nama_asli    TEXT NOT NULL,
+    berkas       TEXT NOT NULL,                       -- nama acak di instance/data/masukan/<masukan_id>/
+    ukuran       INTEGER NOT NULL DEFAULT 0
+);
+-- Notifikasi Admin: baris ada = masukan sudah dibuka akun itu
+CREATE TABLE IF NOT EXISTS masukan_dibaca (
+    masukan_id   INTEGER NOT NULL REFERENCES masukan(id) ON DELETE CASCADE,
+    pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    PRIMARY KEY (masukan_id, pengguna_id)
+);
+
 -- Pengaturan aplikasi sederhana (nama -> nilai), mis. akun Instagram Prokopim.
 -- (Jangan menamai kolom "kunci": uji Cadangan memastikan tak ada kunci/sandi cadangan di database.)
 CREATE TABLE IF NOT EXISTS pengaturan (
@@ -549,4 +580,6 @@ def siapkan_db(app):
         # Proses latar tidak bertahan bila aplikasi dimatikan; tandai batch yang tertinggal
         db.execute("UPDATE spt_batch SET status = 'gagal', tahap = NULL, "
                    "catatan = 'Proses terhenti karena aplikasi ditutup sebelum selesai.' WHERE status = 'proses'")
+        db.execute("UPDATE masukan SET surel = 'gagal', surel_galat = 'Aplikasi ditutup sebelum email terkirim.' "
+                   "WHERE surel = 'antre'")
         db.commit()

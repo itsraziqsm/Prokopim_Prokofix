@@ -118,7 +118,7 @@ def create_app(konfigurasi=None, instance_path=None):
     from . import db
     db.siapkan_db(app)
 
-    from . import alamat_lama, auth, cadangan, fitur, kelola_akun, peran, progres, routes
+    from . import alamat_lama, auth, cadangan, fitur, kelola_akun, masukan, peran, progres, routes
     from .cari import routes as cari_routes
     from .modul import arsip_liputan, buat_spt, data_podcast, kepegawaian, pemecah_spt, protokol, seragamkan_berkas, utilitas
 
@@ -133,6 +133,8 @@ def create_app(konfigurasi=None, instance_path=None):
         "presensi_mandiri.simpan_pegawai": kepegawaian.presensi.routes.BATAS_UNGGAH,
         "utama.impor_petugas": routes.BATAS_IMPOR_PETUGAS,
         "auth.simpan_profil": auth.foto_profil.MAKS_BYTE + 1 * 1024 * 1024,
+        "masukan.bug": masukan.routes.BATAS_UNGGAH,
+        "masukan.saran": masukan.routes.BATAS_UNGGAH,
         "kontak_opd.impor": data_podcast.kontak.routes.BATAS_IMPOR,
     }
 
@@ -153,6 +155,9 @@ def create_app(konfigurasi=None, instance_path=None):
     app.register_blueprint(routes.bp)
     app.register_blueprint(cadangan.bp)          # halaman sistem (sidebar), bukan modul registry
     app.register_blueprint(cari_routes.bp)       # pencarian global (sidebar + Ctrl+F/Ctrl+K)
+    if app.config["BETA_AKTIF"]:                 # Laporkan Bug & Sarankan Fitur (beta): di server tidak ada sama sekali
+        masukan.catatan_galat.pasang(app)
+        app.register_blueprint(masukan.bp)
     app.register_blueprint(alamat_lama.bp)       # alamat yang sudah diganti -> alamat baru
     app.register_blueprint(pemecah_spt.bp)
     app.register_blueprint(arsip_liputan.bp)

@@ -5,16 +5,17 @@
 {% block judul %}Panduan · {{ nama_aplikasi }}{% endblock %}
 
 {% block konten %}
-<header class="mb-6 flex items-center gap-3">
+<header class="mb-6 flex flex-wrap items-center gap-3">
   <span class="text-aksen">{{ ikon("buku", "size-7") }}</span>
-  <div>
+  <div class="min-w-0 flex-1 basis-64">
     <h1>Bagaimana kami bisa membantu?</h1>
     <p class="text-redup">Pelajari fungsi tiap alat, tonton tutorial singkat, atau hubungi kami.</p>
   </div>
+  {% if config.BETA_AKTIF %}<a href="{{ url_for('masukan.kiriman') }}" class="tombol tombol-sekunder">Kiriman saya</a>{% endif %}
 </header>
 
-{#- Tiga kartu kontak. Sarankan Fitur & Laporkan Bug: mekanismenya menyusul (tanpa tombol palsu);
-    berstatus BETA, jadi tidak tampil di server (BETA_AKTIF=False) seperti fitur beta lain. -#}
+{#- Tiga kartu kontak. Sarankan Fitur & Laporkan Bug (app/masukan) berstatus BETA, jadi tidak tampil di server
+    (BETA_AKTIF=False) seperti fitur beta lain. -#}
 <div class="mb-6 grid gap-4 {{ 'md:grid-cols-3' if config.BETA_AKTIF }}">
   {% if config.BETA_AKTIF %}
   <div class="panel flex flex-col gap-2">
@@ -22,7 +23,8 @@
       {{ lencana("pengembangan", "Beta") }}</span>
     <h2 class="text-lg">Sarankan Fitur Baru</h2>
     <p class="text-sm text-redup">Usulkan fitur atau alat baru yang Anda butuhkan untuk pekerjaan sehari-hari.</p>
-    <span class="mt-auto pt-1 text-sm font-medium text-redup">Segera hadir</span>
+    <a href="{{ url_for('masukan.saran') }}" class="mt-auto inline-flex items-center gap-1.5 self-start pt-1 font-medium text-aksen no-underline hover:underline">
+      Tulis saran {{ ikon("chevron-kanan", "size-4") }}</a>
   </div>
 
   <div class="panel flex flex-col gap-2">
@@ -30,7 +32,8 @@
       {{ lencana("pengembangan", "Beta") }}</span>
     <h2 class="text-lg">Laporkan Bug</h2>
     <p class="text-sm text-redup">Temukan kesalahan atau tampilan yang keliru? Laporkan agar bisa segera diperbaiki.</p>
-    <span class="mt-auto pt-1 text-sm font-medium text-redup">Segera hadir</span>
+    <a href="{{ url_for('masukan.bug') }}" class="mt-auto inline-flex items-center gap-1.5 self-start pt-1 font-medium text-aksen no-underline hover:underline">
+      Buat laporan {{ ikon("chevron-kanan", "size-4") }}</a>
   </div>
   {% endif %}
 

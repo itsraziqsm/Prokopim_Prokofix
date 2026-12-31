@@ -2,7 +2,7 @@
 
 Halaman "Cadangan" hanya dicari sebagai TAUTAN halaman: isi cadangan, kunci, dan data sandi tidak pernah dicari.
 """
-from flask import url_for
+from flask import current_app, url_for
 
 from .. import fitur
 from ..db import ambil_db
@@ -13,7 +13,7 @@ from . import kueri as modul_kueri
 from .registri import Penyedia, buat_hasil, jalankan, rangkum, url_hasil
 
 PER_HALAMAN_LOG = 20   # sama dengan routes.PER_HALAMAN_LOG (halaman Log)
-NAMA_SUMBER_LOG = {"akun": "Akun", "sistem": "Sistem", "cadangan": "Cadangan"}
+NAMA_SUMBER_LOG = {"akun": "Akun", "sistem": "Sistem", "cadangan": "Cadangan", "masukan": "Masukan"}
 
 
 # ---------- Halaman & menu ----------
@@ -44,6 +44,20 @@ def _halaman_tetap():
         ("Cadangan", "Buat dan unduh cadangan data", "backup", url_for("cadangan.index"), "cadangan"),
         ("Pengaturan › Pengguna", "Akun pegawai, peran, kata sandi sementara", "akun user role peran admin",
          url_for("kelola_akun.index"), "pengguna"),
+    ] if adalah_admin() else []) + _halaman_masukan()
+
+
+def _halaman_masukan():
+    """Laporkan Bug & Sarankan Fitur (beta; alamatnya tidak ada di server)."""
+    if not current_app.config["BETA_AKTIF"]:
+        return []
+    return [
+        ("Laporkan Bug", "Laporkan kesalahan aplikasi", "error galat rusak", url_for("masukan.bug"), "tanya-jawab"),
+        ("Sarankan Fitur Baru", "Usulkan fitur atau alat baru", "ide usul masukan", url_for("masukan.saran"), "tanya-jawab"),
+        ("Kiriman saya", "Laporan dan saran yang pernah dikirim", "status laporan bug saran", url_for("masukan.kiriman"), "tanya-jawab"),
+    ] + ([
+        ("Notifikasi", "Laporan bug dan saran fitur dari pengguna", "masukan admin", url_for("masukan.notifikasi"), "tanya-jawab"),
+        ("Pengaturan › Email masukan", "Email pengirim dan tujuan laporan", "smtp gmail surel", url_for("masukan.pengaturan"), "pengaturan"),
     ] if adalah_admin() else [])
 
 

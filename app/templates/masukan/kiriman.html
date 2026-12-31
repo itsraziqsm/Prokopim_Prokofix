@@ -1,0 +1,21 @@
+{#- Kiriman saya: laporan & saran milik akun ini beserta statusnya. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb, tombol %}
+{% from "masukan/_daftar.html" import daftar_masukan, halaman %}
+{% block judul %}Kiriman saya · {{ nama_aplikasi }}{% endblock %}
+{% block remah %}{{ breadcrumb([("Panduan", url_for('utama.panduan')), ("Kiriman saya", None)]) }}{% endblock %}
+{% macro ke(n) %}{{ url_for('masukan.kiriman', hal=n) }}{% endmacro %}
+
+{% block konten %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  <h1>Kiriman saya</h1>
+  <div class="flex flex-wrap gap-2">
+    {{ tombol("Laporkan bug", url_for('masukan.bug'), "sekunder", "bug") }}
+    {{ tombol("Sarankan fitur", url_for('masukan.saran'), "sekunder", "ide") }}
+  </div>
+</div>
+{% if daftar %}
+{{ daftar_masukan(daftar, status, jenis) }}
+{{ halaman(hal, jumlah_halaman, ke) }}
+{% else %}<p class="text-redup">Belum ada laporan atau saran yang Anda kirim.</p>{% endif %}
+{% endblock %}

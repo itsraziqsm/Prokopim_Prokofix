@@ -7,13 +7,14 @@
 {% from "komponen/ikon.html" import ikon %}
 {% from "komponen/pohon.html" import daftar_simpul %}
 
-{% macro item_nav(label, url, nama_ikon, aktif) -%}
+{% macro item_nav(label, url, nama_ikon, aktif, jumlah=0) -%}
 <li>
   <a href="{{ url }}" title="{{ label }}" {% if aktif %}aria-current="page"{% endif %}
-     class="sidebar-item flex min-h-10 items-center justify-center gap-3 rounded-lg px-3 py-2 no-underline transition-colors md:justify-start
+     class="sidebar-item relative flex min-h-10 items-center justify-center gap-3 rounded-lg px-3 py-2 no-underline transition-colors md:justify-start
             {{ 'bg-aksen-lembut text-aksen font-semibold' if aktif else 'text-redup hover:bg-permukaan-2 hover:text-teks' }}">
     {{ ikon(nama_ikon) }}
     <span class="sidebar-label sr-only md:not-sr-only md:truncate">{{ label }}</span>
+    {% if jumlah %}<span class="angka-lonceng">{{ "99+" if jumlah > 99 else jumlah }}<span class="sr-only"> belum dibaca</span></span>{% endif %}
   </a>
 </li>
 {%- endmacro %}
@@ -54,9 +55,12 @@
       {{ item_nav("Beranda", url_for('utama.dashboard'), "rumah", request.endpoint == "utama.dashboard") }}
       {{ item_nav("Alat", url_for('utama.alat'), "kotak-empat",
                   request.endpoint in ("utama.alat", "utama.modul")
-                  or request.blueprint not in (None, "utama", "auth", "cadangan", "kelola_akun", "cari")) }}
+                  or request.blueprint not in (None, "utama", "auth", "cadangan", "kelola_akun", "cari", "masukan")) }}
       {{ item_nav("Arsip", url_for('utama.arsip'), "arsip", request.endpoint == "utama.arsip") }}
-      {{ item_nav("Panduan", url_for('utama.panduan'), "buku", request.endpoint in ("utama.panduan", "utama.panduan_tutorial")) }}
+      {{ item_nav("Panduan", url_for('utama.panduan'), "buku", request.path.startswith(url_for('utama.panduan'))) }}
+      {% if config.BETA_AKTIF and adalah_admin() %}
+      {{ item_nav("Notifikasi", url_for('masukan.notifikasi'), "lonceng", request.endpoint == "masukan.notifikasi", jumlah_notifikasi()) }}
+      {% endif %}
     </ul>
 
     {# Disematkan + Direktori: hanya saat menu lebar (md ke atas). Ponsel menyusul. #}

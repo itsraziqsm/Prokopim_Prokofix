@@ -73,7 +73,7 @@ app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "da
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
                                asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
                                (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (PUSAT BANTUAN: 3 kartu
-                               [Sarankan Fitur Baru & Laporkan Bug = Beta "segera hadir", hilang bila BETA_AKTIF False; Hubungi = WhatsApp], FAQ = fungsi tiap
+                               [Sarankan Fitur Baru & Laporkan Bug = Beta (app/masukan), hilang bila BETA_AKTIF False; Hubungi = WhatsApp], FAQ = fungsi tiap
                                alat dari fitur.kelompok_boleh(), kartu Tutorial) + /panduan/tutorial (video app/panduan_isi.TUTORIAL +
                                langkah + detail; app/static/panduan/umum/<slug>.mp4+.jpg dari alat_dev/panduan),
                                context processor sematan_sidebar()/akar_direktori()/buat_baru(), after_app_request catat_kunjungan,
@@ -118,6 +118,22 @@ app/alamat_lama.py             ALAMAT YANG PERNAH DIGANTI, dipasang tanpa batas 
                                (307 agar formulir & unggahan dari halaman lama ikut terkirim; hak akses diperiksa di alamat baru; dilewati
                                progres.mulai), TAB_PENGATURAN_LAMA (spt -> daftar-nama), KELOMPOK_CARI_LAMA (kegiatan -> arsip-lembur).
                                Mengganti alamat lagi = tambahkan di sini + uji
+app/masukan/                   LAPORKAN BUG & SARANKAN FITUR (BETA, bukan modul registry; blueprint "masukan" hanya didaftarkan bila BETA_AKTIF):
+  isian.py                       murni: KOLOM_BUG, KOLOM_FITUR (4 langkah), STATUS (baru|diproses|selesai|ditolak); satu daftar kolom untuk
+                                 formulir, validasi, rincian, dan email
+  layanan.py                     tabel masukan (isian = JSON, catatan = log teknis, surel = mati|antre|terkirim|gagal), masukan_lampiran (berkas acak
+                                 di instance/data/masukan/<id>/; bug = gambar saja, saran juga pdf/docx/xlsx; maks. 5 x 10 MB), masukan_dibaca
+                                 (per Admin); susun_catatan() = galat server + log_proses MILIK PELAPOR (tanpa lokasi berkas); maks. 10 kiriman per
+                                 akun per jam; kirim_latar() = email di thread (gangguan jaringan diulang 2x)
+  catatan_galat.py               logging.Handler di app.logger: 50 galat terakhir di memori, per akun
+  surel.py                       SMTP smtplib (TLS wajib, 465|587); pengaturan + sandi aplikasi di instance/surel.json (0600, DI LUAR database:
+                                 tidak ikut Cadangan; sandi tidak pernah dikirim ke browser; server/pengirim berubah = sandi wajib diketik ulang)
+  routes.py                      /panduan/laporkan-bug (?dari=&alat=, tautan juga di halaman galat 5xx), /panduan/sarankan-fitur, /panduan/kiriman (milik
+                                 sendiri), /panduan/kiriman/<id> (pengirim | Admin; log teknis hanya Admin) + /lampiran/<lid>; Admin: /notifikasi
+                                 (lonceng + angka di sidebar & nav ponsel), POST /notifikasi/<id> (status, balasan), /<id>/kirim-ulang, /baca-semua,
+                                 /pengaturan/email-masukan (aksi=simpan|uji|matikan). WhatsApp = tautan chat saja (keputusan pengguna)
+app/templates/masukan/         bug, fitur (form[data-form-langkah], app.js bagian 41; tanpa JS semua langkah tampil), kiriman, notifikasi, rincian,
+                               surel, _isian & _daftar (makro)
 app/foto_profil.py             foto profil pengguna: simpan JPEG PROPORSIONAL (object-fit:cover saat tampil = anti distorsi) di
                                instance/data/profil/<uid>-<token>.jpg, nama di pengguna.foto; jalur() aman; dilayani auth.foto_profil_tampil
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
@@ -739,6 +755,8 @@ instance/tmp/gabung_dokumen/<token>/           sesi penyusunan Gabungkan PDF (PD
 instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu berkas, nama tersanitasi dari pengguna)
 instance/tmp/perkecil_berkas/<token>/          sesi Perkecil Berkas (sesi.json, sumber/, hasil/), > 24 jam dihapus; tidak dicadangkan
 instance/tmp/seragamkan_berkas/<token>/        sesi Seragamkan Berita (sesi.json, foto/), > 24 jam dihapus; tidak dicadangkan
+instance/surel.json                            pengaturan email masukan + sandi aplikasi (0600; tidak ikut git/cadangan)
+instance/data/masukan/<id>/                    lampiran laporan bug & saran fitur
 instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
 instance/data/jadwal_kegiatan/<id>/            Word/PDF Jadwal Kegiatan
 instance/data/presensi/<id>/{foto,hasil}/      foto timestamp (nama acak) & berkas paket Presensi
@@ -786,6 +804,7 @@ tests/test_jadwal_kegiatan.py  uji Jadwal Kegiatan (teks, templat, baris & bagi 
 tests/test_alamat_lama.py      uji alamat lama -> baru (halaman, formulir, unggahan berprogres, hak akses, beta di server, tab, kelompok Cari)
 tests/test_kontak_opd.py       uji Kontak OPD (nomor & pesan, impor, setelan, kirim/terkunci/jawaban, data bersama, Cari & Log tanpa nomor)
                                dan aturan BETA (UjiBeta: mati total di mode server); semua data fiktif
+tests/test_masukan.py          uji Laporkan Bug & Sarankan Fitur (isian, lampiran, log per akun, notifikasi, hak akses, email SMTP di-mock, mati di server)
 tests/test_presensi.py         uji Laporan Presensi Mandiri (teks, templat tanpa data contoh, tabel, PDF foto, tata letak LibreOffice, alur
                                web, terkunci/PDF gagal, milik pengguna, Cari, Arsip, Cadangan); semua data fiktif
 tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
@@ -813,7 +832,8 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Mekanisme: `BETA_AKTIF` di create_app (False bila `SUPERAPP_SERVER` terpasang) → blueprint tidak didaftarkan (404);
   `modules_registry.tersedia()` menyaring semua_modul()/cari_modul(), dan `fitur.boleh()` False → hilang dari Alat, Beranda,
   Cari, Buat baru, dan Atur fitur. Kode & tabel kosongnya tetap ikut tergabung. Fitur beta baru: blueprint = id modul,
-  dan jangan menautkan url_for fitur beta dari halaman fitur lain tanpa `boleh_fitur(id)`. Beta saat ini: `kontak_opd`.
+  dan jangan menautkan url_for fitur beta dari halaman fitur lain tanpa `boleh_fitur(id)`. Beta saat ini: `kontak_opd`, dan `app/masukan`
+  (bukan modul registry: dijaga langsung lewat `BETA_AKTIF`).
 - **Id modul**: huruf kecil dengan tanda hubung/garis bawah (mis. `pemecah_spt`); id yang sama dipakai di `catat()`
   agar nama modul tampil di tabel Log. Modul siap: `status="siap"`, `url` diisi (mis. `/spt`).
 - **Menambah modul**: tambah satu dict di `MODUL` (`app/modules_registry.py`): id, nama, deskripsi,
@@ -1025,7 +1045,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   di session (cookie Flask hanya ditandatangani). Pesan galat sandi tidak membedakan "salah" dan "terkunci".
   "Buat cadangan" & "Ganti sandi" meminta sandi diketik ulang (lewat pembatas yang sama).
 - Isi ZIP: manifest.json, database/superapp.db (snapshot konsisten, TANPA kompresi agar tidak tertolak cek rasio),
-  data/** (hanya ekstensi pdf/docx/jpg/jpeg/png/gif/bmp/webp/json; lain-lain, symlink & .lama* dilewati),
+  data/** (hanya ekstensi pdf/docx/xlsx/jpg/jpeg/png/gif/bmp/webp/json; lain-lain, symlink & .lama* dilewati),
   templat_docx/*.docx. TIDAK PERNAH: secret_key, tmp/, cadangan/, pulihkan_tmp/, .lama*.
 - Manifest: versi_format, dibuat (ISO+zona), jenis, skema, hitungan, berkas (jalur/ukuran/SHA-256), kdf (scrypt + salt),
   tanda = HMAC-SHA256(JSON kanonik terurut tanpa "tanda"), kunci = scrypt(sandi, salt). Parameter KDF dari manifest
