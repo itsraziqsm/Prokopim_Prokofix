@@ -1082,7 +1082,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   `komponen/nav_ponsel.html` = kapsul mengambang di tengah bawah (`.nav-ponsel`, jarak bawah ikut safe-area; viewport-fit=cover)
   berisi IKON SAJA (aria-label) Beranda, Alat, Panduan, [Notifikasi], Pengaturan (aturan aktif sama dengan sidebar); konten diberi pb-28 di bawah md agar tidak tertutup;
   elemen sticky bawah di ponsel memakai bottom-24 md:bottom-0. Akun bisa dibuka dari kartu "Akun" di Pengaturan.
-- **Halaman Alat** (/alat; rancangan pengguna meniru galeri template Notion + daftar ekstensi Raycast): judul besar di tengah, kartu kategori
+- **Halaman Alat** (/alat; rancangan pengguna meniru galeri template Notion + daftar ekstensi Raycast): judul besar + subjudul di tengah (.kat-kepala: tengah baris kartu ±53% tinggi layar), kartu kategori
   berikon warna (--kat-*, satu-satunya tempat warna selain aksen); diklik → kartu pindah ke ujung kiri & membesar potret, kartu alat masuk
   dari kanan (app.js bagian 46, CSS .kat-*; tanpa animasi bila reduced-motion). Kategori terbuka = jangkar (/alat#protokol); klik kartu
   lagi/Esc/Kembali = tutup; panah kiri/kanan = kategori sebelum/sesudah (geser searah, memutar; belum terbuka = pindah fokus antarkartu). Di bawah: pil "Terakhir dipakai" (maks. 6) | "Favorit" (= alat disematkan) + Cari alat (semua alat).

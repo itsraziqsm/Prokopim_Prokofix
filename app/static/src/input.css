@@ -462,6 +462,10 @@ mark { background: var(--tanda-latar); color: var(--tanda-teks); border-radius: 
 .kat-kuning { --kat: var(--kat-kuning); }
 html:not([data-js]) .butuh-js { display: none; }
 
+/* Kepala halaman: di layar lebar tingginya dihitung agar tengah baris kartu (tinggi ±12rem) jatuh sedikit di bawah
+   tengah layar; 2rem = jarak atas konten, 54svh = letak tengah kartu */
+.kat-kepala { display: flex; flex-direction: column; justify-content: center; padding-block: 1.5rem 2.5rem; text-align: center; text-wrap: balance; }
+@media (width >= 48rem) { .kat-kepala { min-height: calc(54svh - 6rem - 2rem); padding-block: 1.5rem 3rem; } }
 .kat-wadah { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
 .kat-kartu {
   display: flex; flex-direction: column; align-items: flex-start; flex: 0 1 calc(50% - .5rem); min-width: 0;

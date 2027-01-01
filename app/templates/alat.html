@@ -13,7 +13,10 @@
 {% macro warna(k) %}kat-{{ (k.induk.warna if k.induk) or 'biru' }}{% endmacro %}
 
 {% block konten %}
-<h1 class="pt-2 pb-8 text-center text-4xl! font-bold sm:pt-6 sm:pb-12 sm:text-6xl!">Alat</h1>
+<header class="kat-kepala">
+  <h1 class="text-4xl! font-bold sm:text-6xl!">Alat</h1>
+  <p class="mt-3 text-redup sm:mt-4 sm:text-lg">Semua aplikasi Satu Sistem diciptakan untuk efisiensi Anda</p>
+</header>
 
 {% if kelompok %}
 <div class="@container">
