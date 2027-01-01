@@ -24,7 +24,7 @@
 {%- endmacro %}
 
 {% block konten %}
-<h1 class="mb-1">{{ sapaan }}, {{ (g.pengguna.nama_lengkap or g.pengguna.nama_pengguna).split(' ')[0] }}</h1>
+<h1 class="mb-1">{{ sapaan }}, {{ nama_depan }}</h1>
 <p class="mb-8 text-redup">{{ tanggal }}</p>
 
 {% if perlu_cadangan %}

@@ -100,41 +100,32 @@ class Berkas:
         return "Excel" if self.nama.lower().endswith(".xlsx") else "Word"
 
 
+# Rute tiap alat: (detail, parameternya, kolom pengisinya, jangkar, unduh, parameternya, jenis berkas asli).
+# Jenis None = rute unduhnya tanpa pilihan jenis. Dipakai juga oleh program inti Go (app/di_belakang.py).
+RUTE = {
+    "arsip_liputan": ("arsip_liputan.detail", "liputan_id", "ref", "", "arsip_liputan.unduh", "liputan_id", None),
+    "materi_podcast": ("materi_podcast.detail", "materi_id", "ref", "", "materi_podcast.unduh", "materi_id", None),
+    "buat_spt": ("buat_spt.detail", "spt_buat_id", "ref", "hasil", "buat_spt.unduh", "spt_buat_id", "docx"),
+    "daftar_hadir": ("buat_spt.detail", "spt_buat_id", "ref", "hasil-hadir", "buat_spt.unduh_hadir", "spt_buat_id", "docx"),
+    "pemecah_spt": ("pemecah_spt.batch", "batch_id", "grup", "spt-{ref}", "pemecah_spt.unduh", "spt_id", "docx"),
+    "boarding_pass": ("boarding_pass.detail", "surat_id", "ref", "hasil", "boarding_pass.unduh", "surat_id", "docx"),
+    "jadwal_kegiatan": ("jadwal_kegiatan.detail", "jadwal_id", "ref", "hasil", "jadwal_kegiatan.unduh", "jadwal_id", "docx"),
+    "kata_sambutan": ("kata_sambutan.detail", "naskah_id", "ref", "hasil", "kata_sambutan.unduh", "naskah_id", "docx"),
+    "surat_disposisi": ("surat_disposisi.detail", "disposisi_id", "ref", "hasil", "surat_disposisi.unduh", "disposisi_id", "docx"),
+    "presensi_mandiri": ("presensi_mandiri.detail", "paket_id", "grup", "hasil", "presensi_mandiri.unduh", "berkas_id", "docx"),
+    "absensi_os": ("absensi_os.detail", "absensi_id", "grup", "hasil", "absensi_os.unduh", "berkas_id", "asli"),
+    "gabung_dokumen": ("gabung_dokumen.hasil", "hasil_id", "ref", "", "gabung_dokumen.unduh", "hasil_id", None),
+}
+
+
 def _url(alat, ref, grup, word, pdf):
     """(detail, word, pdf) untuk satu baris. Rute modul yang memeriksa hak akses & jalur berkas."""
-    if alat == "arsip_liputan":
-        return url_for("arsip_liputan.detail", liputan_id=ref), url_for("arsip_liputan.unduh", liputan_id=ref), None
-    if alat == "materi_podcast":
-        return url_for("materi_podcast.detail", materi_id=ref), url_for("materi_podcast.unduh", materi_id=ref), None
-    if alat == "buat_spt":
-        u = lambda j: url_for("buat_spt.unduh", spt_buat_id=ref, jenis=j)  # noqa: E731
-        return url_for("buat_spt.detail", spt_buat_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
-    if alat == "daftar_hadir":
-        u = lambda j: url_for("buat_spt.unduh_hadir", spt_buat_id=ref, jenis=j)  # noqa: E731
-        return url_for("buat_spt.detail", spt_buat_id=ref) + "#hasil-hadir", word and u("docx"), pdf and u("pdf")
-    if alat == "pemecah_spt":
-        u = lambda j: url_for("pemecah_spt.unduh", spt_id=ref, jenis=j)  # noqa: E731
-        return url_for("pemecah_spt.batch", batch_id=grup) + f"#spt-{ref}", word and u("docx"), pdf and u("pdf")
-    if alat == "boarding_pass":
-        u = lambda j: url_for("boarding_pass.unduh", surat_id=ref, jenis=j)  # noqa: E731
-        return url_for("boarding_pass.detail", surat_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
-    if alat == "jadwal_kegiatan":
-        u = lambda j: url_for("jadwal_kegiatan.unduh", jadwal_id=ref, jenis=j)  # noqa: E731
-        return url_for("jadwal_kegiatan.detail", jadwal_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
-    if alat == "kata_sambutan":
-        u = lambda j: url_for("kata_sambutan.unduh", naskah_id=ref, jenis=j)  # noqa: E731
-        return url_for("kata_sambutan.detail", naskah_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
-    if alat == "surat_disposisi":
-        u = lambda j: url_for("surat_disposisi.unduh", disposisi_id=ref, jenis=j)  # noqa: E731
-        return url_for("surat_disposisi.detail", disposisi_id=ref) + "#hasil", word and u("docx"), pdf and u("pdf")
-    if alat == "absensi_os":
-        u = lambda j: url_for("absensi_os.unduh", berkas_id=ref, jenis=j)  # noqa: E731
-        return url_for("absensi_os.detail", absensi_id=grup) + "#hasil", word and u("asli"), pdf and u("pdf")
-    if alat == "presensi_mandiri":
-        u = lambda j: url_for("presensi_mandiri.unduh", berkas_id=ref, jenis=j)  # noqa: E731
-        return url_for("presensi_mandiri.detail", paket_id=grup) + "#hasil", word and u("docx"), pdf and u("pdf")
-    # gabung_dokumen
-    return url_for("gabung_dokumen.hasil", hasil_id=ref), None, url_for("gabung_dokumen.unduh", hasil_id=ref)
+    detail, arg, kolom, jangkar, unduh, arg_unduh, jenis = RUTE[alat]
+
+    def u(j):
+        return url_for(unduh, **{arg_unduh: ref}, **({"jenis": j} if jenis else {}))
+    return (url_for(detail, **{arg: grup if kolom == "grup" else ref}) + (f"#{jangkar.format(ref=ref)}" if jangkar else ""),
+            word and u(jenis), pdf and u("pdf"))
 
 
 def _ke_berkas(b):

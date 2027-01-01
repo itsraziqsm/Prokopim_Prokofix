@@ -4,6 +4,7 @@ import base64
 import http.client
 import json
 import os
+import random
 import re
 import shutil
 import signal
@@ -16,12 +17,20 @@ import unittest
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
+from werkzeug.routing import Map, Rule
 from werkzeug.security import check_password_hash
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 
-from app import auth, create_app, di_belakang, fitur, keamanan
+from alat_dev.pembanding import data_uji
+from app import auth, create_app, di_belakang, fitur, keamanan, waktu
+from app.cari import kueri, registri
+from app.modul.data_podcast.materi import pengurai
+from app.modul.protokol.jadwal_kegiatan.teks import rentang
 
 AKAR = Path(__file__).resolve().parents[1]
 GO = shutil.which("go") or shutil.which("go", path="/usr/local/go/bin")
@@ -147,8 +156,10 @@ class DasarGo(unittest.TestCase):
         cls.program = str(Path(cls.folder, "prokopim" + (".exe" if os.name == "nt" else "")))
         subprocess.run([GO, "-C", str(AKAR / "inti"), "build", "-o", cls.program, "."], check=True)
 
-    def nyalakan(self, *argumen):
+    def nyalakan(self, *argumen, isi=None):
         self.instance = instance = tempfile.mkdtemp(dir=self.folder)
+        if isi:                                                         # data awal, dimasukkan sebelum program dinyalakan
+            isi(create_app({"TESTING": True}, instance_path=instance))
         catatan = open(Path(instance, "keluaran.txt"), "w+", encoding="utf-8")
         self.addCleanup(catatan.close)
         p = subprocess.Popen([self.program, "-akar", str(AKAR), "-python", sys.executable, "-instance", instance, *argumen],
@@ -207,6 +218,65 @@ class UjiProgramInti(DasarGo):
         r = subprocess.run([GO, "-C", str(AKAR / "inti"), "test", "./..."], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    peta = Map([Rule("/x", endpoint="x")]).bind("x")
+
+    def test_fungsi_sama_dengan_python(self):
+        """Cari, cuplikan, dan tanggal ada di Go dan Python: masukan acak yang sama harus menghasilkan jawaban yang sama."""
+        acak = random.Random(20270101)
+        bahan = ["rapat", "Koordinasi", "29/11/2026", "29-11-2026", "29/11-2026", "3.8.2026", "31/2/2026", "3 agu 2026", "03 Agustus 2026", "nov. 2026", "Mei 2026",
+                 "29", "2026", "11", "nov", "x29", "_", "%", "a_b", "50%", "<b>", "&", "'", '"', "\\", "/", ".", "-", "|", "*", "**", "***", "\n", "\n- ", "\n1. ", "\n  2) ", "\n| a ", " | ",
+                 "|---|", "\\|", "•", "**Judul**", "*miring*", "2*3*4", " ", "  ", "\t", "\u00a0", "\u2003", "\x1c", "\x0b", "\x85", "É", "é", "İ", "ß", "Σ", "𝒜", "ｆｕ", "ﬁ", "٣", "²", "½", "ǅ",
+                 "S.Sos.", "budi", "santoso", "…", "\u200b", "e\u0301", "\x000\x00", "\x00"]
+
+        def teks(maks=8):
+            return "".join(acak.choice(bahan) + acak.choice(["", " ", " "]) for _ in range(acak.randint(0, maks)))
+
+        def jam():
+            return acak.choice([f"20{acak.randint(24, 27)}-{acak.randint(1, 13):02d}-{acak.randint(1, 30):02d} {acak.randint(0, 24):02d}:05:09", "2026-12-01 00:00:00",
+                                "2026-11-30 23:59:59", "2026-12-01", "", "abc"])
+
+        def tanggal():
+            return f"20{acak.randint(26, 27)}-{acak.randint(11, 12)}-{acak.randint(1, 30):02d}"
+
+        def tanggal_iso(t):
+            try:
+                return waktu.tanggal_tanpa_hari(datetime.strptime(t, "%Y-%m-%d"))
+            except ValueError:
+                return "-"
+
+        class Jam(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 12, 1, 10)
+        tiruan = mock.patch.object(waktu, "datetime", Jam)
+        tiruan.start()
+        self.addCleanup(tiruan.stop)
+        kasus = []
+
+        def catat(fungsi, masuk, hasil):
+            kasus.append({"Fungsi": fungsi, "Masuk": masuk, "Hasil": hasil})
+        for _ in range(4000):
+            q, a = teks(), [teks(3), teks(20), teks(30)]
+            k = kueri.urai(q)
+            catat("urai", [q], [k.asli, [{"varian": x.varian, "iso": x.iso} for x in k.token], k.terpotong])
+            di, s = registri.rangkum(k, a[0], [("A", a[1], False), ("B", a[2], True), ("C", a[0], True)])
+            catat("rangkum", [q, *a], [di, s, kueri.segmen(a[2], k)])
+            catat("polos", [a[2]], pengurai.teks_polos(a[2]))
+            mentah = "&".join(acak.choice(["q=", "hal=", "x", "", "=", "q=%zz", "q=%E0%A4", "q=%C3%A9+b", "q="]) + urllib.parse.quote_plus(teks(3))
+                              for _ in range(acak.randint(0, 4)))
+            catat("kueri", [mentah], dict(Request(EnvironBuilder(query_string=mentah).get_environ()).args.items()))
+            catat("sandi", [q], [urllib.parse.quote(q), self.peta.build("x", {"q": q}).partition("q=")[2]])
+            w, x, y = jam(), tanggal(), tanggal()
+            catat("waktu", [w, x, y], [waktu.waktu_singkat(w), tanggal_iso(w), rentang([x, y])])
+            if q.split():
+                catat("inisial", [q], "".join(b[0] for b in q.split()[:2]).upper())
+        berkas = Path(self.folder, "kasus.json")
+        berkas.write_text(json.dumps(kasus), encoding="utf-8")
+        r = subprocess.run([GO, "-C", str(AKAR / "inti"), "test", "-count=1", "-v", "-run", "TestSamaDenganPython", "."], capture_output=True, text=True,
+                           env={**os.environ, "KASUS_PYTHON": str(berkas)})
+        self.assertEqual(r.returncode, 0, r.stdout[-6000:] + r.stderr)
+        self.assertIn(f"{len(kasus)} kasus, 0 berbeda", r.stdout)
+
     def test_bisa_dibangun_untuk_windows(self):
         subprocess.run([GO, "-C", str(AKAR / "inti"), "vet", "."], check=True, env={**os.environ, "GOOS": "windows"})
 
@@ -256,7 +326,7 @@ class Peramban:
         if isian is not None:
             badan = urllib.parse.urlencode(isian)
             kepala["Content-Type"] = "application/x-www-form-urlencoded"
-        s = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        s = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
         s.request(metode, url, badan, kepala)
         r = s.getresponse()
         r.teks = r.read().decode("utf-8", "replace")
@@ -370,9 +440,127 @@ class UjiLoginGo(DasarGo):
 
     def test_formulir_lain_tetap_diperiksa_python(self):
         k, _ = self.siapkan()
-        self.assertEqual(k.minta("POST", "/alat/sematkan", {"csrf_token": "salah", "modul": "buat_spt"}).status, 400)
-        self.assertEqual(k.kirim("/alat/sematkan", {"modul": "buat_spt", "aksi": "sematkan"}, "/akun").status, 302)
-        self.assertEqual(self.db("SELECT modul_id FROM alat_sematan"), [("buat_spt",)])
+        isi = {"akun_instagram": "", "penanda_sumber": "kantorcontoh"}
+        self.assertEqual(k.minta("POST", "/pengaturan/cari-berita", {"csrf_token": "salah", **isi}).status, 400)
+        self.assertEqual(k.kirim("/pengaturan/cari-berita", isi, "/akun").status, 302)
+        self.assertEqual(self.db("SELECT COUNT(*) FROM pengaturan WHERE nilai = 'kantorcontoh'"), [(1,)])
+
+
+@unittest.skipUnless(GO and sys.platform == "linux", "memerlukan Go; Python dihentikan sementara lewat sinyal Linux")
+class UjiHalamanInti(DasarGo):
+    """Beranda, Alat, Arsip, Cari, Log, Panduan dikerjakan Go. Python DIBEKUKAN selama uji: halaman yang masih bergantung padanya
+    tidak akan terjawab. Kesamaan HTML-nya dengan versi Python diperiksa alat_dev/pembanding."""
+    HALAMAN = ["/", "/?berkas=sambutan", "/alat", "/arsip", "/arsip?alat=buat_spt&bulan=2026-11", "/arsip/pohon?simpul=arsip_liputan", "/cari?q=rapat", "/cari/saran?q=rapat",
+               "/log", "/panduan", "/panduan/tutorial/buka-halaman", "/modul/arsip_liputan"]
+
+    def setUp(self):
+        self.p, self.port, self.keluaran = self.nyalakan(isi=data_uji.isi)
+        (self.python,) = self.proses_python(self.p.pid)
+        self.addCleanup(self.lanjut)
+
+    def lanjut(self):
+        try:
+            os.kill(self.python, signal.SIGCONT)
+        except ProcessLookupError:
+            pass
+
+    def db(self, sql, *isi):
+        with closing(sqlite3.connect(Path(self.instance, "superapp.db"))) as db, db:
+            return db.execute(sql, isi).fetchall()
+
+    def masuk(self, nama):
+        k = Peramban(self.port)
+        self.assertEqual(k.masuk(nama, data_uji.SANDI).status, 302)
+        return k
+
+    def masuk_beku(self, *nama):
+        """Masuk dulu (halaman setelahnya mengambil token), baru Python dihentikan sementara."""
+        akun = [self.masuk(n) for n in nama]
+        os.kill(self.python, signal.SIGSTOP)
+        return akun
+
+    def cari(self, k, q):
+        r = k.minta("GET", "/cari/saran?q=" + urllib.parse.quote(q))
+        self.assertEqual((r.status, r.headers["Cache-Control"], r.headers["X-Content-Type-Options"]), (200, "no-store", "nosniff"))
+        return {x["id"]: x for x in json.loads(r.teks)["kelompok"]}
+
+    def test_tanpa_python(self):
+        akun = self.masuk_beku("adminuji", "dokpimuji", "kosonguji")
+        kosong = akun[2]
+        for k in akun:
+            for url in self.HALAMAN if k is not kosong else ("/", "/alat", "/arsip", "/cari/saran?q=rapat", "/log", "/panduan"):   # galat 403/404 dari Python
+                r = k.minta("GET", url)
+                self.assertIn(r.status, (200, 302), url)
+                if r.status == 200 and "html" in r.headers["Content-Type"]:
+                    self.assertEqual(r.headers["Cache-Control"], "no-store", url)
+                    self.assertIn("script-src 'self' 'nonce-", r.headers["Content-Security-Policy"])
+        for url in self.HALAMAN:
+            self.assertIn("/masuk", Peramban(self.port).minta("GET", url).headers["Location"])
+        self.assertNotIn("dikerjakan Python", self.keluaran())
+
+    def test_hak_lihat(self):
+        admin, dokpim, protokol, kosong = self.masuk_beku("adminuji", "dokpimuji", "protokoluji", "kosonguji")
+        # Milik sendiri: nota dinas presensi hanya pembuat + Admin; fitur yang tidak diberikan tidak muncul sama sekali
+        self.assertEqual(self.cari(admin, "presensi 800")["presensi_mandiri"]["total"], 3)
+        self.assertEqual(self.cari(dokpim, "presensi 800")["presensi_mandiri"]["total"], 1)
+        self.assertNotIn("presensi_mandiri", self.cari(protokol, "presensi 800"))
+        # Data tim + akses tambahan dari Admin
+        self.assertIn("arsip-lembur", self.cari(dokpim, "apel tim protokol"))
+        self.assertNotIn("arsip-lembur", self.cari(protokol, "apel tim protokol"))
+        self.lanjut()
+        self.db("DELETE FROM akses_tambahan")
+        self.assertNotIn("arsip-lembur", self.cari(dokpim, "apel tim protokol"))
+        # Akun tanpa fitur
+        teks = kosong.minta("GET", "/arsip").teks + kosong.minta("GET", "/").teks + kosong.minta("GET", "/alat").teks
+        for isi in ("/unduh/", "Sambutan 1", "/liputan", "/buat-spt"):
+            self.assertNotIn(isi, teks)
+        self.assertEqual(kosong.minta("GET", "/arsip/pohon?simpul=arsip_liputan").status, 404)
+        # Hak dicabut berlaku seketika
+        self.db("DELETE FROM akses_fitur WHERE modul = 'boarding_pass'")
+        self.assertNotIn("/protokol/boarding-pass", protokol.minta("GET", "/alat").teks)
+
+    def test_log_milik_sendiri(self):
+        dokpim, admin = self.masuk_beku("dokpimuji", "adminuji")
+        self.assertIn("Memecah 3 SPT", dokpim.minta("GET", "/log").teks)
+        self.assertNotIn("Memecah 3 SPT", admin.minta("GET", "/log").teks)
+        self.assertNotIn("log", self.cari(admin, "memecah 3 spt"))
+
+    def test_cari_aman(self):
+        (k,) = self.masuk_beku("adminuji")
+        for q in ("%%", "__", "' OR '1'='1 zzz", '"; DROP TABLE spt; --', "x' UNION SELECT sandi_hash FROM pengguna --"):        # dicari apa adanya
+            self.assertEqual(self.cari(k, q), {}, q)
+        self.assertEqual(self.cari(k, "rahasia@contoh.test"), {})        # email & nomor kontak tidak ikut dicari
+        self.assertEqual(set(self.cari(k, "50%")), {"kata_sambutan"})
+        r = k.minta("GET", "/cari?q=" + urllib.parse.quote("<script>alert(1)</script>"))
+        self.assertNotIn("<script>alert", r.teks)
+        self.assertNotIn("<b>penting", k.minta("GET", "/cari?q=mitigasi+penting").teks)
+
+    def test_sematkan(self):
+        (k,) = self.masuk_beku("dokpimuji")
+        def milik():
+            return [x for x, in self.db("SELECT s.modul_id FROM alat_sematan s JOIN pengguna p ON p.id = s.pengguna_id WHERE p.nama_pengguna = 'dokpimuji'")]
+        awal = milik()
+        isi = {"modul": "gabung_dokumen", "aksi": "sematkan", "kembali": "/?fokus=pin-gabung_dokumen"}
+        self.assertEqual(k.kirim("/alat/sematkan", isi, "/alat").headers["Location"], isi["kembali"])
+        self.assertEqual(k.kirim("/alat/sematkan", isi, "/alat").status, 302)            # dua kali = tetap satu
+        self.assertEqual(sorted(milik()), sorted({*awal, "gabung_dokumen"}))
+        for kembali in ("//contoh.test", "/\\contoh.test", "https://contoh.test", "/.//contoh.test"):
+            self.assertEqual(k.kirim("/alat/sematkan", {**isi, "aksi": "lepas", "kembali": kembali}, "/alat").headers["Location"], "/alat")
+        self.assertNotIn("gabung_dokumen", milik())
+        self.lanjut()                                                    # halaman galat dirangkai Python
+        self.assertEqual(k.kirim("/alat/sematkan", {**isi, "modul": "tidak-ada"}, "/alat").status, 404)
+        self.assertEqual(k.minta("POST", "/alat/sematkan", {**isi, "csrf_token": "salah"}).status, 400)
+        self.assertEqual(self.masuk("kosonguji").kirim("/alat/sematkan", isi, "/akun").status, 404)
+        self.assertNotIn("gabung_dokumen", milik())
+
+    def test_buka_lokasi(self):
+        k, lain = self.masuk("dokpimuji"), self.masuk("adminuji")
+        ((log,),) = self.db("SELECT id FROM log_proses WHERE aksi = 'Memecah 3 SPT'")
+        self.assertEqual(lain.kirim(f"/log/{log}/buka", {}, "/akun").status, 404)         # log orang lain
+        self.assertEqual(k.minta("POST", f"/log/{log}/buka", {"csrf_token": "salah"}).status, 400)
+        self.assertEqual(k.minta("GET", f"/log/{log}/buka").status, 405)
+        self.assertEqual(k.kirim(f"/log/{log}/buka", {}, "/akun").headers["Location"], "/log?hal=1")
+        self.assertIn("tidak ditemukan", k.minta("GET", "/log").teks)
 
 
 if __name__ == "__main__":

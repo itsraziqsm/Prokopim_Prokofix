@@ -21,8 +21,9 @@ Keadaan terakhir saat SELURUH backend masih Python (Flask + SQLite), semua uji l
 
 Arah berikutnya (keputusan pengguna): **Go = backend inti**, **Python = pembuat dokumen & modul yang sudah ada**, bertahap, tampilan tetap,
 SQLite. Acuan tunggal: **`docs/rencana-go.md`** (tahapan, keamanan, database, catatan kemajuan; perbarui setiap ada perubahan).
-Rancangan DISETUJUI; Tahap 0 selesai; Tahap 1 (Go sebagai pintu masuk, folder `inti/`) dan Tahap 2 (login & hak akses) selesai di Ubuntu, belum dicoba di Windows.
-**Aturan login/CSRF/pembatas/sandi/hak fitur kini ada di DUA tempat** (`inti/` dan `app/auth.py`, `keamanan.py`, `fitur.py`): ubah keduanya. Tahap berikutnya dimulai HANYA setelah pengguna menyetujuinya, satu per satu. Kode Go: tanpa Prisma,
+Rancangan DISETUJUI; Tahap 0 selesai; Tahap 1 (Go sebagai pintu masuk, folder `inti/`), Tahap 2 (login & hak akses), dan Tahap 3 (halaman inti) selesai di Ubuntu, belum dicoba di Windows.
+**Aturan login/CSRF/pembatas/sandi/hak fitur kini ada di DUA tempat** (`inti/` dan `app/auth.py`, `keamanan.py`, `fitur.py`): ubah keduanya; begitu juga Cari (`app/cari`, `penyedia_cari.py` <-> `kueri.go`, `cari.go`),
+berkas Arsip (`app/berkas.py` <-> `berkas.go`), hak lihat data (`app/akses.py` <-> `hak.go`), dan rute halaman inti di `app/routes.py` <-> `halaman.go`. Tahap berikutnya dimulai HANYA setelah pengguna menyetujuinya, satu per satu. Kode Go: tanpa Prisma,
 usahakan tanpa raw query (go-jet), templat Jinja yang sama lewat MiniJinja.
 
 ## Pengguna & gaya kerja
@@ -86,6 +87,11 @@ inti/                          PROGRAM INTI GO (docs/rencana-go.md): main.go (be
                                POST /keluar & /akun), sesi.go (cookie format Flask, dibaca & ditulis kedua sisi), sandi.go (hash werkzeug, aturan sandi, pembatas), data.go
                                (SEMUA query, go-jet; JANGAN SQL mentah), templat.go (MiniJinja atas app/templates; url_for = alamatHalaman). tabel/ = HASIL alat/tabel dari skema
                                (jangan diedit; kolom pengguna/log_proses/akses_fitur berubah -> jalankan ulang, dijaga uji)
+                               Tahap 3: halaman.go (/, /alat + sematkan, /arsip + pohon, /cari + saran, /log + buka, /panduan + tutorial, /modul; gagal dirangkai ->
+                               dikerjakan Python + catatan "halaman inti ...; dikerjakan Python" = CACAT yang harus diperbaiki), katalog.go (daftar alat, pola alamat
+                               [url_for], tutorial dll. DIKIRIM Python, tidak disalin), hak.go, berkas.go, cari.go + kueri.go (penyedia Cari baru = tulis juga di sini),
+                               jawaban.go (= pengurai.teks_polos), waktu.go. Templat bersama: TANPA metode Python pada string/dict (.get, .split, .startswith) ->
+                               filter/fungsi yang ada di kedua sisi (|inisial, di_alamat(), |default); filter/fungsi baru -> templat.go juga
 app/di_belakang.py             sisi Python-nya: Pintu (WSGI: tanpa X-Inti-Kunci = 403; X-Inti-Alamat -> REMOTE_ADDR, keputusan gerbang -> environ inti.*; /__inti/siap =
                                setelan + daftar alat untuk Go; POST masuk/siapkan/keluar/akun = 404 karena milik Go), python -m app.di_belakang (hanya
                                dijalankan Go). Tanpa SUPERAPP_KUNCI_INTI tidak melakukan apa-apa: python run.py = saklar kembali
@@ -173,9 +179,9 @@ alat_dev/panduan/              ALAT PENGEMBANGAN (bukan bagian aplikasi; TIDAK d
                                (Playwright + ffmpeg; package.json sendiri). rekam.sh -> server.py (instance sementara + data
                                FIKTIF + kursor tiruan) -> keluar/*.webm; jadikan.sh -> app/static/panduan/umum/*.mp4+.jpg.
                                Rekam ulang bila tampilan berubah; hasil MP4 yang di-commit
-alat_dev/pembanding/           ALAT PENGEMBANGAN: banding.py mengirim ±1.300 permintaan yang sama ke DUA server (A = Python, B = penggantinya; 4 akun +
+alat_dev/pembanding/           ALAT PENGEMBANGAN: banding.py mengirim ±3.500 permintaan yang sama ke DUA server (A = Python, B = penggantinya; 4 akun +
                                tanpa masuk; data fiktif data_uji.py; alur unggah/cetak/unduh & akun alir.py) dan melaporkan beda status/header/cookie/isi. WAJIB `SAMA` sebelum bagian
-                               mana pun pindah ke Go (juga dengan SUPERAPP_SERVER=1); tabel/kolom baru -> tambah isinya di data_uji.py
+                               mana pun pindah ke Go (juga dengan SUPERAPP_SERVER=1; --bagian telusur|cari|inti|alir|akun = jalankan sebagian, bisa serentak di port berbeda); tabel/kolom baru -> tambah isinya di data_uji.py
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
                                Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Presensi, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
                                (_KOLOM; dibungkus _sumber() agar nama kolom sama walau hanya satu alat) -> UNION ALL. daftar(uid,

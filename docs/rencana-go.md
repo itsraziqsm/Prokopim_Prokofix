@@ -192,6 +192,27 @@ kali, internet untuk mengunduh pustaka.
 
 **Belum terbukti**: Windows (sama seperti Tahap 1).
 
+## Hasil Tahap 3 (2027-01-01)
+**Dikerjakan Go sendiri**: Beranda, Alat (termasuk tombol pin), Arsip dan isi Direktori di sidebar, Cari (panel dan halaman), Log (termasuk "buka folder"),
+Panduan dan tutorial. Semua query go-jet, tanpa SQL mentah. Python tidak dihubungi sama sekali untuk halaman ini; ujinya membekukan Python selama halaman dibuka.
+
+**Katalog.** Daftar alat, pola alamat, halaman tetap, tutorial, dan letak berkas TIDAK disalin ke Go: Python mengirimnya sekali saat menyala
+(`app/di_belakang.py` `_katalog()` -> `inti/katalog.go`), jadi kartu alat baru langsung muncul. Mode `-kembang` mengambilnya ulang setiap permintaan.
+
+**Yang ada di dua tempat** (ubah keduanya): pengurai kueri Cari, query Cari tiap alat, query berkas Arsip, dan hak lihat data. Bila Go tidak sanggup merangkai
+sebuah halaman (mis. alat baru yang pencariannya belum ada di Go), halaman itu dikerjakan Python dan alasannya dicatat: `halaman inti ...; dikerjakan Python`.
+Pembanding menganggap catatan itu sebagai kegagalan. Halaman galat 403/404 tetap dirangkai Python.
+
+**Pemeriksaan di Ubuntu**: pembanding diperluas dari 1.378 menjadi ±3.500 permintaan (mode server ±3.100): 86 kueri Cari yang sulit untuk 5 akun, kombinasi Arsip,
+Direktori, pin dengan alamat kembali berbahaya; semuanya `SAMA`. Program baru juga dibandingkan dengan kode SEBELUM Tahap 3. Fungsi yang ada di dua bahasa diuji
+dengan ±27.000 masukan acak. Satu galat lama ikut ketahuan dan diperbaiki di kedua sisi: kueri Cari berisi karakter NUL tertentu menghasilkan galat 500.
+
+**Kecepatan** (median, milidetik, Python -> Go, data uji kecil): Beranda 6,8 -> 4,2; Alat 7,3 -> 4,7; Arsip 7,6 -> 5,4; Log 4,7 -> 2,9; Panduan 4,6 -> 3,2.
+**Cari justru sedikit lebih lambat**: panel 7,0 -> 9,4, dan 26 -> 37 pada 3.000 kegiatan + 10.000 log, karena SQLite versi Go murni lebih lambat daripada versi C. Selisihnya
+tidak terasa. Dengan data sebanyak itu Beranda dan Arsip kira-kira sama cepat di kedua sisi.
+
+**Belum terbukti**: Windows (sama seperti Tahap 1 dan 2).
+
 ## Risiko yang sudah terlihat
 - **Templat.** MiniJinja untuk Go masih alpha. Bila ada halaman yang tidak bisa disamakan, halaman itu tetap dirangkai Python.
 - **Dua proses menulis satu SQLite.** Aman dengan WAL, tetapi hanya satu penulis pada satu waktu: transaksi pendek dan batas tunggu wajib di
@@ -212,3 +233,4 @@ kali, internet untuk mengunduh pustaka.
 | 2027-01-01 | Tahap 0 selesai: pembanding otomatis, MiniJinja + go-jet dipilih lewat uji |
 | 2027-01-01 | Tahap 1: program `inti/` selesai dan lulus di Ubuntu; menunggu percobaan di Windows |
 | 2027-01-01 | Tahap 2: login, keamanan, dan hak akses di Go selesai dan lulus di Ubuntu; Windows belum dicoba |
+| 2027-01-01 | Tahap 3: halaman inti (Beranda, Alat, Arsip, Cari, Log, Panduan) di Go selesai dan lulus di Ubuntu; Windows belum dicoba |

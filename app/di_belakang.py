@@ -53,9 +53,9 @@ DIPEGANG_GO = {"auth.masuk", "auth.siapkan", "auth.keluar", "auth.akun"}
 
 
 def periksa_awal(permintaan):
-    """Sebelum apa pun: permintaan yang sudah ditolak Go (selain 403) hanya perlu halaman galatnya."""
+    """Sebelum apa pun: permintaan yang sudah ditolak Go (selain 403 & 404) hanya perlu halaman galatnya."""
     tolak = permintaan.environ.get("inti.tolak", 0)
-    if tolak and tolak != 403:
+    if tolak and tolak not in (403, 404):
         abort(tolak, description=keamanan.PESAN_CSRF if tolak == 400 else None)
     if "inti.pengguna" in permintaan.environ and permintaan.method == "POST" and permintaan.endpoint in DIPEGANG_GO:
         abort(404)
@@ -67,9 +67,11 @@ def akun_sama(permintaan, pengguna):
 
 
 def periksa_akhir(permintaan):
-    """Setelah login & CSRF: hak fitur / khusus Admin menurut Go. Alamat yang tidak ada tetap dijawab 404."""
-    if permintaan.environ.get("inti.tolak") == 403 and permintaan.endpoint:
-        abort(403)
+    """Setelah login & CSRF: hak fitur / khusus Admin (403) atau data yang tidak ada (404) menurut Go. Halaman galatnya lengkap
+    dengan sidebar. Alamat yang tidak ada tetap dijawab 404."""
+    tolak = permintaan.environ.get("inti.tolak")
+    if tolak == 404 or tolak == 403 and permintaan.endpoint:
+        abort(tolak)
 
 
 def _keterangan(app):
@@ -80,7 +82,34 @@ def _keterangan(app):
     return {"instance": app.instance_path, "database": app.config["DATABASE"], "https": bool(app.config["SESSION_COOKIE_SECURE"]),
             "percaya_proxy": bool(app.config["PERCAYA_PROXY"]), "cookie": app.config["SESSION_COOKIE_NAME"],
             "umur_sesi": int(app.permanent_session_lifetime.total_seconds()),
-            "alat": [{"id": n, "awalan": b.url_prefix} for n, b in app.blueprints.items() if n in kartu]}
+            "alat": [{"id": n, "awalan": b.url_prefix} for n, b in app.blueprints.items() if n in kartu],
+            "katalog": _katalog(app)}
+
+
+def _katalog(app):
+    """Isi halaman inti yang hanya ditulis di Python tetapi dirangkai Go (inti/katalog.go): daftar alat, alamat semua halaman,
+    isi Panduan, dan daftar halaman untuk Cari."""
+    from . import akses, berkas, fitur, modules_registry as registry, panduan_isi, peran, routes
+    from .alamat_lama import KELOMPOK_CARI_LAMA
+    from .cari import penyedia_inti, registri
+    from .modul.protokol.surat_disposisi import lembar
+    alamat = {}
+    for r in app.url_map.iter_rules():
+        alamat.setdefault(r.endpoint, []).append(r.rule)
+    with app.test_request_context():                        # untuk url_for; tanpa akun = semua alat ikut
+        return {
+            "modul": registry.semua_modul(), "kelompok": registry.kelompok_alat(), "kartu": fitur.semua_id(),
+            "status_label": registry.STATUS_LABEL, "buat_baru": registry.DIALOG_BUAT_BARU, "peran": peran.PERAN,
+            "alamat": alamat, "sumber_log": routes.NAMA_SUMBER_LOG,
+            "remah": {k: routes.remah_pengaturan(k) for k in routes.TAB_SUB},
+            "beta": bool(app.config["BETA_AKTIF"]), "buka_folder": bool(app.config.get("IZINKAN_BUKA_FOLDER", True)),
+            "tutorial": panduan_isi.TUTORIAL, "wa": panduan_isi.wa_link(), "whatsapp": panduan_isi.WHATSAPP,
+            "alat_berkas": berkas.ALAT_BERKAS, "alat_terbuka": berkas.ALAT_TERBUKA, "alat_tim": list(akses.MODUL_TIM),
+            "rute_berkas": berkas.RUTE, "halaman_cari": penyedia_inti.HALAMAN_TETAP, "ikon_cari": registri.IKON_HASIL,
+            "penyedia": [{"id": p.id, "label": p.label, "ikon": p.ikon, "modul": p.modul or ""} for p in registri.semua_penyedia()],
+            "kelompok_lama": KELOMPOK_CARI_LAMA,
+            "kolom_disposisi": [(k, v[0]) for k, v in lembar.KOLOM.items()],
+        }
 
 
 def pasang(app):

@@ -17,51 +17,58 @@ NAMA_SUMBER_LOG = {"akun": "Akun", "sistem": "Sistem", "cadangan": "Cadangan", "
 
 
 # ---------- Halaman & menu ----------
-def _halaman_tetap():
-    """(nama, keterangan, kata tambahan, endpoint/url, ikon) halaman sistem."""
-    return [
-        ("Dashboard", "Ringkasan kegiatan, SPT, dan log terakhir", "beranda", url_for("utama.dashboard"), "kotak-empat"),
-        ("Alat", "Semua alat kerja", "modul fitur", url_for("utama.alat"), "kotak-empat"),
-        ("Log", "Riwayat proses dan lokasi simpan berkas", "riwayat", url_for("utama.log"), "riwayat"),
-        ("Pengaturan", "Tampilan, Arsip Lembur, Cari berita, Daftar tokoh, Daftar petugas, Penandatangan SPT", "",
-         url_for("utama.pengaturan"), "pengaturan"),
-        ("Pengaturan › Tampilan", "Tema terang atau gelap, pintasan pencarian", "tema gelap terang ctrl+f",
-         url_for("utama.pengaturan_tampilan"), "pengaturan"),
-        ("Pengaturan › Arsip Lembur", "Simpan otomatis formulir kegiatan", "autosave lembur",
-         url_for("utama.pengaturan_arsip_lembur"), "pengaturan"),
-        ("Pengaturan › Cari berita", "Sumber pencarian, akun Instagram, kata penanda", "google instagram",
-         url_for("utama.pengaturan_cari_berita"), "pengaturan"),
-        ("Pengaturan › Daftar tokoh", "Ubah nama, gabungkan, atau hapus tokoh terdaftar", "tokoh",
-         url_for("utama.pengaturan_tokoh"), "pengaturan"),
-        ("Pengaturan › Daftar petugas", "Petugas SPT: nama, NIP, jabatan, uraian tugas", "spt petugas nip",
-         url_for("utama.pengaturan_petugas"), "pengaturan"),
-        ("Pengaturan › Penandatangan SPT", "Pejabat penanda tangan SPT dan bawaannya", "spt ttd tanda tangan",
-         url_for("utama.pengaturan_penandatangan"), "pengaturan"),
-        ("Akun", "Nama, kata sandi, dan keluar", "profil sandi password", url_for("auth.akun"), "pengguna"),
-    ] + ([
-        ("Pengaturan › Daftar pegawai OS", "Nama pegawai outsourcing untuk Absensi OS", "os outsourcing alih daya absensi",
-         url_for("utama.pengaturan_pegawai_os"), "pengaturan"),
-    ] if tersedia("absensi_os") else []) + ([
-        ("Kegiatan baru", "Arsip Lembur: tambah kegiatan", "liputan berita", url_for("arsip_liputan.baru"), "plus"),
-    ] if fitur.boleh("arsip_liputan") else []) + ([   # halaman khusus Admin hanya ditawarkan kepada Admin
-        ("Cadangan", "Buat dan unduh cadangan data", "backup", url_for("cadangan.index"), "cadangan"),
-        ("Pengaturan › Pengguna", "Akun pegawai, peran, kata sandi sementara", "akun user role peran admin",
-         url_for("kelola_akun.index"), "pengguna"),
-    ] if adalah_admin() else []) + _halaman_masukan()
+# (nama, keterangan, kata tambahan, endpoint, ikon, syarat) halaman sistem. Syarat = kata dipisah spasi, semuanya harus
+# terpenuhi: "admin", "beta" (tidak ada di server), "ada:<id alat>", "fitur:<id alat>" (diberikan ke akun). Dipakai juga oleh program inti Go (app/di_belakang.py).
+HALAMAN_TETAP = [
+    ("Dashboard", "Ringkasan kegiatan, SPT, dan log terakhir", "beranda",
+     "utama.dashboard", "kotak-empat", None),
+    ("Alat", "Semua alat kerja", "modul fitur",
+     "utama.alat", "kotak-empat", None),
+    ("Log", "Riwayat proses dan lokasi simpan berkas", "riwayat",
+     "utama.log", "riwayat", None),
+    ("Pengaturan", "Tampilan, Arsip Lembur, Cari berita, Daftar tokoh, Daftar petugas, Penandatangan SPT", "",
+     "utama.pengaturan", "pengaturan", None),
+    ("Pengaturan › Tampilan", "Tema terang atau gelap, pintasan pencarian", "tema gelap terang ctrl+f",
+     "utama.pengaturan_tampilan", "pengaturan", None),
+    ("Pengaturan › Arsip Lembur", "Simpan otomatis formulir kegiatan", "autosave lembur",
+     "utama.pengaturan_arsip_lembur", "pengaturan", None),
+    ("Pengaturan › Cari berita", "Sumber pencarian, akun Instagram, kata penanda", "google instagram",
+     "utama.pengaturan_cari_berita", "pengaturan", None),
+    ("Pengaturan › Daftar tokoh", "Ubah nama, gabungkan, atau hapus tokoh terdaftar", "tokoh",
+     "utama.pengaturan_tokoh", "pengaturan", None),
+    ("Pengaturan › Daftar petugas", "Petugas SPT: nama, NIP, jabatan, uraian tugas", "spt petugas nip",
+     "utama.pengaturan_petugas", "pengaturan", None),
+    ("Pengaturan › Penandatangan SPT", "Pejabat penanda tangan SPT dan bawaannya", "spt ttd tanda tangan",
+     "utama.pengaturan_penandatangan", "pengaturan", None),
+    ("Akun", "Nama, kata sandi, dan keluar", "profil sandi password",
+     "auth.akun", "pengguna", None),
+    ("Pengaturan › Daftar pegawai OS", "Nama pegawai outsourcing untuk Absensi OS", "os outsourcing alih daya absensi",
+     "utama.pengaturan_pegawai_os", "pengaturan", "ada:absensi_os"),
+    ("Kegiatan baru", "Arsip Lembur: tambah kegiatan", "liputan berita",
+     "arsip_liputan.baru", "plus", "fitur:arsip_liputan"),
+    ("Cadangan", "Buat dan unduh cadangan data", "backup",
+     "cadangan.index", "cadangan", "admin"),
+    ("Pengaturan › Pengguna", "Akun pegawai, peran, kata sandi sementara", "akun user role peran admin",
+     "kelola_akun.index", "pengguna", "admin"),
+    ("Laporkan Bug", "Laporkan kesalahan aplikasi", "error galat rusak",
+     "masukan.bug", "tanya-jawab", "beta"),
+    ("Sarankan Fitur Baru", "Usulkan fitur atau alat baru", "ide usul masukan",
+     "masukan.saran", "tanya-jawab", "beta"),
+    ("Kiriman saya", "Laporan dan saran yang pernah dikirim", "status laporan bug saran",
+     "masukan.kiriman", "tanya-jawab", "beta"),
+    ("Notifikasi", "Laporan bug dan saran fitur dari pengguna", "masukan admin",
+     "masukan.notifikasi", "tanya-jawab", "beta admin"),
+    ("Pengaturan › Email masukan", "Email pengirim dan tujuan laporan", "smtp gmail surel",
+     "masukan.pengaturan", "pengaturan", "beta admin"),
+]
 
 
-def _halaman_masukan():
-    """Laporkan Bug & Sarankan Fitur (beta; alamatnya tidak ada di server)."""
-    if not current_app.config["BETA_AKTIF"]:
-        return []
-    return [
-        ("Laporkan Bug", "Laporkan kesalahan aplikasi", "error galat rusak", url_for("masukan.bug"), "tanya-jawab"),
-        ("Sarankan Fitur Baru", "Usulkan fitur atau alat baru", "ide usul masukan", url_for("masukan.saran"), "tanya-jawab"),
-        ("Kiriman saya", "Laporan dan saran yang pernah dikirim", "status laporan bug saran", url_for("masukan.kiriman"), "tanya-jawab"),
-    ] + ([
-        ("Notifikasi", "Laporan bug dan saran fitur dari pengguna", "masukan admin", url_for("masukan.notifikasi"), "tanya-jawab"),
-        ("Pengaturan › Email masukan", "Email pengirim dan tujuan laporan", "smtp gmail surel", url_for("masukan.pengaturan"), "pengaturan"),
-    ] if adalah_admin() else [])
+def _terpenuhi(syarat):
+    def satu(s):
+        jenis, _, modul_id = s.partition(":")
+        return {"admin": adalah_admin, "beta": lambda: current_app.config["BETA_AKTIF"],
+                "ada": lambda: tersedia(modul_id), "fitur": lambda: fitur.boleh(modul_id)}[jenis]()
+    return all(satu(s) for s in (syarat or "").split())
 
 
 def _cari_halaman(kueri, pengguna_id, batas, mulai=0):
@@ -72,7 +79,7 @@ def _cari_halaman(kueri, pengguna_id, batas, mulai=0):
             continue
         url = m["url"] or url_for("utama.modul", modul_id=m["id"])
         calon.append((m["nama"], m["deskripsi"], m["id"].replace("_", " "), url, m["ikon"]))
-    calon += _halaman_tetap()
+    calon += [(n, k, x, url_for(e), i) for n, k, x, e, i, s in HALAMAN_TETAP if _terpenuhi(s)]
     hasil = []
     for nama, keterangan, tambahan, url, ikon in calon:
         teks = f"{nama}\n{keterangan}\n{tambahan}"

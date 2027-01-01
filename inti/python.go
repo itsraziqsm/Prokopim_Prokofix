@@ -128,23 +128,46 @@ func (p *prosesPython) mulai() error {
 	return p.tungguSiap(alamat, mati)
 }
 
+var (
+	errBukanAplikasi = errors.New("bukan aplikasi ini atau kuncinya tidak cocok")
+	klienSiap        = http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
+)
+
+// tanya meminta setelan dan katalog dari Python.
+func (p *prosesPython) tanya(alamat string) (ket keteranganPython, err error) {
+	r, _ := http.NewRequest("GET", "http://"+alamat+jalurSiap, nil)
+	r.Header.Set(headerKunci, p.kunci)
+	j, err := klienSiap.Do(r)
+	if err != nil {
+		return ket, err
+	}
+	defer j.Body.Close()
+	err = json.NewDecoder(io.LimitReader(j.Body, 4<<20)).Decode(&ket)
+	if j.StatusCode != http.StatusOK || err != nil {
+		return ket, fmt.Errorf("server Python menjawab %d, %w", j.StatusCode, errBukanAplikasi)
+	}
+	return ket, nil
+}
+
+func (p *prosesPython) keterangan() (keteranganPython, error) {
+	p.mu.Lock()
+	alamat := p.alamat
+	p.mu.Unlock()
+	return p.tanya(alamat)
+}
+
 func (p *prosesPython) tungguSiap(alamat string, mati <-chan struct{}) error {
-	klien := http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
 	batas := time.Now().Add(batasMenyala)
 	for time.Now().Before(batas) {
-		r, _ := http.NewRequest("GET", "http://"+alamat+jalurSiap, nil)
-		r.Header.Set(headerKunci, p.kunci)
-		if j, err := klien.Do(r); err == nil {
-			var ket keteranganPython
-			galat := json.NewDecoder(io.LimitReader(j.Body, 1<<20)).Decode(&ket)
-			j.Body.Close()
-			if j.StatusCode == http.StatusOK && galat == nil {
-				if p.ket.Database == "" {
-					p.ket = ket
-				}
-				return nil
+		ket, err := p.tanya(alamat)
+		if err == nil {
+			if p.ket.Database == "" {
+				p.ket = ket
 			}
-			return fmt.Errorf("server Python menjawab %d, bukan aplikasi ini atau kuncinya tidak cocok", j.StatusCode)
+			return nil
+		}
+		if errors.Is(err, errBukanAplikasi) {
+			return err
 		}
 		select {
 		case <-mati:

@@ -60,7 +60,7 @@ def _rendah(teks):
 
 
 def rapikan(teks):
-    teks = unicodedata.normalize("NFKC", str(teks or ""))
+    teks = unicodedata.normalize("NFKC", str(teks or "")).replace(_PENANDA, "")     # penanda tidak boleh datang dari pengguna
     return re.sub(r"\s+", " ", teks).strip()[:MAKS_KARAKTER].strip()
 
 

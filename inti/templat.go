@@ -8,21 +8,23 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/mitsuhiko/minijinja/minijinja-go/v2"
 	"github.com/mitsuhiko/minijinja/minijinja-go/v2/value"
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
 )
 
 const namaAplikasi = "Super App Prokopim"
-
-// Alamat halaman yang dipakai templat milik Go: nama endpoint Flask -> alamat.
-var alamatHalaman = map[string]string{"auth.masuk": "/masuk", "auth.siapkan": "/siapkan", "utama.dashboard": "/"}
 
 // templat merangkai berkas Jinja yang SAMA dengan Python (app/templates) lewat MiniJinja.
 type templat struct {
 	folder  string
 	statis  *berkasStatis
-	kembang bool // baca ulang berkas templat di setiap halaman
+	kembang bool                    // baca ulang berkas templat di setiap halaman
+	katalog atomic.Pointer[katalog] // diisi buatGerbang; mode -kembang menyegarkannya
 
 	mu  sync.Mutex
 	env *minijinja.Environment
@@ -58,14 +60,28 @@ func (t *templat) lingkungan() *minijinja.Environment {
 			return value.Undefined(), fmt.Errorf("url_for: perlu satu nama halaman")
 		}
 		if nama := a[0].String(); nama != "static" {
-			url, ada := alamatHalaman[nama]
-			if !ada || len(kw) > 0 {
-				return value.Undefined(), fmt.Errorf("url_for(%q): belum dikenal program inti", nama)
+			isi := map[string]any{}
+			for n, x := range kw {
+				if !x.IsNone() && !x.IsUndefined() {
+					isi[n] = x.String()
+				}
 			}
-			return value.FromString(url), nil
+			url, err := t.katalog.Load().alamat(nama, isi)
+			return value.FromString(url), err
 		}
 		return value.FromString(t.statis.alamat(kw["filename"].String())), nil
 	})
+	saring := func(nama string, f func(string) value.Value) {
+		e.AddFilter(nama, func(_ minijinja.FilterState, x value.Value, _ []value.Value, _ map[string]value.Value) (value.Value, error) {
+			return f(x.String()), nil
+		})
+	}
+	saring("waktu_singkat", func(x string) value.Value { return value.FromString(waktuSingkat(x, time.Now())) })
+	saring("inisial", func(x string) value.Value { return value.FromString(inisial(x)) })
+	saring("jalur", func(x string) value.Value { // titik patah baris setelah \ dan /
+		return value.FromSafeString(strings.NewReplacer(`\`, `\<wbr>`, "/", "/<wbr>").Replace(lolosHTML(x)))
+	})
+	saring("label_peran", func(x string) value.Value { return value.FromString(t.katalog.Load().labelPeran(x)) })
 	t.env = e
 	return e
 }
@@ -103,7 +119,11 @@ func (t *templat) rangkai(nama, nonce string, s *sesi, isi map[string]any) (stri
 		}),
 	}
 	for k, v := range isi {
-		data[k] = value.FromAny(v)
+		if f, fungsi := v.(fungsiTemplat); fungsi {
+			data[k] = value.FromCallable(f)
+		} else {
+			data[k] = value.FromAny(v)
+		}
 	}
 	return tpl.Render(data)
 }
@@ -131,6 +151,28 @@ func kirimHTML(w http.ResponseWriter, kode int, nonce, html string, https, sudah
 	h.Set("Content-Length", fmt.Sprint(len(html)))
 	w.WriteHeader(kode)
 	bytes.NewBufferString(html).WriteTo(w)
+}
+
+// inisial: "budi santoso putra" -> "BS".
+func inisial(nama string) string {
+	h := ""
+	for i, k := range strings.FieldsFunc(nama, spasiPython) {
+		if i < 2 {
+			h += string([]rune(k)[:1])
+		}
+	}
+	return cases.Upper(language.Und).String(h) // ß -> SS, seperti Python
+}
+
+// fungsiTemplat = fungsi yang dipanggil templat dengan nilai biasa.
+type fungsiTemplat func([]any) any
+
+func (f fungsiTemplat) Call(_ value.State, a []value.Value, _ map[string]value.Value) (value.Value, error) {
+	b := []any{}
+	for _, x := range a {
+		b = append(b, x.String())
+	}
+	return value.FromAny(f(b)), nil
 }
 
 type pemanggil func() value.Value

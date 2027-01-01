@@ -19,7 +19,10 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-var dipakai = []string{"akses_fitur", "log_proses", "pengguna"}
+var dipakai = []string{"absensi_os", "absensi_os_berkas", "akses_fitur", "akses_tambahan", "alat_kunjungan", "alat_sematan", "boarding_pass",
+	"gabung_hasil", "jadwal_kegiatan", "kata_sambutan", "liputan", "liputan_foto", "log_proses", "masukan", "masukan_dibaca",
+	"materi_instansi", "materi_pertanyaan", "materi_podcast", "opd", "opd_kontak", "opd_pertanyaan", "pengguna", "presensi_berkas",
+	"presensi_paket", "presensi_pegawai", "spt", "spt_batch", "spt_buat", "spt_petugas", "surat_disposisi"}
 
 func main() {
 	if len(os.Args) < 2 {

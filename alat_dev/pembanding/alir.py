@@ -148,6 +148,19 @@ def jalankan(p, pasang, siapa="dokpimuji"):
         p.beda.append((siapa, "POST", "/utilitas/gabung/unggah (260 MB)", [f"{jawab[0]} -> {jawab[1]}"]))
 
 
+def sematan(p, pasang, siapa):
+    """Tombol pin di halaman Alat & Beranda, termasuk alamat kembali yang berbahaya."""
+    for modul, aksi, kembali in (("buat_spt", "lepas", "/?fokus=pin-sematan-buat_spt"), ("buat_spt", "sematkan", "/alat?fokus=pin-x#data"),
+                                 ("gabung_dokumen", "sematkan", "//contoh.test"), ("gabung_dokumen", "sematkan", "/\\contoh.test"),
+                                 ("gabung_dokumen", "x", "https://contoh.test"), ("jadwal_kegiatan", "sematkan", "/.//contoh.test"),
+                                 ("berita", "sematkan", "/alat"), ("tidak-ada", "sematkan", "/alat"), ("", "", ""), ("presensi_mandiri", "sematkan", None)):
+        token = [re.search(r'name="csrf_token" value="([^"]+)"', x.minta("GET", "/alat" if siapa != "kosonguji" else "/akun").teks)[1] for x in pasang]
+        isi = {"modul": modul, "aksi": aksi, **({"kembali": kembali} if kembali is not None else {})}
+        p.minta(siapa, pasang, "POST", "/alat/sematkan", [{"csrf_token": t, **isi} for t in token])
+        for url in ("/alat", "/"):                          # notifikasi, urutan favorit, sidebar
+            p.minta(siapa, pasang, "GET", url)
+
+
 def akun(p, sandi):
     """Login & keamanan: sandi sementara, ganti sandi, keluar, cookie lama, akun nonaktif. Status tiap langkah dipastikan."""
     siapa = "(akun baru)"

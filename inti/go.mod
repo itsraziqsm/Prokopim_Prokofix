@@ -6,6 +6,7 @@ require (
 	github.com/go-jet/jet/v2 v2.16.1
 	github.com/mitsuhiko/minijinja/minijinja-go/v2 v2.24.0
 	golang.org/x/crypto v0.62.0
+	golang.org/x/text v0.45.0
 	modernc.org/sqlite v1.64.0
 )
 

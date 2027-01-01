@@ -14,6 +14,7 @@ Keluar dengan kode 1 bila ada perbedaan. Hanya pustaka bawaan Python."""
 import argparse
 import http.client
 import io
+import json
 import re
 import shlex
 import shutil
@@ -46,6 +47,27 @@ GANJIL = ["/tidak-ada", "/liputan/99999", "/liputan/99999999999999999999999", "/
           "/arsip?bulan=2026-11&hal=2", "/arsip?q=%25", "/cari?q=rapat", "/cari/saran?q=rapat", "/cari/saran?q=29+November+2026",
           "/cari/saran?q=%27%20OR%201=1", "/arsip/pohon?simpul=arsip_liputan", "/arsip/pohon?simpul=buat_spt:2026", "/arsip/pohon?simpul=../x",
           "/log?hal=2", "/podcast/materi", "/masuk?next=//contoh.test", "/data/materi?q=mitigasi", "/buat-spt?q=000", "/liputan?tokoh=Wali"]
+
+
+# Kueri Cari: kata biasa, tanggal berbagai bentuk, karakter khusus, percobaan menyisipkan SQL/HTML, dan Unicode
+KUERI = ["rapat", "Rapat koordinasi", "RAPAT 29/11/2026", "29-11-2026", "2026-11-29", "29.11.2026", "29 nov 2026", "29 Nov. 2026", "3 agu 2026",
+         "03 agustus 2026", "november 2026", "nov 2026", "31/2/2026", "29/11-2026", "1/2/20261", "x29 november 2026", "00/01/2026", "%", "%%", "_", "__", "a_b", "100%",
+         "50% hemat", "\\", "' OR 1=1 --", "\"; DROP TABLE spt; --", "<script>alert(1)</script>", "<b>", "a", "ab", "", "   ", "000.1.2.3/1", "mitigasi",
+         "langkah mitigasi", "dinas siti", "rahasia@contoh.test", "6281200000", "presensi juli", "presensi 2026", "petugas contoh 3", "absensi siti", "800/OS",
+         "hemat penting", "notifikasi", "daftar pegawai", "cadangan", "pengguna", "kegiatan baru", "gagal detail", "arsip lembur", "gabungan",
+         "satu dua tiga empat lima enam tujuh delapan sembilan", "étude", "ÉTUDE", "ｆｕｌｌ", "full", "istanbul", "İstanbul", "𝒜", "a" * 150, "kata " * 30,
+         "tebal sekali miring", "miring", "judul kecil", "lanjutan dua", "poin lebar", "sepuluh", "c x", "a | b", "\x00rapat", "rapat\x1ckoordinasi", "＿", "٣", "ß",
+         "hasil spt", "memecah", "undangan dinas", "sambutan hari", "apel", "wali apel", "contoh.test/a_b%20c", "gm contoh", "pejabat contoh", "apel 2026"]
+INTI = ["/arsip/pohon", "/arsip/pohon?simpul=", "/arsip/pohon?simpul=arsip_liputan:2025", "/arsip/pohon?simpul=arsip_liputan:0000", "/arsip/pohon?simpul=arsip_liputan:20261",
+        "/arsip/pohon?simpul=ARSIP_LIPUTAN", "/arsip/pohon?simpul=arsip_liputan%0A", "/arsip?alat=x&bulan=2026-13&hal=0", "/arsip?bulan=2026-11%0A", "/arsip?alat=buat_spt&bulan=2026-11&q=000",
+        "/arsip?q=29+november+2026", "/arsip?q=%3Cb%3E%22%27&hal=2", "/arsip?hal=+2", "/arsip?hal=%2B2", "/arsip?hal=1_0", "/arsip?hal=-5", "/arsip?hal=2.5", "/arsip?hal=", "/arsip?hal=%D9%A2",
+        "/arsip?hal=99999999999999999999999", "/arsip?hal=999999999", "/arsip?hal=2&hal=1", "/log?hal=99", "/log?hal=abc", "/log?hal=99999999999999999999999", "/log?cari=aksi",
+        "/?berkas=sambutan", "/?berkas=+%09gabungan+", "/?berkas=zzz", "/?berkas=%25", "/?berkas=oktober+2026", "/?berkas=%E0%A4%A", "/?berkas=%zz", "/?berkas=a%2Bb%20c%26d", "/?x=1&berkas",
+        "/cari", "/cari?q=rapat&modul=arsip-lembur&hal=2", "/cari?q=rapat&modul=arsip-lembur&hal=99", "/cari?q=rapat&modul=kegiatan&hal=2", "/cari?q=rapat&modul=kegiatan&hal=x", "/cari?q=rapat&modul=zzz",
+        "/cari?q=rapat&modul=kegiatan&hal=02", "/cari?modul=kegiatan", "/cari?q=aksi&modul=log&hal=2", "/cari?q=kosong&modul=materi", "/cari?q=rapat&hal=99999999999999999999999",
+        "/cari/", "/cari/saran/", "/cari/saran", "/alat/", "/arsip/", "/log/", "/panduan/", "/panduan/tutorial/", "/panduan/tutorial/tidak-ada", "/panduan/tutorial/../x", "/modul/tidak-ada", "/modul/Arsip",
+        "/modul/arsip_liputan", "/modul/berita", "/modul/protokol", "/modul/kepegawaian", "/alat?fokus=pin-buat_spt", "/alat/sematkan", "/log/1/buka"]
+CADANGAN_PYTHON = "; dikerjakan Python"     # catatan program inti bila halamannya gagal dirangkai Go (inti/halaman.go)
 
 
 class Peramban:
@@ -90,12 +112,12 @@ class Peramban:
                 nilai, _, atribut = sisa.partition(";")
                 self.cookie[nama] = nilai
                 sifat.append((nama, sorted(re.sub(r"Expires=[^;]+", "Expires=*", atribut).strip().split("; "))))      # urutan atribut tidak berarti
-        return Jawaban(r.status, {k.lower(): v for k, v in r.getheaders()}, sifat, isi_, self.port)
+        return Jawaban(r.status, {k.lower(): v for k, v in r.getheaders()}, sifat, isi_, self.port, url)
 
 
 class Jawaban:
-    def __init__(self, status, header, cookie, isi_, port):
-        self.status, self.header, self.cookie, self.isi, self.port = status, header, cookie, isi_, port
+    def __init__(self, status, header, cookie, isi_, port, url=""):
+        self.status, self.header, self.cookie, self.isi, self.port, self.url = status, header, cookie, isi_, port, url
 
     @property
     def teks(self):
@@ -112,7 +134,9 @@ class Jawaban:
         if h.get("retry-after", "").isdigit():              # sisa detik: boleh berselisih sedikit
             h["retry-after"] = f"{round(int(h['retry-after']) / 60)} menit"
         jenis = self.header.get("content-type", "")
-        if jenis.startswith("text/html") or "json" in jenis:
+        if jenis.startswith("application/json") and self.url.startswith("/cari/saran") and self.status == 200 and self.isi:
+            badan = json.dumps(json.loads(self.isi), ensure_ascii=False, sort_keys=True, indent=1)      # urutan kunci tidak berarti
+        elif jenis.startswith("text/html") or "json" in jenis:
             badan = re.sub(r'(name="csrf_token" value=|nonce=|data-csrf=)"[^"]*"', r'\1"*"', self.teks)
             badan = TOKEN.sub(r"\1*", badan.replace(f"127.0.0.1:{self.port}", "*"))
             badan = re.sub(r"(?<![0-9a-f])[0-9a-f]{16}(?![0-9a-f])", "*", badan)       # pengenal acak berkas di Gabungkan PDF/Perkecil Berkas
@@ -237,7 +261,9 @@ def main():
     ap.add_argument("--b", default=python, help="perintah server yang diuji")
     ap.add_argument("--port", type=int, default=5180)
     ap.add_argument("--tanpa-alir", action="store_true", help="lewati alur unggah/unduh/cetak (lebih cepat)")
+    ap.add_argument("--bagian", default="telusur,cari,inti,alir,akun", help="kerjakan sebagian saja, agar bisa dibagi ke beberapa proses")
     opsi = ap.parse_args()
+    bagian = set(opsi.bagian.split(",")) - ({"alir"} if opsi.tanpa_alir else set())
 
     kerja = Path(tempfile.mkdtemp(prefix="pembanding-"))
     proses = []
@@ -253,21 +279,36 @@ def main():
         p = Pembanding(opsi.port, opsi.port + 1)
 
         akun = {nama: p.masuk(nama) for nama, _, _ in AKUN}
-        ditemukan = {nama: p.telusuri(nama, pasang, awal) for nama, pasang in akun.items()}
+        ditemukan = {nama: p.telusuri(nama, pasang, awal) if "telusur" in bagian else set() for nama, pasang in akun.items()}
         semua = set().union(*ditemukan.values())
         akun["(tanpa masuk)"], ditemukan["(tanpa masuk)"] = p.pasangan(), set()
         for nama, pasang in akun.items():
-            for url in sorted(semua - ditemukan[nama]) + GANJIL:
+            for url in sorted(semua - ditemukan[nama]) + (GANJIL if "telusur" in bagian else []) + (INTI if "inti" in bagian else []):
                 p.minta(nama, pasang, "GET", url)
+            for q in KUERI if "cari" in bagian else []:
+                kode = urllib.parse.quote_plus(q)
+                for url in (f"/cari/saran?q={kode}", f"/cari?q={kode}", f"/arsip?q={kode}"):
+                    p.minta(nama, pasang, "GET", url)
+            if "inti" not in bagian:
+                continue
             for metode in ("HEAD", "OPTIONS", "DELETE"):
-                p.minta(nama, pasang, metode, "/alat")
-            for url in ("/liputan/baru", "/pengaturan/tokoh", "/pengaturan/pengguna", "/keluar", "/tidak-ada"):
+                for url in ("/alat", "/", "/cari/saran?q=rapat", "/arsip/pohon?simpul=x"):
+                    p.minta(nama, pasang, metode, url)
+            for url in ("/alat/sematkan", "/log/1/buka", "/liputan/baru", "/pengaturan/tokoh", "/pengaturan/pengguna", "/keluar", "/tidak-ada"):
                 p.minta(nama, pasang, "POST", url, ({"x": "1"}, {"x": "1"}))        # tanpa token CSRF -> 400
-        if not opsi.tanpa_alir:
+        if "alir" in bagian:
             alir.jalankan(p, p.masuk("dokpimuji"))
-        alir.akun(p, SANDI)
-        for _ in range(6):                                                         # pembatas percobaan -> 429
-            p.masuk("dokpimuji", "sandi-yang-salah")
+        if "inti" in bagian:
+            for nama in ("dokpimuji", "kosonguji"):
+                alir.sematan(p, p.masuk(nama), nama)
+        if "akun" in bagian:
+            alir.akun(p, SANDI)
+            for _ in range(6):                                                     # pembatas percobaan -> 429
+                p.masuk("dokpimuji", "sandi-yang-salah")
+
+        for b in (kerja / "b.log").read_text("utf-8").splitlines():                 # halaman tampil, tetapi bukan dari Go: dihitung cacat
+            if CADANGAN_PYTHON in b or "panic" in b:
+                p.beda.append(("(log B)", "", b[:300], []))
 
         for siapa, metode, url, d in p.beda[:40]:
             print(f"BEDA  {siapa:14} {metode} {url}")

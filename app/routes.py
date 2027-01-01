@@ -38,6 +38,12 @@ def _filter_waktu(teks):
     return waktu_singkat(teks)
 
 
+@bp.app_template_filter("inisial")
+def _filter_inisial(nama):
+    """'budi santoso putra' -> 'BS' (profil di sidebar)."""
+    return "".join(k[0] for k in nama.split()[:2]).upper()
+
+
 @bp.app_template_filter("jalur")
 def _filter_jalur(teks):
     """Sisipkan titik patah baris (<wbr>) setelah \\ dan / agar lokasi panjang patah di tempat yang wajar."""
@@ -60,7 +66,8 @@ def _konteks_sidebar():
         Di halaman alat yang punya url_baru: langsung ke sana; di halaman lain: dialog berisi DIALOG_BUAT_BARU."""
         modul = cari_modul(request.blueprint or "")
         return (modul or {}).get("url_baru"), [cari_modul(i) for i in DIALOG_BUAT_BARU if fitur.boleh(i)]
-    return {"sematan_sidebar": sematan_sidebar, "akar_direktori": berkas_hasil.akar_pohon, "buat_baru": buat_baru}
+    return {"sematan_sidebar": sematan_sidebar, "akar_direktori": berkas_hasil.akar_pohon, "buat_baru": buat_baru,
+            "di_alamat": request.path.startswith}
 
 
 HISTORI_MAKS = 10
@@ -79,6 +86,7 @@ def dashboard():
         # Server berjalan di komputer pengguna, jadi jam server = jam pengguna
         sapaan=sapaan(sekarang.hour),
         tanggal=tanggal_indonesia(sekarang),
+        nama_depan=(g.pengguna["nama_lengkap"] or g.pengguna["nama_pengguna"]).split(" ")[0],
         perlu_cadangan=adalah_admin() and perlu_cadangan(sekarang),
         ada_fitur=bool(fitur.kelompok_boleh()),
         disematkan=alat_pengguna.disematkan(uid),

@@ -44,6 +44,7 @@ type keteranganPython struct {
 		ID     string `json:"id"`
 		Awalan string `json:"awalan"`
 	} `json:"alat"`
+	Katalog *katalog `json:"katalog"`
 }
 
 type gerbang struct {
@@ -53,6 +54,7 @@ type gerbang struct {
 	pembatas *pembatasMasuk
 	templat  *templat
 	teruskan http.Handler
+	segarkan func() (keteranganPython, error) // hanya mode -kembang
 }
 
 func buatGerbang(ket keteranganPython, t *templat) (*gerbang, error) {
@@ -64,6 +66,10 @@ func buatGerbang(ket keteranganPython, t *templat) (*gerbang, error) {
 	if err != nil {
 		return nil, err
 	}
+	if ket.Katalog == nil {
+		ket.Katalog = &katalog{}
+	}
+	t.katalog.Store(ket.Katalog)
 	return &gerbang{ket: ket, data: data, pembatas: buatPembatas(), templat: t,
 		penanda: buatPenanda(rahasia, ket.Cookie, time.Duration(ket.Umur)*time.Second, ket.Https)}, nil
 }
@@ -79,14 +85,14 @@ type kunjungan struct {
 func (g *gerbang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	k := &kunjungan{w: w, r: r, sesi: g.penanda.buka(r)}
 	baca := r.Method == "GET" || r.Method == "HEAD"
+	if c := alamatBuka.FindStringSubmatch(r.URL.Path); c != nil && r.Method == "POST" {
+		g.kirimFormulir(k, g.formulirInti(g.prosesBukaLokasi, c[1]))
+		return
+	}
 	if r.Method == "POST" { // formulir yang dikerjakan Go: token CSRF diperiksa sebelum apa pun yang lain
 		if f := map[string]func(*kunjungan) error{"/masuk": g.prosesMasuk, "/siapkan": g.prosesSiapkan, "/keluar": g.prosesKeluar,
-			"/akun": g.prosesSandi}[r.URL.Path]; f != nil {
-			if kode := bacaFormulir(k); kode != 0 {
-				g.tolak(k, kode)
-				return
-			}
-			g.jalankan(k, f)
+			"/akun": g.prosesSandi, "/alat/sematkan": g.formulirInti(g.prosesSematkan, "")}[r.URL.Path]; f != nil {
+			g.kirimFormulir(k, f)
 			return
 		}
 	}
@@ -99,6 +105,28 @@ func (g *gerbang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.jalankan(k, func(k *kunjungan) error { g.kirimPython(k, nil); return nil })
 	default:
 		g.jalankan(k, g.jaga)
+	}
+}
+
+func (g *gerbang) kirimFormulir(k *kunjungan, f func(*kunjungan) error) {
+	if kode := bacaFormulir(k); kode != 0 {
+		g.tolak(k, kode)
+		return
+	}
+	g.jalankan(k, f)
+}
+
+// formulirInti menjaga formulir halaman inti: harus sudah masuk dan tidak sedang diwajibkan mengganti sandi.
+func (g *gerbang) formulirInti(f func(*permintaan) error, id string) func(*kunjungan) error {
+	return func(k *kunjungan) error {
+		if lanjut, err := g.sudahMasuk(k); !lanjut || err != nil {
+			return err
+		}
+		p, err := g.permintaan(k, "", id)
+		if err != nil {
+			return err
+		}
+		return f(p)
 	}
 }
 
@@ -154,25 +182,15 @@ func (g *gerbang) jaga(k *kunjungan) error {
 		})
 		return nil
 	}
-	if k.pengguna == nil {
-		ada, err := g.data.adaPengguna(r.Context())
-		if err != nil {
-			return err
-		}
-		if !ada {
-			g.alihkan(k, "/siapkan")
-			return nil
-		}
-		g.alihkan(k, "/masuk"+kueriTujuan(r))
-		return nil
-	}
-	if k.pengguna.WajibGantiSandi != 0 && r.URL.Path != "/akun" && r.URL.Path != "/akun/foto" {
-		g.alihkan(k, "/akun")
-		return nil
+	if lanjut, err := g.sudahMasuk(k); !lanjut || err != nil {
+		return err
 	}
 	kode, err := g.hak(k)
 	if err != nil {
 		return err
+	}
+	if kode == 0 && r.Method != "OPTIONS" && g.layaniInti(k) {
+		return nil
 	}
 	g.kirimPython(k, func(h http.Header) {
 		if kode != 0 {
@@ -180,6 +198,27 @@ func (g *gerbang) jaga(k *kunjungan) error {
 		}
 	})
 	return nil
+}
+
+// sudahMasuk = false bila permintaan dialihkan: belum ada akun, belum masuk, atau sandinya wajib diganti dulu.
+func (g *gerbang) sudahMasuk(k *kunjungan) (bool, error) {
+	if k.pengguna == nil {
+		ada, err := g.data.adaPengguna(k.r.Context())
+		if err != nil {
+			return false, err
+		}
+		if !ada {
+			g.alihkan(k, "/siapkan")
+		} else {
+			g.alihkan(k, "/masuk"+kueriTujuan(k.r))
+		}
+		return false, nil
+	}
+	if k.pengguna.WajibGantiSandi != 0 && k.r.URL.Path != "/akun" && k.r.URL.Path != "/akun/foto" {
+		g.alihkan(k, "/akun")
+		return false, nil
+	}
+	return true, nil
 }
 
 // hak mengembalikan 403 bila akun ini tidak boleh membuka alamatnya: halaman Admin, atau alat yang belum diberikan Admin.
@@ -226,7 +265,11 @@ func (g *gerbang) kirimPython(k *kunjungan, tambah func(http.Header)) {
 
 // tolak meminta Python merangkai halaman galat. Badan permintaannya tidak ikut, jadi Python tidak mengerjakan apa pun.
 func (g *gerbang) tolak(k *kunjungan, kode int) {
-	g.kirimKosong(k, k.r.Method, func(h http.Header) { h.Set(headerTolak, strconv.Itoa(kode)) })
+	metode := k.r.Method
+	if kode == http.StatusNotFound {
+		metode = "GET" // halaman biasa: akun dikenali dulu, tanpa pemeriksaan token formulir
+	}
+	g.kirimKosong(k, metode, func(h http.Header) { h.Set(headerTolak, strconv.Itoa(kode)) })
 }
 
 func (g *gerbang) kirimKosong(k *kunjungan, metode string, tambah func(http.Header)) {

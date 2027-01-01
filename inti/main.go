@@ -79,6 +79,9 @@ func jalankan() error {
 	}
 	defer g.data.db.Close()
 	g.teruskan = buatPenerus(py, https)
+	if *kembang {
+		g.segarkan = py.keterangan
+	}
 
 	server := &http.Server{
 		Handler:           pintu(statis, https, g),

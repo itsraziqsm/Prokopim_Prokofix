@@ -30,7 +30,7 @@ class UjiPembanding(unittest.TestCase):
             app = create_app({"TESTING": True}, instance_path=folder)
             data_uji.isi(app)
             with app.app_context():
-                self.assertEqual(ambil_db().execute("SELECT COUNT(*) FROM liputan").fetchone()[0], 41)
+                self.assertEqual(ambil_db().execute("SELECT COUNT(*) FROM liputan").fetchone()[0], 42)
                 self.assertEqual(ambil_db().execute("PRAGMA foreign_key_check").fetchall(), [])
 
 
