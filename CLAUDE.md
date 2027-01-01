@@ -16,8 +16,12 @@ Keadaan terakhir saat SELURUH backend masih Python (Flask + SQLite), semua uji l
   Sarankan Fitur (beta); ±24.000 baris Python, 247 rute, 40 tabel, 84 templat, 32 berkas uji.
 - Data TIDAK termasuk snapshot git: cadangkan `instance/` lewat halaman Cadangan.
 
-Arah berikutnya (keputusan pengguna): backend beberapa bahasa — **Go = backend inti**, **Python = modul yang sudah ada**.
-Rinciannya belum diputuskan; jangan mulai memindahkan kode sebelum pengguna menyetujui rancangannya.
+- Branch `main-python` (`d335b16`, kode sama dengan `eec14e3` + catatan ini) = snapshot itu di GitHub. JANGAN diubah. Nama `main/python` tidak
+  bisa dipakai karena git menolaknya selama ada branch `main`.
+
+Arah berikutnya (keputusan pengguna): **Go = backend inti**, **Python = pembuat dokumen & modul yang sudah ada**, bertahap, tampilan tetap,
+SQLite. Acuan tunggal: **`docs/rencana-go.md`** (tahapan, keamanan, database, catatan kemajuan; perbarui setiap ada perubahan).
+Statusnya masih RANCANGAN: jangan mulai memindahkan kode sebelum pengguna menyetujuinya, dan satu tahap selesai dulu sebelum tahap berikutnya.
 
 ## Pengguna & gaya kerja
 - Berpengalaman membuat website, **belum pernah memakai Python** → beri komentar kode berbahasa Indonesia,
