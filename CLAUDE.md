@@ -50,6 +50,9 @@ pengurai kata/tanggal pencarian (`app/kueri.py` <-> `kueri.go`), teks polos jawa
 - **Tailwind CSS v4 lewat paket npm** (`@tailwindcss/cli` 4.3.2) — BUKAN CDN.
   Hasil build `app/static/css/app.css` **di-commit** agar aplikasi jalan tanpa Node & tanpa internet.
 - JS biasa (tanpa framework), satu file `app/static/js/app.js`.
+- **Lenis** 1.3.32 (gulir halus, diminta pengguna) = salinan `app/static/js/lenis.min.js` dari npm, di-commit, JANGAN disunting; dipasang di app.js
+  bagian 47. HANYA gulir halaman dengan roda mouse: area ber-`overflow` & dialog modal dikenali otomatis dan tetap gulir bawaan, begitu juga
+  layar sentuh & keyboard; mati saat reduced-motion. Kecepatan = `lerp`. Gulir lewat kode cukup `scrollIntoView` seperti biasa.
 - Tanpa CDN / font / skrip eksternal. System font stack. Ikon & ilustrasi = SVG inline.
 - Jangan menambah dependensi Python lain tanpa persetujuan pengguna.
 - `subprocess` selalu dengan daftar argumen, tanpa `shell=True`; jalur lewat `pathlib`.

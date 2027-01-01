@@ -140,6 +140,7 @@
   {# Cetakan untuk notifikasi dari JavaScript: window.notifikasi("Pesan", "sukses") #}
   {% for jenis in ("sukses", "info", "galat") %}<template id="cetakan-notifikasi-{{ jenis }}">{{ toast("", jenis) }}</template>{% endfor %}
 
+  <script src="{{ url_for('static', filename='js/lenis.min.js') }}"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

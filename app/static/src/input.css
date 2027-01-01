@@ -350,6 +350,9 @@
 /* Saat tema berganti (app.js), matikan transisi agar warna berubah serentak */
 .ganti-tema *, .ganti-tema *::before, .ganti-tema *::after { transition: none !important; }
 
+/* Gulir halus (app.js bagian 47): bingkai dokumen tidak menangkap roda mouse selama halaman masih meluncur */
+.lenis-smooth iframe { pointer-events: none; }
+
 /* Sorotan sesaat pada isian tujuan setelah butir Kelengkapan diklik (dipasang app.js) */
 [data-sorot] { outline: 3px solid var(--warna-aksen); outline-offset: 4px; border-radius: .5rem; }
 [data-sorot-pudar] { outline-color: transparent; transition: outline-color .6s ease; }
