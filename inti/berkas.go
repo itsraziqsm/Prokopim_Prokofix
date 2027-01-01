@@ -13,11 +13,11 @@ import (
 	. "prokopim/tabel/table"
 )
 
-// Berkas hasil semua alat untuk Beranda, Arsip, dan Direktori (padanan app/berkas.py). Membuka dan mengunduhnya tetap lewat
+// Berkas hasil semua alat untuk Beranda, Arsip, dan Direktori . Membuka dan mengunduhnya tetap lewat
 // alamat alatnya masing-masing, yang memeriksa hak sendiri.
 
-// sumberBerkas = satu SELECT per alat dengan kolom yang sama. Alat baru: tambahkan di sini dan di _SUMBER (Python); selama
-// belum ada di sini, halamannya dikerjakan Python.
+// sumberBerkas = satu SELECT per alat dengan kolom yang sama. Alat baru: tambahkan di sini dan di
+// ALAT_BERKAS (app/berkas.py).
 var sumberBerkas = func() map[string]SelectStatement {
 	kosong, ada := StringExp(NULL), func(k StringExpression) Expression { return k.IS_NOT_NULL() }
 	// nama = nama berkas Word/Excel bila ada, selain itu PDF

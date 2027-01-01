@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"log"
@@ -13,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,17 +22,18 @@ import (
 	"prokopim/tabel/model"
 )
 
-// Gerbang = login, hak fitur, dan halaman masuk (Tahap 2). Semua permintaan selain berkas statis lewat sini.
+// Gerbang = login, hak fitur, dan halaman masuk. Semua permintaan selain berkas statis lewat sini.
 //
-// Python TETAP memeriksa sendiri (login, CSRF, hak fitur, hak lihat data) untuk halaman yang dikerjakannya. Jadi yang terbuka
-// hanya yang diizinkan KEDUANYA: satu lapis yang keliru tidak membuka data.
+// Aturannya HANYA ada di sini. Python menerima hasilnya (siapa akunnya, alat dan data tim mana yang boleh) bersama setiap permintaan lalu
+// menerapkannya pada datanya sendiri; ia tidak bisa dihubungi tanpa kunci dari program ini (app/di_belakang.py).
 
 const peranAdmin = "admin"
 
 const ( // dari Go ke Python; header bernama sama dari luar selalu dibuang (siapkanKiriman)
-	headerPengguna = "X-Inti-Pengguna" // id akun yang dikenali Go, 0 = belum masuk
-	headerTolak    = "X-Inti-Tolak"    // kode galat: Python hanya merangkai halaman galatnya
-	headerGalat    = "X-Inti-Galat"    // galat per kolom formulir ganti sandi (JSON)
+	headerAkun  = "X-Inti-Akun"  // akun yang dikenali Go beserta haknya (JSON, lihat akun.untukPython); tidak ada = belum masuk
+	headerTolak = "X-Inti-Tolak" // kode galat: Python hanya merangkai halaman galatnya
+	headerGalat = "X-Inti-Galat" // galat per kolom formulir ganti sandi (JSON)
+	headerNonce = "X-Inti-Nonce" // untuk <script nonce> di halaman dan CSP-nya; Python membalasnya bila halamannya dirangkai lebih dulu
 )
 
 // keteranganPython dikirim Python saat siap: setelan dan daftar alat hanya ditulis di satu tempat.
@@ -81,6 +84,30 @@ type kunjungan struct {
 	r        *http.Request
 	sesi     *sesi
 	pengguna *model.Pengguna // nil = belum masuk
+	hakAkun  *akun           // diisi muatAkun
+	sematan  []string        // alat yang disematkan dan masih boleh dipakai
+}
+
+// muatAkun membaca hak akun ini dari database, sekali per permintaan.
+func (g *gerbang) muatAkun(k *kunjungan) (*akun, error) {
+	if k.hakAkun != nil {
+		return k.hakAkun, nil
+	}
+	if g.segarkan != nil { // mode -kembang: daftar alat & tutorial mengikuti kode Python terbaru
+		if baru, err := g.segarkan(); err == nil && baru.Katalog != nil {
+			g.templat.katalog.Store(baru.Katalog)
+		}
+	}
+	a, err := g.data.akun(k.r.Context(), g.templat.katalog.Load(), k.pengguna)
+	if err != nil {
+		return nil, err
+	}
+	s, err := g.data.disematkan(k.r.Context(), a.id)
+	if err != nil {
+		return nil, err
+	}
+	k.hakAkun, k.sematan = a, slices.DeleteFunc(s, func(m string) bool { return !a.bolehSemat(m) })
+	return a, nil
 }
 
 func (g *gerbang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -187,23 +214,8 @@ func (g *gerbang) kenali(k *kunjungan) error {
 	return nil
 }
 
-// jaga: aturan untuk semua halaman yang masih dikerjakan Python.
+// jaga: harus sudah masuk dan berhak. Halaman inti dikerjakan di sini, lainnya (halaman alat dan semua kiriman formulirnya) di Python.
 func (g *gerbang) jaga(k *kunjungan) error {
-	r := k.r
-	if r.Method != "GET" && r.Method != "HEAD" && r.Method != "OPTIONS" {
-		// Kiriman formulir: token CSRF-nya ada di badan (bisa ratusan MB) sehingga dibaca Python. Yang belum masuk ditandai 0:
-		// Python menolaknya atau mengalihkannya ke halaman masuk.
-		kode, err := g.hak(k)
-		if err != nil {
-			return err
-		}
-		g.kirimPython(k, func(h http.Header) {
-			if kode != 0 {
-				h.Set(headerTolak, strconv.Itoa(kode))
-			}
-		})
-		return nil
-	}
 	if lanjut, err := g.sudahMasuk(k); !lanjut || err != nil {
 		return err
 	}
@@ -211,14 +223,25 @@ func (g *gerbang) jaga(k *kunjungan) error {
 	if err != nil {
 		return err
 	}
-	if kode == 0 && r.Method != "OPTIONS" && g.layaniInti(k) {
+	if kode != 0 {
+		// Badan kirimannya tetap diteruskan: token CSRF di dalamnya (badannya bisa ratusan MB) diperiksa Python sebelum halaman galat dirangkai
+		g.kirimPython(k, func(h http.Header) { h.Set(headerTolak, strconv.Itoa(kode)) })
 		return nil
 	}
-	g.kirimPython(k, func(h http.Header) {
-		if kode != 0 {
-			h.Set(headerTolak, strconv.Itoa(kode))
+	if k.r.Method == "GET" || k.r.Method == "HEAD" {
+		if f, endpoint, id := g.cariHalamanInti(k.r.URL.Path); f != nil {
+			p, err := g.permintaan(k, endpoint, id)
+			if err == nil {
+				err = f(p)
+			}
+			if errors.Is(err, errTidakAda) {
+				g.tolak(k, http.StatusNotFound)
+				return nil
+			}
+			return err
 		}
-	})
+	}
+	g.kirimPython(k, nil)
 	return nil
 }
 
@@ -254,10 +277,10 @@ func (g *gerbang) hak(k *kunjungan) (int, error) {
 			!strings.HasPrefix(jalur, "/pengaturan/perangkat/") { // perangkat ponsel milik masing-masing akun
 		return http.StatusForbidden, nil
 	}
-	for _, a := range g.ket.Alat {
-		if diBawah(jalur, a.Awalan) {
-			boleh, err := g.data.fiturDiberikan(k.r.Context(), *k.pengguna.ID, a.ID)
-			if err != nil || boleh {
+	for _, x := range g.ket.Alat {
+		if diBawah(jalur, x.Awalan) {
+			a, err := g.muatAkun(k)
+			if err != nil || a.boleh(x.ID) {
 				return 0, err
 			}
 			return http.StatusForbidden, nil
@@ -272,16 +295,22 @@ func diBawah(jalur, awalan string) bool {
 
 type kunciKiriman struct{}
 
-// kirimPython meneruskan permintaan beserta identitas yang dikenali Go; tambah menulis header X-Inti-* lain.
+// kirimPython meneruskan permintaan beserta akun yang dikenali Go; tambah menulis header X-Inti-* lain.
 func (g *gerbang) kirimPython(k *kunjungan, tambah func(http.Header)) {
 	h := http.Header{}
-	id := int64(0)
-	if k.pengguna != nil {
-		id = *k.pengguna.ID
-	}
-	h.Set(headerPengguna, strconv.FormatInt(id, 10))
+	h.Set(headerNonce, acak(16))
 	if tambah != nil {
 		tambah(h)
+	}
+	if k.pengguna != nil {
+		if a, err := g.muatAkun(k); err == nil {
+			h.Set(headerAkun, a.untukPython(k.sematan))
+		} else {
+			if k.r.Context().Err() == nil {
+				log.Printf("%s %s: %v", k.r.Method, k.r.URL.Path, err)
+			}
+			h.Set(headerTolak, "500") // tanpa hak yang pasti: tidak ada yang dikerjakan
+		}
 	}
 	g.teruskan.ServeHTTP(k.w, k.r.WithContext(context.WithValue(k.r.Context(), kunciKiriman{}, h)))
 }
@@ -315,6 +344,14 @@ func (g *gerbang) kirimKosong(k *kunjungan, metode, badan string, tambah func(ht
 
 func (g *gerbang) alihkan(k *kunjungan, tujuan string) {
 	g.penanda.simpan(k.w, k.sesi)
+	if k.r.Header.Get("X-Progres") != "" { // unggah/unduh lewat fetch (app.js): halamannya tidak ikut pindah, jadi tujuannya dikirim sebagai JSON
+		isi, _ := json.Marshal(map[string]string{"lanjut": tujuan})
+		k.w.Header().Set("Content-Type", "application/json")
+		k.w.Header().Set("Cache-Control", "no-store")
+		pasangKeamanan(k.w.Header(), g.ket.Https)
+		k.w.Write(isi)
+		return
+	}
 	tujuan = alamatHeader(tujuan)
 	k.w.Header().Set("Location", tujuan)
 	t := lolosHTML(tujuan)
@@ -378,7 +415,7 @@ func alamatHeader(t string) string {
 	return b.String()
 }
 
-// jalurLokalAman = jalur_lokal_aman() di app/auth.py: hanya jalur di aplikasi ini, termasuk menolak bentuk yang diringkas
+// jalurLokalAman: hanya jalur di aplikasi ini, termasuk menolak bentuk yang diringkas
 // browser menjadi "//situs-lain" (karakter kontrol, garis miring terbalik, segmen titik di awal).
 func jalurLokalAman(t string) bool {
 	if !strings.HasPrefix(t, "/") || strings.HasPrefix(t, "//") || strings.Contains(t, `\`) ||
@@ -389,7 +426,7 @@ func jalurLokalAman(t string) bool {
 	return segmen != "." && segmen != ".."
 }
 
-// alamatKlien = ip_klien() di app/keamanan.py: header proxy hanya dipercaya bila diaktifkan DAN pengirimnya komputer ini.
+// alamatKlien = alamat pengunjung untuk pembatas percobaan masuk: header proxy hanya dipercaya bila diaktifkan DAN pengirimnya komputer ini.
 func (g *gerbang) alamatKlien(r *http.Request) string {
 	alamat, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {

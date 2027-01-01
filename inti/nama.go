@@ -12,8 +12,8 @@ import (
 	"golang.org/x/text/language"
 )
 
-// Merapikan dan mencocokkan nama. Padanan app/nama.py, arsip_liputan/tokoh.py (normal, mirip), dan buat_spt (rapikan_tugas,
-// rapikan_baris): hasilnya harus SAMA, karena alat di Python masih memakai yang di sana (dijaga test_fungsi_sama_dengan_python).
+// Merapikan dan mencocokkan nama. namaRapi, normalNama, dan rapikanTugas juga ada di Python (app/nama.py, arsip_liputan/tokoh.py,
+// buat_spt/pengaturan.py) karena dipakai saat dokumen dibuat dan Excel diimpor: hasilnya harus SAMA (dijaga test_fungsi_sama_dengan_python).
 // Daftar gelar dan singkatan tidak ditulis di sini: dikirim Python (katalog).
 
 func hurufBesar(t string) string     { return cases.Upper(language.Und).String(t) }
@@ -186,7 +186,7 @@ func (k *katalog) namaRapi(nama string) string {
 
 func (k *katalog) rapikanNama(t string, maks int) string { return k.namaRapi(rapikan(t, maks)) }
 
-// ---------- Cari berita: sumber pencarian (padanan arsip_liputan/cari_berita.py) ----------
+// ---------- Cari berita: sumber pencarian (dibaca app.js lewat arsip_liputan/cari_berita.py) ----------
 
 var (
 	awalSitus   = regexp.MustCompile(`(?i)^https?://`)

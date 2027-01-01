@@ -33,8 +33,8 @@ const (
 )
 
 type opsiPython struct {
-	akar, instance, python, perintah string
-	kembang                          bool
+	akar, instance, python, perintah, alamat string
+	kembang                                  bool
 }
 
 // prosesPython = aplikasi Python di belakang Go: dinyalakan, dijaga tetap hidup, dan dimatikan dari sini.
@@ -64,7 +64,22 @@ func nyalakanPython(o opsiPython) (*prosesPython, error) {
 		// Python (mis. berkas terlalu besar) tidak mungkin terbaca sebagai permintaan orang lain.
 		DisableKeepAlives: true,
 	}
-	if err := p.mulai(); err != nil {
+	if o.alamat != "" { // sudah menyala: hanya disambungi
+		if p.kunci = os.Getenv("SUPERAPP_KUNCI_INTI"); p.kunci == "" {
+			return nil, errors.New("-python-di memerlukan SUPERAPP_KUNCI_INTI")
+		}
+		p.alamat = o.alamat
+		return p, p.tungguSiap(o.alamat, nil)
+	}
+	err := p.mulai()
+	for range 2 { // port yang tadi kosong keburu dipakai program lain: coba port berikutnya
+		if err == nil || !dipakaiProgramLain(p.alamat) {
+			break
+		}
+		p.matikan()
+		err = p.mulai()
+	}
+	if err != nil {
 		p.hentikan()
 		return nil, err
 	}
@@ -270,6 +285,16 @@ func (p *prosesPython) hubungi(ctx context.Context, _, _ string) (net.Conn, erro
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
+}
+
+// dipakaiProgramLain: Python kita gagal menyala, tetapi portnya tetap menjawab.
+func dipakaiProgramLain(alamat string) bool {
+	s, err := net.DialTimeout("tcp", alamat, time.Second)
+	if err != nil {
+		return false
+	}
+	s.Close()
+	return true
 }
 
 func portKosong() (int, error) {

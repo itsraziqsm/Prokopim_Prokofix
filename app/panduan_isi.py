@@ -104,5 +104,3 @@ TUTORIAL = [
         ],
     },
 ]
-
-PETA_TUTORIAL = {t["slug"]: t for t in TUTORIAL}

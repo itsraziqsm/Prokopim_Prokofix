@@ -41,50 +41,28 @@ def _kunci_rahasia(folder):
         return f.read().strip()
 
 
-UMUR_CACHE_STATIS = 365 * 24 * 3600   # berkas statis bertanda versi (?v=...) boleh disimpan browser/CDN 1 tahun
-
-
-def _pasang_cache_statis(app):
-    """CSS/JS/gambar di app/static diberi tanda versi otomatis di alamatnya (url_for -> "app.css?v=1a2b3c4d") =
-    potongan sidik isi berkas. Alamat bertanda versi dikirim dengan Cache-Control max-age 1 tahun, sehingga
-    browser (dan Cloudflare) TIDAK menanyakan ulang berkas itu di setiap pindah halaman — di server lewat
-    Cloudflare Tunnel, tiap tanya-ulang = satu perjalanan pulang-pergi ke laptop yang menahan tampilnya halaman.
-    Begitu berkas berubah (build CSS baru, app.js diedit), sidiknya berubah -> alamat baru -> browser mengambil
-    versi baru. Sidik dihitung ulang hanya bila waktu ubah/ukuran berkas berubah."""
+def _pasang_versi_statis(app):
+    """Alamat CSS/JS/gambar di app/static diberi tanda versi otomatis (url_for -> "app.css?v=1a2b3c4d") = potongan sidik isi berkas. Berkasnya dikirim
+    program inti Go (inti/statis.go), yang mengizinkan browser menyimpannya 1 tahun bila versinya cocok. Begitu berkas berubah (build CSS baru,
+    app.js diedit), sidiknya berubah -> alamat baru -> browser mengambil versi baru. Sidik dihitung ulang hanya bila waktu ubah/ukuran berubah."""
     import hashlib
-
-    from flask import request as permintaan
 
     sidik = {}
 
-    def versi(nama):
-        jalur = os.path.join(app.static_folder, nama)
+    @app.url_defaults
+    def tanda_versi_statis(endpoint, nilai):
+        if endpoint != "static" or "filename" not in nilai or "v" in nilai:
+            return
+        jalur = os.path.join(app.static_folder, nilai["filename"])
         try:
             st = os.stat(jalur)
         except OSError:
-            return None
-        kunci = (nama, st.st_mtime_ns, st.st_size)
+            return
+        kunci = (jalur, st.st_mtime_ns, st.st_size)
         if kunci not in sidik:
             with open(jalur, "rb") as f:
                 sidik[kunci] = hashlib.sha256(f.read()).hexdigest()[:10]
-        return sidik[kunci]
-
-    @app.url_defaults
-    def tanda_versi_statis(endpoint, nilai):
-        if endpoint == "static" and "filename" in nilai and "v" not in nilai:
-            v = versi(nilai["filename"])
-            if v:
-                nilai["v"] = v
-
-    umur_bawaan = app.get_send_file_max_age
-
-    def umur_cache(nama):
-        # Hanya alamat yang membawa versi SAAT INI yang boleh disimpan lama; tanpa/beda versi = tanya ulang
-        if nama and permintaan.args.get("v") and permintaan.args.get("v") == versi(nama):
-            return UMUR_CACHE_STATIS
-        return umur_bawaan(nama)
-
-    app.get_send_file_max_age = umur_cache
+        nilai["v"] = sidik[kunci]
 
 
 def create_app(konfigurasi=None, instance_path=None):
@@ -101,7 +79,7 @@ def create_app(konfigurasi=None, instance_path=None):
         PERMANENT_SESSION_LIFETIME=timedelta(days=30),  # berlaku bila "Ingat saya" dicentang
         MAX_CONTENT_LENGTH=30 * 1024 * 1024,   # batas unggahan (berkas SPT maks. 25 MB + formulir)
         # True HANYA bila aplikasi di belakang proxy di mesin yang sama (Cloudflare Tunnel/nginx): IP asli
-        # pengunjung untuk pembatas percobaan masuk dibaca dari header proxy (lihat keamanan.ip_klien)
+        # pengunjung untuk pembatas percobaan masuk dibaca dari header proxy (alamatKlien di inti/gerbang.go)
         PERCAYA_PROXY=False,
         # Fitur berstatus "beta" (modules_registry.py) hanya hidup di luar server: layanan Deploy memasang
         # SUPERAPP_SERVER=1, sehingga beta di sana mati total walau kodenya ikut tergabung.
@@ -116,13 +94,12 @@ def create_app(konfigurasi=None, instance_path=None):
     # Harus dipasang SEBELUM blueprint didaftarkan (konverter dikompilasi saat rute ditambahkan).
     app.url_map.converters["int"] = IntTerbatas
 
-    _pasang_cache_statis(app)
+    _pasang_versi_statis(app)
 
     from . import db
     db.siapkan_db(app)
 
-    from . import alamat_lama, auth, cadangan, di_belakang, fitur, kelola_akun, masukan, peran, progres, routes
-    from .cari import routes as cari_routes
+    from . import alamat_inti, alamat_lama, auth, cadangan, di_belakang, fitur, masukan, progres, routes
     from .modul import arsip_liputan, buat_spt, data_podcast, kepegawaian, pemecah_spt, protokol, seragamkan_berkas, utilitas
 
     # Batas unggahan khusus per rute. Harus dipasang SEBELUM penjaga login (yang membaca formulir untuk
@@ -157,10 +134,9 @@ def create_app(konfigurasi=None, instance_path=None):
     app.before_request(progres.mulai)           # setelah penjaga login: progres tombol (app/progres.py)
     app.before_request(fitur.jaga)              # alat yang belum diberikan ke akun ini -> 403 (app/fitur.py)
     app.register_blueprint(progres.bp)
-    app.register_blueprint(kelola_akun.bp)       # Pengaturan › Sistem › Pengguna (Admin saja)
     app.register_blueprint(routes.bp)
     app.register_blueprint(cadangan.bp)          # halaman sistem (sidebar), bukan modul registry
-    app.register_blueprint(cari_routes.bp)       # pencarian global (sidebar + Ctrl+F/Ctrl+K)
+    alamat_inti.pasang(app)                      # nama halaman yang dikerjakan program inti Go
     if app.config["BETA_AKTIF"]:                 # Laporkan Bug & Sarankan Fitur (beta): di server tidak ada sama sekali
         masukan.catatan_galat.pasang(app)
         app.register_blueprint(masukan.bp)
@@ -178,17 +154,14 @@ def create_app(konfigurasi=None, instance_path=None):
             app.register_blueprint(bp)
 
     # Tersedia otomatis di SEMUA template Jinja
-    from .keamanan import csp_nonce, csrf_field, pasang_header_keamanan
+    from .keamanan import csp_nonce, csrf_field
 
     @app.context_processor
     def variabel_global():
         return {"nama_aplikasi": NAMA_APLIKASI, "csrf_field": csrf_field, "csp_nonce": csp_nonce,
                 "boleh_fitur": fitur.boleh}
 
-    # Dipasang sebelum header keamanan = dijalankan SESUDAHNYA (halaman yang dititipkan sudah membawa CSP-nya)
-    app.after_request(progres.ubah_respons)
-    # Header keamanan HTTP (CSP, anti-clickjacking, nosniff, HSTS, ...) di setiap respons; lihat keamanan.py
-    app.after_request(pasang_header_keamanan)
+    app.after_request(progres.ubah_respons)     # header keamanan HTTP dipasang Go (inti/pintu.go)
 
     # Halaman galat (400, 404, dst.) yang senada dengan desain, bukan error mentah
     @app.errorhandler(HTTPException)
@@ -219,6 +192,6 @@ def create_app(konfigurasi=None, instance_path=None):
                  400: PESAN_NILAI}[kode]
         return render_template("galat.html", kode=kode, judul=judul, pesan=pesan), kode
 
-    # Bila dinyalakan program inti Go: hanya melayani permintaan dari program itu (app/di_belakang.py)
+    # Hanya melayani permintaan dari program inti Go (app/di_belakang.py)
     di_belakang.pasang(app)
     return app

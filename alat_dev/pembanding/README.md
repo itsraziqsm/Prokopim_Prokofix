@@ -1,17 +1,19 @@
 # Pembanding dua server
 
-Alat pengembangan untuk pemindahan bertahap ke Go (`docs/rencana-go.md`): memastikan server baru menjawab **sama persis** dengan Python.
-Tidak dipakai aplikasi dan tidak dipasang di server. Semua data fiktif, di folder sementara.
+Alat pengembangan: memastikan perubahan di `inti/` tidak mengubah jawaban aplikasi, dengan membandingkan versi baru dan versi lama.
+Tidak dipakai aplikasi dan tidak dipasang di server. Semua data fiktif, di folder sementara. Bangun dulu: `npm run build:inti`.
 
 ```bash
 python alat_dev/pembanding/banding.py
 ```
-Tanpa pilihan = Python dibandingkan dengan dirinya sendiri; hasilnya harus `SAMA` (±15 detik, ±1.300 permintaan).
+Tanpa pilihan = versi ini dibandingkan dengan dirinya sendiri; hasilnya harus `SAMA`.
+
+Membandingkan dengan commit lain: siapkan salinannya di luar folder proyek dan bangun di sana, lalu tunjuk lewat `--a`.
 
 ```bash
-python alat_dev/pembanding/banding.py --b "bin/prokopim -instance {instance} -port {port}"
+python alat_dev/pembanding/banding.py --a "/jalur/salinan/bin/prokopim -instance {instance} -port {port}"
 ```
-Membandingkan Go di depan Python (bangun dulu: `npm run build:inti`). Awali dengan `SUPERAPP_SERVER=1` untuk memeriksa mode server (fitur beta mati).
+Awali dengan `SUPERAPP_SERVER=1` untuk memeriksa mode server (fitur beta mati).
 
 Yang dibandingkan: kode status, header penting, sifat cookie, dan isi, untuk 4 akun berbeda hak + tanpa masuk. Setiap akun juga membuka
 alamat yang hanya ditemukan akun lain, jadi kebocoran hak akses ikut tertangkap.

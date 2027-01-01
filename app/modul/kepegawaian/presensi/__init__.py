@@ -10,7 +10,6 @@ Struktur:
 - teks.py          tanggal, periode, nama berkas, tebakan tanggal dari nama berkas foto
 - layanan.py       DB (presensi_*) & berkas instance/data/presensi/<id>/{foto,hasil}
 - routes.py        blueprint "presensi_mandiri" di /kepegawaian/presensi
-- penyedia_cari.py Cari global
 """
 from .routes import bp
 

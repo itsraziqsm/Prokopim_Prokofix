@@ -46,10 +46,6 @@ func TestSamaDenganPython(t *testing.T) {
 			}
 			return []any{k.asli, h, k.terpotong}
 		},
-		"rangkum": func(a []string) any {
-			di, s := uraiCari(a[0]).rangkum(a[1], bidang{"A", a[2], false}, bidang{"B", a[3], true}, bidang{"C", a[1], true})
-			return []any{di, s, uraiCari(a[0]).segmen(a[3], 0)}
-		},
 		"polos": func(a []string) any { return jawabanPolos(a[0]) },
 		"kueri": func(a []string) any { return kueriPertama(a[0]) },
 		"sandi": func(a []string) any { return []any{sandi(a[0], "/"), sandiKueri(a[0])} },
@@ -58,24 +54,12 @@ func TestSamaDenganPython(t *testing.T) {
 		},
 		"inisial": func(a []string) any { return inisial(a[0]) },
 		"nama":    func(a []string) any { return []any{kat.namaRapi(a[0]), normalNama(a[0])} },
-		"tugas":   func(a []string) any { return []any{rapikanTugas(a[0]), rapikanJabatan(a[0])} },
+		"tugas":   func(a []string) any { return rapikanTugas(a[0]) },
 		"mirip": func(a []string) any {
 			if i := mirip(a[0], a[1:]); i >= 0 {
 				return a[1+i]
 			}
 			return nil
-		},
-		"sumber": func(a []string) any {
-			h := []any{}
-			for _, f := range []func() (string, string){func() (string, string) { return kat.periksaTemplat(a[0]) },
-				func() (string, string) { return normalkanAkunIg(a[1]) }, func() (string, string) { return normalkanPenanda(a[2]) }} {
-				nilai, galat := f()
-				if galat != "" {
-					nilai = "! " + galat
-				}
-				h = append(h, nilai)
-			}
-			return h
 		},
 	}
 	salah := 0

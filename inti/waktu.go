@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Tanggal & sapaan Bahasa Indonesia (padanan app/waktu.py) dan umur cadangan terakhir (app/ringkasan.py).
+// Tanggal & sapaan Bahasa Indonesia (format waktu_singkat sama dengan app/waktu.py) dan umur cadangan terakhir.
 
 var (
 	namaHari  = []string{"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"} // urutan time.Weekday

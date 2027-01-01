@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -16,14 +15,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 // Halaman inti (Tahap 3): Beranda, Alat, Arsip + Direktori, Cari, Log, Panduan. Templatnya sama dengan yang dipakai Python.
-//
-// errPython = permintaan yang tidak biasa (alamat atau angka aneh) diserahkan ke Python, yang membalas persis seperti dulu.
-// Galat lain juga diserahkan, tetapi dicatat di log: halaman tetap tampil, dan pembanding menolak bila ada satu pun.
-var errPython = errors.New("dikerjakan Python")
+
+// errTidakAda dijawab dengan halaman 404.
+var errTidakAda = errors.New("tidak ditemukan")
 
 const (
 	maksPratinjau    = 5 // kartu per baris di Beranda
@@ -42,7 +39,6 @@ type permintaan struct {
 	kueri    map[string]string
 	endpoint string
 	id       string // bagian alamat yang berubah (nama tutorial, id alat)
-	sematan  []string
 }
 
 var (
@@ -87,53 +83,21 @@ func (g *gerbang) cariHalamanInti(jalur string) (f func(*permintaan) error, endp
 	return nil, "", ""
 }
 
-// layaniInti mengerjakan halaman inti. false = belum dijawab, kerjakan di Python.
-func (g *gerbang) layaniInti(k *kunjungan) bool {
-	f, endpoint, id := g.cariHalamanInti(k.r.URL.Path)
-	if f == nil {
-		return false
-	}
-	p, err := g.permintaan(k, endpoint, id)
-	if err == nil {
-		err = f(p)
-	}
-	if err == nil {
-		return true
-	}
-	if !errors.Is(err, errPython) && k.r.Context().Err() == nil {
-		log.Printf("halaman inti %s: %v; dikerjakan Python", k.r.URL.Path, err)
-	}
-	return false
-}
-
 func (g *gerbang) permintaan(k *kunjungan, endpoint, id string) (*permintaan, error) {
-	if g.segarkan != nil { // mode -kembang: daftar alat & tutorial mengikuti kode Python terbaru
-		if baru, err := g.segarkan(); err == nil && baru.Katalog != nil {
-			g.templat.katalog.Store(baru.Katalog)
-		}
-	}
-	kat := g.templat.katalog.Load()
-	a, err := g.data.akun(k.r.Context(), kat, k.pengguna)
+	a, err := g.muatAkun(k)
 	if err != nil {
 		return nil, err
 	}
-	s, err := g.data.disematkan(k.r.Context(), a.id)
-	return &permintaan{kunjungan: k, a: a, kat: kat, kueri: kueriPertama(k.r.URL.RawQuery), endpoint: endpoint, id: id,
-		sematan: slices.DeleteFunc(s, func(m string) bool { return !a.bolehSemat(m) })}, err
+	return &permintaan{kunjungan: k, a: a, kat: a.kat, kueri: kueriPertama(k.r.URL.RawQuery), endpoint: endpoint, id: id}, nil
 }
 
-// angka = request.args.get(nama, 1, type=int), paling kecil 1. Tulisan yang hanya dimengerti Python ("+2", "1_0") diserahkan.
+// angka = nomor halaman dari alamat, paling kecil 1; yang bukan angka dianggap 1, yang mustahil besarnya tidak ada.
 func (p *permintaan) angka(nama string) (int64, error) {
-	t := p.kueri[nama]
-	if len(t) <= 9 {
-		if n, err := strconv.ParseUint(t, 10, 32); err == nil {
-			return max(int64(n), 1), nil
-		}
+	n, err := strconv.ParseInt(strings.TrimSpace(p.kueri[nama]), 10, 32)
+	if errors.Is(err, strconv.ErrRange) {
+		return 0, errTidakAda
 	}
-	if strings.ContainsAny(t, "0123456789") || utf8.RuneCountInString(t) != len(t) {
-		return 0, errPython
-	}
-	return 1, nil
+	return max(n, 1), nil
 }
 
 func (g *gerbang) keHalaman(p *permintaan, endpoint string, isi map[string]any) error {
@@ -361,7 +325,7 @@ func (k *katalog) urlModul(m isiModul) (string, error) {
 func (g *gerbang) halamanModul(p *permintaan) error {
 	m := p.kat.modul(p.id)
 	if m == nil {
-		return errPython
+		return errTidakAda
 	}
 	if u := teks(m["url"]); u != "" && m["status"] != "pengembangan" {
 		g.alihkan(p.kunjungan, u)
@@ -381,8 +345,6 @@ func (g *gerbang) halamanArsip(p *permintaan) error {
 	label := ""
 	if polaBulan.MatchString(s.bulan) {
 		label = periodeTeks(s.bulan)
-	} else if strings.HasSuffix(s.bulan, "\n") || utf8.RuneCountInString(s.bulan) != len(s.bulan) {
-		return errPython
 	} else {
 		s.bulan = ""
 	}
@@ -409,7 +371,7 @@ func (g *gerbang) pohonArsip(p *permintaan) error {
 		return err
 	}
 	if simpul == nil {
-		return errPython
+		return errTidakAda
 	}
 	return g.halaman(p.kunjungan, http.StatusOK, "komponen/pohon.html", map[string]any{"simpul": simpul, "lebih": nil})
 }
@@ -423,7 +385,7 @@ func (g *gerbang) halamanPanduan(p *permintaan) error {
 func (g *gerbang) halamanTutorial(p *permintaan) error {
 	i := slices.IndexFunc(p.kat.Tutorial, func(t map[string]any) bool { return t["slug"] == p.id })
 	if i < 0 {
-		return errPython
+		return errTidakAda
 	}
 	return g.kirim(p, "panduan/tutorial.html", map[string]any{"t": p.kat.Tutorial[i], "lainnya": slices.Delete(slices.Clone(p.kat.Tutorial), i, i+1)})
 }
@@ -541,11 +503,7 @@ func (g *gerbang) halamanCari(p *permintaan) error {
 	if baru, lama := p.kat.KelompokLama[modul]; lama {
 		isi := map[string]any{"q": q, "modul": baru, "hal": nil}
 		if p.kueri["hal"] != "" {
-			hal, err := p.angka("hal")
-			if err != nil || fmt.Sprint(hal) != p.kueri["hal"] {
-				return errPython
-			}
-			isi["hal"] = hal
+			isi["hal"] = p.kueri["hal"]
 		}
 		return g.keHalaman(p, endpointCari, isi)
 	}

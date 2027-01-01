@@ -73,7 +73,7 @@ class UjiRute(DasarUji):
         progres.maju(1)
 
     def test_formulir_biasa_tetap_dialihkan_dan_status_selesai(self):
-        r = self.post("/pengaturan/arsip-lembur", {"_progres": TOKEN})
+        r = self.post("/utilitas/gabung/unggah", {"_progres": TOKEN})
         self.assertEqual(r.status_code, 302)
         s = self.klien.get(f"/progres/{TOKEN}")
         self.assertEqual(s.get_json()["selesai"], True)
@@ -82,7 +82,7 @@ class UjiRute(DasarUji):
 
     def test_token_tak_dikenal_dan_tak_sah(self):
         self.assertIsNone(self.klien.get("/progres/" + "b" * 32).get_json()["persen"])
-        self.klien.get("/", headers={"X-Progres": "<x>"})
+        self.klien.get("/akun", headers={"X-Progres": "<x>"})
         self.assertEqual(progres._catatan, {})
 
     def test_pengalihan_dititipkan_dan_flash_tidak_hilang(self):
@@ -121,9 +121,9 @@ class UjiRute(DasarUji):
         self.assertEqual(self.app.test_client().get(f"/progres/{TOKEN}").status_code, 302)
 
     def test_catatan_lama_dibuang(self):
-        self.klien.get("/", headers={"X-Progres": TOKEN})
+        self.klien.get("/akun", headers={"X-Progres": TOKEN})
         progres._catatan[TOKEN].dibuat -= progres.UMUR_DETIK + 1
-        self.klien.get("/", headers={"X-Progres": "b" * 32})
+        self.klien.get("/akun", headers={"X-Progres": "b" * 32})
         self.assertEqual(list(progres._catatan), ["b" * 32])
 
 

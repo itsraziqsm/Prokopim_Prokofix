@@ -7,7 +7,6 @@ Excel daftar hadir & rekap (F4 mendatar) + PDF-nya. Data BERSAMA semua akun yang
 - excel.py         menulis .xlsx dari XML (tanpa paket tambahan)
 - layanan.py       DB (absensi_os, absensi_os_berkas) & berkas instance/data/absensi_os/<id>/
 - routes.py        blueprint "absensi_os" di /kepegawaian/absensi-os
-- penyedia_cari.py Cari global
 """
 from .routes import bp
 

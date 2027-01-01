@@ -13,8 +13,8 @@ import (
 	. "prokopim/tabel/table"
 )
 
-// Cari global (padanan app/cari/ dan penyedia_cari.py tiap alat): setiap penyedia = SATU query yang mengikuti hak akses alatnya.
-// Penyedia baru di Python yang belum ada di sini membuat halaman Cari dikerjakan Python (lihat cariSemua).
+// Cari global (satu-satunya): setiap penyedia = SATU query yang mengikuti hak akses alatnya.
+// Penyedia baru: tulis di sini, lalu daftarkan di PENYEDIA (app/katalog.py).
 
 const (
 	saranPerKelompok = 5

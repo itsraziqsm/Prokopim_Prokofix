@@ -19,15 +19,15 @@ import (
 	"golang.org/x/crypto/scrypt"
 )
 
-// Hash kata sandi memakai format werkzeug ("scrypt:32768:8:1$garam$hex") agar akun yang ada tetap berlaku dan
-// python run.py / reset-sandi tetap bisa membacanya.
+// Hash kata sandi memakai format werkzeug ("scrypt:32768:8:1$garam$hex") agar akun yang dibuat sebelum program ini
+// ada tetap berlaku.
 
 const (
 	sandiMin  = 8
 	sandiMaks = 256 // hash teks sangat panjang memakan CPU
 )
 
-// Sama dengan SANDI_UMUM di app/auth.py (dijaga uji tests/test_inti.py).
+// Kata sandi yang paling sering ditebak.
 var sandiUmum = map[string]bool{
 	"12345678": true, "123456789": true, "1234567890": true, "password": true, "password1": true, "password123": true,
 	"qwertyuiop": true, "qwerty123": true, "11111111": true, "00000000": true, "87654321": true, "iloveyou": true,
@@ -90,7 +90,7 @@ func sandiCocok(simpanan, sandi string) bool {
 // hashTiruan dipakai bila nama pengguna tidak ada, agar lama jawaban tidak membocorkan nama mana yang terdaftar.
 var hashTiruan = sync.OnceValue(func() string { return hashSandi(acak(16)) })
 
-// cekSandiBaru = cek_sandi_baru() di app/auth.py. Hasil kosong = boleh dipakai.
+// cekSandiBaru = satu-satunya aturan kata sandi akun. Hasil kosong = boleh dipakai.
 func cekSandiBaru(sandi, konfirmasi, namaPengguna string) string {
 	berbeda := map[rune]bool{}
 	for _, h := range sandi {
@@ -120,7 +120,7 @@ func namaPenggunaSah(nama string) bool {
 }
 
 // pembatasMasuk menahan tebak-tebakan kata sandi: terlalu banyak gagal untuk satu nama pengguna ATAU dari satu alamat.
-// Disimpan di memori, jadi kembali nol saat aplikasi dimulai ulang. Angkanya sama dengan app/keamanan.py.
+// Disimpan di memori, jadi kembali nol saat aplikasi dimulai ulang.
 type pembatasMasuk struct {
 	batasAkun, batasIP int
 	jendela            time.Duration

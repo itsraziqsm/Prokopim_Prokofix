@@ -11,8 +11,7 @@ import (
 	"strings"
 )
 
-// Header keamanan dasar: SAMA dengan pasang_header_keamanan() di app/keamanan.py. Hanya dipasang bila belum ada.
-// CSP halaman tetap dari Python karena berisi nonce yang harus cocok dengan halamannya.
+// Header keamanan dasar untuk SEMUA jawaban, juga yang dari Python. Hanya dipasang bila belum ada.
 var headerKeamanan = [][2]string{
 	{"X-Content-Type-Options", "nosniff"},
 	{"X-Frame-Options", "SAMEORIGIN"},
@@ -39,7 +38,7 @@ func buatPenerus(py *prosesPython, https bool) http.Handler {
 		Transport: py.transport,
 		Rewrite:   func(r *httputil.ProxyRequest) { siapkanKiriman(r, py.kunci) },
 		ModifyResponse: func(j *http.Response) error {
-			pasangKeamanan(j.Header, https)
+			lengkapiJawaban(j, https)
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
@@ -50,6 +49,24 @@ func buatPenerus(py *prosesPython, https bool) http.Handler {
 			pasangKeamanan(w.Header(), https)
 			halamanMenunggu(w, r)
 		},
+	}
+}
+
+// lengkapiJawaban memasang header keamanan di jawaban Python. CSP hanya untuk halaman HTML (penampil PDF browser punya aturannya sendiri).
+func lengkapiJawaban(j *http.Response, https bool) {
+	nonce := j.Header.Get(headerNonce)
+	j.Header.Del(headerNonce)
+	pasangKeamanan(j.Header, https)
+	if jenis, _, _ := strings.Cut(j.Header.Get("Content-Type"), ";"); strings.TrimSpace(jenis) != "text/html" {
+		return
+	}
+	kirim, _ := j.Request.Context().Value(kunciKiriman{}).(http.Header)
+	if nonce == "" {
+		nonce = kirim.Get(headerNonce)
+	}
+	j.Header.Set("Content-Security-Policy", kebijakanIsi(nonce, https))
+	if kirim.Get(headerAkun) != "" && j.Header.Get("Cache-Control") == "" {
+		j.Header.Set("Cache-Control", "no-store") // halaman setelah masuk berisi data pribadi: tidak disimpan browser maupun proxy
 	}
 }
 

@@ -15,7 +15,7 @@ import (
 	. "prokopim/tabel/table"
 )
 
-// Pengaturan › Sistem › Pengguna: Admin mengelola akun lain. Padanan app/kelola_akun.py.
+// Pengaturan › Sistem › Pengguna: Admin mengelola akun lain.
 //
 // Akun tidak pernah dihapus (menghapusnya ikut menghapus SPT, surat, dan lognya), hanya dinonaktifkan. Selalu tersisa minimal satu
 // Admin aktif, dan Admin tidak bisa menurunkan atau menonaktifkan dirinya sendiri. Keduanya diperiksa di dalam transaksi tulis:

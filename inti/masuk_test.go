@@ -175,7 +175,7 @@ func TestGalatDatabaseMenolak(t *testing.T) {
 	g := &gerbang{data: &basisData{rusak}, penanda: penandaUji(1_800_000_000), pembatas: buatPembatas()}
 	g.teruskan = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h, _ := r.Context().Value(kunciKiriman{}).(http.Header)
-		if h.Get(headerTolak) != "500" || h.Get(headerPengguna) != "0" {
+		if h.Get(headerTolak) != "500" || h.Get(headerAkun) != "" {
 			t.Errorf("%s %s diteruskan tanpa penolakan: %v", r.Method, r.URL, h)
 		}
 	})

@@ -54,12 +54,6 @@ def rapikan(teks, maks=500):
     return re.sub(r"\s+", " ", str(teks or "")).strip()[:maks]
 
 
-def rapikan_baris(teks, maks_baris=6, maks=500):
-    """Teks beberapa baris (mis. jabatan penandatangan): tiap baris dirapikan, baris kosong dibuang."""
-    baris = [rapikan(b, 200) for b in str(teks or "").replace("\r", "").split("\n")]
-    return "\n".join([b for b in baris if b][:maks_baris])[:maks]
-
-
 def nilai_penanda(isian, penandatangan):
     """Nilai untuk penanda templat. isian: dict tersimpan (tanggal, jam_mulai, jam_selesai, ...)."""
     tgl = baca_tanggal(isian["tanggal"])
@@ -87,4 +81,3 @@ def kalimat(isian):
               f"{hari_tanggal(tgl)}, pukul {jam_teks(isian['jam_mulai'], isian['jam_selesai'])}" if tgl else "",
               isian["kegiatan"] + di_tempat(isian.get("tempat", ""))]
     return " · ".join(b for b in bagian if b)
-

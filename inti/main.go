@@ -5,7 +5,10 @@
 //
 // Program ini menyiapkan database, menyalakan aplikasi Python, melayani CSS/JS/gambar, mengurus login & hak akses, lalu meneruskan
 // halaman lainnya ke Python.
-// Kembali ke cara lama kapan saja: python run.py
+//
+//	bin/prokopim reset-sandi NAMA   lupa kata sandi
+//
+// python run.py = membangun lalu menjalankan program ini dengan -kembang.
 package main
 
 import (
@@ -26,7 +29,7 @@ import (
 
 const host = "127.0.0.1" // hanya dari komputer ini; dunia luar masuk lewat Cloudflare Tunnel/nginx
 
-// Sama dengan PORT_CADANGAN di run.py: di Windows port tertentu bisa dicadangkan Hyper-V/WSL.
+// Dicoba berurutan: di Windows port tertentu bisa dicadangkan Hyper-V/WSL.
 var portCadangan = []int{5000, 8000, 8080, 8765, 5050, 3000, 0} // 0 = dipilihkan sistem operasi
 
 func main() {
@@ -44,10 +47,16 @@ func jalankan() error {
 	python := flag.String("python", os.Getenv("SUPERAPP_PYTHON"), "program Python (bawaan: .venv, venv, lalu PATH)")
 	perintah := flag.String("perintah", os.Getenv("SUPERAPP_PERINTAH_PYTHON"),
 		"perintah lengkap pengganti server Python bawaan; {port} diganti otomatis")
+	pythonDi := flag.String("python-di", "", "pakai server Python yang SUDAH menyala di alamat ini (127.0.0.1:PORT), dengan kunci yang sama di "+
+		"SUPERAPP_KUNCI_INTI; tidak dijaga dan tidak dimatikan dari sini (dipakai uji)")
 	port := flag.Int("port", 0, "port tertentu (boleh juga ditulis tanpa -port)")
 	kembang := flag.Bool("kembang", false, "muat ulang Python otomatis saat kodenya diubah")
 	flag.Parse()
-	if flag.NArg() > 0 {
+	reset := flag.Arg(0) == "reset-sandi"
+	if reset && flag.NArg() != 2 {
+		return errors.New("cara memakai: prokopim reset-sandi NAMA_PENGGUNA")
+	}
+	if flag.NArg() > 0 && !reset {
 		p, err := strconv.Atoi(flag.Arg(0))
 		if err != nil || p < 1 || p > 65535 {
 			return fmt.Errorf("port %q tidak sah. Contoh: prokopim 8080", flag.Arg(0))
@@ -59,13 +68,6 @@ func jalankan() error {
 	if err != nil {
 		return err
 	}
-	pendengar, err := bukaPort(*port)
-	if err != nil {
-		return err
-	}
-	defer pendengar.Close()
-
-	// Skema database milik program ini: dibuat atau diperbarui SEBELUM Python menyala
 	folderData := *instance
 	if folderData == "" {
 		folderData = filepath.Join(akar, "instance")
@@ -73,12 +75,22 @@ func jalankan() error {
 	if folderData, err = filepath.Abs(folderData); err != nil {
 		return err
 	}
+	if reset {
+		return resetSandi(filepath.Join(folderData, "superapp.db"), flag.Arg(1))
+	}
+	pendengar, err := bukaPort(*port)
+	if err != nil {
+		return err
+	}
+	defer pendengar.Close()
+
+	// Skema database milik program ini: dibuat atau diperbarui SEBELUM Python menyala
 	database, err := siapkanSkema(folderData)
 	if err != nil {
 		return fmt.Errorf("database tidak bisa disiapkan: %w", err)
 	}
 
-	py, err := nyalakanPython(opsiPython{akar: akar, instance: *instance, python: *python, perintah: *perintah, kembang: *kembang})
+	py, err := nyalakanPython(opsiPython{akar: akar, instance: *instance, python: *python, perintah: *perintah, alamat: *pythonDi, kembang: *kembang})
 	if err != nil {
 		return err
 	}

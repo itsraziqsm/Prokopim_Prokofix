@@ -21,26 +21,27 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
+from flask import request
+from flask.testing import FlaskClient
 from werkzeug.routing import Map, Rule
 from werkzeug.security import check_password_hash
 from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from alat_dev.pembanding import data_uji
-from app import auth, create_app, di_belakang, fitur, keamanan, nama, skema, waktu
-from app.cari import kueri, registri
-from app.modul.arsip_liputan import cari_berita, tokoh
-from app.modul.buat_spt import pengaturan as pengaturan_spt, teks as teks_spt
-from app.modul.kepegawaian.absensi_os import pegawai
+from app import create_app, fitur, katalog, kueri, nama, skema, waktu
+from app.modul.arsip_liputan import tokoh
+from app.modul.buat_spt import pengaturan as pengaturan_spt
 from app.modul.data_podcast.materi import pengurai
 from app.modul.protokol.jadwal_kegiatan.teks import rentang
+from tests.test_tokoh import MIRIP, ORANG
 
 AKAR = Path(__file__).resolve().parents[1]
 GO = shutil.which("go") or shutil.which("go", path="/usr/local/go/bin")
 
 
 class UjiPintu(unittest.TestCase):
-    """Sisi Python: app/di_belakang.py."""
+    """Sisi Python (app/di_belakang.py), dihubungi LANGSUNG tanpa program Go: hanya kiriman Go yang dilayani, menurut akun yang dikirimnya."""
 
     def setUp(self):
         folder = tempfile.mkdtemp()
@@ -48,23 +49,34 @@ class UjiPintu(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SUPERAPP_KUNCI_INTI": "kunci-uji"}):
             self.app = create_app({"TESTING": True}, instance_path=folder)
             self.assertNotIn("SUPERAPP_KUNCI_INTI", os.environ)         # tidak diwariskan ke Word/LibreOffice
-        self.klien = self.app.test_client()
+        self.klien = FlaskClient(self.app, self.app.response_class)     # bukan app.test_client(): itu lewat Go (tests/__init__.py)
+        with closing(sqlite3.connect(self.app.config["DATABASE"])) as db, db:
+            self.uid = db.execute("INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token) VALUES ('A', 'a', 'x', 't')").lastrowid
+        with self.klien.session_transaction() as s:
+            s.update(uid=self.uid, token="t", _csrf="c")
 
     def test_tanpa_kunci_ditolak(self):
-        for h in ({}, {"X-Inti-Kunci": "salah"}, {"X-Inti-Kunci": "kunci-ujì"}):
-            for url in ("/masuk", "/static/css/app.css", "/__inti/siap"):
-                self.assertEqual(self.klien.get(url, headers=h).status_code, 403)
+        akun = base64.b64encode(json.dumps({"id": self.uid, "admin": True, "fitur": [], "tim": {}, "sematan": []}).encode()).decode()
+        for h in ({}, {"X-Inti-Kunci": ""}, {"X-Inti-Kunci": "salah"}, {"X-Inti-Kunci": "kunci-uj\u00ec"}):
+            for url in ("/akun", "/liputan", "/static/css/app.css", "/__inti/siap"):
+                self.assertEqual(self.klien.get(url, headers={**h, "X-Inti-Akun": akun}).status_code, 403)
+
+    def test_tanpa_go_tidak_ada_yang_dilayani(self):
+        """python -m flask run atau gunicorn langsung: login hanya ada di Go, jadi tidak satu pun permintaan boleh lolos."""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, True)
+        app = create_app({"TESTING": True}, instance_path=folder)
+        for h in ({}, {"X-Inti-Kunci": ""}, {"X-Inti-Kunci": "kunci-uji"}):
+            self.assertEqual(FlaskClient(app, app.response_class).get("/akun", headers=h).status_code, 403)
 
     def test_dengan_kunci_dilayani(self):
-        h = {"X-Inti-Kunci": "kunci-uji"}
-        r = self.klien.get("/__inti/siap", headers=h)
+        r = self.klien.get("/__inti/siap", headers={"X-Inti-Kunci": "kunci-uji"})
         self.assertEqual(r.status_code, 200)
         self.assertNotIn(self.app.secret_key, r.text)
-        self.assertEqual(self.klien.get("/siapkan", headers=h).status_code, 200)
 
     def test_daftar_alat_untuk_go_lengkap(self):
         """Go menolak alat menurut awalan alamatnya: setiap kartu wajib punya awalan, dan tidak ada yang saling menutupi."""
-        ket = di_belakang._keterangan(self.app)
+        ket = katalog.keterangan(self.app)
         with self.app.app_context():
             self.assertEqual({a["id"] for a in ket["alat"]}, set(fitur.semua_id()))
         awalan = [a["awalan"] for a in ket["alat"]]
@@ -77,86 +89,57 @@ class UjiPintu(unittest.TestCase):
                 if a["id"] == bp:
                     self.assertTrue(r.rule == a["awalan"] or r.rule.startswith(a["awalan"] + "/"), r.rule)
 
-    def minta(self, metode, url, pengguna=0, tolak=0, galat=None, **lain):
-        h = {"X-Inti-Kunci": "kunci-uji", "X-Inti-Pengguna": str(pengguna), "X-Inti-Tolak": str(tolak)}
-        if galat:
-            h["X-Inti-Galat"] = base64.b64encode(json.dumps(galat).encode()).decode()
+    def minta(self, metode, url, akun=True, tolak=0, galat=None, admin=True, **lain):
+        h = {"X-Inti-Kunci": "kunci-uji", "X-Inti-Tolak": str(tolak)}
+        for nama_header, isi in (("X-Inti-Akun", akun and {"id": self.uid, "admin": admin, "fitur": fitur.semua_id() if admin else [], "tim": {}, "sematan": []}),
+                                 ("X-Inti-Galat", galat)):
+            if isi:
+                h[nama_header] = base64.b64encode(json.dumps(isi).encode()).decode()
         return self.klien.open(url, method=metode, headers=h, **lain)
 
-    def masukkan_akun(self, peran="admin"):
-        with closing(sqlite3.connect(self.app.config["DATABASE"])) as db, db:
-            uid = db.execute("INSERT INTO pengguna (nama_lengkap, nama_pengguna, sandi_hash, sesi_token, peran) VALUES ('A', ?, 'x', 't', ?)",
-                             (peran, peran)).lastrowid
-        with self.klien.session_transaction() as s:
-            s.update(uid=uid, token="t", _csrf="c")
-        return uid
-
     def test_keputusan_go_dipatuhi(self):
-        uid = self.masukkan_akun()
-        self.assertEqual(self.minta("GET", "/log", uid).status_code, 200)
-        self.assertEqual(self.minta("GET", "/log", uid, tolak=403).status_code, 403)     # walau menurut Python boleh
-        self.assertEqual(self.minta("GET", "/tidak-ada", uid, tolak=403).status_code, 404)
-        r = self.minta("POST", "/liputan/baru", uid, tolak=400, data={"csrf_token": "c"})
+        self.assertEqual(self.minta("GET", "/liputan").status_code, 200)
+        self.assertEqual(self.minta("GET", "/liputan", tolak=403).status_code, 403)
+        self.assertEqual(self.minta("GET", "/tidak-ada", tolak=403).status_code, 404)
+        r = self.minta("POST", "/liputan/baru", tolak=400, data={"csrf_token": "c"})
         self.assertEqual((r.status_code, "Formulir kedaluwarsa" in r.text), (400, True))
-        for lain in (0, uid + 1):                                       # akun menurut Go berbeda dari cookie: dianggap belum masuk
-            self.assertIn("/masuk", self.minta("GET", "/log", lain).location)
-        self.assertEqual(self.minta("GET", "/log", uid).status_code, 200)               # cookienya tidak ikut dihapus
+        # Cookie saja tidak berarti apa-apa di sini: tanpa akun dari Go tidak ada yang dilayani
+        for url in ("/akun", "/liputan", "/cadangan", "/buat-spt"):
+            self.assertEqual(self.minta("GET", url, akun=False).status_code, 403, url)
 
-    def test_python_tetap_memeriksa_sendiri(self):
-        uid = self.masukkan_akun("dokpim")
-        self.assertEqual(self.minta("GET", "/liputan", uid).status_code, 403)            # Go keliru mengizinkan
-        self.assertEqual(self.minta("GET", "/cadangan", uid).status_code, 403)
-        self.assertEqual(self.minta("POST", "/liputan/baru", uid, data={}).status_code, 400)
-        with self.klien.session_transaction() as s:
-            s["token"] = "salah"
-        self.assertIn("/masuk", self.minta("GET", "/log", uid).location)
+    def test_token_formulir_alat_diperiksa_python(self):
+        for token in ("", "salah", "\u00e9"):
+            self.assertEqual(self.minta("POST", "/liputan/baru", data={"csrf_token": token}).status_code, 400)
+        self.assertIn("csrf_token", self.minta("POST", "/liputan/baru", data={"csrf_token": "c"}).text)     # lolos: formulir tampil lagi + galat isian
 
-    def test_formulir_milik_go_tidak_dilayani(self):
+    def test_halaman_milik_go_tidak_dilayani(self):
         """Pembatas percobaan masuk ada di Go; pintu kedua di Python berarti dua kali kesempatan menebak."""
-        uid = self.masukkan_akun()
-        for url in ("/masuk", "/siapkan", "/keluar", "/akun"):
-            self.assertEqual(self.minta("POST", url, uid, data={"csrf_token": "c"}).status_code, 404)
+        for url in ("/masuk", "/siapkan", "/keluar", "/akun", "/pengaturan/pengguna", "/pengaturan/tokoh", "/alat/sematkan"):
+            self.assertEqual(self.minta("POST", url, data={"csrf_token": "c"}).status_code, 404, url)
+        for url in ("/", "/masuk", "/alat", "/arsip", "/log", "/cari", "/pengaturan", "/pengaturan/pengguna"):
+            self.assertEqual(self.minta("GET", url).status_code, 404, url)
 
     def test_galat_ganti_sandi_ditampilkan(self):
-        uid = self.masukkan_akun()
-        r = self.minta("GET", "/akun", uid, galat={"sandi_lama": "Kata sandi <saat> ini é salah."})
+        r = self.minta("GET", "/akun", galat={"sandi_lama": "Kata sandi <saat> ini \u00e9 salah."})
         self.assertEqual(r.status_code, 400)
-        self.assertIn("Kata sandi &lt;saat&gt; ini é salah.", r.text)
+        self.assertIn("Kata sandi &lt;saat&gt; ini \u00e9 salah.", r.text)
         self.assertIn("Kata sandi belum diganti", r.text)
 
-    def test_aturan_go_sama_dengan_python(self):
-        sumber = (AKAR / "inti" / "sandi.go").read_text(encoding="utf-8")
-        umum = re.search(r"var sandiUmum = .*?\n}", sumber, re.S)[0]
-        self.assertEqual(set(re.findall(r'"([^"]+)": true', umum)), auth.SANDI_UMUM)
-        self.assertEqual([int(re.search(rf"{n}\s*= (\d+)", sumber)[1]) for n in ("sandiMin", "sandiMaks")],
-                         [auth.PANJANG_SANDI_MIN, auth.PANJANG_SANDI_MAKS])
-        self.assertEqual([int(x) for x in re.search(r"batasAkun: (\d+), batasIP: (\d+), jendela: (\d+) \* time.Minute", sumber).groups()],
-                         [keamanan.BATAS_GAGAL_AKUN, keamanan.BATAS_GAGAL_IP, keamanan.JENDELA_DETIK // 60])
-
     def test_batas_pengaturan_sama_dengan_python(self):
+        """Batas panjang yang juga dipakai saat dokumen dibuat dan Excel diimpor (Python)."""
         sumber = (AKAR / "inti" / "atur.go").read_text(encoding="utf-8")
         batas = {n: int(x) for n, x in re.findall(r"^\t(\w+Maks)\s*= (\d+)", sumber, re.M)}
-        self.assertEqual(batas, {"namaMaks": tokoh.NAMA_MAKS, "sebutanMaks": tokoh.SEBUTAN_MAKS, "nipMaks": pengaturan_spt.NIP_MAKS, "pangkatMaks": pengaturan_spt.PANGKAT_MAKS,
-                                 "jabatanMaks": pengaturan_spt.JABATAN_MAKS, "uraianMaks": pengaturan_spt.URAIAN_MAKS, "tugasMaks": pengaturan_spt.TUGAS_MAKS,
-                                 "namaSumberMaks": cari_berita.NAMA_MAKS, "templatMaks": cari_berita.TEMPLAT_MAKS, "sumberMaks": cari_berita.SUMBER_MAKS,
-                                 "penandaMaks": cari_berita.PENANDA_MAKS})
-        self.assertEqual({pengaturan_spt.NAMA_MAKS, tokoh.NAMA_MAKS}, {batas["namaMaks"]})
+        python = {"namaMaks": tokoh.NAMA_MAKS, "sebutanMaks": tokoh.SEBUTAN_MAKS, "nipMaks": pengaturan_spt.NIP_MAKS, "pangkatMaks": pengaturan_spt.PANGKAT_MAKS,
+                  "jabatanMaks": pengaturan_spt.JABATAN_MAKS, "uraianMaks": pengaturan_spt.URAIAN_MAKS, "tugasMaks": pengaturan_spt.TUGAS_MAKS}
+        self.assertEqual({n: batas[n] for n in python}, python)
+        self.assertEqual(pengaturan_spt.NAMA_MAKS, tokoh.NAMA_MAKS)
 
     def test_alamat_pengirim_asli(self):
-        """Pembatas percobaan masuk memakai alamat yang dilihat Go, dan header proxy tetap hanya dipercaya dari komputer ini."""
+        """Python melihat alamat yang sudah ditentukan Go (header proxy dinilai di sana: TestAlamatKlien), bukan alamat program Go."""
         terlihat = []
-        self.app.before_request_funcs.setdefault(None, []).insert(0, lambda: terlihat.append(keamanan.ip_klien()))
-        self.app.config["PERCAYA_PROXY"] = True
-        for alamat in ("127.0.0.1", "198.51.100.7"):
-            self.klien.get("/siapkan", headers={"X-Inti-Kunci": "kunci-uji", "X-Inti-Alamat": alamat, "CF-Connecting-IP": "203.0.113.9"})
-        self.assertEqual(terlihat, ["203.0.113.9", "198.51.100.7"])
-
-    def test_tanpa_go_tidak_berubah(self):
-        folder = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, folder, True)
-        app = create_app({"TESTING": True}, instance_path=folder)
-        self.assertEqual(app.test_client().get("/siapkan").status_code, 200)
-        self.assertEqual(app.test_client().get("/__inti/siap").status_code, 302)        # alamat biasa: dialihkan seperti lainnya
+        self.app.before_request_funcs.setdefault(None, []).insert(0, lambda: terlihat.append(request.remote_addr))
+        self.klien.get("/akun", headers={"X-Inti-Kunci": "kunci-uji", "X-Inti-Alamat": "198.51.100.7", "CF-Connecting-IP": "203.0.113.9"})
+        self.assertEqual(terlihat, ["198.51.100.7"])
 
 
 @unittest.skipUnless(GO, "Go tidak terpasang")
@@ -258,7 +241,7 @@ class UjiProgramInti(DasarGo):
     peta = Map([Rule("/x", endpoint="x")]).bind("x")
 
     def test_fungsi_sama_dengan_python(self):
-        """Cari, cuplikan, dan tanggal ada di Go dan Python: masukan acak yang sama harus menghasilkan jawaban yang sama."""
+        """Yang sengaja ada di dua bahasa (kata & tanggal di kolom cari, teks jawaban, nama, tanggal): masukan acak yang sama, jawaban yang sama."""
         acak = random.Random(20270101)
         bahan = ["rapat", "Koordinasi", "29/11/2026", "29-11-2026", "29/11-2026", "3.8.2026", "31/2/2026", "3 agu 2026", "03 Agustus 2026", "nov. 2026", "Mei 2026",
                  "29", "2026", "11", "nov", "x29", "_", "%", "a_b", "50%", "<b>", "&", "'", '"', "\\", "/", ".", "-", "|", "*", "**", "***", "\n", "\n- ", "\n1. ", "\n  2) ", "\n| a ", " | ",
@@ -290,25 +273,16 @@ class UjiProgramInti(DasarGo):
         self.addCleanup(tiruan.stop)
         kasus = []
         ejaan = ["budi", "Santoso", "S.Kom", "s.sos", "dr", "DR.", "H.", "ir.", "bin", "BR.", "dprd", "o'neil", "abdul-rahman", "MM", "m.m.", "SE", "ph.d", "(pj)", "é", "ß", "ǅ", "ª", "1", "_", "İ", "ŉ"]
-        orang = ["Wali", "Sekda", "Bapak Budi", "Andi S.", "Wakil Wali Kota", "ÉCOLE", "Ali"]
-        (Path(self.folder) / "katalog.json").write_text(json.dumps({"gelar": nama.GELAR, "kata_kecil": sorted(nama.KATA_KECIL), "singkatan": sorted(nama.SINGKATAN),
-                                                                    "penanda": list(cari_berita.PENANDA)}), encoding="utf-8")
-
-        def coba(f, x):
-            try:
-                return f(x)
-            except Exception as e:
-                return "! " + str(e)
+        (Path(self.folder) / "katalog.json").write_text(json.dumps({"gelar": nama.GELAR, "kata_kecil": sorted(nama.KATA_KECIL), "singkatan": sorted(nama.SINGKATAN)}), encoding="utf-8")
 
         def catat(fungsi, masuk, hasil):
             kasus.append({"Fungsi": fungsi, "Masuk": masuk, "Hasil": hasil})
         for _ in range(4000):
-            q, a = teks(), [teks(3), teks(20), teks(30)]
+            q = teks()
             k = kueri.urai(q)
             catat("urai", [q], [k.asli, [{"varian": x.varian, "iso": x.iso} for x in k.token], k.terpotong])
-            di, s = registri.rangkum(k, a[0], [("A", a[1], False), ("B", a[2], True), ("C", a[0], True)])
-            catat("rangkum", [q, *a], [di, s, kueri.segmen(a[2], k)])
-            catat("polos", [a[2]], pengurai.teks_polos(a[2]))
+            jawaban = teks(30)
+            catat("polos", [jawaban], pengurai.teks_polos(jawaban))
             mentah = "&".join(acak.choice(["q=", "hal=", "x", "", "=", "q=%zz", "q=%E0%A4", "q=%C3%A9+b", "q="]) + urllib.parse.quote_plus(teks(3))
                               for _ in range(acak.randint(0, 4)))
             catat("kueri", [mentah], dict(Request(EnvironBuilder(query_string=mentah).get_environ()).args.items()))
@@ -319,13 +293,11 @@ class UjiProgramInti(DasarGo):
             n = acak.choice([n, n.upper(), n.lower()])
             catat("nama", [n], [nama.nama_rapi(n), tokoh.normal(n)])
             baris = "".join(acak.choice(["a", "A", "ß", "SS", "x", n]) + acak.choice(["\n", "\r\n", "\r", " \n "]) for _ in range(acak.randint(0, 14)))
-            catat("tugas", [baris], [pengaturan_spt.rapikan_tugas(baris), teks_spt.rapikan_baris(baris)])
-            catat("mirip", [n, *orang], (tokoh.mirip(n, [{"nama": o} for o in orang]) or {"nama": None})["nama"])
-            url = acak.choice(["https://", "http://", "HTTPS://", "ftp://", " https://", ""]) + "".join(acak.choice(["x.test", "/", "?q=", "{", "}", "{tokoh}", "{Tokoh}", "{}", "{kata_kunci}", "#", *bahan]) for _ in range(acak.randint(0, 4)))
-            ig = acak.choice(["", "@", "https://instagram.com/", "HTTP://WWW.Instagram.com//", "m.instagram.com/", "@@"]) + acak.choice(["a.b_C", "é", "x" * 31, *bahan]) + acak.choice(["", "/", "/p", "?x", " "])
-            catat("sumber", [url, ig, q], [x[1] if isinstance(x, tuple) else x for x in (coba(cari_berita.periksa_templat, url), coba(cari_berita.normalkan_akun_ig, ig), coba(cari_berita.normalkan_penanda, q))])
+            catat("tugas", [baris], pengaturan_spt.rapikan_tugas(baris))
             if q.split():
                 catat("inisial", [q], "".join(b[0] for b in q.split()[:2]).upper())
+        for x, harap in MIRIP:                                          # kasus yang sama diperiksa di app.js (test_tokoh.py)
+            catat("mirip", [x, *ORANG], harap)
         berkas = Path(self.folder, "kasus.json")
         berkas.write_text(json.dumps(kasus), encoding="utf-8")
         r = subprocess.run([GO, "-C", str(AKAR / "inti"), "test", "-count=1", "-v", "-run", "TestSamaDenganPython", "."], capture_output=True, text=True,
@@ -445,22 +417,21 @@ class UjiLoginGo(DasarGo):
         self.assertEqual(pertama.minta("GET", "/siapkan").headers["Location"], "/masuk")
 
     def test_sesi_berlaku_di_kedua_sisi(self):
-        """Yang sudah masuk lewat python run.py tidak perlu masuk ulang, dan sebaliknya."""
+        """Satu cookie dibaca dan ditulis Go maupun Python; keluar di satu perangkat berlaku di semua perangkat."""
         self.siapkan()
         k = Peramban(self.port)
         self.assertEqual(k.masuk(nama="BUDI", ingat="1", next="/log").headers["Location"], "/log")
-        app = create_app({"TESTING": True}, instance_path=self.instance)
-        flask = app.test_client()
-        flask.set_cookie("session", k.cookie)
-        self.assertEqual(flask.get("/alat").status_code, 200)
-        lain = app.test_client()
-        token = re.search(r'name="csrf_token" value="([^"]+)"', lain.get("/masuk").text)[1]
-        self.assertEqual(lain.post("/masuk", data={"csrf_token": token, "nama_pengguna": "budi", "sandi": self.SANDI}).status_code, 302)
-        k2 = Peramban(self.port, lain.get_cookie("session").value)
-        self.assertEqual(k2.minta("GET", "/alat").status, 200)
-        # Keluar di satu sisi berlaku di sisi lain, di semua perangkat
+        k2 = Peramban(self.port)
+        k2.masuk()
+        for url in ("/alat", "/akun", "/alat"):                         # Go, Python, Go
+            self.assertEqual(k2.minta("GET", url).status, 200, url)
+        # Python menulis cookie (pesan), Go menampilkannya sekali
+        self.assertEqual(k2.kirim("/utilitas/gabung/unggah", {}, "/akun").status, 302)
+        pesan = ["toast" in re.search(r'id="notifikasi-awal">(.*?)</template>', k2.minta("GET", "/alat").teks, re.S)[1] for _ in range(2)]
+        self.assertEqual(pesan, [True, False])
         self.assertEqual(k2.kirim("/keluar", {}, "/akun").headers["Location"], "/masuk")
-        self.assertIn("/masuk", flask.get("/alat").location)
+        for url in ("/alat", "/akun"):
+            self.assertIn("/masuk", k.minta("GET", url).headers["Location"])
         self.assertIn("Anda telah keluar.", k2.minta("GET", "/masuk").teks)
 
     def test_pembatas_percobaan(self):
@@ -488,24 +459,64 @@ class UjiLoginGo(DasarGo):
         for token in ("", "é", "angka²", "x" * 43):
             self.assertEqual(k.minta("POST", "/masuk", {"csrf_token": token, "nama_pengguna": "budi", "sandi": self.SANDI}).status, 400)
         self.assertEqual(k.minta("POST", "/masuk", {"csrf_token": "x" * 300_000}).status, 413)
-        for h in ("X-Inti-Pengguna", "X_Inti_Pengguna", "x-inti-pengguna"):             # identitas palsu dari luar
-            self.assertEqual(Peramban(self.port).minta("GET", "/log", **{h: "1"}).headers["Location"], "/masuk?next=/log")
+        palsu = base64.b64encode(b'{"id": 1, "admin": true, "fitur": ["arsip_liputan"], "tim": {}, "sematan": []}').decode()
+        for h in ("X-Inti-Akun", "X_Inti_Akun", "x-inti-akun"):         # identitas palsu dari luar
+            for url in ("/log", "/liputan"):
+                self.assertEqual(Peramban(self.port).minta("GET", url, **{h: palsu}).headers["Location"], "/masuk?next=" + url)
         self.assertEqual(k.masuk(sandi="a" * 10_000).status, 401)
         for tujuan in ("//evil.com", "/.//evil.com", "https://evil.com", "/\\evil.com", "/\t/evil.com"):
             self.assertEqual(Peramban(self.port).masuk(next=tujuan).headers["Location"], "/")
 
-    def test_formulir_lain_tetap_diperiksa_python(self):
+    def test_token_formulir_pengaturan(self):
         k, _ = self.siapkan()
         isi = {"akun_instagram": "", "penanda_sumber": "kantorcontoh"}
         self.assertEqual(k.minta("POST", "/pengaturan/cari-berita", {"csrf_token": "salah", **isi}).status, 400)
         self.assertEqual(k.kirim("/pengaturan/cari-berita", isi, "/akun").status, 302)
         self.assertEqual(self.db("SELECT COUNT(*) FROM pengaturan WHERE nilai = 'kantorcontoh'"), [(1,)])
 
+    def reset(self, nama, sandi, *awal):
+        return subprocess.run([*(awal or (self.program, "-akar", str(AKAR))), "-instance", self.instance, "reset-sandi", nama], input=sandi, text=True,
+                              encoding="utf-8", capture_output=True, timeout=120)
+
+    def test_reset_sandi_lewat_terminal(self):
+        k, _ = self.siapkan()
+        for nama_pengguna, sandi, pesan in (("tidakada", "sandi-Baru-9\n", "tidak ditemukan"), ("budi", "pendek\n", "minimal"), ("budi", "password123\n", "mudah ditebak"),
+                                            ("budi", "", "tidak dikirim")):
+            r = self.reset(nama_pengguna, sandi)
+            self.assertEqual(r.returncode, 1, sandi)
+            self.assertIn(pesan, r.stderr)
+        self.assertEqual(k.minta("GET", "/alat").status, 200)
+        r = self.reset("BUDI", "sandi-Baru-9\n")                         # aplikasinya sedang berjalan
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("sandi-Baru-9", r.stdout + r.stderr)
+        self.assertIn("/masuk", k.minta("GET", "/alat").headers["Location"])              # perangkat lama keluar
+        self.assertEqual(Peramban(self.port).masuk().status, 401)
+        self.assertEqual(Peramban(self.port).masuk(sandi="sandi-Baru-9").status, 302)
+
+    @unittest.skipUnless(os.name == "posix", "Ctrl+C dikirim sebagai sinyal")
+    def test_lewat_run_py(self):
+        """python run.py membangun lalu menjalankan program Go; Ctrl+C menghentikan semuanya."""
+        self.siapkan()
+        r = self.reset("budi", "sandi-Baru-9\n", sys.executable, str(AKAR / "run.py"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.p.kill()
+        self.p.wait()
+        p = subprocess.Popen([sys.executable, str(AKAR / "run.py"), "-instance", self.instance], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        port = next(int(m[1]) for baris in p.stdout if (m := re.search(r"http://127\.0\.0\.1:(\d+)", baris)))
+        k = Peramban(port)
+        self.assertEqual(k.masuk(sandi="sandi-Baru-9").status, 302)
+        self.assertEqual(k.minta("GET", "/liputan").status, 200)
+        p.send_signal(signal.SIGINT)
+        self.assertEqual(p.wait(20), 0)
+
 
 @unittest.skipUnless(GO and sys.platform == "linux", "memerlukan Go; Python dihentikan sementara lewat sinyal Linux")
 class UjiHalamanInti(DasarGo):
     """Beranda, Alat, Arsip, Cari, Log, Panduan dikerjakan Go. Python DIBEKUKAN selama uji: halaman yang masih bergantung padanya
-    tidak akan terjawab. Kesamaan HTML-nya dengan versi Python diperiksa alat_dev/pembanding."""
+    tidak akan terjawab."""
     HALAMAN = ["/", "/?berkas=sambutan", "/alat", "/arsip", "/arsip?alat=buat_spt&bulan=2026-11", "/arsip/pohon?simpul=arsip_liputan", "/cari?q=rapat", "/cari/saran?q=rapat",
                "/log", "/panduan", "/panduan/tutorial/buka-halaman", "/modul/arsip_liputan"]
 
@@ -552,10 +563,10 @@ class UjiHalamanInti(DasarGo):
                     self.assertIn("script-src 'self' 'nonce-", r.headers["Content-Security-Policy"])
         for url in self.HALAMAN:
             self.assertIn("/masuk", Peramban(self.port).minta("GET", url).headers["Location"])
-        self.assertNotIn("dikerjakan Python", self.keluaran())
+        self.assertNotRegex(self.keluaran(), r"inti: .*(GET|POST) /")        # catatan galat halaman inti
 
     def test_pengaturan_tanpa_python(self):
-        """Halaman dan formulir Pengaturan & Pengguna selesai seluruhnya di Go. Kesamaannya dengan Python: pembanding bagian "atur"."""
+        """Halaman dan formulir Pengaturan & Pengguna selesai seluruhnya di Go."""
         k = self.masuk("adminuji")
         token = re.search(r'name="csrf_token" value="([^"]+)"', k.minta("GET", "/pengaturan/tokoh").teks)[1]
         os.kill(self.python, signal.SIGSTOP)
@@ -571,7 +582,7 @@ class UjiHalamanInti(DasarGo):
             self.assertNotIn("<i>", r.teks)
         self.assertIn("&lt;b&gt;", k.minta("GET", "/pengaturan/tokoh").teks)
         self.assertEqual(self.db("SELECT nama FROM spt_petugas WHERE nama LIKE 'Ani%'"), [("Ani, S.E.",)])
-        self.assertNotIn("dikerjakan Python", self.keluaran())
+        self.assertNotRegex(self.keluaran(), r"inti: .*(GET|POST) /")        # catatan galat halaman inti
 
     def test_formulir_pengaturan_serentak(self):
         """Dua Admin saling menurunkan pada saat yang sama: selalu tersisa satu. Kiriman kembar: satu tersimpan, lainnya ditolak baik-baik."""

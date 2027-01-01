@@ -404,8 +404,7 @@ func apiUnduh(g *gerbang, p *permintaanAPI) error {
 	r.URL.Path, r.URL.RawPath, r.URL.RawQuery, r.Body, r.ContentLength = alamat, "", "", http.NoBody, 0
 	r.Header.Del("Authorization")
 	r.Header.Set("Accept-Encoding", "identity")
-	// Python mengenali akun lewat cookie sesi. Yang ini hanya hidup selama satu permintaan di dalam komputer server.
-	r.Header.Set("Cookie", (&http.Cookie{Name: g.penanda.nama, Value: g.penanda.tulis(map[string]any{"uid": *p.pengguna.ID, "token": p.pengguna.SesiToken})}).String())
+	r.Header.Del("Cookie")
 	s := &saringUnduh{ResponseWriter: p.w}
 	g.kirimPython(&kunjungan{w: s, r: r, pengguna: p.pengguna}, nil)
 	return s.galat

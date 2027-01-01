@@ -1,5 +1,5 @@
-"""Uji Cari global: pemahaman kueri (kueri.py), penyedia per fitur (hak akses), endpoint /cari/saran & /cari
-(keamanan, no-store, jumlah query tetap), templat (dialog, sidebar, jangkar), dan fungsi murni app.js bagian 23
+"""Uji Cari global: pemahaman kueri (app/kueri.py; kesamaannya dengan Go: test_inti.py), penyedia per fitur (hak akses), endpoint
+/cari/saran & /cari (keamanan, no-store, batas & jumlah), templat (dialog, sidebar, jangkar), dan fungsi murni app.js bagian 23
 (lewat node; dilewati bila node tidak ada).
 Jalankan: python -m unittest -v tests.test_cari"""
 import json
@@ -9,8 +9,7 @@ import subprocess
 import unittest
 from contextlib import closing
 
-from app.cari import kueri as kq
-from app.cari.registri import PENDAFTAR, cari_semua, semua_penyedia
+from app import katalog, kueri as kq
 from tests.test_cari_berita import AKAR, NODE, DasarWeb
 from tests.test_aplikasi import jadikan_pengguna_biasa
 
@@ -24,8 +23,6 @@ class UjiKueri(unittest.TestCase):
         q = kq.urai("  Rapat,   WALI!  rapat ")
         self.assertEqual([t.varian for t in q.token], [["rapat"], ["wali"]])      # huruf kecil, tanda baca, duplikat
         self.assertEqual(q.asli, "Rapat, WALI! rapat")
-        self.assertTrue(kq.cocok_semua("Rapat bersama Wali Kota", q))
-        self.assertFalse(kq.cocok_semua("Rapat bersama Sekda", q))                # AND: semua kata harus ada
 
     def test_batas(self):
         self.assertTrue(kq.urai("a").kosong)
@@ -86,19 +83,6 @@ class UjiKueri(unittest.TestCase):
             self.assertEqual(jalan("x'; DROP TABLE t; --"), [])
             self.assertEqual(jalan("'; DELETE FROM t; --"), [])
             self.assertEqual(d.execute("SELECT COUNT(*) FROM t").fetchone()[0], 4)   # tabel tetap utuh
-
-    def test_segmen(self):
-        q = kq.urai("wali banjir")
-        seg = kq.segmen("Wali Kota meninjau banjir", q)
-        self.assertEqual(seg, [{"t": "Wali", "m": True}, {"t": " Kota meninjau ", "m": False},
-                               {"t": "banjir", "m": True}])
-        panjang = "awal " * 60 + "banjir di tengah " + "akhir " * 60
-        seg = kq.segmen(panjang, q, 80)
-        teks = "".join(s["t"] for s in seg)
-        self.assertTrue(teks.startswith("…") and teks.endswith("…"))
-        self.assertLessEqual(len(teks), 82)
-        self.assertIn({"t": "banjir", "m": True}, seg)
-
 
 # ====================== Data contoh & web ======================
 XSS = '<img src=x onerror=alert(1)><script>alert(2)</script>'
@@ -223,7 +207,7 @@ class UjiPenyedia(DasarCari):
         self.assertEqual(self.kelompok("cadangan")["halaman"]["hasil"][0]["url"], "/cadangan")
         self.assertEqual(self.kelompok("pemecah")["halaman"]["hasil"][0]["url"], "/spt")
         # Isi cadangan, kunci, sandi: tidak ada penyedia yang mencarinya
-        self.assertFalse(any("cadangan" in p for p in PENDAFTAR))
+        self.assertFalse(any("cadangan" in p[0] for p in katalog.PENYEDIA))
         self.assertEqual(set(self.kelompok("cadangan")), {"halaman"})
         self.assertEqual(self.kelompok("scrypt"), {})
 
@@ -262,24 +246,16 @@ class UjiEndpoint(DasarCari):
             self.assertEqual(r.status_code, 302)
             self.assertIn("/masuk", r.location)
 
-    def test_jumlah_query_tetap(self):
-        def hitung(q):
-            with self.app.test_request_context():
-                from app.db import ambil_db
-                n = []
-                ambil_db().set_trace_callback(lambda s: n.append(s) if s.lstrip().upper().startswith("SELECT") else None)
-                cari_semua(q, self.budi, batas=5)
-                return len(n)
-        kosong = hitung("banjir")
-        self.isi_data()
+    def test_saran_maks_lima_jumlah_lengkap(self):
         for i in range(25):
             self.sql("INSERT INTO liputan (pengguna_id, tanggal, judul, isi) VALUES (?, '2026-11-01', ?, 'banjir')",
                      self.budi, f"Banjir {i}")
             lid = self.sql("SELECT max(id) FROM liputan")[0][0]
-            self.sql("INSERT INTO liputan_foto (liputan_id, urutan, nama_berkas, keterangan, lebar, tinggi, ukuran) "
-                     "VALUES (?, 1, 'x.jpg', 'banjir', 1, 1, 1)", lid)
-        self.assertEqual(hitung("banjir"), kosong)
-        self.assertEqual(kosong, len(semua_penyedia()) - 1)            # satu query per penyedia (Halaman tanpa SQL)
+            for _ in range(2):                                         # dua foto cocok: tetap satu hasil per kegiatan
+                self.sql("INSERT INTO liputan_foto (liputan_id, urutan, nama_berkas, keterangan, lebar, tinggi, ukuran) "
+                         "VALUES (?, 1, 'x.jpg', 'banjir', 1, 1, 1)", lid)
+        k = self.kelompok("banjir")["arsip-lembur"]
+        self.assertEqual((k["total"], len(k["hasil"])), (25, 5))
 
     def test_halaman_hasil_filter_dan_halaman(self):
         for i in range(25):

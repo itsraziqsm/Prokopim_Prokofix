@@ -16,8 +16,8 @@ import (
 	"time"
 )
 
-// Cookie sesi memakai format Flask (itsdangerous) APA ADANYA, karena dibaca dan ditulis oleh kedua sisi: yang sudah masuk
-// tidak perlu masuk ulang, dan python run.py tetap bisa dipakai kapan saja.
+// Cookie sesi memakai format Flask (itsdangerous) APA ADANYA, karena Python tetap memakainya untuk pesan flash, token CSRF,
+// dan pintu Cadangan: keduanya membaca dan menulis cookie yang sama.
 //
 //	isi.waktu.tanda     isi = base64(JSON), diawali "." bila dikecilkan zlib; tanda = HMAC-SHA1 dengan kunci turunan
 //

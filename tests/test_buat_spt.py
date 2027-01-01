@@ -64,7 +64,6 @@ class UjiTeks(unittest.TestCase):
     def test_tempat_dan_jabatan(self):
         self.assertEqual(teks.di_tempat("  Asrama   Haji "), " di Asrama Haji")
         self.assertEqual(teks.di_tempat(""), "")     # kata "di" ikut dibuang
-        self.assertEqual(teks.rapikan_baris(" Kepala  Bagian \r\n\n Protokol "), "Kepala Bagian\nProtokol")
 
 
 # ====================== Pengisi Word ======================

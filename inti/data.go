@@ -97,16 +97,6 @@ func (d *basisData) penggunaBernama(ctx context.Context, nama string) (*model.Pe
 	return d.cariPengguna(ctx, Pengguna.NamaPengguna.EQ(String(nama)))
 }
 
-func (d *basisData) fiturDiberikan(ctx context.Context, uid int64, modul string) (bool, error) {
-	var f model.AksesFitur
-	err := SELECT(AksesFitur.AllColumns).FROM(AksesFitur).
-		WHERE(AksesFitur.PenggunaID.EQ(Int(uid)).AND(AksesFitur.Modul.EQ(String(modul)))).QueryContext(ctx, d.db, &f)
-	if errors.Is(err, qrm.ErrNoRows) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
 var errSudahAda = errors.New("akun pertama sudah dibuat")
 
 // buatAkunPertama memeriksa dan menyimpan dalam SATU transaksi tulis: dua kiriman serentak tidak bisa membuat dua Admin.

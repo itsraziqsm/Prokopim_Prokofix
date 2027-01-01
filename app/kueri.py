@@ -1,4 +1,7 @@
-"""Pemahaman kueri pencarian global (modul MURNI: tanpa Flask & tanpa database, mudah diuji).
+"""Kolom cari di daftar alat (Jadwal Kegiatan, Kata Sambutan, Surat Disposisi): kata dan tanggal dipahami SAMA dengan Cari global.
+
+Cari global dan Arsip dikerjakan program inti Go (inti/kueri.go). Aturan penguraiannya harus sama di kedua berkas; dijaga
+tests/test_inti.py dengan ribuan masukan acak. Modul murni: tanpa Flask & tanpa database.
 
 urai("rapat wali 29/11/2026") -> Kueri dengan tiga token:
   - kata biasa  : "rapat", "wali" (huruf kecil, tanda baca dibuang)
@@ -162,79 +165,3 @@ def syarat_sql(kueri, kolom_teks, kolom_tanggal=()):
                 param.append(f"{escape_like(tok.iso)}%")
         bagian.append("(" + " OR ".join(atau) + ")")
     return (" AND ".join(bagian) or "0"), param
-
-
-def skor_sql(kueri, kolom_judul):
-    """(ekspresi, param): jumlah token yang muncul di judul (untuk ORDER BY: judul lebih tinggi)."""
-    bagian, param = [], []
-    for tok in kueri.token:
-        bagian.append("(CASE WHEN " + " OR ".join([f"{kolom_judul} LIKE ? ESCAPE '\\'"] * len(tok.varian))
-                      + " THEN 1 ELSE 0 END)")
-        param += [f"%{escape_like(v)}%" for v in tok.varian]
-    return ("(" + " + ".join(bagian) + ")") if bagian else "0", param
-
-
-# ---------- Pencocokan di Python (penentuan "ditemukan di" & cuplikan) ----------
-def cocok_token(teks, tok):
-    rendah = _rendah(str(teks or ""))
-    return any(v in rendah for v in tok.varian) or bool(tok.iso and tok.iso in rendah)
-
-
-def jumlah_cocok(teks, kueri):
-    return sum(1 for tok in kueri.token if cocok_token(teks, tok))
-
-
-def cocok_semua(teks, kueri):
-    return not kueri.kosong and jumlah_cocok(teks, kueri) == len(kueri.token)
-
-
-def _rentang(teks, kueri):
-    """Rentang (awal, akhir) semua kemunculan varian token di teks, digabung bila bertumpuk."""
-    rendah = _rendah(teks)
-    rentang = []
-    for tok in kueri.token:
-        for v in tok.varian + ([tok.iso] if tok.iso else []):
-            i = rendah.find(v)
-            while i >= 0 and v:
-                rentang.append((i, i + len(v)))
-                i = rendah.find(v, i + 1)
-    rentang.sort()
-    gabung = []
-    for a, b in rentang:
-        if gabung and a <= gabung[-1][1]:
-            gabung[-1] = (gabung[-1][0], max(b, gabung[-1][1]))
-        else:
-            gabung.append((a, b))
-    return gabung
-
-
-def segmen(teks, kueri, panjang=None):
-    """Teks -> [{"t": teks, "m": cocok?}]. panjang=None: seluruh teks (judul). panjang=n: satu potongan sekitar
-    kemunculan pertama, maks. n karakter, diberi "…" di ujung yang terpotong. Spasi/baris baru dirapikan."""
-    teks = re.sub(r"\s+", " ", str(teks or "")).strip()
-    rentang = _rentang(teks, kueri)
-    awal, akhir = 0, len(teks)
-    if panjang and len(teks) > panjang:
-        pusat = rentang[0][0] if rentang else 0
-        awal = max(0, min(pusat - panjang // 4, len(teks) - panjang))
-        if awal > 0:                                   # mulai di awal kata
-            spasi = teks.rfind(" ", 0, awal + 1)
-            awal = spasi + 1 if spasi >= 0 and awal - spasi < 15 else awal
-        akhir = min(len(teks), awal + panjang)
-    hasil = []
-    posisi = awal
-    for a, b in rentang:
-        a, b = max(a, awal), min(b, akhir)
-        if a >= b:
-            continue
-        if a > posisi:
-            hasil.append({"t": teks[posisi:a], "m": False})
-        hasil.append({"t": teks[a:b], "m": True})
-        posisi = b
-    if posisi < akhir:
-        hasil.append({"t": teks[posisi:akhir], "m": False})
-    if awal > 0:
-        hasil.insert(0, {"t": "…", "m": False})
-    if akhir < len(teks):
-        hasil.append({"t": "…", "m": False})
-    return hasil

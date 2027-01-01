@@ -29,7 +29,7 @@ type berkasStatis struct {
 type sidikBerkas struct {
 	diubah time.Time
 	ukuran int64
-	isi    string // SHA-256 heksa; 10 huruf pertama = tanda ?v= buatan _pasang_cache_statis() di app/__init__.py
+	isi    string // SHA-256 heksa; 10 huruf pertama = tanda ?v= buatan _pasang_versi_statis() di app/__init__.py
 }
 
 type berkas struct {

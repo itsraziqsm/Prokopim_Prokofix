@@ -1,6 +1,6 @@
 """Skema database. Pemiliknya program inti Go: berkasnya di inti/skema/, diterapkan Go SEBELUM Python dinyalakan.
 
-python run.py, perintah terminal, dan uji berjalan tanpa Go, jadi modul ini membaca berkas yang SAMA dan menerapkannya dengan
+Perintah terminal (Cadangan) dan uji berjalan tanpa Go, jadi modul ini membaca berkas yang SAMA dan menerapkannya dengan
 aturan yang sama (inti/skema/skema.go). Di belakang Go versinya sudah terbaru, sehingga tidak ada yang dikerjakan.
 
 Mengubah skema = menambah berkas inti/skema/<nomor>_<nama>.sql, lalu membuat ulang kode tabel Go (inti/alat/tabel).

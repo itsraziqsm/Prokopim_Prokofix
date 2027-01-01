@@ -14,8 +14,8 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// Menguraikan teks yang dicari menjadi kata dan tanggal, lalu mencocokkannya. Padanan app/cari/kueri.py: hasilnya harus SAMA
-// (dijaga pembanding dan TestUrai), karena alat di Python masih memakai yang di sana.
+// Menguraikan teks yang dicari menjadi kata dan tanggal, lalu mencocokkannya. Padanan app/kueri.py: hasilnya harus SAMA
+// (dijaga pembanding dan TestUrai), karena kolom cari di halaman alat (Python) memakai yang di sana.
 
 const (
 	minHurufCari = 2   // lebih pendek = dianggap kosong

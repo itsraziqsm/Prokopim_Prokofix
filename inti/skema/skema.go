@@ -4,7 +4,7 @@
 //
 // lalu buat ulang kode tabelnya (alat/tabel). Setiap berkas diterapkan sekali, dalam satu transaksi, sebelum Python dinyalakan.
 // Versi yang sudah diterapkan dicatat di dalam berkas database (PRAGMA user_version). app/skema.py menerapkan berkas yang SAMA
-// bila aplikasi dijalankan tanpa Go (python run.py, perintah terminal).
+// untuk perintah terminal Cadangan (cadangan lama bisa berisi skema lama) dan uji.
 package skema
 
 import (

@@ -8,7 +8,6 @@ Struktur:
 - dokumen.py       logika murni: menulis Word (python-docx, tanpa templat)
 - layanan.py       DB (tabel kata_sambutan) & berkas instance/data/kata_sambutan/<id>/
 - routes.py        blueprint "kata_sambutan" di /protokol/kata-sambutan
-- penyedia_cari.py Cari global
 """
 from .routes import bp
 

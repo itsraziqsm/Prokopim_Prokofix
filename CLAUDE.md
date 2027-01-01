@@ -21,10 +21,12 @@ Keadaan terakhir saat SELURUH backend masih Python (Flask + SQLite), semua uji l
 
 Arah berikutnya (keputusan pengguna): **Go = backend inti**, **Python = pembuat dokumen & modul yang sudah ada**, bertahap, tampilan tetap,
 SQLite. Acuan tunggal: **`docs/rencana-go.md`** (tahapan, keamanan, database, catatan kemajuan; perbarui setiap ada perubahan).
-Rancangan DISETUJUI; Tahap 0–5 selesai (pintu masuk, login & hak akses, halaman inti, Pengaturan + Pengguna + skema database, API ponsel). Pengguna menyatakan sudah menguji Tahap 1–3; Tahap 4 baru diperiksa di Ubuntu. Tahap 5 dan 6 sudah disetujui.
-**Aturan login/CSRF/pembatas/sandi/hak fitur kini ada di DUA tempat** (`inti/` dan `app/auth.py`, `keamanan.py`, `fitur.py`): ubah keduanya; begitu juga Cari (`app/cari`, `penyedia_cari.py` <-> `kueri.go`, `cari.go`),
-berkas Arsip (`app/berkas.py` <-> `berkas.go`), hak lihat data (`app/akses.py` <-> `hak.go`), rute halaman inti di `app/routes.py` <-> `halaman.go`, Pengaturan (`app/routes.py`, `tokoh.py`, `cari_berita.py`, `buat_spt/pengaturan.py`, `pegawai.py` <-> `atur.go`, `daftar_nama.go`), Pengguna (`app/kelola_akun.py` <-> `akun.go`), dan pembakuan nama (`app/nama.py` <-> `nama.go`). Tahap berikutnya dimulai HANYA setelah pengguna menyetujuinya, satu per satu. Kode Go: tanpa Prisma,
-usahakan tanpa raw query (go-jet), templat Jinja yang sama lewat MiniJinja.
+Tahap 0–6 SELESAI (2027-01-01). Pengguna menyatakan sudah menguji Tahap 1–3; Tahap 4–6 baru diperiksa di Ubuntu, belum di Windows.
+**Satu aturan = satu tempat.** Go (`inti/`): login, sesi, CSRF formulirnya, sandi, pembatas percobaan, hak fitur & tim, header keamanan, Beranda, Alat, Arsip, Cari, Log, Panduan, Pengaturan,
+Pengguna, API. Python (`app/`): semua alat beserta datanya, dokumen, Cadangan, halaman Akun + foto, impor Excel, masukan (beta). Python TIDAK bisa dijalankan sendiri: setiap permintaan tanpa kunci
+dari Go dijawab 403. Alat baru penghasil dokumen = Python, selain itu Go. Kode Go: tanpa Prisma, usahakan tanpa raw query (go-jet), templat Jinja yang sama lewat MiniJinja.
+**Yang sengaja ada di dua bahasa** karena dipakai kedua sisi (ubah keduanya, dijaga uji kesamaan di tests/test_inti.py): pembakuan nama & tugas (`app/nama.py`, `tokoh.normal`, `rapikan_tugas` <-> `nama.go`),
+pengurai kata/tanggal pencarian (`app/kueri.py` <-> `kueri.go`), teks polos jawaban (`materi/pengurai.py` <-> `jawaban.go`), batas panjang isian (`atur.go`), sidik `?v=` (`statis.go`), format tanggal (`waktu.go`), dan filter templat (`templat.go`).
 
 ## Pengguna & gaya kerja
 - Berpengalaman membuat website, **belum pernah memakai Python** → beri komentar kode berbahasa Indonesia,
@@ -56,14 +58,14 @@ usahakan tanpa raw query (go-jet), templat Jinja yang sama lewat MiniJinja.
 ## Menjalankan
 ```bash
 pip install -r requirements.txt
-python run.py            # pilih port otomatis (5000, 8000, 8080, ...); atau: python run.py 8080
-npm run build:inti       # membuat bin/prokopim (butuh Go 1.26+; bin/ tidak ikut git)
-bin/prokopim             # aplikasi lewat program Go (menyalakan Python sendiri); -kembang = muat ulang otomatis
+python run.py            # butuh Go 1.26+: membangun bin/prokopim lalu menjalankannya dengan muat ulang otomatis; port otomatis atau: python run.py 8080
+npm run build:inti       # membuat bin/prokopim saja (bin/ tidak ikut git)
+bin/prokopim             # menjalankan tanpa membangun ulang (menyalakan Python sendiri)
 npm install              # sekali, hanya bila mengubah tampilan
 npm run watch:css        # build CSS otomatis saat mengedit template / input.css
 npm run build:css        # build minify — WAJIB dijalankan sebelum commit bila kelas Tailwind berubah
-flask --app run auth reset-sandi <nama_pengguna>   # lupa kata sandi
-python -m unittest -v    # uji otomatis (wajib lulus sebelum commit)
+python run.py reset-sandi <nama_pengguna>          # lupa kata sandi
+python -m unittest -v    # uji otomatis lewat program Go sungguhan (butuh Go; wajib lulus sebelum commit)
 
 # Cadangan (lihat bagian "Cadangan & pemulihan")
 flask --app run cadangan buat [--jenis lengkap|database] [--ke FOLDER]   # tanpa batas 300 MB
@@ -73,22 +75,22 @@ flask --app run cadangan reset-sandi              # lupa kata sandi cadangan
 ```
 Sandi cadangan dibaca dengan `getpass`, atau dari variabel lingkungan `SUPERAPP_SANDI_CADANGAN` (untuk penjadwalan
 buat/periksa/pulihkan; tidak dipakai reset-sandi). Jangan menaruh variabel itu di berkas yang ikut git.
-`run.py` menangani error Windows 10013 (port dicadangkan Hyper-V/WSL) dengan mencoba port lain.
+Port yang dicadangkan Windows (galat 10013, Hyper-V/WSL) dilewati `inti/main.go` dengan mencoba port lain.
 
 ## Struktur
 ```
-run.py                         titik masuk; pemilihan port
+run.py                         peluncur: membangun & menjalankan inti/ ; `app` untuk perintah terminal (flask --app run cadangan ...)
 package.json                   skrip build Tailwind
 inti/                          PROGRAM INTI GO (docs/rencana-go.md): main.go (bendera, port, berhenti rapi), python.go (menyalakan,
-                               menjaga, mematikan Python; kunci acak per nyala), pintu.go (proxy, header keamanan = SAMA dengan keamanan.py, buang header palsu,
+                               menjaga, mematikan Python; kunci acak per nyala), pintu.go (proxy, header keamanan & CSP untuk SEMUA jawaban, buang header palsu,
                                halaman 503), statis.go (/static: sidik ?v= = SAMA dengan _pasang_cache_statis; jenis berkas baru -> tambah di jenisStatis)
                                Tahap 2: gerbang.go (SEMUA permintaan selain statis: sesi, akun nonaktif, wajib ganti sandi, hak fitur menurut awalan alamat blueprint,
-                               area Admin; hasilnya dikirim ke Python lewat X-Inti-Pengguna/-Tolak/-Galat, Python TETAP memeriksa sendiri), masuk.go (/masuk, /siapkan,
-                               POST /keluar & /akun), sesi.go (cookie format Flask, dibaca & ditulis kedua sisi), sandi.go (hash werkzeug, aturan sandi, pembatas), data.go
+                               area Admin; hasilnya dikirim ke Python lewat X-Inti-Akun [id, admin, fitur, tim, sematan]/-Tolak/-Galat/-Nonce; Python tidak menilai ulang), masuk.go (/masuk, /siapkan,
+                               POST /keluar & /akun), sesi.go (cookie format Flask, dibaca & ditulis kedua sisi), sandi.go (hash werkzeug, aturan sandi, pembatas), reset_sandi.go (perintah reset-sandi), data.go
                                (SEMUA query, go-jet; JANGAN SQL mentah), templat.go (MiniJinja atas app/templates; url_for = alamatHalaman). tabel/ = HASIL alat/tabel dari skema
                                (jangan diedit; kolom pengguna/log_proses/akses_fitur berubah -> jalankan ulang, dijaga uji)
                                Tahap 3: halaman.go (/, /alat + sematkan, /arsip + pohon, /cari + saran, /log + buka, /panduan + tutorial, /modul; gagal dirangkai ->
-                               dikerjakan Python + catatan "halaman inti ...; dikerjakan Python" = CACAT yang harus diperbaiki), katalog.go (daftar alat, pola alamat
+                               halaman 500 + catatan "inti: ... GET /..." = CACAT), katalog.go (daftar alat, pola alamat
                                [url_for], tutorial dll. DIKIRIM Python, tidak disalin), hak.go, berkas.go, cari.go + kueri.go (penyedia Cari baru = tulis juga di sini),
                                jawaban.go (= pengurai.teks_polos), waktu.go. Templat bersama: TANPA metode Python pada string/dict (.get, .split, .startswith) ->
                                filter/fungsi yang ada di kedua sisi (|inisial, di_alamat(), |default); filter/fungsi baru -> templat.go juga
@@ -98,10 +100,12 @@ inti/                          PROGRAM INTI GO (docs/rencana-go.md): main.go (be
                                Tahap 5: api.go (/api/v1: daftar rute ruteV1; TANPA cookie, token Bearer; galat {"galat": {kode, pesan}}; unduhan = rute alat di Python
                                lewat cookie sekali pakai), perangkat.go (token per perangkat: hanya hash, penyegar berganti tiap dipakai; halaman /pengaturan/perangkat).
                                Kontrak = docs/openapi.json: rute/kolom berubah -> ubah keduanya (dijaga tests/test_api.py)
-app/skema.py                   menerapkan inti/skema/*.sql bila dijalankan tanpa Go (python run.py, perintah terminal, uji); versi = PRAGMA user_version
-app/di_belakang.py             sisi Python-nya: Pintu (WSGI: tanpa X-Inti-Kunci = 403; X-Inti-Alamat -> REMOTE_ADDR, keputusan gerbang -> environ inti.*; /__inti/siap =
-                               setelan + daftar alat untuk Go; POST masuk/siapkan/keluar/akun = 404 karena milik Go), python -m app.di_belakang (hanya
-                               dijalankan Go). Tanpa SUPERAPP_KUNCI_INTI tidak melakukan apa-apa: python run.py = saklar kembali
+app/skema.py                   menerapkan inti/skema/*.sql untuk perintah terminal dan uji; versi = PRAGMA user_version
+app/di_belakang.py             sisi Python-nya: Pintu (WSGI, dipasang di SETIAP create_app: tanpa X-Inti-Kunci = 403; X-Inti-Alamat -> REMOTE_ADDR; akun & keputusan Go -> environ inti.*;
+                               /__inti/siap = katalog.keterangan()), python -m app.di_belakang (hanya dijalankan Go)
+app/katalog.py                 yang DIKIRIM ke Go saat menyala: daftar alat + awalan alamat, pola rute, TAB_PENGATURAN & TAB_SUB, PENYEDIA (kelompok Cari, urut tampil), HALAMAN_TETAP, tutorial
+app/alamat_inti.py             endpoint milik Go didaftarkan agar url_for(...) di templat & Python tetap berfungsi (fungsinya 404); rute Go baru yang ditautkan templat -> tambah di sini
+app/kueri.py                   pengurai kata & tanggal untuk kolom cari di halaman alat; syarat_sql() (SELALU ber-binding, JANGAN menyusun SQL dari teks pengguna)
 app/__init__.py                create_app(): config, secret key di instance/, blueprint, halaman galat; _pasang_cache_statis(): url_for('static')
                                otomatis + ?v=<sidik isi 10 heksa> dan alamat bervers SAAT INI dikirim max-age 1 tahun (tanpa/beda versi =
                                tanya ulang) — JANGAN menulis alamat /static/... manual di templat; selalu url_for
@@ -112,7 +116,8 @@ app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url
                                Arsip Lembur, Seragamkan Berita), "Data" (id data_podcast, jangkar data: Materi Podcast, Kontak OPD [beta]), "Protokol" (id protokol:
                                Penggantian Boarding Pass, Jadwal Kegiatan, Kata Sambutan [beta], Surat Disposisi [beta]), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
                                /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri], Absensi OS [beta]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
-app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
+app/routes.py                  filter & data kerangka templat, GET /cetak/<token>, impor Excel petugas & pegawai OS + templat.xlsx (sisanya di Go: halaman.go, atur.go, daftar_nama.go). Perilaku halaman Go:
+                               blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
                                asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
                                (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (PUSAT BANTUAN: 3 kartu
@@ -179,25 +184,18 @@ app/templates/masukan/         bug, fitur (form[data-form-langkah], app.js bagia
                                surel, _isian & _daftar (makro)
 app/foto_profil.py             foto profil pengguna: simpan JPEG PROPORSIONAL (object-fit:cover saat tampil = anti distorsi) di
                                instance/data/profil/<uid>-<token>.jpg, nama di pengguna.foto; jalur() aman; dilayani auth.foto_profil_tampil
-app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
 app/panduan_isi.py             isi halaman Panduan: WHATSAPP + wa_link() (0->62) & daftar TUTORIAL (slug=nama berkas video,
                                judul, ringkas, langkah, detail). FAQ fungsi alat TIDAK di sini (dari registry di routes)
 alat_dev/panduan/              ALAT PENGEMBANGAN (bukan bagian aplikasi; TIDAK dipasang di server): perekam video Panduan
                                (Playwright + ffmpeg; package.json sendiri). rekam.sh -> server.py (instance sementara + data
                                FIKTIF + kursor tiruan) -> keluar/*.webm; jadikan.sh -> app/static/panduan/umum/*.mp4+.jpg.
                                Rekam ulang bila tampilan berubah; hasil MP4 yang di-commit
-alat_dev/pembanding/           ALAT PENGEMBANGAN: banding.py mengirim ±3.500 permintaan yang sama ke DUA server (A = Python, B = penggantinya; 4 akun +
-                               tanpa masuk; data fiktif data_uji.py; alur unggah/cetak/unduh & akun alir.py) dan melaporkan beda status/header/cookie/isi. WAJIB `SAMA` sebelum bagian
-                               mana pun pindah ke Go (juga dengan SUPERAPP_SERVER=1; --bagian telusur|cari|inti|alir|akun|atur [formulir Pengaturan + isi database] = jalankan sebagian, bisa serentak di port berbeda); tabel/kolom baru -> tambah isinya di data_uji.py
-app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
-                               Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Presensi, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
-                               (_KOLOM; dibungkus _sumber() agar nama kolom sama walau hanya satu alat) -> UNION ALL. daftar(uid,
-                               mode="milik"|"terlihat", q, alat, batas, mulai) -> (total, [Berkas]); "milik" = Histori berkas Beranda
-                               (hanya buatan pengguna), "terlihat" = Arsip (ALAT_BERSAMA Lembur & Materi Podcast milik tim [kolom tim] + sisanya
-                               milik sendiri). Cari lewat cari/kueri.syarat_sql. Unduh/detail = rute MODUL (hak akses & jalur di sana).
-                               daftar(bulan="YYYY-MM", POLA_BULAN) = saring waktu dibuat. Pohon Direktori: akar_pohon() (satu
-                               folder per ALAT_BERKAS), anak_pohon(uid, kunci) dengan POLA_SIMPUL "alat[:YYYY]" -> tahun lalu
-                               folder bulan bertautan (_url_bulan); TANPA berkas di pohon
+alat_dev/pembanding/           ALAT PENGEMBANGAN: banding.py mengirim ±3.500 permintaan yang sama ke DUA server (--a = versi lama, mis. dari git worktree; --b = versi baru; 4 akun +
+                               tanpa masuk; data fiktif data_uji.py; alur unggah/cetak/unduh & akun alir.py) dan melaporkan beda status/header/cookie/isi. Pakai saat mengubah
+                               inti/ tanpa mengubah perilaku: hasilnya harus `SAMA` (juga dengan SUPERAPP_SERVER=1; --bagian telusur|cari|inti|alir|akun|atur [formulir Pengaturan + isi database] = jalankan sebagian, bisa serentak di port berbeda); tabel/kolom baru -> tambah isinya di data_uji.py
+app/berkas.py                  ALAT_BERKAS, ALAT_TERBUKA, RUTE (detail & unduh per alat; dikirim ke Go) dan akar Direktori sidebar. ISINYA di inti/berkas.go: satu SELECT per alat (BUKAN Perkecil Berkas)
+                               berkolom seragam -> UNION ALL; "milik" = Histori berkas Beranda (hanya buatan pengguna), "terlihat" = Arsip (data tim & data bersama + milik sendiri). Alat baru: kolomnya di
+                               berkas.go + RUTE di sini. Unduh/detail = rute MODUL. Direktori: folder per ALAT_BERKAS -> tahun -> bulan bertautan; TANPA berkas di pohon
 app/cetak.py                   CETAK LANGSUNG Ctrl+P: siapkan(sumber .docx|.pdf, uid) -> PDF SEMENTARA instance/tmp/cetak/<token>/
                                cetak.pdf (docx lewat pemecah_spt/pdf.py = Word/LibreOffice; tata letak sama dengan Word) +
                                pemilik.json; jalur_pdf(token, uid) hanya pemilik (POLA_TOKEN); sapu() > UMUR_DETIK 1 jam; jawab()/
@@ -223,31 +221,26 @@ app/buka_dokumen.py            "BUKA DOKUMEN" bersama (Buat SPT, Boarding Pass):
                                lewat arsip_liputan/buka_word.py lalu redirect + flash; Log tanpa lokasi. Templat: makro
                                tombol_buka_dokumen(url_docx, url_pdf) (Word bawaan; keduanya ada -> panah details[data-menu]) &
                                tombol_cetak() ([data-tombol-cetak]) di komponen/ui.html (impor with context)
-app/alat_pengguna.py           alat DISEMATKAN (tabel alat_sematan) & TERAKHIR DIPAKAI (alat_kunjungan, satu baris per pengguna+alat):
-                               bisa_disematkan() = kartu registry (bukan judul kelompok); catat_kunjungan() = after_request: GET +
-                               200 + text/html pada blueprint yang id-nya kartu modul; MAKS_PRATINJAU 5
-app/auth.py                    blueprint "auth": /siapkan (akun pertama = Admin), /masuk (akun nonaktif + sandi benar -> 403 "Hubungi
-                               Admin"; sandi salah = pesan umum), /keluar, /akun (KARTU PROFIL Circle Role + ganti sandi;
-                               checklist sandi = ANJURAN via app.js, tidak memblokir — aturan WAJIB tetap cek_sandi_baru), POST /akun/profil
-                               (ubah foto + tanggal_lahir milik sendiri; aksi=hapus-foto), POST /akun/foto/posisi (x, y persen, zoom 1-3 -> pengguna.foto_posisi "x y zoom"; foto baru -> NULL = letak bawaan; JSON), GET /akun/foto (foto profil wajib-login;
-                               ENDPOINT_GANTI_SANDI + batas unggah di create_app), CLI reset-sandi, penjaga login (akun nonaktif ->
-                               sesi dibuang; wajib_ganti_sandi -> semua halaman selain ENDPOINT_GANTI_SANDI dialihkan ke /akun);
-                               periksa_isian_akun() dipakai /siapkan & Pengguna
+app/alat_pengguna.py           catat_kunjungan() (after_request: GET + 200 + text/html pada blueprint yang id-nya kartu modul -> alat_kunjungan) dan disematkan() (dari Go). Menyematkan &
+                               "Terakhir dipakai" di inti/halaman.go
+app/auth.py                    halaman /akun (KARTU PROFIL Circle Role + formulir ganti sandi [dikirim ke Go]; checklist sandi = ANJURAN via app.js), POST /akun/profil (foto + tanggal_lahir; aksi=hapus-foto),
+                               POST /akun/foto/posisi (x, y persen, zoom 1-3 -> pengguna.foto_posisi "x y zoom"; foto baru -> NULL; JSON), GET /akun/foto. Masuk, akun pertama (= Admin), keluar, ganti sandi:
+                               inti/masuk.go (akun nonaktif + sandi benar -> 403 "Hubungi Admin"; sandi salah = pesan umum; wajib_ganti_sandi -> semua halaman dialihkan ke /akun)
 app/peran.py                   MULTI AKUN: PERAN (dokpim, kompim, protokol, admin, penilai; kunci huruf kecil di pengguna.peran),
-                               label(), adalah_admin() (peran dibaca dari DB tiap permintaan lewat g.pengguna, BUKAN session),
+                               label(), adalah_admin() (peran dibaca Go dari DB tiap permintaan, BUKAN dari cookie),
                                tolak_bukan_admin() -> 403 "Khusus Admin", @wajib_admin. Fitur per akun: app/fitur.py;
                                KHUSUS ADMIN = Pengaturan › Sistem › Pengguna dan Cadangan (gerbang + kartu + hasil Cari + peringatan
-                               cadangan Beranda). PENGATURAN BERSAMA (tahap 5): before_app_request routes._jaga_pengaturan_bersama = SEMUA POST
-                               /pengaturan/... blueprint utama -> Admin saja (403); _halaman_sub mengirim boleh_ubah (False untuk
+                               cadangan Beranda). PENGATURAN BERSAMA (tahap 5): gerbang.go = SEMUA POST
+                               /pengaturan/... -> Admin saja (403); atur.go mengirim boleh_ubah (False untuk
                                bukan Admin kecuali BAGIAN_BEBAS {tampilan}) -> templat tanpa formulir/tombol + alert di _sub.html;
                                toggle Arsip Lembur di halaman depan hanya Admin. Tokoh baru dari formulir kegiatan/SPT tetap terdaftar.
                                Sub-halaman pengaturan bersama BARU wajib ikut pola boleh_ubah
 app/fitur.py                   HAK FITUR PER AKUN: tabel akses_fitur (pengguna_id, modul = id kartu). TANPA bawaan per peran (sementara, permintaan
                                pengguna): akun selain Admin kosong sampai Admin mencentang di Pengaturan › Pengguna (aksi=fitur, fitur_<uid>;
-                               juga saat Tambah akun, name="fitur"); Admin = semua. jaga() (before_request) = 403 "Fitur belum diberikan"
+                               juga saat Tambah akun, name="fitur"); Admin = semua. hak.go + gerbang.go menilai, jaga() di Python menerapkannya = 403 "Fitur belum diberikan"
                                untuk SEMUA rute blueprint yang namanya = id kartu (blueprint alat baru WAJIB bernama sama dengan id
                                registry). PERLU: Daftar Hadir -> Buat SPT, Seragamkan -> Arsip Lembur ikut diberikan. Daftar di layar disaring
-                               boleh()/kelompok_boleh(): Alat, Beranda, sidebar, Arsip (berkas.alat_terlihat), Buat baru, Cari (Penyedia(modul=id)
+                               boleh()/kelompok_boleh(): Alat, Beranda, sidebar, Arsip, Buat baru, Cari (kolom alat di katalog.PENYEDIA
                                WAJIB diisi penyedia baru); templat: boleh_fitur(id) untuk tautan LINTAS alat. Data tidak dihapus saat dicabut.
                                Uji: UjiFitur di test_multi_akun; pengguna biasa di uji lain -> beri_semua_fitur()/jadikan_pengguna_biasa()
 app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM. DATA TIM (Arsip Lembur + foto, Materi Podcast):
@@ -258,27 +251,27 @@ app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM.
                                sendiri; Log tetap per pengguna). Tanpa g.pengguna (CLI) = konteks sistem (semua). AKSES TAMBAHAN (tahap 4): tabel
                                akses_tambahan (pengguna_id, modul ∈ MODUL_TIM [arsip_liputan, materi_podcast], tim; ikut Cadangan
                                TABEL_UTAMA) -> tim_terlihat(modul) = tim sendiri + tambahan (lihat & ubah seperti anggota; disimpan
-                               per permintaan di g); SELALU kirim modul ke syarat_tim (berkas._syarat_lihat per alat). Admin mengatur di
+                               per permintaan di g; dihitung Go di hak.go, Python hanya memakainya); SELALU kirim modul ke syarat_tim. Admin mengatur di
                                Pengguna (aksi=akses, centang akses_<uid>="modul:tim"; akun Admin ditolak). pilihan_tim_lihat(modul) =
                                saringan ?tim= & "Tim X" di daftar, tampil bila > 1 tim (juga bukan Admin). JEJAK (tahap 3): kolom diubah_oleh di liputan, materi_podcast, spt_buat, boarding_pass diisi akses.pengubah() di SETIAP UPDATE yang memajukan diubah (COALESCE: thread/CLI tanpa pengguna tidak menghapusnya; simpan Lembur tanpa perubahan tidak mengubahnya); makro jejak(r) di ui.html + filter |nama_pengguna (akses.nama_pengguna, semua nama dimuat sekali per permintaan) = "Dibuat oleh X · waktu" + "Diubah terakhir oleh Y · waktu" (data lama tanpa nama); Pemecah SPT & Gabungkan PDF: "oleh X". Admin: saringan ?tim= di /liputan & /data/materi, "Pindahkan ke tim…"
                                (POST /liputan/pindah-tim [id=.., tim_tujuan, kembali=detail] dari daftar & panel kegiatan; POST
                                /data/materi/<id>/pindah-tim), keterangan "Tim X" di daftar. Materi: before_request blueprint
                                memeriksa setiap rute ber-<materi_id>. Pemilih SPT Lembur = daftar_spt(per_tim=True) (SPT buatan
                                anggota tim) + _spt_terlihat() (juga SPT yang sudah tertaut ke kegiatan yang terlihat)
-app/kelola_akun.py             blueprint "kelola_akun" /pengaturan/pengguna (before_request = Admin saja): POST "" tambah akun (sandi
+inti/akun.go                   /pengaturan/pengguna (Admin saja; endpoint tetap "kelola_akun.*"): POST "" tambah akun (sandi
                                sementara -> wajib_ganti_sandi=1), POST /<uid> aksi=simpan [nama_<uid>, peran_<uid>]|nonaktif|aktif|
                                sandi [sandi_<uid>, konfirmasi_<uid>; jadi sementara + sesi_token diputar]; lainnya 400. Akun TIDAK
                                PERNAH dihapus (ON DELETE CASCADE data) -> nonaktifkan. Admin tidak bisa menurunkan/menonaktifkan diri
                                sendiri & minimal satu Admin aktif. Templat pengaturan/pengguna.html; TAB_SUB "pengguna": "sistem"
-app/keamanan.py                CSRF (csrf_field)
+app/keamanan.py                CSRF formulir alat (csrf_field, periksa_csrf) + csp_nonce (dari Go)
 app/db.py                      koneksi SQLite per request (journal WAL + synchronous NORMAL; -wal/-shm jangan dihapus) ; tabel di inti/skema/ (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
                                liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh
                                [sebutan], spt_petugas, spt_penandatangan, spt_buat, pengguna [peran, aktif, wajib_ganti_sandi
                                + tanggal_lahir + foto + foto_posisi ; data lama -> peran 'admin'], liputan.tim & materi_podcast.tim, alat_sematan & alat_kunjungan
                                [per pengguna; ikut Cadangan], pengaturan [nama/nilai;
-                               JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan()/simpan_pengaturan();
+                               JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan();
                                PRAGMA foreign_keys=ON di setiap koneksi
-app/log_proses.py              catat(), per_halaman(), lokasi_terakhir(), buka_di_penjelajah()
+app/log_proses.py              catat() (halaman Log & "buka folder": inti/halaman.go)
 app/waktu.py                   sapaan, tanggal_indonesia, waktu_singkat
 app/nama.py                    nama_rapi(): penjaga nama HURUF BESAR SEMUA -> Kapital Di Awal (GELAR, SINGKATAN, KATA_KECIL);
                                dipakai Buat SPT (petugas, penandatangan, impor) & Arsip Lembur (tokoh, sebutan); yang dinilai
@@ -648,7 +641,7 @@ app/modul/protokol/            INDUK "Protokol" (id protokol) = judul kelompok d
                                    Kolom paralel pj_nama/pj_tanggal/pj_rute/pj_kelas/pj_tiket (nama lewat nama_rapi), maks. 100
                                    baris; tujuan bawaan "General Manager PT. Garuda Indonesia", maskapai bawaan "Garuda Indonesia"
                                    (kolom boarding_pass.maskapai; datalist lewat layanan.terpakai())
-    penyedia_cari.py               Cari global (milik sendiri; nomor, tujuan, isi tabel, tanggal surat) → /<id>#hasil
+    (Cari: inti/cari.go)           Cari global (milik sendiri; nomor, tujuan, isi tabel, tanggal surat) → /<id>#hasil
 app/templates/protokol/boarding_pass/ index (riwayat: centang + Hapus terpilih, Word/PDF, Duplikat), form (kiri: Surat [nomor,
                                tanggal, tujuan, maskapai], Penerbangan [data-editor-penerbangan]; kanan: Keluaran [toggle Ukuran kertas
                                F4/A4 + Format, form="form-bp"] + tombol Buat, Hasil [Buka dokumen, Cetak dokumen, unduh, Duplikat, Hapus])
@@ -765,26 +758,10 @@ app/cadangan/                  Fitur 5 — CADANGAN (halaman SISTEM di sidebar, 
                                  /unduh/<nama>, POST /uji/<nama>, POST /hapus/<nama>, POST /ganti-sandi
   perintah.py                    flask --app run cadangan buat|periksa|pulihkan|reset-sandi
 app/templates/cadangan/        kunci, sandi_baru, index
-app/cari/                      Fitur 6 — CARI global gaya Spotlight (halaman SISTEM, bukan modul registry): blueprint "cari" di /cari.
-  kueri.py                       logika murni: urai() (huruf kecil, tanda baca diabaikan, AND antarkata, min. 2 karakter, maks. 8
-                                 kata & 100 karakter; % dan _ literal); token TANGGAL (29/11/2026, 29-11-2026, 2026-11-29, 29 Nov
-                                 2026, 29 Agu/Agt/Agus 2026, "November 2026") = OR varian teks + awalan ISO utk kolom tanggal;
-                                 syarat_sql() (LIKE ? ESCAPE '\', SELALU ber-binding — JANGAN menyusun SQL dari teks pengguna),
-                                 skor_sql() (cocok di judul dulu), segmen() → [{t, m}] cuplikan (BUKAN HTML)
-  registri.py                    PENDAFTAR = daftar "modul" (fungsi penyedia_cari()) atau "modul:nama" (penyedia_<nama>); urutan =
-                                 urutan kelompok. Penyedia(id, label, ikon, cari(kueri, pengguna_id, batas, mulai) → (total,
-                                 hasil)); SATU query per penyedia (total lewat COUNT(*) OVER ()), tanpa N+1. Pembantu url_hasil()
-                                 (menambah ?cari=), rangkum() ("ditemukan di" + segmen), buat_hasil(), jalankan(). cari_semua()
-                                 (kelompok yang tidak dipilih dijalankan dengan batas 1 hanya untuk jumlahnya)
-  penyedia_inti.py               "halaman" (registry modul + halaman tetap, tanpa DB; Cadangan HANYA tautan) dan "log" (milik sendiri)
-  routes.py                      GET /cari/saran?q= (JSON {q, url_semua, kelompok:[{id,label,total,url_semua,hasil:[{judul,
-                                 judul_segmen,meta,ditemukan_di,segmen,url,ikon}]}]}, maks. 5/kelompok, no-store + nosniff),
-                                 GET /cari?q=&modul=&hal= (20/kelompok, chip filter, no-store)
-  Penyedia fitur: arsip_liputan/penyedia_cari.py (semua kegiatan, satu hasil per kegiatan, jangkar #f-isi/#f-tautan_sumber/
-  #bagian-foto), pemecah_spt/penyedia_cari.py (milik sendiri, #spt-<id>; SPT buatan -> /buat-spt/<id>#hasil), data_podcast/materi/penyedia_cari.py (semua; materi/
-  instansi/pertanyaan lewat UNION ALL, teks_polos, /baca#instansi-<id>|#pertanyaan-<id>), utilitas/gabung_dokumen/
-  penyedia_cari.py (milik sendiri), protokol/boarding_pass/penyedia_cari.py (milik sendiri). Fitur baru: buat penyedia_cari() lalu tambahkan ke PENDAFTAR. ISI cadangan, kunci & data
-  sandi TIDAK PERNAH dicari.
+inti/cari.go, kueri.go         Fitur 6 — CARI global gaya Spotlight di /cari (halaman SISTEM). kueri.go = pengurai: huruf kecil, tanda baca diabaikan, AND antarkata, min. 2 karakter, maks. 8 kata & 100 karakter,
+                               % dan _ literal; token TANGGAL (29/11/2026, 2026-11-29, 29 Nov 2026, "November 2026") = OR varian teks + awalan ISO. cari.go = SATU query per penyedia, mengikuti hak lihat alatnya;
+                               urutan, judul, ikon, dan alat pemilik = PENYEDIA di app/katalog.py. FITUR BARU: tulis penyedianya di cari.go lalu daftarkan di PENYEDIA. Cuplikan = [{t, m}] (BUKAN HTML); tautan membawa
+                               ?cari= + jangkar. GET /cari/saran?q= (JSON, maks. 5/kelompok, no-store), GET /cari?q=&modul=&hal= (20/kelompok). ISI cadangan, kunci & data sandi TIDAK PERNAH dicari.
 app/templates/cari/            index (halaman hasil lengkap; formulir data-tanpa-cari-global, hasil data-tanpa-sorot)
 app/templates/data_podcast/    materi/ index, baru, detail (tabel instansi + naik/turun, Word, judul, duplikat,
                                hapus), instansi (editor pertanyaan + pratinjau + "Tandai selesai"), baca (mode baca)
@@ -861,6 +838,8 @@ instance/cadangan/percobaan.json               pembatas percobaan sandi cadangan
 instance/cadangan/audit.log                    catatan audit cadangan (append-only; tidak tertimpa saat pemulihan)
 instance/cadangan/berkas/                      cadangan-<lengkap|database|sebelum-pulihkan>-YYYY-MM-DD-HHMM[-n].zip + .json pendamping
 instance/pulihkan_tmp/<stempel>/               staging pemulihan (dihapus setelah selesai/gagal)
+tests/__init__.py              kerangka: app.test_client() dikirim lewat program Go SUNGGUHAN ke aplikasi uji di dalam proses ini (mock.patch & database sementara tetap berfungsi); matikan(app) = aplikasi
+                               dihentikan (wajib sebelum memulihkan cadangan)
 tests/test_aplikasi.py         uji inti (create_app(instance_path=folder_sementara))
 tests/test_pemecah_spt.py      uji Pemecah SPT; tests/fixture_spt.py membangun .docx contoh (batch_contoh())
 tests/test_cari_berita.py      uji Cari berita (validasi templat/akun IG/tautan, seed, CRUD Pengaturan, panel & JSON aman,
@@ -914,7 +893,7 @@ tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fikti
                                text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
                                + "Ambil dari daftar petugas" di Penandatangan
 tests/test_inti.py             uji program Go + Python di belakangnya (kunci, alamat asli, mati/menyala lagi, tanpa proses tertinggal; dilewati bila Go tidak
-                               ada), login lewat Go (padanan test_keamanan*, sesi dua arah, kiriman serentak), kesamaan aturan Go & Python, kode tabel = skema, dan go test di inti/
+                               ada), login lewat Go (sesi, kiriman serentak), run.py & reset-sandi, kesamaan yang sengaja ada di dua bahasa, kode tabel = skema, dan go test di inti/
 tests/test_api.py              uji API ponsel (kontrak, token, hak sama dengan website, pembatas, pencabutan; butuh Go)
 tests/test_skema.py            uji skema bernomor (database lama, gagal di tengah, serentak, lebih baru, cadangan); padanan Go: inti/skema/skema_test.go
 tests/test_pembanding.py       uji alat pembanding (nilai acak disamakan, perbedaan terlihat, data fiktif cocok dengan skema)
@@ -968,7 +947,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   jawaban: header biru tua, border C5CDD6, cantSplit, lebar ≤ area cetak. Footer "<judul>  ·  Halaman PAGE dari NUMPAGES".
   Isi teks tidak boleh berubah selain perapian spasi (diuji: urutan kata dokumen = urutan kata DB).
   Acuan tampilan: dokumen "REKAP_JAWABAN_UNTUK_PODCAST_PER_11_NOVEMBER_RAPI.docx" (berisi data asli; tidak di-commit).
-- **Semua halaman wajib login** (penjaga `before_app_request` di `auth.py`); pengecualian di `ENDPOINT_PUBLIK`.
+- **Semua halaman wajib login** (`inti/gerbang.go`; yang tidak dikenali Go tidak pernah sampai ke Python).
 - **Setiap `<form method="post">` wajib `{{ csrf_field() }}`.**
 - **Pencatatan proses**: modul memanggil `catat(modul_id, aksi, status="sukses"|"gagal", detail=..., lokasi=...)`.
   Lokasi tampil di tabel Log; buka folder hanya dari lokasi di DB milik pengguna (bukan input bebas).
@@ -1185,6 +1164,8 @@ Semua urusan server (systemd + gunicorn + nginx/Cloudflare Tunnel, `requirements
 `SUPERAPP_SERVER`/`SUPERAPP_HTTPS`/`SUPERAPP_PERCAYA_PROXY`, panduan `deploy/README.md`, pembersihan server
 `deploy/BERSIHKAN.md`) HANYA di branch `Deploy`. Jangan menambah berkas deploy ke `main`. Alur: kerjakan di `main` →
 gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree deploy → restart layanan.
+- **Gabung berikutnya (sejak Tahap 1–6 ada di `main`) WAJIB mengubah layanannya**: gunicorn langsung akan menjawab 403. Yang dijalankan `bin/prokopim` dengan `-perintah` gunicorn; lihat "Untuk Deploy nanti" di
+  docs/rencana-go.md.
 - Website live `prokofix.warkophajisobirin.fun` (Cloudflare Tunnel → `http://localhost:8000`) menjalankan branch
   `Deploy` dari **worktree terpisah** `/run/media/jiboziqma/Projects/Prokofix-deploy` (venv & `instance/` sendiri =
   DATA ASLI), lewat layanan systemd pengguna `prokofix` (`deploy/prokofix-laptop.service`). Folder repo utama
@@ -1192,8 +1173,8 @@ gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree de
 - Branch Deploy pernah ditimpa dari main (2026-12-18); versi lama di tag `Deploy-lama`.
 - Cloudflare Access hanya untuk hostname publik (branch Deploy); folder pengembangan tidak dibuka lewat tunnel. Catatan yang belum ditangani di sana: multi-pengguna (hanya /siapkan untuk akun pertama).
 
-## Keamanan (OWASP Top 10) — app/keamanan.py
-- Header di SETIAP respons (`pasang_header_keamanan`, after_request): nosniff, X-Frame-Options SAMEORIGIN,
+## Keamanan (OWASP Top 10) — inti/pintu.go, gerbang.go, masuk.go, sandi.go
+- Header di SETIAP respons (`pintu.go`): nosniff, X-Frame-Options SAMEORIGIN,
   Referrer-Policy, Permissions-Policy, COOP/CORP; HSTS bila `SESSION_COOKIE_SECURE`. CSP hanya untuk text/html:
   `script-src 'self' 'nonce-…'` → JANGAN menambah `<script>` inline / atribut `onclick=` / `<style>`; skrip baru
   masuk app.js. Bila terpaksa inline: `<script nonce="{{ csp_nonce() }}">`. Atribut `style="…"` masih boleh.
@@ -1201,8 +1182,7 @@ gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree de
 - Pembatas percobaan masuk (memori proses; 1 worker): 5 gagal/nama pengguna, 20 gagal/IP per 15 menit → 429 +
   Retry-After. IP asli dari CF-Connecting-IP/X-Forwarded-For HANYA bila `PERCAYA_PROXY=True` dan permintaan dari
   127.0.0.1/::1. Nama pengguna tak terdaftar tetap menghitung hash tiruan (anti-enumerasi lewat waktu).
-- Kebijakan sandi `cek_sandi_baru(sandi, konfirmasi, nama_pengguna)`: 8–256 karakter, bukan sandi umum
-  (`SANDI_UMUM`), ≥3 karakter berbeda, tidak sama dengan nama pengguna. Dipakai /siapkan, /akun, reset-sandi.
+- Kebijakan sandi (`sandi.go`): 8–256 karakter, bukan sandi umum, ≥3 karakter berbeda, tidak sama dengan nama pengguna. Dipakai /siapkan, /akun, reset-sandi.
 - `instance/secret_key` dibuat 0600 (izin longgar diperbaiki saat start). Rute `/log/<id>/buka` 404 bila
   `IZINKAN_BUKA_FOLDER` False.
 - Pengerasan hasil uji keamanan (tests/test_keamanan_perbaikan.py):
@@ -1211,7 +1191,7 @@ gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree de
     (`file://`/`http://` via INCLUDETEXT/INCLUDEPICTURE/gambar bertaut) = cegah baca berkas lokal & SSRF. Jalur
     Word (COM, khusus Windows lokal) tidak diubah.
   - `/keluar` memutar `sesi_token` → cookie lama langsung tak berlaku di semua perangkat.
-  - Open redirect: `auth.jalur_lokal_aman()` (dipakai `tujuan_aman` & `routes._kembali_aman`) menolak jalur yang
+  - Open redirect: `inti/masuk.go` & tombol pin menolak jalur yang
     diringkas peramban jadi `//host` (karakter kontrol, backslash, segmen titik awal `/.//`).
   - `periksa_csrf` membandingkan token sebagai byte (token non-ASCII → 400, bukan 500 via TypeError).
   - Masukan angka cacat: konverter `IntTerbatas` (<int:…> raksasa → 404) + errorhandler `OverflowError`/`ValueError`
@@ -1220,7 +1200,7 @@ gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree de
 
 ## Verifikasi sebelum selesai
 1. `npm run build:css` bila ada kelas Tailwind baru.
-2. Bila kode Go atau rute berubah: `gofmt -l inti` kosong dan pembanding `SAMA` lewat `bin/prokopim`.
+2. Bila kode Go berubah: `gofmt -l inti` kosong, `go -C inti vet ./...` dan `go -C inti test ./...` lulus; bila perilaku tidak boleh berubah, pembanding `SAMA` terhadap commit sebelumnya.
 3. `python -m unittest -v` harus lulus; tambah uji untuk perilaku baru di `tests/`.
 4. Jalankan aplikasi, cek halaman yang diubah di mode terang & gelap, lebar 1366 dan 390 (tanpa scroll horizontal).
 5. Commit ke `main` dengan pesan Bahasa Indonesia, lalu push.

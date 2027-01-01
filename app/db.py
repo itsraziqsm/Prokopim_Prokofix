@@ -61,13 +61,6 @@ def ambil_pengaturan(nama, bawaan=""):
     return baris["nilai"] if baris else bawaan
 
 
-def simpan_pengaturan(nama, nilai):
-    db = ambil_db()
-    db.execute("INSERT INTO pengaturan (nama, nilai) VALUES (?, ?) "
-               "ON CONFLICT(nama) DO UPDATE SET nilai = excluded.nilai", (nama, nilai))
-    db.commit()
-
-
 def tutup_db(_error=None):
     db = g.pop("db", None)
     if db is not None:

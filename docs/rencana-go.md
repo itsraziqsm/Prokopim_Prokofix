@@ -1,7 +1,7 @@
 # Rencana backend Go + Python
 
-Status: **disetujui 2027-01-01; Tahap 0 sampai 5 selesai**. Pengguna menyatakan sudah menguji hasil Tahap 1 sampai 3 (2027-01-01);
-Tahap 4 dan 5 baru diperiksa di Ubuntu. Pada tanggal yang sama pengguna menyetujui Tahap 5 dan 6 dijalankan berurutan tanpa menunggu lagi.
+Status: **disetujui 2027-01-01; Tahap 0 sampai 6 selesai**. Pengguna menyatakan sudah menguji hasil Tahap 1 sampai 3 (2027-01-01);
+Tahap 4 sampai 6 baru diperiksa di Ubuntu. Pada tanggal yang sama pengguna menyetujui Tahap 5 dan 6 dijalankan berurutan tanpa menunggu lagi.
 Titik kembali: branch `main-python` (commit `d335b16`) = keadaan terakhir saat seluruh backend masih Python.
 
 ## Keputusan pengguna
@@ -143,7 +143,7 @@ npm run build:inti
 ```bash
 bin/prokopim
 ```
-**Saklar kembali**: `python run.py`, tanpa mengubah apa pun. Data dan akunnya sama. Jangan menjalankan keduanya bersamaan.
+**Saklar kembali** (berlaku sampai Tahap 5; lihat Hasil Tahap 6): `python run.py`, tanpa mengubah apa pun. Data dan akunnya sama. Jangan menjalankan keduanya bersamaan.
 
 | Pilihan | Guna |
 |---|---|
@@ -178,7 +178,7 @@ Yang masih di Python, dengan alasannya:
 - Token CSRF formulir lain: ada di dalam kiriman yang bisa berisi berkas ratusan MB, jadi dibaca oleh yang mengerjakannya.
 - Mengelola akun dan hak fitur (Pengaturan › Pengguna): Tahap 4.
 
-**Saklar kembali** tetap `python run.py`. Cookie dan hash sandi memakai format yang sama, jadi berpindah arah mana pun tidak perlu masuk ulang.
+**Saklar kembali** (berlaku sampai Tahap 5) tetap `python run.py`. Cookie dan hash sandi memakai format yang sama, jadi berpindah arah mana pun tidak perlu masuk ulang.
 Konsekuensinya, selama peralihan aturan login ada di dua tempat: mengubahnya harus di `inti/` **dan** `app/auth.py`/`app/keamanan.py`.
 
 Pemeriksaan di Ubuntu: pembanding `SAMA` untuk 1.378 permintaan (mode server 1.255), sekarang termasuk sandi sementara, ganti sandi, keluar, cookie lama,
@@ -198,7 +198,7 @@ Panduan dan tutorial. Semua query go-jet, tanpa SQL mentah. Python tidak dihubun
 **Katalog.** Daftar alat, pola alamat, halaman tetap, tutorial, dan letak berkas TIDAK disalin ke Go: Python mengirimnya sekali saat menyala
 (`app/di_belakang.py` `_katalog()` -> `inti/katalog.go`), jadi kartu alat baru langsung muncul. Mode `-kembang` mengambilnya ulang setiap permintaan.
 
-**Yang ada di dua tempat** (ubah keduanya): pengurai kueri Cari, query Cari tiap alat, query berkas Arsip, dan hak lihat data. Bila Go tidak sanggup merangkai
+**Yang ada di dua tempat** (berakhir di Tahap 6): pengurai kueri Cari, query Cari tiap alat, query berkas Arsip, dan hak lihat data. Bila Go tidak sanggup merangkai
 sebuah halaman (mis. alat baru yang pencariannya belum ada di Go), halaman itu dikerjakan Python dan alasannya dicatat: `halaman inti ...; dikerjakan Python`.
 Pembanding menganggap catatan itu sebagai kegagalan. Halaman galat 403/404 tetap dirangkai Python.
 
@@ -247,11 +247,32 @@ menerima token, jadi tidak ada celah CSRF. Percobaan masuk memakai pembatas yang
 
 **Belum terbukti**: ponsel sungguhan dan Windows. Website belum punya API ini sampai pengguna meminta gabung ke `Deploy`.
 
+## Hasil Tahap 6 (2027-01-01)
+**Kode Python yang sudah digantikan Go dihapus**: masuk, sesi, sandi, pembatas percobaan, hak fitur, header keamanan, Beranda, Alat, Arsip, Cari, Log, Panduan, Pengaturan, dan Pengguna
+kini hanya ada di `inti/`. Go mengirim akun beserta fitur dan timnya ke Python; Python menerapkannya tanpa menghitung ulang. Python yang dijalankan tanpa Go menjawab 403 untuk semua permintaan.
+
+**Saklar kembali ke Python tidak ada lagi.** `python run.py` kini membangun lalu menjalankan program Go, jadi perintah sehari-hari tetap sama tetapi komputernya butuh Go 1.26 ke atas (atau `bin/prokopim` yang
+sudah jadi). Untuk mundur, pakai commit Tahap 5 (`92c612f`) atau branch `main-python`. Lupa sandi: `python run.py reset-sandi <nama_pengguna>`.
+
+**Keputusan per alat: datanya tetap di Python, untuk semua 15 alat.** Setiap alat menulis datanya bersamaan dengan membuat dokumennya, sehingga memindahkan datanya saja akan memecah satu aturan ke dua bahasa,
+sedangkan halamannya sudah dijawab dalam beberapa milidetik. Go membaca tabelnya untuk Arsip, Cari, dan API. Cadangan & pemulihan tetap Python. Alat baru yang tidak membuat dokumen ditulis di Go.
+
+**Yang masih ada di dua bahasa, dengan sengaja**, karena dipakai kedua sisi saat menyimpan atau menampilkan: pembakuan nama dan tugas, pengurai kata/tanggal pencarian, teks polos jawaban, batas panjang isian,
+tanda versi CSS/JS, serta format tanggal dan filter templat. Uji mengirim masukan acak yang sama ke keduanya. Jadi sasaran "tidak ada aturan di dua tempat" tercapai untuk login, hak akses, dan halaman, tidak untuk pembantu kecil ini.
+
+**Pemeriksaan di Ubuntu**: seluruh uji kini berjalan lewat program Go yang sungguhan. Pembanding terhadap Python versi Tahap 5, juga dalam mode server: telusur, Cari, login, dan alur unggah/Word/cetak sama. Perbedaan yang tersisa kecil dan disengaja:
+nomor halaman yang ditulis aneh di alamat (`?hal=1_0`), alamat bulan yang berakhiran baris baru kini ditolak, formulir tanpa masuk dialihkan ke halaman Masuk (sebelumnya galat 400), dan halaman galat untuk metode yang salah kini `no-store`.
+
+**Untuk Deploy nanti** (hanya bila diminta; menggantikan catatan Tahap 1): layanan yang menjalankan gunicorn langsung akan menjawab 403. Yang harus dijalankan `bin/prokopim -port 8000 -perintah "gunicorn ... --bind 127.0.0.1:{port} run:app"`, satu worker.
+Laptop server perlu Go, atau `bin/prokopim` disalin ke sana. Buat cadangan dulu: database dilengkapi otomatis saat pertama menyala.
+
+**Belum terbukti**: Windows untuk Tahap 4 sampai 6.
+
 ## Risiko yang sudah terlihat
 - **Templat.** MiniJinja untuk Go masih alpha. Bila ada halaman yang tidak bisa disamakan, halaman itu tetap dirangkai Python.
 - **Dua proses menulis satu SQLite.** Aman dengan WAL, tetapi hanya satu penulis pada satu waktu: transaksi pendek dan batas tunggu wajib di
   kedua sisi, dan hanya satu pihak yang mengubah skema.
-- **Aturan di dua tempat** selama peralihan. Karena itu pemindahan dilakukan per bagian utuh, dan uji yang sama dijalankan terhadap keduanya.
+- **Aturan di dua tempat** selama peralihan (berakhir di Tahap 6). Karena itu pemindahan dilakukan per bagian utuh, dan uji yang sama dijalankan terhadap keduanya.
 - **Antivirus Windows** bisa mencurigai program .exe yang tidak bertanda tangan. Belum diuji.
 
 ## Menjaga rencana ini
@@ -271,3 +292,4 @@ menerima token, jadi tidak ada celah CSRF. Percobaan masuk memakai pembatas yang
 | 2027-01-01 | Pengguna menyatakan sudah menguji Tahap 1 sampai 3; Tahap 4 (skema, Pengaturan, Pengguna) selesai dan lulus di Ubuntu |
 | 2027-01-01 | Pengguna menyetujui Tahap 5 dan 6 dijalankan berurutan |
 | 2027-01-01 | Tahap 5: API ponsel + pencabutan perangkat selesai dan lulus di Ubuntu; Windows dan ponsel sungguhan belum dicoba |
+| 2027-01-01 | Tahap 6: kode Python yang tergantikan dihapus, saklar kembali berakhir; lulus di Ubuntu, Windows belum dicoba |

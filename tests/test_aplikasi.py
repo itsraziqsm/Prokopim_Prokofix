@@ -19,6 +19,7 @@ from app import create_app
 from app import log_proses
 from app.db import ambil_db
 from app.fitur import semua_id
+from tests import matikan
 
 SANDI = "rahasia123"
 SEMUA_FITUR = semua_id()
@@ -116,12 +117,13 @@ class UjiModeDatabase(DasarUji):
     def test_penjaga_wal_hanya_di_mode_server(self):
         from app import db as modul_db
         jalur = self.app.config["DATABASE"]
-        self.klien.get("/siapkan")
+        self.buat_akun()
+        self.klien.get("/akun")                                     # halaman yang dikerjakan Python
         self.assertNotIn(jalur, modul_db._penjaga)                 # TESTING: tanpa penjaga
         self.app.testing = False
         try:
-            self.klien.get("/siapkan")
-            self.klien.get("/siapkan")
+            self.klien.get("/akun")
+            self.klien.get("/akun")
             self.assertIn(jalur, modul_db._penjaga)                # dibuka sekali saat request pertama
             self.assertTrue(os.path.exists(jalur + "-wal"))         # -wal tidak dihapus di antara request
         finally:
@@ -212,6 +214,7 @@ class UjiHalaman(DasarUji):
         from app.modules_registry import MODUL
         modul = next(m for m in MODUL if m["id"] == "presensi_mandiri")
         with mock.patch.dict(modul, status="pengembangan", url=None, rencana=[]):
+            matikan(self.app)                                       # daftar modul dibaca Go saat dinyalakan
             r = self.klien.get("/modul/presensi_mandiri")
         self.assertEqual(r.status_code, 200)
         self.assertIn("Dalam pengembangan", r.get_data(as_text=True))

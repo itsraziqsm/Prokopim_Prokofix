@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"slices"
 
 	"prokopim/tabel/model"
@@ -11,8 +13,8 @@ import (
 	. "prokopim/tabel/table"
 )
 
-// Hak satu akun: alat yang boleh dipakai (app/fitur.py) dan data yang boleh dilihat (app/akses.py). Dibaca dari database di
-// setiap permintaan, tidak pernah dari cookie.
+// Hak satu akun: alat yang boleh dipakai dan data yang boleh dilihat. Dibaca dari database di setiap permintaan, tidak pernah dari
+// cookie, lalu dikirim ke Python (untukPython) yang memakainya lewat app/fitur.py dan app/akses.py.
 type akun struct {
 	*model.Pengguna
 	id       int64
@@ -69,16 +71,44 @@ func (a *akun) kelompok() []kelompokAlat {
 	return h
 }
 
-// syaratTim menyaring data tim: tim sendiri, ditambah yang diizinkan Admin untuk alat itu.
+// timTerlihat = tim sendiri, ditambah yang diizinkan Admin untuk alat itu; urutannya sama dengan daftar peran. Tidak berlaku untuk Admin (semua).
+func (a *akun) timTerlihat(alat string) []string {
+	h := []string{}
+	for _, t := range a.kat.UrutanPeran {
+		if t == a.Peran || slices.Contains(a.tambahan[alat], t) {
+			h = append(h, t)
+		}
+	}
+	return h
+}
+
 func (a *akun) syaratTim(kolom StringExpression, alat string) BoolExpression {
 	if a.admin {
 		return Bool(true)
 	}
-	boleh := []Expression{String(a.Peran)}
-	for _, t := range a.tambahan[alat] {
+	boleh := []Expression{}
+	for _, t := range a.timTerlihat(alat) {
 		boleh = append(boleh, String(t))
 	}
+	if len(boleh) == 0 { // peran yang tidak dikenal: tidak melihat data tim mana pun
+		return Bool(false)
+	}
 	return kolom.IN(boleh...)
+}
+
+// untukPython = isi header X-Inti-Akun (base64: header hanya boleh berisi ASCII).
+func (a *akun) untukPython(sematan []string) string {
+	fitur, tim := []string{}, map[string][]string{}
+	for _, x := range a.kat.Kartu {
+		if a.boleh(x) {
+			fitur = append(fitur, x)
+		}
+	}
+	for _, x := range a.kat.AlatTim {
+		tim[x] = a.timTerlihat(x)
+	}
+	b, _ := json.Marshal(map[string]any{"id": a.id, "admin": a.admin, "fitur": fitur, "tim": tim, "sematan": sematan})
+	return base64.StdEncoding.EncodeToString(b)
 }
 
 // syaratMilik menyaring data pribadi: hanya pembuatnya; Admin melihat semua.

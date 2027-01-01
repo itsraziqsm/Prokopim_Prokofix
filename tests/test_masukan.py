@@ -118,10 +118,10 @@ class UjiFormulir(DasarMasukan):
 
     def test_galat_server_ikut_ke_laporan_pelapor_saja(self):
         self.app.config["PROPAGATE_EXCEPTIONS"] = False
-        with mock.patch("app.routes.fitur.kelompok_boleh", side_effect=RuntimeError("meledak-uji")):
-            r = self.citra.get("/panduan?q=pribadi")
+        with mock.patch("app.auth.foto_profil.posisi", side_effect=RuntimeError("meledak-uji")):
+            r = self.citra.get("/akun?q=pribadi")
         self.assertEqual(r.status_code, 500)
-        self.assertIn("/panduan/laporkan-bug?dari=/panduan", r.get_data(as_text=True))
+        self.assertIn("/panduan/laporkan-bug?dari=/akun", r.get_data(as_text=True))
         self.bug()
         self.bug(self.klien, isi="Dari Budi")
         citra, budi = (b[0] for b in self.db("SELECT catatan FROM masukan ORDER BY id"))

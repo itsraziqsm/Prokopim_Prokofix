@@ -129,7 +129,7 @@ func (t *templat) rangkai(nama, nonce string, s *sesi, isi map[string]any) (stri
 	return tpl.Render(data)
 }
 
-// kebijakanIsi = _csp() di app/keamanan.py: browser hanya menjalankan skrip & gaya dari aplikasi ini sendiri.
+// kebijakanIsi = Content-Security-Policy: browser hanya menjalankan skrip & gaya dari aplikasi ini sendiri.
 func kebijakanIsi(nonce string, https bool) string {
 	a := []string{"default-src 'self'", "script-src 'self' 'nonce-" + nonce + "'", "style-src 'self'", "style-src-attr 'unsafe-inline'",
 		"img-src 'self' data: blob:", "font-src 'self'", "connect-src 'self'", "frame-src 'self'", "frame-ancestors 'self'",

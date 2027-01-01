@@ -1,7 +1,7 @@
 # Super App Prokopim
 
 Kumpulan tools kerja pribadi yang berjalan **lokal** di komputer sendiri (tanpa internet).
-Python + Flask + python-docx + Pillow + Jinja2, tampilan dengan **Tailwind CSS v4** (paket npm), JS biasa.
+Go (pintu masuk, login, halaman inti, API) + Python/Flask (alat & pembuat dokumen), SQLite, templat Jinja, tampilan dengan **Tailwind CSS v4** (paket npm), JS biasa.
 
 > Status: **Lembur › Buat SPT**, **Lembur › Daftar Hadir Lembur**, **Fitur 1 Pemecah SPT**, **Fitur 2 Arsip Lembur**, **Lembur › Seragamkan Berita**, **Fitur 3 Data › Materi Podcast**,
 > **Protokol › Penggantian Boarding Pass**, dan **Fitur 4 Utilitas › Gabungkan PDF & Perkecil Berkas** siap.
@@ -166,7 +166,7 @@ PDF memakai Microsoft Word (Windows) atau LibreOffice; tanpa keduanya hasil teta
 Di Ubuntu: `sudo apt install libreoffice-writer`.
 
 ## Menjalankan
-Butuh Python 3.10+.
+Butuh Python 3.10+ dan [Go 1.26+](https://go.dev/dl/). Pertama kali dijalankan perlu internet untuk mengunduh pustaka Go; setelah itu tidak.
 
 ```bash
 pip install -r requirements.txt
@@ -201,7 +201,7 @@ npm run build:css      # build sekali (minify) sebelum commit
 - Ganti kata sandi di halaman **Akun**; sesi di browser lain otomatis keluar.
 - **Lupa kata sandi:** dari folder proyek jalankan
   ```bash
-  flask --app run auth reset-sandi <nama_pengguna>
+  python run.py reset-sandi <nama_pengguna>
   ```
 - Backup data cukup dengan menyalin folder `instance/`.
 
@@ -243,16 +243,17 @@ Aktivitas akun (masuk, percobaan gagal, ganti sandi) sudah tercatat otomatis.
 
 ## Struktur folder
 ```
-run.py                      # titik masuk: python run.py
+run.py                      # peluncur: membangun lalu menjalankan program Go
+inti/                       # program inti Go: login, hak akses, keamanan, halaman inti, Pengaturan, API, skema database
 package.json                # skrip build Tailwind
 app/
   __init__.py               # app factory, konfigurasi, halaman galat
-  auth.py                   # masuk, keluar, penyiapan akun, ganti sandi, perintah reset-sandi
-  keamanan.py               # token CSRF
-  db.py                     # koneksi & skema SQLite (pengguna, log_proses)
-  log_proses.py             # catat() riwayat proses & lokasi simpan, buka folder
+  auth.py                   # halaman Akun dan foto profil (masuk/keluar/ganti sandi: inti/masuk.go)
+  keamanan.py               # token CSRF formulir alat
+  db.py                     # koneksi SQLite (skema: inti/skema/)
+  log_proses.py             # catat() riwayat proses & lokasi simpan
   modules_registry.py       # DAFTAR MODUL — satu-satunya tempat menambah modul
-  routes.py                 # Beranda, /arsip, /panduan, /alat/sematkan, /log, /modul/<id>, /pengaturan (tab + kartu) + sub-halaman Tampilan, Arsip Lembur, Cari berita, Daftar tokoh, Daftar petugas, Penandatangan SPT
+  routes.py                 # filter templat, cetak, impor Excel (halaman inti: inti/halaman.go, atur.go)
   waktu.py                  # sapaan & tanggal Bahasa Indonesia
   templates/
     base.html               # kerangka: sidebar + konten (atau tanpa sidebar sebelum masuk)

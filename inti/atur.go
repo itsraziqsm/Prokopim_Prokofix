@@ -16,10 +16,10 @@ import (
 	. "prokopim/tabel/table"
 )
 
-// Halaman Pengaturan dan formulirnya (Tahap 4). Padanan app/routes.py bagian Pengaturan; halaman Pengguna ada di akun.go.
+// Halaman Pengaturan dan formulirnya; halaman Pengguna ada di akun.go.
 // Impor Excel, templat.xlsx, dan Email masukan tetap dikerjakan Python.
 
-// Batas isian: SAMA dengan di Python (arsip_liputan/tokoh.py, cari_berita.py, buat_spt/pengaturan.py), dijaga test_inti.
+// Batas isian: SAMA dengan di Python (arsip_liputan/tokoh.py, buat_spt/pengaturan.py: dipakai Impor Excel dan formulir alat), dijaga test_inti.
 const (
 	namaMaks       = 120 // tokoh, petugas, penandatangan, pegawai OS
 	sebutanMaks    = 200
@@ -72,7 +72,7 @@ func (g *gerbang) cariHalamanAtur(jalur string) (func(*permintaan) error, string
 	}
 	return func(p *permintaan) error {
 		if h[0] == "pegawai_os" && p.kat.modul(logOs) == nil {
-			return errPython // alatnya dimatikan: halaman 404
+			return errTidakAda // alatnya dimatikan
 		}
 		return g.tampilSub(p, h[0], nil, nil, http.StatusOK)
 	}, h[1]

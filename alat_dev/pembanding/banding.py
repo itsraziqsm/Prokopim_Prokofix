@@ -1,7 +1,7 @@
-"""Membandingkan jawaban DUA server: A = Python (acuan), B = calon penggantinya (nanti: Go di depan Python).
+"""Membandingkan jawaban DUA versi aplikasi: A = acuan (mis. commit sebelumnya), B = yang diuji.
 
-    python alat_dev/pembanding/banding.py                          # A vs A: memeriksa pembandingnya sendiri
-    python alat_dev/pembanding/banding.py --b "bin/prokopim -instance {instance} -port {port}"
+    python alat_dev/pembanding/banding.py                          # versi ini lawan dirinya sendiri: memeriksa pembandingnya
+    python alat_dev/pembanding/banding.py --a "/jalur/salinan/bin/prokopim -instance {instance} -port {port}"
 
 Kedua server mendapat salinan data fiktif yang SAMA (data_uji.py) lalu menerima permintaan yang sama persis:
 1. setiap akun menelusuri halaman lewat tautan yang dilihatnya sendiri;
@@ -69,7 +69,7 @@ INTI = ["/arsip/pohon", "/arsip/pohon?simpul=", "/arsip/pohon?simpul=arsip_liput
         "/cari?q=rapat&modul=kegiatan&hal=02", "/cari?modul=kegiatan", "/cari?q=aksi&modul=log&hal=2", "/cari?q=kosong&modul=materi", "/cari?q=rapat&hal=99999999999999999999999",
         "/cari/", "/cari/saran/", "/cari/saran", "/alat/", "/arsip/", "/log/", "/panduan/", "/panduan/tutorial/", "/panduan/tutorial/tidak-ada", "/panduan/tutorial/../x", "/modul/tidak-ada", "/modul/Arsip",
         "/modul/arsip_liputan", "/modul/berita", "/modul/protokol", "/modul/kepegawaian", "/alat?fokus=pin-buat_spt", "/alat/sematkan", "/log/1/buka"]
-CADANGAN_PYTHON = "; dikerjakan Python"     # catatan program inti bila halamannya gagal dirangkai Go (inti/halaman.go)
+GALAT_INTI = re.compile(r"inti: .*(GET|HEAD|POST) /(?!.*gagal diteruskan)")     # galat yang dicatat program inti (kirimGalat)
 
 
 class Peramban:
@@ -257,10 +257,10 @@ def jalankan(perintah, instance, port):
 
 
 def main():
-    python = f"{shlex.quote(sys.executable)} {shlex.quote(str(DI_SINI / 'server.py'))} {{instance}} {{port}}"
+    bawaan = f"bin/prokopim -python {shlex.quote(sys.executable)} -instance {{instance}} -port {{port}}"
     ap = argparse.ArgumentParser(description="Bandingkan dua server")
-    ap.add_argument("--a", default=python, help="perintah server acuan; {instance} dan {port} diganti otomatis")
-    ap.add_argument("--b", default=python, help="perintah server yang diuji")
+    ap.add_argument("--a", default=bawaan, help="perintah server acuan; {instance} dan {port} diganti otomatis")
+    ap.add_argument("--b", default=bawaan, help="perintah server yang diuji")
     ap.add_argument("--port", type=int, default=5180)
     ap.add_argument("--tanpa-alir", action="store_true", help="lewati alur unggah/unduh/cetak (lebih cepat)")
     ap.add_argument("--bagian", default="telusur,cari,inti,alir,akun,atur", help="kerjakan sebagian saja, agar bisa dibagi ke beberapa proses")
@@ -310,8 +310,8 @@ def main():
             for _ in range(6):                                                     # pembatas percobaan -> 429
                 p.masuk("dokpimuji", "sandi-yang-salah")
 
-        for b in (kerja / "b.log").read_text("utf-8").splitlines():                 # halaman tampil, tetapi bukan dari Go: dihitung cacat
-            if CADANGAN_PYTHON in b or "panic" in b:
+        for b in (kerja / "b.log").read_text("utf-8").splitlines():                 # gagal di kedua sisi pun tetap cacat
+            if GALAT_INTI.search(b) or "panic" in b:
                 p.beda.append(("(log B)", "", b[:300], []))
 
         for siapa, metode, url, d in p.beda[:40]:

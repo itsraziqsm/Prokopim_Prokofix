@@ -1,7 +1,7 @@
 """Uji perbaikan temuan uji keamanan (pentest):
   B3 — Keluar memutar sesi_token (cookie lama tidak berlaku lagi)
   B4 — Token CSRF non-ASCII dijawab 400, bukan Error 500
-  D1 — Penyaring open redirect (jalur_lokal_aman) menolak bentuk yang diringkas peramban jadi //host
+  D1 — Penyaring open redirect menolak bentuk yang diringkas peramban jadi //host (aturannya: inti/masuk_test.go)
   E4 — Masukan angka cacat (raksasa / "²") dijawab 404/400/diabaikan, bukan Error 500
   F1 — Konversi .docx->PDF memakai profil LibreOffice yang menolak konten luar (file://, http://)
 Semua data uji fiktif. Jalankan: python -m unittest -v tests.test_keamanan_perbaikan
@@ -13,7 +13,6 @@ import zipfile
 from contextlib import closing
 from pathlib import Path
 
-from app.auth import jalur_lokal_aman
 from app.modul.pemecah_spt import pdf
 from tests.test_aplikasi import SANDI, DasarUji
 
@@ -46,16 +45,6 @@ class UjiCsrfNonAscii(DasarUji):
 
 
 class UjiOpenRedirect(DasarUji):
-    def test_jalur_lokal_aman(self):
-        aman = ["/", "/liputan", "/pengaturan?tab=umum", "/liputan/5#hasil", "/%09/evil.com", "/.well-known/x"]
-        for t in aman:
-            self.assertTrue(jalur_lokal_aman(t), t)
-        bahaya = ["//evil.com", "///evil.com", "/\\evil.com", "/\t/evil.com", "/\n/evil.com", "\\\\evil.com",
-                  "https://evil.com", "http:evil.com", "/.//evil.com", "/..//evil.com", "/./\tx", "", None,
-                  "evil.com", "/%5c%5cevil.com".replace("%5c", "\\")]
-        for t in bahaya:
-            self.assertFalse(jalur_lokal_aman(t), repr(t))
-
     def test_next_di_masuk_tidak_ke_situs_luar(self):
         self.buat_akun()
         self.keluar(self.klien)

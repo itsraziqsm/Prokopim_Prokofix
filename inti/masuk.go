@@ -15,7 +15,7 @@ import (
 	"prokopim/tabel/model"
 )
 
-// Halaman Masuk, Buat akun pertama, Keluar, dan ganti kata sandi. Padanan app/auth.py (yang tetap dipakai python run.py).
+// Halaman Masuk, Buat akun pertama, Keluar, dan ganti kata sandi.
 
 func (g *gerbang) halamanMasuk(k *kunjungan) error {
 	if selesai, err := g.belumBolehMasuk(k); selesai || err != nil {
@@ -217,7 +217,8 @@ func (g *gerbang) prosesSiapkan(k *kunjungan) error {
 
 func (g *gerbang) prosesKeluar(k *kunjungan) error {
 	if k.pengguna == nil {
-		return g.keHalamanMasuk(k)
+		_, err := g.sudahMasuk(k)
+		return err
 	}
 	if err := g.data.putarToken(k.r.Context(), *k.pengguna.ID); err != nil {
 		return err
@@ -228,25 +229,13 @@ func (g *gerbang) prosesKeluar(k *kunjungan) error {
 	return nil
 }
 
-func (g *gerbang) keHalamanMasuk(k *kunjungan) error {
-	ada, err := g.data.adaPengguna(k.r.Context())
-	if err != nil {
-		return err
-	}
-	if !ada {
-		g.alihkan(k, "/siapkan")
-	} else {
-		g.alihkan(k, "/masuk"+kueriTujuan(k.r))
-	}
-	return nil
-}
-
 // prosesSandi mengganti kata sandi akun sendiri. Halaman Akun masih dirangkai Python: bila ada galat, Python diminta
 // menampilkannya kembali beserta galat per kolom.
 func (g *gerbang) prosesSandi(k *kunjungan) error {
 	p, r, ctx := k.pengguna, k.r, k.r.Context()
 	if p == nil {
-		return g.keHalamanMasuk(k)
+		_, err := g.sudahMasuk(k)
+		return err
 	}
 	lama, baru := isian(r, "sandi_lama"), isian(r, "sandi_baru")
 	galat := map[string]string{}

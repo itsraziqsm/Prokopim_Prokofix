@@ -9,7 +9,6 @@ Struktur:
 - dokumen.py       logika murni: mengisi templat (satu baris tabel per kegiatan)
 - layanan.py       DB (tabel jadwal_kegiatan) & berkas instance/data/jadwal_kegiatan/<id>/
 - routes.py        blueprint "jadwal_kegiatan" di /protokol/jadwal
-- penyedia_cari.py Cari global
 """
 from .routes import bp
 
