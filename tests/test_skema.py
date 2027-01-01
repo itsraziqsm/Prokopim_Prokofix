@@ -64,6 +64,7 @@ class UjiSkema(unittest.TestCase):
         db.executescript("DROP TABLE pegawai_os; ALTER TABLE liputan DROP COLUMN diubah_oleh;")
         with self.assertRaises(basisdata.GalatBasisData):                          # mengaku terbaru tetapi kurang: tidak akan ada yang melengkapi
             basisdata.validasi_db(self.akar / "superapp.db")
+        db.execute("DROP TABLE perangkat")
         db.execute("PRAGMA user_version = 0")
         basisdata.validasi_db(self.akar / "superapp.db")                            # cadangan dari versi aplikasi sebelum skema bernomor
         skema.terapkan(db)

@@ -50,6 +50,9 @@
     {% if tab_sub.akun == tab %}
     {{ kartu("Akun", url_for('auth.akun'), "pengguna", "Nama, kata sandi, dan keluar dari aplikasi.") }}
     {% endif %}
+    {% if perangkat_ponsel|default(false) and tab_sub.perangkat == tab %}
+    {{ kartu("Perangkat ponsel", url_for('utama.pengaturan_perangkat'), "ponsel", "Ponsel yang sedang masuk ke akun Anda.") }}
+    {% endif %}
 
     {% if tab_sub.arsip_lembur == tab %}
     {% if not adalah_admin() %}

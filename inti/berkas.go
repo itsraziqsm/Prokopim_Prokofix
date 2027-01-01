@@ -123,6 +123,7 @@ type barisBerkas struct {
 type saringBerkas struct {
 	milikSendiri   bool // hanya buatan akun ini (Histori berkas di Beranda), juga untuk Admin
 	q, alat, bulan string
+	ref            int64 // satu berkas saja (unduhan aplikasi ponsel)
 	batas, mulai   int64
 }
 
@@ -130,17 +131,33 @@ var polaBulan = regexp.MustCompile(`^[0-9]{4}-(0[1-9]|1[0-2])$`)
 
 // berkas mengembalikan daftar siap tampil (terbaru dulu) dan jumlah seluruhnya.
 func (d *basisData) berkas(ctx context.Context, a *akun, s saringBerkas) ([]any, int64, error) {
+	baris, total, err := d.barisBerkas(ctx, a, s)
+	hasil := []any{}
+	for _, b := range baris {
+		x, galat := a.kat.tampilBerkas(b)
+		if galat != nil {
+			return nil, 0, galat
+		}
+		hasil = append(hasil, x)
+	}
+	return hasil, total, err
+}
+
+func (d *basisData) barisBerkas(ctx context.Context, a *akun, s saringBerkas) ([]barisBerkas, int64, error) {
 	alat := a.alatBerkas()
 	if s.alat != "" {
 		alat = []string{s.alat}
 	}
 	dari, err := gabunganBerkas(alat)
 	if dari == nil {
-		return []any{}, 0, err
+		return nil, 0, err
 	}
 	syarat := a.bolehLihat()
 	if s.milikSendiri {
 		syarat = sPembuat.EQ(Int(a.id))
+	}
+	if s.ref != 0 {
+		syarat = syarat.AND(sRef.EQ(Int(s.ref)))
 	}
 	if s.bulan != "" {
 		syarat = syarat.AND(SUBSTR(sWaktu, Int(1), Int(7)).EQ(String(s.bulan)))
@@ -153,17 +170,9 @@ func (d *basisData) berkas(ctx context.Context, a *akun, s saringBerkas) ([]any,
 		sWord.AS("baris_berkas.word"), sPdf.AS("baris_berkas.pdf"), sWaktu.AS("baris_berkas.waktu"), COUNT(STAR).OVER().AS("baris_berkas.total")).
 		FROM(dari).WHERE(syarat).ORDER_BY(sWaktu.DESC(), sAlat, sRef.DESC()).LIMIT(s.batas).OFFSET(s.mulai).QueryContext(ctx, d.db, &baris)
 	if err != nil || len(baris) == 0 {
-		return []any{}, 0, err
+		return nil, 0, err
 	}
-	hasil := []any{}
-	for _, b := range baris {
-		x, err := a.kat.tampilBerkas(b)
-		if err != nil {
-			return nil, 0, err
-		}
-		hasil = append(hasil, x)
-	}
-	return hasil, baris[0].Total, nil
+	return baris, baris[0].Total, nil
 }
 
 func (k *katalog) tampilBerkas(b barisBerkas) (map[string]any, error) {

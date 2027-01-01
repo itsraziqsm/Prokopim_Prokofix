@@ -106,7 +106,7 @@ func TestPembatasMasuk(t *testing.T) {
 	p := buatPembatas()
 	p.batasAkun, p.batasIP, p.jendela, p.kini = 3, 4, time.Minute, func() time.Time { return kini }
 	for range 3 {
-		p.catatGagal("budi", "1.1.1.1")
+		p.mulai("budi", "1.1.1.1")
 	}
 	periksa := func(nama, ip string, harap int) {
 		t.Helper()
@@ -116,9 +116,9 @@ func TestPembatasMasuk(t *testing.T) {
 	}
 	periksa("BUDI", "2.2.2.2", 60)
 	periksa("ani", "1.1.1.1", 0)
-	p.catatGagal("ani", "1.1.1.1")
+	p.mulai("ani", "1.1.1.1")
 	periksa("baru", "1.1.1.1", 60) // batas per alamat
-	p.catatBerhasil("Budi")
+	p.berhasil("Budi", "9.9.9.9")
 	periksa("budi", "2.2.2.2", 0)
 	periksa("budi", "1.1.1.1", 60) // berhasil masuk tidak menghapus hitungan alamatnya
 	kini = kini.Add(59500 * time.Millisecond)

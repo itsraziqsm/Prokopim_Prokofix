@@ -25,7 +25,7 @@ TABEL_UTAMA = ("pengguna", "log_proses", "spt_batch", "spt", "liputan", "liputan
                "spt_penandatangan", "boarding_pass", "alat_sematan", "alat_kunjungan", "akses_tambahan", "akses_fitur",
                "presensi_paket", "presensi_pegawai", "presensi_tanggal", "presensi_foto", "presensi_berkas",
                "pegawai_os", "absensi_os", "absensi_os_berkas", "jadwal_kegiatan", "kata_sambutan", "surat_disposisi", "opd", "opd_kontak", "opd_pertanyaan", "opd_penerima", "masukan", "masukan_lampiran",
-               "masukan_dibaca")
+               "masukan_dibaca", "perangkat")
 LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch": "batch SPT", "spt": "SPT",
                "liputan": "lembur", "liputan_foto": "foto lembur", "materi_podcast": "materi podcast",
                "materi_instansi": "instansi materi", "materi_pertanyaan": "pertanyaan materi",
@@ -40,7 +40,7 @@ LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch":
                "pegawai_os": "pegawai OS", "absensi_os": "absensi OS", "absensi_os_berkas": "berkas absensi OS", "opd": "OPD", "opd_kontak": "kontak OPD",
                "opd_pertanyaan": "pertanyaan ke OPD", "opd_penerima": "penerima pertanyaan OPD",
                "masukan": "laporan & saran", "masukan_lampiran": "lampiran masukan",
-               "masukan_dibaca": "tanda baca notifikasi"}
+               "masukan_dibaca": "tanda baca notifikasi", "perangkat": "perangkat ponsel"}
 _TABEL_SISTEM = {"sqlite_sequence", "sqlite_stat1", "sqlite_stat4"}
 
 
@@ -216,6 +216,8 @@ def siapkan_untuk_pasang(jalur, akar_tujuan):
         ids = [b[0] for b in koneksi.execute("SELECT id FROM pengguna")]
         koneksi.executemany("UPDATE pengguna SET sesi_token = ? WHERE id = ?",
                             [(secrets.token_hex(16), i) for i in ids])
+        if koneksi.execute("SELECT 1 FROM sqlite_master WHERE name = 'perangkat'").fetchone():
+            koneksi.execute("DELETE FROM perangkat")    # token ponsel yang sudah dicabut tidak boleh hidup lagi
         koneksi.commit()
     finally:
         koneksi.close()

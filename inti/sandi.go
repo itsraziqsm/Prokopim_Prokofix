@@ -151,6 +151,10 @@ func (p *pembatasMasuk) bersihkan(k [2]string) []time.Time {
 func (p *pembatasMasuk) sisaTunggu(nama, ip string) int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	return p.tunggu(nama, ip)
+}
+
+func (p *pembatasMasuk) tunggu(nama, ip string) int {
 	var tunggu time.Duration
 	for _, x := range []struct {
 		k     [2]string
@@ -163,9 +167,14 @@ func (p *pembatasMasuk) sisaTunggu(nama, ip string) int {
 	return int((tunggu + time.Second - 1) / time.Second)
 }
 
-func (p *pembatasMasuk) catatGagal(nama, ip string) {
+// mulai memakai satu jatah percobaan SEBELUM sandinya diperiksa, agar kiriman serentak tidak melampaui batas. false = jatah habis.
+// Jatahnya dikembalikan oleh berhasil bila sandinya ternyata benar.
+func (p *pembatasMasuk) mulai(nama, ip string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.tunggu(nama, ip) > 0 {
+		return false
+	}
 	if len(p.gagal) > 10_000 { // penyerang yang terus berganti nama tidak boleh memenuhi memori
 		for k := range p.gagal {
 			p.bersihkan(k)
@@ -174,10 +183,17 @@ func (p *pembatasMasuk) catatGagal(nama, ip string) {
 	for _, k := range [][2]string{{"akun", strings.ToLower(nama)}, {"ip", ip}} {
 		p.gagal[k] = append(p.bersihkan(k), p.kini())
 	}
+	return true
 }
 
-func (p *pembatasMasuk) catatBerhasil(nama string) {
+func (p *pembatasMasuk) berhasil(nama, ip string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.gagal, [2]string{"akun", strings.ToLower(nama)})
+	k := [2]string{"ip", ip}
+	if d := p.gagal[k]; len(d) > 1 {
+		p.gagal[k] = d[:len(d)-1]
+	} else {
+		delete(p.gagal, k)
+	}
 }

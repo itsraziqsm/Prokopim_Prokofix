@@ -34,6 +34,7 @@ func UseSchema(schema string) {
 	PegawaiOS = PegawaiOS.FromSchema(schema)
 	Pengaturan = Pengaturan.FromSchema(schema)
 	Pengguna = Pengguna.FromSchema(schema)
+	Perangkat = Perangkat.FromSchema(schema)
 	PresensiBerkas = PresensiBerkas.FromSchema(schema)
 	PresensiPaket = PresensiPaket.FromSchema(schema)
 	PresensiPegawai = PresensiPegawai.FromSchema(schema)

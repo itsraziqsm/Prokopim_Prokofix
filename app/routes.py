@@ -315,7 +315,7 @@ TAB_BAWAAN = "umum"
 # SATU-SATUNYA pemetaan sub-halaman -> tab: kartu di halaman depan & breadcrumb "Pengaturan › <Tab> › <judul>".
 # Kunci = bagian SUB_PENGATURAN, ditambah halaman di luar SUB_PENGATURAN (akun, log, cadangan).
 TAB_SUB = {
-    "tampilan": "umum", "akun": "umum",
+    "tampilan": "umum", "akun": "umum", "perangkat": "umum",   # perangkat = halaman Go (inti/perangkat.go)
     "arsip_lembur": "lembur", "cari_berita": "lembur",
     "tokoh": "daftar-nama", "petugas": "daftar-nama", "penandatangan": "daftar-nama",
     "pegawai_os": "daftar-nama",

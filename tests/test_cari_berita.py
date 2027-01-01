@@ -173,6 +173,7 @@ class UjiSeed(DasarWeb):
 
     def test_database_lama_tanpa_tabel(self):
         """Database versi lama (mis. hasil pemulihan cadangan lama): tabel & kolom dibuat, data awal diisi."""
+        self.sql("DROP TABLE perangkat")
         self.sql("PRAGMA user_version = 0")      # dari sebelum skema bernomor
         self.sql("DROP TABLE sumber_cari")
         self.sql("DROP TABLE pengaturan")
@@ -259,7 +260,7 @@ class UjiTabPengaturan(DasarWeb):
 
     def test_tiap_tab_hanya_kartunya(self):
         from app.routes import TAB_PENGATURAN, TAB_SUB
-        self.assertEqual(set(TAB_SUB), set(self.URL_KARTU))
+        self.assertEqual(set(TAB_SUB), set(self.URL_KARTU) | {"perangkat"})     # kartu itu hanya ada di Go (tests/test_api.py)
         self.assertEqual(set(TAB_SUB.values()), set(TAB_PENGATURAN))
         for tab, label in TAB_PENGATURAN.items():
             teks, isi = self.grid(f"/pengaturan?tab={tab}")
@@ -616,6 +617,7 @@ class UjiCadangan(DasarCadangan):
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d, d:
             d.execute("INSERT INTO liputan (pengguna_id, tanggal, tokoh, kegiatan, judul, isi) "
                       "VALUES (1, '2026-10-13', 'Wali', 'Rapat', 'Lama', 'Isi')")
+            d.execute("DROP TABLE perangkat")
             d.execute("PRAGMA user_version = 0")      # dari sebelum skema bernomor
             d.execute("DROP TABLE sumber_cari")
             d.execute("DROP TABLE pengaturan")

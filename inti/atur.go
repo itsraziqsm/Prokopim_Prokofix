@@ -63,6 +63,9 @@ func (g *gerbang) cariHalamanAtur(jalur string) (func(*permintaan) error, string
 	case "/pengaturan/pengguna":
 		return func(p *permintaan) error { return g.tampilPengguna(p, nil, nil, http.StatusOK) }, "kelola_akun.index"
 	}
+	if jalur == "/pengaturan/perangkat" {
+		return g.halamanPerangkat, "utama.pengaturan_perangkat"
+	}
 	h, ada := halamanAtur[jalur]
 	if !ada {
 		return nil, ""
@@ -94,6 +97,9 @@ func (g *gerbang) cariFormulirAtur(jalur string) (func(*permintaan) error, strin
 	}
 	if x, ada := tetap[jalur]; ada {
 		return x.f, x.endpoint, ""
+	}
+	if c := alamatPerangkat.FindStringSubmatch(jalur); c != nil {
+		return g.keluarkanPerangkat, "utama.keluarkan_perangkat", c[1]
 	}
 	c := alamatBarisAtur.FindStringSubmatch(jalur)
 	if c == nil {
@@ -229,6 +235,10 @@ func (g *gerbang) halamanPengaturan(p *permintaan) error {
 	if err != nil {
 		return err
 	}
+	ponsel, err := g.data.punyaPerangkat(ctx, p.a.id) // kartunya baru muncul setelah ada ponsel yang masuk
+	if err != nil {
+		return err
+	}
 	if judul[tab] != "" {
 		p.sesi.pasang(sesiTab, tab)
 	} else {
@@ -241,7 +251,7 @@ func (g *gerbang) halamanPengaturan(p *permintaan) error {
 		}
 	}
 	return g.kirim(p, "pengaturan/index.html", map[string]any{"tab": tab, "daftar_tab": pasangan(p.kat.TabPengaturan), "judul_tab": judul[tab],
-		"tab_sub": p.kat.TabSub, "jumlah": jumlah, "ada_absensi_os": p.kat.modul(logOs) != nil, "simpan_otomatis": otomatis == "1",
+		"tab_sub": p.kat.TabSub, "jumlah": jumlah, "perangkat_ponsel": ponsel, "ada_absensi_os": p.kat.modul(logOs) != nil, "simpan_otomatis": otomatis == "1",
 		"perlu_cadangan": p.a.admin && perluCadangan(g.ket.Instance, time.Now())})
 }
 

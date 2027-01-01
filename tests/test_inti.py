@@ -229,7 +229,7 @@ class UjiProgramInti(DasarGo):
         def lama(app):
             with closing(sqlite3.connect(app.config["DATABASE"])) as db:
                 db.executescript("INSERT INTO tokoh (nama) VALUES ('Wali Lama'); DROP TABLE pegawai_os; ALTER TABLE liputan DROP COLUMN diubah_oleh;"
-                                 "ALTER TABLE spt_petugas DROP COLUMN pangkat; PRAGMA user_version = 0;")
+                                 "ALTER TABLE spt_petugas DROP COLUMN pangkat; DROP TABLE perangkat; PRAGMA user_version = 0;")
             salin = sqlite3.connect(Path(self.folder, "lama.db"))
             with closing(sqlite3.connect(app.config["DATABASE"])) as db, closing(salin):
                 db.backup(salin)

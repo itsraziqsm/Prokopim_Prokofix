@@ -89,6 +89,12 @@ func (k *katalog) labelPeran(id string) string {
 
 func teks(x any) string { t, _ := x.(string); return t }
 
+// alamatInti = halaman yang hanya ada di program inti.
+var alamatInti = map[string][]string{
+	"utama.pengaturan_perangkat": {"/pengaturan/perangkat"},
+	"utama.keluarkan_perangkat":  {"/pengaturan/perangkat/<int:perangkat_id>"},
+}
+
 var penandaJalur = regexp.MustCompile(`<(?:[a-z]+:)?([a-z_]+)>`)
 
 // Urutan parameter di alamat (?q=..&hal=..), agar tautan yang sama selalu ditulis sama. Yang lain menyusul menurut abjad.
@@ -107,7 +113,11 @@ func (k *katalog) alamat(nama string, isi map[string]any) (string, error) {
 			nilai[n] = fmt.Sprint(v)
 		}
 	}
-	for _, pola := range k.Alamat[nama] {
+	pola, ada := alamatInti[nama]
+	if !ada {
+		pola = k.Alamat[nama]
+	}
+	for _, pola := range pola {
 		lengkap := true
 		jalur := penandaJalur.ReplaceAllStringFunc(pola, func(b string) string {
 			n := penandaJalur.FindStringSubmatch(b)[1]

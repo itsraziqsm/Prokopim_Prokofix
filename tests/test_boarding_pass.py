@@ -329,6 +329,7 @@ class UjiCadanganBp(DasarCadangan):
         self.assertIn("boarding_pass", basisdata.TABEL_UTAMA)
         self.assertIn("boarding_pass", basisdata.LABEL_TABEL)
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d, d:
+            d.execute("DROP TABLE perangkat")
             d.execute("PRAGMA user_version = 0")      # dari sebelum skema bernomor
             d.execute("DROP TABLE boarding_pass")
         self.siapkan_sandi()

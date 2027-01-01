@@ -1,7 +1,7 @@
 # Rencana backend Go + Python
 
-Status: **disetujui 2027-01-01; Tahap 0 sampai 4 selesai**. Pengguna menyatakan sudah menguji hasil Tahap 1 sampai 3 (2027-01-01);
-Tahap 4 baru diperiksa di Ubuntu. Pada tanggal yang sama pengguna menyetujui Tahap 5 dan 6 dijalankan berurutan tanpa menunggu lagi.
+Status: **disetujui 2027-01-01; Tahap 0 sampai 5 selesai**. Pengguna menyatakan sudah menguji hasil Tahap 1 sampai 3 (2027-01-01);
+Tahap 4 dan 5 baru diperiksa di Ubuntu. Pada tanggal yang sama pengguna menyetujui Tahap 5 dan 6 dijalankan berurutan tanpa menunggu lagi.
 Titik kembali: branch `main-python` (commit `d335b16`) = keadaan terakhir saat seluruh backend masih Python.
 
 ## Keputusan pengguna
@@ -232,6 +232,21 @@ Yang sengaja diubah di kedua sisi: id dengan angka aksara lain tidak lagi dikena
 
 **Belum terbukti**: Windows untuk Tahap 4.
 
+## Hasil Tahap 5 (2027-01-01)
+**API `/api/v1`** dikerjakan Go (`inti/api.go`, `inti/perangkat.go`): masuk, segarkan, keluar, akun + alatnya, arsip, cari, dan unduh. Kontraknya `docs/openapi.json` (OpenAPI 3.0,
+bisa dipakai pembuat klien Dart/Flutter); uji memeriksa setiap jawaban terhadap berkas itu. Aplikasi Flutter-nya sendiri belum dibuat.
+
+**Token per perangkat**: token akses 15 menit, token penyegar 60 hari sejak terakhir dipakai dan berganti setiap dipakai. Database hanya menyimpan SHA-256-nya. Token penyegar
+lama yang dipakai lagi setelah satu menit dianggap bocor: perangkatnya dikeluarkan dan dicatat di Log. Token mati bila perangkat dicabut, akun dinonaktifkan, sandi berubah dengan cara
+apa pun, atau cadangan dipulihkan. **Keluar di website tidak mengeluarkan ponsel**, dan sebaliknya. Akun bersandi sementara harus menggantinya dulu di website.
+
+**Pencabutan**: Pengaturan › Umum › Perangkat ponsel, setiap akun hanya untuk miliknya. Kartunya baru muncul setelah ada ponsel yang masuk.
+
+**Hak**: arsip, cari, dan unduhan memakai kode yang sama dengan website. Unduhan diperiksa Go, lalu sekali lagi oleh alatnya di Python. API tidak pernah membaca cookie, dan website tidak
+menerima token, jadi tidak ada celah CSRF. Percobaan masuk memakai pembatas yang sama dengan halaman Masuk; hitungannya kini juga tepat untuk kiriman serentak (sebelumnya bisa lebih 3).
+
+**Belum terbukti**: ponsel sungguhan dan Windows. Website belum punya API ini sampai pengguna meminta gabung ke `Deploy`.
+
 ## Risiko yang sudah terlihat
 - **Templat.** MiniJinja untuk Go masih alpha. Bila ada halaman yang tidak bisa disamakan, halaman itu tetap dirangkai Python.
 - **Dua proses menulis satu SQLite.** Aman dengan WAL, tetapi hanya satu penulis pada satu waktu: transaksi pendek dan batas tunggu wajib di
@@ -255,3 +270,4 @@ Yang sengaja diubah di kedua sisi: id dengan angka aksara lain tidak lagi dikena
 | 2027-01-01 | Tahap 3: halaman inti (Beranda, Alat, Arsip, Cari, Log, Panduan) di Go selesai dan lulus di Ubuntu; Windows belum dicoba |
 | 2027-01-01 | Pengguna menyatakan sudah menguji Tahap 1 sampai 3; Tahap 4 (skema, Pengaturan, Pengguna) selesai dan lulus di Ubuntu |
 | 2027-01-01 | Pengguna menyetujui Tahap 5 dan 6 dijalankan berurutan |
+| 2027-01-01 | Tahap 5: API ponsel + pencabutan perangkat selesai dan lulus di Ubuntu; Windows dan ponsel sungguhan belum dicoba |

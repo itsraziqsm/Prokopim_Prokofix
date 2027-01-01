@@ -296,6 +296,9 @@ func aktifkanAkun(ctx context.Context, tx *sql.Tx, p *permintaan, a *model.Pengg
 				return hasilAksi{pesan: pesanAdminTerakhir, jenis: "galat", tanpaFokus: true}, err
 			}
 		}
+		if err := jalankanSemua(ctx, tx, Perangkat.DELETE().WHERE(Perangkat.PenggunaID.EQ(Int(*a.ID)))); err != nil {
+			return hasilAksi{}, err
+		}
 		ubah, hasil = Pengguna.UPDATE(Pengguna.Aktif, Pengguna.SesiToken).SET(0, tokenSesi()), "dinonaktifkan" // langsung keluar di semua perangkat
 	}
 	if err := jalankanSemua(ctx, tx, ubah.WHERE(Pengguna.ID.EQ(Int(*a.ID)))); err != nil {

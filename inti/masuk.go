@@ -61,35 +61,18 @@ func (g *gerbang) prosesMasuk(k *kunjungan) error {
 	r, ctx := k.r, k.r.Context()
 	tujuan, nama, sandi, ip := tujuanDari(r), potong(strings.TrimSpace(isian(r, "nama_pengguna")), 150), isian(r, "sandi"), g.alamatKlien(r)
 
-	select { // pembatas diperiksa SETELAH mendapat giliran: kiriman serentak tidak bisa mendahului hitungannya
-	case giliranHash <- struct{}{}:
-	case <-ctx.Done():
-		return nil
-	}
-	p, kode, err := g.periksaMasuk(ctx, nama, sandi, ip)
-	<-giliranHash
-	if err != nil {
+	p, kode, err := g.cobaMasuk(ctx, nama, sandi, ip)
+	if err != nil || ctx.Err() != nil {
 		return err
 	}
 	switch kode {
 	case http.StatusTooManyRequests:
 		tunggu := max(1, g.pembatas.sisaTunggu(nama, ip))
-		log.Printf("masuk ditahan sementara: pengguna=%q ip=%s", nama, ip)
 		k.sesi.pesan(fmt.Sprintf("Terlalu banyak percobaan masuk yang gagal. Coba lagi dalam %d menit.", (tunggu+59)/60), "galat")
 		k.w.Header().Set("Retry-After", strconv.Itoa(tunggu))
 	case http.StatusForbidden:
 		k.sesi.pesan("Akun ini dinonaktifkan. Hubungi Admin untuk mengaktifkannya kembali.", "galat")
 	case http.StatusUnauthorized:
-		log.Printf("percobaan masuk gagal: pengguna=%q ip=%s", nama, ip)
-		if p != nil { // dicatat agar pemilik akun tahu ada percobaan salah sandi
-			asal := ""
-			if g.ket.Proxy {
-				asal = " dari " + ip
-			}
-			if err := g.data.catat(ctx, *p.ID, "akun", "Percobaan masuk gagal (kata sandi salah)"+asal, "gagal"); err != nil {
-				return err
-			}
-		}
 		k.sesi.pesan("Nama pengguna atau kata sandi salah.", "galat")
 	default:
 		if err := g.data.catatMasuk(ctx, *p.ID); err != nil {
@@ -108,14 +91,41 @@ func (g *gerbang) prosesMasuk(k *kunjungan) error {
 	return g.tampilMasuk(k, kode, nama, tujuan)
 }
 
+// cobaMasuk = satu percobaan masuk, dari halaman Masuk maupun aplikasi ponsel: antre, dibatasi, dan dicatat dengan aturan yang sama.
+func (g *gerbang) cobaMasuk(ctx context.Context, nama, sandi, ip string) (*model.Pengguna, int, error) {
+	select { // pembatas diperiksa SETELAH mendapat giliran: kiriman serentak tidak bisa mendahului hitungannya
+	case giliranHash <- struct{}{}:
+	case <-ctx.Done():
+		return nil, 0, ctx.Err()
+	}
+	p, kode, err := g.periksaMasuk(ctx, nama, sandi, ip)
+	<-giliranHash
+	switch {
+	case err != nil:
+		return nil, 0, err
+	case kode == http.StatusTooManyRequests:
+		log.Printf("masuk ditahan sementara: pengguna=%q ip=%s", nama, ip)
+	case kode == http.StatusUnauthorized:
+		log.Printf("percobaan masuk gagal: pengguna=%q ip=%s", nama, ip)
+		if p != nil { // dicatat agar pemilik akun tahu ada percobaan salah sandi
+			asal := ""
+			if g.ket.Proxy {
+				asal = " dari " + ip
+			}
+			err = g.data.catat(ctx, *p.ID, "akun", "Percobaan masuk gagal (kata sandi salah)"+asal, "gagal")
+		}
+	}
+	return p, kode, err
+}
+
 // periksaMasuk mengembalikan kode 200 | 401 | 403 | 429. Selalu menghitung satu hash, juga bila nama penggunanya tidak ada.
 func (g *gerbang) periksaMasuk(ctx context.Context, nama, sandi, ip string) (*model.Pengguna, int, error) {
-	if g.pembatas.sisaTunggu(nama, ip) > 0 {
-		return nil, http.StatusTooManyRequests, nil
-	}
 	p, err := g.data.penggunaBernama(ctx, nama)
 	if err != nil {
 		return nil, 0, err
+	}
+	if !g.pembatas.mulai(nama, ip) {
+		return nil, http.StatusTooManyRequests, nil
 	}
 	simpanan := hashTiruan()
 	if p != nil {
@@ -123,10 +133,9 @@ func (g *gerbang) periksaMasuk(ctx context.Context, nama, sandi, ip string) (*mo
 	}
 	cocok := utf8.RuneCountInString(sandi) <= sandiMaks && sandiCocok(simpanan, sandi)
 	if p == nil || !cocok {
-		g.pembatas.catatGagal(nama, ip)
 		return p, http.StatusUnauthorized, nil
 	}
-	g.pembatas.catatBerhasil(nama)
+	g.pembatas.berhasil(nama, ip)
 	if p.Aktif == 0 {
 		return p, http.StatusForbidden, nil
 	}

@@ -758,6 +758,7 @@ class UjiCadanganSpt(DasarCadangan):
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d, d:
             for tabel in ("spt_buat", "spt_petugas", "spt_penandatangan"):
                 d.execute(f"DROP TABLE {tabel}")
+            d.execute("DROP TABLE perangkat")
             d.execute("PRAGMA user_version = 0")      # dari sebelum skema bernomor
             d.execute("ALTER TABLE tokoh DROP COLUMN sebutan")
             d.execute("ALTER TABLE spt_batch DROP COLUMN jenis")

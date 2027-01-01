@@ -84,6 +84,10 @@ type kunjungan struct {
 }
 
 func (g *gerbang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/api/") { // aplikasi ponsel: token, bukan cookie
+		g.layaniAPI(w, r)
+		return
+	}
 	k := &kunjungan{w: w, r: r, sesi: g.penanda.buka(r)}
 	baca := r.Method == "GET" || r.Method == "HEAD"
 	if r.Method == "POST" { // formulir yang dikerjakan Go: token CSRF diperiksa sebelum apa pun yang lain
@@ -246,7 +250,8 @@ func (g *gerbang) hak(k *kunjungan) (int, error) {
 	}
 	jalur := k.r.URL.Path
 	if diBawah(jalur, "/cadangan") || diBawah(jalur, "/pengaturan/pengguna") ||
-		k.r.Method == "POST" && strings.HasPrefix(jalur, "/pengaturan/") { // pengaturan bersama: hanya Admin yang mengubah
+		k.r.Method == "POST" && strings.HasPrefix(jalur, "/pengaturan/") && // pengaturan bersama: hanya Admin yang mengubah
+			!strings.HasPrefix(jalur, "/pengaturan/perangkat/") { // perangkat ponsel milik masing-masing akun
 		return http.StatusForbidden, nil
 	}
 	for _, a := range g.ket.Alat {

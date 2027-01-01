@@ -21,7 +21,7 @@ Keadaan terakhir saat SELURUH backend masih Python (Flask + SQLite), semua uji l
 
 Arah berikutnya (keputusan pengguna): **Go = backend inti**, **Python = pembuat dokumen & modul yang sudah ada**, bertahap, tampilan tetap,
 SQLite. Acuan tunggal: **`docs/rencana-go.md`** (tahapan, keamanan, database, catatan kemajuan; perbarui setiap ada perubahan).
-Rancangan DISETUJUI; Tahap 0–4 selesai (pintu masuk, login & hak akses, halaman inti, Pengaturan + Pengguna + skema database). Pengguna menyatakan sudah menguji Tahap 1–3; Tahap 4 baru diperiksa di Ubuntu. Tahap 5 dan 6 sudah disetujui.
+Rancangan DISETUJUI; Tahap 0–5 selesai (pintu masuk, login & hak akses, halaman inti, Pengaturan + Pengguna + skema database, API ponsel). Pengguna menyatakan sudah menguji Tahap 1–3; Tahap 4 baru diperiksa di Ubuntu. Tahap 5 dan 6 sudah disetujui.
 **Aturan login/CSRF/pembatas/sandi/hak fitur kini ada di DUA tempat** (`inti/` dan `app/auth.py`, `keamanan.py`, `fitur.py`): ubah keduanya; begitu juga Cari (`app/cari`, `penyedia_cari.py` <-> `kueri.go`, `cari.go`),
 berkas Arsip (`app/berkas.py` <-> `berkas.go`), hak lihat data (`app/akses.py` <-> `hak.go`), rute halaman inti di `app/routes.py` <-> `halaman.go`, Pengaturan (`app/routes.py`, `tokoh.py`, `cari_berita.py`, `buat_spt/pengaturan.py`, `pegawai.py` <-> `atur.go`, `daftar_nama.go`), Pengguna (`app/kelola_akun.py` <-> `akun.go`), dan pembakuan nama (`app/nama.py` <-> `nama.go`). Tahap berikutnya dimulai HANYA setelah pengguna menyetujuinya, satu per satu. Kode Go: tanpa Prisma,
 usahakan tanpa raw query (go-jet), templat Jinja yang sama lewat MiniJinja.
@@ -95,6 +95,9 @@ inti/                          PROGRAM INTI GO (docs/rencana-go.md): main.go (be
                                Tahap 4: skema/ (SKEMA DATABASE bernomor: 0001_dasar.sql, ...; lihat "Mengubah skema"), atur.go (halaman & formulir Pengaturan; formulir baru = daftarkan di
                                cariFormulirAtur), daftar_nama.go (tokoh, petugas, penandatangan, pegawai OS), akun.go (Pengguna), nama.go (nama_rapi, normal, mirip, templat URL), data_atur.go
                                (query-nya; satu kiriman = satu transaksi lewat g.perbarui). Templat bertingkat: impor makro DI DALAM blok
+                               Tahap 5: api.go (/api/v1: daftar rute ruteV1; TANPA cookie, token Bearer; galat {"galat": {kode, pesan}}; unduhan = rute alat di Python
+                               lewat cookie sekali pakai), perangkat.go (token per perangkat: hanya hash, penyegar berganti tiap dipakai; halaman /pengaturan/perangkat).
+                               Kontrak = docs/openapi.json: rute/kolom berubah -> ubah keduanya (dijaga tests/test_api.py)
 app/skema.py                   menerapkan inti/skema/*.sql bila dijalankan tanpa Go (python run.py, perintah terminal, uji); versi = PRAGMA user_version
 app/di_belakang.py             sisi Python-nya: Pintu (WSGI: tanpa X-Inti-Kunci = 403; X-Inti-Alamat -> REMOTE_ADDR, keputusan gerbang -> environ inti.*; /__inti/siap =
                                setelan + daftar alat untuk Go; POST masuk/siapkan/keluar/akun = 404 karena milik Go), python -m app.di_belakang (hanya
@@ -912,6 +915,7 @@ tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fikti
                                + "Ambil dari daftar petugas" di Penandatangan
 tests/test_inti.py             uji program Go + Python di belakangnya (kunci, alamat asli, mati/menyala lagi, tanpa proses tertinggal; dilewati bila Go tidak
                                ada), login lewat Go (padanan test_keamanan*, sesi dua arah, kiriman serentak), kesamaan aturan Go & Python, kode tabel = skema, dan go test di inti/
+tests/test_api.py              uji API ponsel (kontrak, token, hak sama dengan website, pembatas, pencabutan; butuh Go)
 tests/test_skema.py            uji skema bernomor (database lama, gagal di tengah, serentak, lebih baru, cadangan); padanan Go: inti/skema/skema_test.go
 tests/test_pembanding.py       uji alat pembanding (nilai acak disamakan, perbedaan terlihat, data fiktif cocok dengan skema)
 tests/test_progres.py          uji progres tombol (persen & rayapan, kepemilikan token, titipan pengalihan/galat + CSP, tautan unduh wajib data-unduh)
