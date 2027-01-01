@@ -258,7 +258,7 @@ func (g *gerbang) prosesSandi(k *kunjungan) error {
 	}
 	if len(galat) > 0 {
 		teks, _ := json.Marshal(galat)
-		g.kirimKosong(k, http.MethodGet, func(h http.Header) {
+		g.kirimKosong(k, http.MethodGet, "", func(h http.Header) {
 			h.Set(headerGalat, base64.StdEncoding.EncodeToString(teks))
 		})
 		return nil

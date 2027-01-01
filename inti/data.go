@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -13,23 +14,45 @@ import (
 	. "github.com/go-jet/jet/v2/sqlite"
 	_ "modernc.org/sqlite"
 
+	"prokopim/skema"
 	"prokopim/tabel/model"
 	. "prokopim/tabel/table"
 )
 
 // Semua query disusun lewat go-jet (kode tabel di tabel/, dibuat ulang dengan alat/tabel): tanpa SQL mentah, dan nilai dari
-// pengguna selalu dikirim terpisah dari query-nya. Skema tetap milik Python (app/db.py) sampai Tahap 4.
+// pengguna selalu dikirim terpisah dari query-nya. SQL tertulis hanya ada di folder skema/ (membuat & mengubah tabel).
 
 type basisData struct{ db *sql.DB }
 
-func bukaData(jalur string) (*basisData, error) {
-	// mode=rw: database dibuat Python, bukan di sini. Setelan sama dengan ambil_db() di app/db.py.
+// sambungData: setelannya sama dengan ambil_db() di app/db.py. mode "rw" = harus sudah ada, "rwc" = dibuat bila belum ada.
+func sambungData(jalur, mode string) (*sql.DB, error) {
 	alamat := url.URL{Scheme: "file", Path: filepath.ToSlash(jalur)}
 	if !strings.HasPrefix(alamat.Path, "/") {
 		alamat.Path = "/" + alamat.Path // Windows: file:///C:/...
 	}
-	alamat.RawQuery = "mode=rw&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(1)&_txlock=immediate"
-	db, err := sql.Open("sqlite", alamat.String())
+	alamat.RawQuery = "mode=" + mode + "&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(1)&_txlock=immediate"
+	return sql.Open("sqlite", alamat.String())
+}
+
+// siapkanSkema membuat atau memperbarui tabel sebelum Python dinyalakan. Hasilnya: letak berkas databasenya.
+func siapkanSkema(instance string) (string, error) {
+	if err := os.MkdirAll(instance, 0o777); err != nil {
+		return "", err
+	}
+	jalur := filepath.Join(instance, "superapp.db")
+	db, err := sambungData(jalur, "rwc")
+	if err != nil {
+		return "", err
+	}
+	defer db.Close()
+	if _, err := db.Exec("PRAGMA journal_mode = WAL"); err != nil { // tersimpan di berkas database
+		return "", err
+	}
+	return jalur, skema.Terapkan(context.Background(), db, skema.Berkas())
+}
+
+func bukaData(jalur string) (*basisData, error) {
+	db, err := sambungData(jalur, "rw")
 	if err != nil {
 		return nil, err
 	}
@@ -127,8 +150,12 @@ func (d *basisData) gantiSandi(ctx context.Context, id int64, hash, token string
 
 // catat menulis ke tabel Log (padanan log_proses.catat).
 func (d *basisData) catat(ctx context.Context, uid int64, modul, aksi, status string) error {
-	_, err := LogProses.INSERT(LogProses.PenggunaID, LogProses.Waktu, LogProses.Modul, LogProses.Aksi, LogProses.Status).
-		VALUES(uid, waktuKini(), modul, aksi, status).ExecContext(ctx, d.db)
+	return catatRinci(ctx, d.db, uid, modul, aksi, status, nil)
+}
+
+func catatRinci(ctx context.Context, db qrm.Executable, uid int64, modul, aksi, status string, rincian *string) error {
+	_, err := LogProses.INSERT(LogProses.PenggunaID, LogProses.Waktu, LogProses.Modul, LogProses.Aksi, LogProses.Status, LogProses.Detail).
+		VALUES(uid, waktuKini(), modul, aksi, status, rincian).ExecContext(ctx, db)
 	return err
 }
 

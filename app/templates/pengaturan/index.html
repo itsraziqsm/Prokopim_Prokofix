@@ -31,7 +31,7 @@
     bisa tergulir tegak) -#}
 <nav aria-label="Kelompok pengaturan" class="-mx-4 mb-6 overflow-x-auto overflow-y-hidden border-b border-garis px-4 md:mx-0 md:px-0">
   <ul role="list" class="flex gap-1">
-    {% for id_tab, label in daftar_tab.items() %}
+    {% for id_tab, label in daftar_tab %}
     <li>
       <a href="{{ url_for('utama.pengaturan', tab=id_tab) }}"
          class="flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 font-medium sm:px-4 no-underline transition-colors
@@ -42,7 +42,7 @@
   </ul>
 </nav>
 
-<section aria-label="{{ daftar_tab[tab] }}">
+<section aria-label="{{ judul_tab }}">
   <ul role="list" class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
     {% if tab_sub.tampilan == tab %}
     {{ kartu("Tampilan", url_for('utama.pengaturan_tampilan'), "monitor", "Tema terang atau gelap dan pintasan Ctrl+F.") }}

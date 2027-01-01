@@ -38,6 +38,11 @@ def _filter_waktu(teks):
     return waktu_singkat(teks)
 
 
+@bp.app_template_filter("per_baris")
+def per_baris(teks):
+    return str(teks or "").split("\n")
+
+
 @bp.app_template_filter("inisial")
 def _filter_inisial(nama):
     """'budi santoso putra' -> 'BS' (profil di sidebar)."""
@@ -275,15 +280,14 @@ def _data_cari_berita():
 
 def _id_ubah():
     """?ubah=<id> yang sah (baris yang modal Ubah-nya dibuka), atau None."""
-    ubah = request.args.get("ubah", "")
-    return int(ubah) if ubah.isascii() and ubah.isdigit() else None
+    return pengaturan_spt.angka_id(request.args.get("ubah", "")) or None
 
 
 def _data_petugas():
     """Tabel Daftar petugas: tiap baris + daftar tugasnya. Kolom "Uraian Tugas" = maks. jumlah tugas, minimal 2
     (Uraian Tugas 3 dst. hanya tampil bila ada petugas yang punya lebih dari dua tugas)."""
     petugas = [dict(b, tugas=pengaturan_spt.daftar_tugas(b["uraian"])) for b in pengaturan_spt.daftar_petugas()]
-    jabatan = sorted({p["jabatan"] for p in petugas if p["jabatan"]}, key=str.casefold)
+    jabatan = sorted({p["jabatan"] for p in petugas if p["jabatan"]}, key=lambda j: (j.casefold(), j))
     return {"petugas": petugas, "kolom_tugas": max([2] + [len(p["tugas"]) for p in petugas]),
             "pilihan_jabatan": [(j, j) for j in jabatan],      # saring Jabatan di bilah alat
             "tugas_maks": pengaturan_spt.TUGAS_MAKS,
@@ -368,7 +372,9 @@ def _halaman_sub(bagian, galat=None, isian=None, status_kode=200):
     """Render satu sub-halaman Pengaturan (juga dipakai ulang saat isian ditolak: galat inline, status 400)."""
     judul, templat, data = SUB_PENGATURAN[bagian]
     return render_template(templat, judul_sub=judul, bagian_sub=bagian, galat=galat or {}, isian=isian or {},
-                           boleh_ubah=bagian in BAGIAN_BEBAS or adalah_admin(), **data()), status_kode
+                           boleh_ubah=bagian in BAGIAN_BEBAS or adalah_admin(),
+                           # ?tambah=1 / ?impor=1: modalnya dibuka server (tanpa JS)
+                           kueri={k: bool(request.args.get(k)) for k in ("tambah", "impor")}, **data()), status_kode
 
 
 def _ke(endpoint, fokus=None):
@@ -392,7 +398,7 @@ def pengaturan():
     hitung = lambda sql: db.execute(sql).fetchone()[0]
     return render_template(
         "pengaturan/index.html",
-        tab=tab, daftar_tab=TAB_PENGATURAN, tab_sub=TAB_SUB,
+        tab=tab, daftar_tab=list(TAB_PENGATURAN.items()), judul_tab=TAB_PENGATURAN[tab], tab_sub=TAB_SUB,
         jumlah={"sumber": hitung("SELECT COUNT(*) FROM sumber_cari WHERE aktif = 1"),
                 "tokoh": hitung("SELECT COUNT(*) FROM tokoh"),
                 "petugas": hitung("SELECT COUNT(*) FROM spt_petugas WHERE aktif = 1"),
@@ -538,7 +544,7 @@ def aksi_tokoh(tokoh_id):
                 flash(f"Nama tokoh diubah menjadi “{nama}”" + (f"; {n} kegiatan diperbarui." if n else "."), "sukses")
         elif aksi == "gabung":
             tujuan = request.form.get(f"tujuan_{tokoh_id}", "")
-            asal, ke, n = daftar_tokoh.gabungkan(tokoh_id, int(tujuan) if tujuan.isdigit() else 0)
+            asal, ke, n = daftar_tokoh.gabungkan(tokoh_id, pengaturan_spt.angka_id(tujuan))
             log_proses.catat("arsip_liputan", "Gabungkan tokoh", detail=f"{asal} → {ke}; {n} kegiatan")
             flash(f"“{asal}” digabungkan ke “{ke}”" + (f"; {n} kegiatan diperbarui." if n else "."), "sukses")
         elif aksi == "hapus":
@@ -621,7 +627,7 @@ def templat_petugas():
 @bp.route("/pengaturan/petugas/hapus", methods=["POST"])
 def hapus_petugas_terpilih():
     """Hapus beberapa petugas sekaligus (kolom centang tabel Daftar petugas). SPT yang sudah dibuat tidak berubah."""
-    ids = sorted({int(i) for i in request.form.getlist("petugas") if i.isdigit()})
+    ids = sorted({pengaturan_spt.angka_id(i) for i in request.form.getlist("petugas")})
     nama = pengaturan_spt.hapus_petugas(*ids)
     if nama:
         log_proses.catat("buat_spt", "Hapus petugas", detail=", ".join(nama)[:300])
@@ -740,8 +746,7 @@ def templat_pegawai_os():
 @bp.route("/pengaturan/pegawai-os/hapus", methods=["POST"])
 def hapus_pegawai_os_terpilih():
     _pegawai_os_tersedia()
-    return _hapus_pegawai_os(*sorted({int(i) for i in request.form.getlist("pegawai")
-                                      if i.isascii() and i.isdigit() and len(i) < 10}))
+    return _hapus_pegawai_os(*sorted({pengaturan_spt.angka_id(i) for i in request.form.getlist("pegawai")}))
 
 
 @bp.route("/pengaturan/pegawai-os/<int:pegawai_id>", methods=["POST"])

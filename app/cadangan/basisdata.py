@@ -15,7 +15,7 @@ import sqlite3
 from functools import lru_cache
 from pathlib import Path
 
-from ..db import KOLOM_SUSULAN, SKEMA
+from .. import skema
 
 KOLOM_JALUR = {"log_proses": ("lokasi",), "spt_batch": ("folder",), "gabung_hasil": ("folder",)}
 PENANDA = "{instance}"
@@ -137,15 +137,10 @@ def ringkas_skema(koneksi):
 
 @lru_cache(maxsize=1)
 def skema_dikenal():
-    """Skema yang dikenal kode ini: SKEMA + KOLOM_SUSULAN, dibangun di database memori."""
+    """Skema yang dikenal kode ini (inti/skema/), dibangun di database memori."""
     koneksi = sqlite3.connect(":memory:")
     try:
-        koneksi.executescript(SKEMA)
-        for tabel, kolom in KOLOM_SUSULAN.items():
-            ada = {b[1] for b in koneksi.execute(f"PRAGMA table_info({tabel})")}
-            for nama, tipe in kolom.items():
-                if nama not in ada:
-                    koneksi.execute(f"ALTER TABLE {tabel} ADD COLUMN {nama} {tipe}")
+        skema.terapkan(koneksi)
         return {t: frozenset(k) for t, k in ringkas_skema(koneksi).items()}
     finally:
         koneksi.close()
@@ -164,8 +159,8 @@ def validasi_db(jalur):
     """Periksa database cadangan. Melempar GalatBasisData; mengembalikan hitungan baris bila lolos.
 
     Ditolak: integrity_check gagal, pelanggaran foreign key, trigger, view, tabel virtual, tabel/kolom yang tidak
-    dikenal kode ini (termasuk skema yang lebih baru). Skema yang lebih LAMA (kolom susulan belum ada) diterima;
-    kolom itu ditambahkan otomatis oleh db.siapkan_db saat aplikasi dinyalakan."""
+    dikenal kode ini (termasuk skema yang lebih baru). Skema yang lebih LAMA diterima; kekurangannya dilengkapi otomatis saat
+    aplikasi dinyalakan. Database yang mengaku berskema terbaru tetapi tidak lengkap ditolak: tidak akan ada yang melengkapinya."""
     try:
         koneksi = buka_baca_saja(jalur)
     except sqlite3.Error:
@@ -177,6 +172,7 @@ def validasi_db(jalur):
             if koneksi.execute("PRAGMA foreign_key_check").fetchall():
                 raise GalatBasisData("Database cadangan berisi rujukan antar-tabel yang rusak.")
             objek = koneksi.execute("SELECT type, name, tbl_name, sql FROM sqlite_master").fetchall()
+            versi = skema.versi(koneksi)
         except sqlite3.DatabaseError:
             raise GalatBasisData("Database cadangan rusak atau bukan database SQLite.")
         dikenal = skema_dikenal()
@@ -200,6 +196,12 @@ def validasi_db(jalur):
             if asing:
                 raise GalatBasisData(f"Database cadangan dibuat oleh versi aplikasi yang lebih baru "
                                      f"(kolom {nama}.{sorted(asing)[0]} tidak dikenal).")
+        if versi > skema.versi_terbaru():
+            raise GalatBasisData("Database cadangan dibuat oleh versi aplikasi yang lebih baru.")
+        if versi == skema.versi_terbaru():
+            punya = ringkas_skema(koneksi)
+            if any(kolom - set(punya.get(t, ())) for t, kolom in dikenal.items()):
+                raise GalatBasisData("Database cadangan tidak lengkap.")
         return hitung_baris(koneksi)
     finally:
         koneksi.close()

@@ -8,13 +8,15 @@ Kedua server mendapat salinan data fiktif yang SAMA (data_uji.py) lalu menerima 
 2. setiap akun (juga tanpa masuk) membuka SEMUA alamat yang ditemukan akun mana pun -> hak akses ikut dibandingkan;
 3. alamat ganjil dan kiriman tidak sah (tanpa CSRF, sandi salah);
 4. alur kerja sungguhan: simpan, unggah (sampai 188 MB), progres, Word, unduh, cetak, gabung PDF (alir.py; lewati dengan --tanpa-alir);
-   sandi sementara, ganti sandi, keluar, akun nonaktif (selalu).
+   sandi sementara, ganti sandi, keluar, akun nonaktif (selalu);
+5. semua formulir Pengaturan & Pengguna, termasuk isian acak; isi database kedua sisi dibandingkan setelah setiap kiriman.
 Yang dibandingkan: kode status, header penting, sifat cookie, dan isi. Nilai yang memang acak (CSRF, nonce) disamakan dulu.
 Keluar dengan kode 1 bila ada perbedaan. Hanya pustaka bawaan Python."""
 import argparse
 import http.client
 import io
 import json
+import os
 import re
 import shlex
 import shutil
@@ -261,7 +263,7 @@ def main():
     ap.add_argument("--b", default=python, help="perintah server yang diuji")
     ap.add_argument("--port", type=int, default=5180)
     ap.add_argument("--tanpa-alir", action="store_true", help="lewati alur unggah/unduh/cetak (lebih cepat)")
-    ap.add_argument("--bagian", default="telusur,cari,inti,alir,akun", help="kerjakan sebagian saja, agar bisa dibagi ke beberapa proses")
+    ap.add_argument("--bagian", default="telusur,cari,inti,alir,akun,atur", help="kerjakan sebagian saja, agar bisa dibagi ke beberapa proses")
     opsi = ap.parse_args()
     bagian = set(opsi.bagian.split(",")) - ({"alir"} if opsi.tanpa_alir else set())
 
@@ -301,6 +303,8 @@ def main():
         if "inti" in bagian:
             for nama in ("dokpimuji", "kosonguji"):
                 alir.sematan(p, p.masuk(nama), nama)
+        if "atur" in bagian:
+            alir.atur(p, (kerja / "a", kerja / "b"), server=bool(os.environ.get("SUPERAPP_SERVER")))
         if "akun" in bagian:
             alir.akun(p, SANDI)
             for _ in range(6):                                                     # pembatas percobaan -> 429

@@ -1,7 +1,7 @@
 # Rencana backend Go + Python
 
-Status: **disetujui 2027-01-01; Tahap 0 selesai; Tahap 1 dan 2 selesai di Ubuntu, belum dicoba di Windows**. Go sudah menjadi
-pintu masuk serta mengurus login dan hak akses; halaman lain masih dikerjakan Python.
+Status: **disetujui 2027-01-01; Tahap 0 sampai 4 selesai**. Pengguna menyatakan sudah menguji hasil Tahap 1 sampai 3 (2027-01-01);
+Tahap 4 baru diperiksa di Ubuntu. Pada tanggal yang sama pengguna menyetujui Tahap 5 dan 6 dijalankan berurutan tanpa menunggu lagi.
 Titik kembali: branch `main-python` (commit `d335b16`) = keadaan terakhir saat seluruh backend masih Python.
 
 ## Keputusan pengguna
@@ -100,7 +100,6 @@ dari kode itu, sehingga salah nama kolom ketahuan saat program dibangun dan isia
 | `github.com/go-jet/jet/v2` | Menyusun query tanpa SQL mentah |
 | `golang.org/x/crypto` | Membaca hash sandi yang ada (scrypt) |
 | `github.com/mitsuhiko/minijinja/minijinja-go/v2` | Memakai templat Jinja yang sama dari Go |
-| `github.com/pressly/goose/v3` | Migrasi database (Tahap 4) |
 
 Rute, proxy, dan JSON memakai pustaka bawaan Go.
 
@@ -213,6 +212,26 @@ tidak terasa. Dengan data sebanyak itu Beranda dan Arsip kira-kira sama cepat di
 
 **Belum terbukti**: Windows (sama seperti Tahap 1 dan 2).
 
+## Hasil Tahap 4 (2027-01-01)
+**Skema database milik Go**: berkas bernomor di `inti/skema/`, diterapkan sebelum Python dinyalakan, masing-masing dalam satu transaksi. Mengubah skema =
+menambah `0002_....sql`, lalu membuat ulang kode tabel (`go -C inti run ./alat/tabel`).
+- **Berubah dari rencana: tanpa goose.** Nomor versi dicatat SQLite sendiri (`PRAGMA user_version`). goose menambah tabel ke database, sehingga cadangan baru akan
+  ditolak versi aplikasi sebelumnya, dan Python tidak bisa menjalankannya sendiri saat dipakai tanpa Go.
+- `app/skema.py` menerapkan berkas yang SAMA untuk perintah terminal, uji, dan `python run.py`. Isinya ada di satu tempat; hanya cara menerapkannya yang ada di dua bahasa.
+- Database dan cadangan lama (versi 0) dilengkapi otomatis. Database dari aplikasi yang lebih baru ditolak tanpa diubah.
+
+**Dikerjakan Go sendiri**: seluruh halaman dan formulir Pengaturan (Arsip Lembur, Cari berita, tokoh, petugas, penandatangan, pegawai OS) dan Pengguna. Setiap kiriman adalah
+satu transaksi: pemeriksaan, perubahan, dan catatan Log tersimpan bersama atau tidak sama sekali. Dua Admin yang saling menurunkan pada saat yang sama selalu menyisakan satu.
+
+**Tetap di Python**: impor Excel petugas & pegawai OS beserta templatnya (pembaca Excel), Email masukan (bagian dari fitur beta), halaman Akun dan foto profil (pengolah gambar),
+Cadangan (sesuai rencana).
+
+**Pemeriksaan di Ubuntu**: pembanding mendapat bagian `atur`: ±440 kiriman formulir (benar, salah, tanpa hak, tanpa token, isian acak dan berbahaya), dan **isi 11 tabel dibandingkan
+setelah setiap kiriman**. Semuanya `SAMA`, juga di mode server. Pembakuan nama, pencocokan nama mirip, tugas, templat URL, dan akun Instagram diuji dengan 4.000 masukan acak masing-masing.
+Yang sengaja diubah di kedua sisi: id dengan angka aksara lain tidak lagi dikenali, dan halaman 400 tanpa keterangan kini berbahasa Indonesia.
+
+**Belum terbukti**: Windows untuk Tahap 4.
+
 ## Risiko yang sudah terlihat
 - **Templat.** MiniJinja untuk Go masih alpha. Bila ada halaman yang tidak bisa disamakan, halaman itu tetap dirangkai Python.
 - **Dua proses menulis satu SQLite.** Aman dengan WAL, tetapi hanya satu penulis pada satu waktu: transaksi pendek dan batas tunggu wajib di
@@ -234,3 +253,5 @@ tidak terasa. Dengan data sebanyak itu Beranda dan Arsip kira-kira sama cepat di
 | 2027-01-01 | Tahap 1: program `inti/` selesai dan lulus di Ubuntu; menunggu percobaan di Windows |
 | 2027-01-01 | Tahap 2: login, keamanan, dan hak akses di Go selesai dan lulus di Ubuntu; Windows belum dicoba |
 | 2027-01-01 | Tahap 3: halaman inti (Beranda, Alat, Arsip, Cari, Log, Panduan) di Go selesai dan lulus di Ubuntu; Windows belum dicoba |
+| 2027-01-01 | Pengguna menyatakan sudah menguji Tahap 1 sampai 3; Tahap 4 (skema, Pengaturan, Pengguna) selesai dan lulus di Ubuntu |
+| 2027-01-01 | Pengguna menyetujui Tahap 5 dan 6 dijalankan berurutan |

@@ -290,6 +290,7 @@ class UjiWeb(DasarWeb):
     def test_tabel_versi_pertama(self):
         """Tabel pegawai_os yang hanya berkolom nama mendapat kolom baru tanpa kehilangan isi."""
         self.isi_daftar("Andi Contoh")
+        self.sql("PRAGMA user_version = 0")      # dari sebelum skema bernomor
         for k in ("bagian", "uraian", "jabatan"):
             self.sql(f"ALTER TABLE pegawai_os DROP COLUMN {k}")
         create_app({"TESTING": True}, instance_path=self.app.instance_path)

@@ -14,6 +14,9 @@ from werkzeug.routing import IntegerConverter, ValidationError
 from .modules_registry import NAMA_APLIKASI, tersedia
 
 
+PESAN_NILAI = "Ada nilai yang tidak valid pada permintaan ini. Muat ulang halaman lalu coba lagi."
+
+
 class IntTerbatas(IntegerConverter):
     """Konverter <int:...> yang menolak bilangan di luar jangkauan INTEGER SQLite (64-bit). Tanpa ini, id
     raksasa di jalur URL diteruskan ke basis data dan memicu OverflowError (Error 500); di sini -> 404."""
@@ -193,6 +196,7 @@ def create_app(konfigurasi=None, instance_path=None):
         judul = {404: "Halaman tidak ditemukan", 400: "Permintaan tidak valid", 403: "Khusus Admin",
                  405: "Metode tidak diizinkan", 413: "Berkas terlalu besar"}.get(e.code, e.name)
         pesan = {404: "Alamat yang Anda buka tidak tersedia, atau modul tersebut belum terdaftar.",
+                 400: PESAN_NILAI if e.description == type(e).description else e.description,
                  403: "Halaman ini hanya bisa dibuka akun Admin.",
                  413: "Ukuran unggahan melebihi batas (berkas SPT maks. 25 MB, foto maks. 15 MB per berkas, "
                       "PDF untuk digabung maks. 200 MB per penggabungan)."
@@ -212,7 +216,7 @@ def create_app(konfigurasi=None, instance_path=None):
         app.logger.warning("Nilai permintaan tidak valid (%s): %s", type(e).__name__, e)
         judul = {404: "Halaman tidak ditemukan", 400: "Permintaan tidak valid"}[kode]
         pesan = {404: "Alamat yang Anda buka tidak tersedia.",
-                 400: "Ada nilai yang tidak valid pada permintaan ini. Muat ulang halaman lalu coba lagi."}[kode]
+                 400: PESAN_NILAI}[kode]
         return render_template("galat.html", kode=kode, judul=judul, pesan=pesan), kode
 
     # Bila dinyalakan program inti Go: hanya melayani permintaan dari program itu (app/di_belakang.py)

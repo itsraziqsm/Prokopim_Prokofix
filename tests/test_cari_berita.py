@@ -173,6 +173,7 @@ class UjiSeed(DasarWeb):
 
     def test_database_lama_tanpa_tabel(self):
         """Database versi lama (mis. hasil pemulihan cadangan lama): tabel & kolom dibuat, data awal diisi."""
+        self.sql("PRAGMA user_version = 0")      # dari sebelum skema bernomor
         self.sql("DROP TABLE sumber_cari")
         self.sql("DROP TABLE pengaturan")
         self.sql("ALTER TABLE liputan DROP COLUMN tautan_sumber")
@@ -615,6 +616,7 @@ class UjiCadangan(DasarCadangan):
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d, d:
             d.execute("INSERT INTO liputan (pengguna_id, tanggal, tokoh, kegiatan, judul, isi) "
                       "VALUES (1, '2026-10-13', 'Wali', 'Rapat', 'Lama', 'Isi')")
+            d.execute("PRAGMA user_version = 0")      # dari sebelum skema bernomor
             d.execute("DROP TABLE sumber_cari")
             d.execute("DROP TABLE pengaturan")
             d.execute("ALTER TABLE liputan DROP COLUMN tautan_sumber")

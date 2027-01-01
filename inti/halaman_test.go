@@ -29,6 +29,13 @@ func TestSamaDenganPython(t *testing.T) {
 	if err := json.Unmarshal(b, &kasus); err != nil {
 		t.Fatal(err)
 	}
+	kat := &katalog{}
+	if b, err = os.ReadFile(os.Getenv("KATALOG_PYTHON")); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, kat); err != nil {
+		t.Fatal(err)
+	}
 	kini := time.Date(2026, 12, 1, 10, 0, 0, 0, time.Local)
 	fungsi := map[string]func(a []string) any{
 		"urai": func(a []string) any {
@@ -50,6 +57,26 @@ func TestSamaDenganPython(t *testing.T) {
 			return []any{waktuSingkat(a[0], kini), tanggalISO(a[0], "-"), rentangTanggal(a[1], a[2])}
 		},
 		"inisial": func(a []string) any { return inisial(a[0]) },
+		"nama":    func(a []string) any { return []any{kat.namaRapi(a[0]), normalNama(a[0])} },
+		"tugas":   func(a []string) any { return []any{rapikanTugas(a[0]), rapikanJabatan(a[0])} },
+		"mirip": func(a []string) any {
+			if i := mirip(a[0], a[1:]); i >= 0 {
+				return a[1+i]
+			}
+			return nil
+		},
+		"sumber": func(a []string) any {
+			h := []any{}
+			for _, f := range []func() (string, string){func() (string, string) { return kat.periksaTemplat(a[0]) },
+				func() (string, string) { return normalkanAkunIg(a[1]) }, func() (string, string) { return normalkanPenanda(a[2]) }} {
+				nilai, galat := f()
+				if galat != "" {
+					nilai = "! " + galat
+				}
+				h = append(h, nilai)
+			}
+			return h
+		},
 	}
 	salah := 0
 	for _, k := range kasus {

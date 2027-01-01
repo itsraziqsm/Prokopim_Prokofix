@@ -31,6 +31,8 @@ func UseSchema(schema string) {
 	Opd = Opd.FromSchema(schema)
 	OpdKontak = OpdKontak.FromSchema(schema)
 	OpdPertanyaan = OpdPertanyaan.FromSchema(schema)
+	PegawaiOS = PegawaiOS.FromSchema(schema)
+	Pengaturan = Pengaturan.FromSchema(schema)
 	Pengguna = Pengguna.FromSchema(schema)
 	PresensiBerkas = PresensiBerkas.FromSchema(schema)
 	PresensiPaket = PresensiPaket.FromSchema(schema)
@@ -38,6 +40,9 @@ func UseSchema(schema string) {
 	Spt = Spt.FromSchema(schema)
 	SptBatch = SptBatch.FromSchema(schema)
 	SptBuat = SptBuat.FromSchema(schema)
+	SptPenandatangan = SptPenandatangan.FromSchema(schema)
 	SptPetugas = SptPetugas.FromSchema(schema)
+	SumberCari = SumberCari.FromSchema(schema)
 	SuratDisposisi = SuratDisposisi.FromSchema(schema)
+	Tokoh = Tokoh.FromSchema(schema)
 }

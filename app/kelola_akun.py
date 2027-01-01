@@ -33,19 +33,25 @@ def _daftar():
         "FROM pengguna ORDER BY aktif DESC, nama_lengkap COLLATE NOCASE").fetchall()
 
 
-def _akses_semua():
-    """{pengguna_id: {(modul, tim), ...}} akses tambahan semua akun (satu query)."""
-    hasil = {}
-    for b in ambil_db().execute("SELECT pengguna_id, modul, tim FROM akses_tambahan"):
-        hasil.setdefault(b["pengguna_id"], set()).add((b["modul"], b["tim"]))
+def _akun_templat():
+    """Semua akun beserta fitur dan akses tambahannya (masing-masing satu query)."""
+    fitur_akun, tambahan = fitur.milik_semua(), {}
+    for b in ambil_db().execute("SELECT pengguna_id, modul, tim FROM akses_tambahan ORDER BY modul, tim"):
+        if b["modul"] in akses.MODUL_TIM:
+            tambahan.setdefault(b["pengguna_id"], []).append((b["modul"], b["tim"]))
+    hasil = []
+    for a in _daftar():
+        milik, lain = fitur_akun.get(a["id"], ()), tambahan.get(a["id"], [])
+        hasil.append({**dict(a), "fitur": list(milik), "nama_fitur": ", ".join(m["nama"] for k in kelompok_alat() for m in k["modul"] if m["id"] in milik),
+                      "tambahan": [f"{m}:{t}" for m, t in lain],
+                      "nama_tambahan": "; ".join(f"{akses.MODUL_TIM[m]} – Tim {peran.label(t)}" for m, t in lain)})
     return hasil
 
 
 def _halaman(galat=None, isian=None, status_kode=200):
     return render_template("pengaturan/pengguna.html", judul_sub="Pengguna", bagian_sub="pengguna",
-                           pengguna=_daftar(), pilihan_peran=list(peran.PERAN.items()),
-                           akses_tambahan=_akses_semua(), modul_tim=akses.MODUL_TIM,
-                           fitur_akun=fitur.milik_semua(), kelompok_fitur=kelompok_alat(),
+                           pengguna=_akun_templat(), pilihan_peran=list(peran.PERAN.items()),
+                           modul_tim=list(akses.MODUL_TIM.items()), kelompok_fitur=kelompok_alat(),
                            galat=galat or {}, isian=isian or {}), status_kode
 
 

@@ -281,6 +281,7 @@ class UjiCadanganTokoh(DasarCadangan):
     def test_cadangan_lama_tanpa_tabel_tokoh(self):
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d, d:
             d.execute("INSERT INTO liputan (pengguna_id, tanggal, tokoh, judul) VALUES (1, '2026-10-13', 'Wali', 'J')")
+            d.execute("PRAGMA user_version = 0")      # dari sebelum skema bernomor
             d.execute("DROP TABLE tokoh")
             d.execute("DELETE FROM pengaturan WHERE nama = ?", (tk.PENGATURAN_SUDAH_DIISI,))
         self.siapkan_sandi()

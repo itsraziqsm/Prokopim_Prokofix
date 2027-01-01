@@ -21,9 +21,9 @@ Keadaan terakhir saat SELURUH backend masih Python (Flask + SQLite), semua uji l
 
 Arah berikutnya (keputusan pengguna): **Go = backend inti**, **Python = pembuat dokumen & modul yang sudah ada**, bertahap, tampilan tetap,
 SQLite. Acuan tunggal: **`docs/rencana-go.md`** (tahapan, keamanan, database, catatan kemajuan; perbarui setiap ada perubahan).
-Rancangan DISETUJUI; Tahap 0 selesai; Tahap 1 (Go sebagai pintu masuk, folder `inti/`), Tahap 2 (login & hak akses), dan Tahap 3 (halaman inti) selesai di Ubuntu, belum dicoba di Windows.
+Rancangan DISETUJUI; Tahap 0–4 selesai (pintu masuk, login & hak akses, halaman inti, Pengaturan + Pengguna + skema database). Pengguna menyatakan sudah menguji Tahap 1–3; Tahap 4 baru diperiksa di Ubuntu. Tahap 5 dan 6 sudah disetujui.
 **Aturan login/CSRF/pembatas/sandi/hak fitur kini ada di DUA tempat** (`inti/` dan `app/auth.py`, `keamanan.py`, `fitur.py`): ubah keduanya; begitu juga Cari (`app/cari`, `penyedia_cari.py` <-> `kueri.go`, `cari.go`),
-berkas Arsip (`app/berkas.py` <-> `berkas.go`), hak lihat data (`app/akses.py` <-> `hak.go`), dan rute halaman inti di `app/routes.py` <-> `halaman.go`. Tahap berikutnya dimulai HANYA setelah pengguna menyetujuinya, satu per satu. Kode Go: tanpa Prisma,
+berkas Arsip (`app/berkas.py` <-> `berkas.go`), hak lihat data (`app/akses.py` <-> `hak.go`), rute halaman inti di `app/routes.py` <-> `halaman.go`, Pengaturan (`app/routes.py`, `tokoh.py`, `cari_berita.py`, `buat_spt/pengaturan.py`, `pegawai.py` <-> `atur.go`, `daftar_nama.go`), Pengguna (`app/kelola_akun.py` <-> `akun.go`), dan pembakuan nama (`app/nama.py` <-> `nama.go`). Tahap berikutnya dimulai HANYA setelah pengguna menyetujuinya, satu per satu. Kode Go: tanpa Prisma,
 usahakan tanpa raw query (go-jet), templat Jinja yang sama lewat MiniJinja.
 
 ## Pengguna & gaya kerja
@@ -92,6 +92,10 @@ inti/                          PROGRAM INTI GO (docs/rencana-go.md): main.go (be
                                [url_for], tutorial dll. DIKIRIM Python, tidak disalin), hak.go, berkas.go, cari.go + kueri.go (penyedia Cari baru = tulis juga di sini),
                                jawaban.go (= pengurai.teks_polos), waktu.go. Templat bersama: TANPA metode Python pada string/dict (.get, .split, .startswith) ->
                                filter/fungsi yang ada di kedua sisi (|inisial, di_alamat(), |default); filter/fungsi baru -> templat.go juga
+                               Tahap 4: skema/ (SKEMA DATABASE bernomor: 0001_dasar.sql, ...; lihat "Mengubah skema"), atur.go (halaman & formulir Pengaturan; formulir baru = daftarkan di
+                               cariFormulirAtur), daftar_nama.go (tokoh, petugas, penandatangan, pegawai OS), akun.go (Pengguna), nama.go (nama_rapi, normal, mirip, templat URL), data_atur.go
+                               (query-nya; satu kiriman = satu transaksi lewat g.perbarui). Templat bertingkat: impor makro DI DALAM blok
+app/skema.py                   menerapkan inti/skema/*.sql bila dijalankan tanpa Go (python run.py, perintah terminal, uji); versi = PRAGMA user_version
 app/di_belakang.py             sisi Python-nya: Pintu (WSGI: tanpa X-Inti-Kunci = 403; X-Inti-Alamat -> REMOTE_ADDR, keputusan gerbang -> environ inti.*; /__inti/siap =
                                setelan + daftar alat untuk Go; POST masuk/siapkan/keluar/akun = 404 karena milik Go), python -m app.di_belakang (hanya
                                dijalankan Go). Tanpa SUPERAPP_KUNCI_INTI tidak melakukan apa-apa: python run.py = saklar kembali
@@ -181,7 +185,7 @@ alat_dev/panduan/              ALAT PENGEMBANGAN (bukan bagian aplikasi; TIDAK d
                                Rekam ulang bila tampilan berubah; hasil MP4 yang di-commit
 alat_dev/pembanding/           ALAT PENGEMBANGAN: banding.py mengirim ±3.500 permintaan yang sama ke DUA server (A = Python, B = penggantinya; 4 akun +
                                tanpa masuk; data fiktif data_uji.py; alur unggah/cetak/unduh & akun alir.py) dan melaporkan beda status/header/cookie/isi. WAJIB `SAMA` sebelum bagian
-                               mana pun pindah ke Go (juga dengan SUPERAPP_SERVER=1; --bagian telusur|cari|inti|alir|akun = jalankan sebagian, bisa serentak di port berbeda); tabel/kolom baru -> tambah isinya di data_uji.py
+                               mana pun pindah ke Go (juga dengan SUPERAPP_SERVER=1; --bagian telusur|cari|inti|alir|akun|atur [formulir Pengaturan + isi database] = jalankan sebagian, bisa serentak di port berbeda); tabel/kolom baru -> tambah isinya di data_uji.py
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
                                Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Presensi, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
                                (_KOLOM; dibungkus _sumber() agar nama kolom sama walau hanya satu alat) -> UNION ALL. daftar(uid,
@@ -244,7 +248,7 @@ app/fitur.py                   HAK FITUR PER AKUN: tabel akses_fitur (pengguna_i
                                WAJIB diisi penyedia baru); templat: boleh_fitur(id) untuk tautan LINTAS alat. Data tidak dihapus saat dicabut.
                                Uji: UjiFitur di test_multi_akun; pengguna biasa di uji lain -> beri_semua_fitur()/jadikan_pengguna_biasa()
 app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM. DATA TIM (Arsip Lembur + foto, Materi Podcast):
-                               kolom tim (KOLOM_SUSULAN, bawaan 'admin' = data lama) = tim_pembuat(pengguna_id) saat dibuat (dibaca
+                               kolom tim (bawaan 'admin' = data lama) = tim_pembuat(pengguna_id) saat dibuat (dibaca
                                dari DB, aman di thread); syarat_tim(kolom, modul, tim) -> (sql, param) / boleh_tim(baris); tim lain =
                                404. DATA PRIBADI (Buat SPT, Daftar Hadir, Pemecah SPT, Boarding Pass, Presensi, Gabungkan PDF): syarat_milik(kolom,
                                uid) -> pembuat saja. ADMIN MELIHAT & MENGUBAH SEMUA (kecuali Histori berkas Beranda = buatan
@@ -253,7 +257,7 @@ app/akses.py                   HAK LIHAT DATA (multi akun tahap 2). PERAN = TIM.
                                TABEL_UTAMA) -> tim_terlihat(modul) = tim sendiri + tambahan (lihat & ubah seperti anggota; disimpan
                                per permintaan di g); SELALU kirim modul ke syarat_tim (berkas._syarat_lihat per alat). Admin mengatur di
                                Pengguna (aksi=akses, centang akses_<uid>="modul:tim"; akun Admin ditolak). pilihan_tim_lihat(modul) =
-                               saringan ?tim= & "Tim X" di daftar, tampil bila > 1 tim (juga bukan Admin). JEJAK (tahap 3): kolom diubah_oleh (KOLOM_SUSULAN) di liputan, materi_podcast, spt_buat, boarding_pass diisi akses.pengubah() di SETIAP UPDATE yang memajukan diubah (COALESCE: thread/CLI tanpa pengguna tidak menghapusnya; simpan Lembur tanpa perubahan tidak mengubahnya); makro jejak(r) di ui.html + filter |nama_pengguna (akses.nama_pengguna, semua nama dimuat sekali per permintaan) = "Dibuat oleh X · waktu" + "Diubah terakhir oleh Y · waktu" (data lama tanpa nama); Pemecah SPT & Gabungkan PDF: "oleh X". Admin: saringan ?tim= di /liputan & /data/materi, "Pindahkan ke tim…"
+                               saringan ?tim= & "Tim X" di daftar, tampil bila > 1 tim (juga bukan Admin). JEJAK (tahap 3): kolom diubah_oleh di liputan, materi_podcast, spt_buat, boarding_pass diisi akses.pengubah() di SETIAP UPDATE yang memajukan diubah (COALESCE: thread/CLI tanpa pengguna tidak menghapusnya; simpan Lembur tanpa perubahan tidak mengubahnya); makro jejak(r) di ui.html + filter |nama_pengguna (akses.nama_pengguna, semua nama dimuat sekali per permintaan) = "Dibuat oleh X · waktu" + "Diubah terakhir oleh Y · waktu" (data lama tanpa nama); Pemecah SPT & Gabungkan PDF: "oleh X". Admin: saringan ?tim= di /liputan & /data/materi, "Pindahkan ke tim…"
                                (POST /liputan/pindah-tim [id=.., tim_tujuan, kembali=detail] dari daftar & panel kegiatan; POST
                                /data/materi/<id>/pindah-tim), keterangan "Tim X" di daftar. Materi: before_request blueprint
                                memeriksa setiap rute ber-<materi_id>. Pemilih SPT Lembur = daftar_spt(per_tim=True) (SPT buatan
@@ -264,10 +268,10 @@ app/kelola_akun.py             blueprint "kelola_akun" /pengaturan/pengguna (bef
                                PERNAH dihapus (ON DELETE CASCADE data) -> nonaktifkan. Admin tidak bisa menurunkan/menonaktifkan diri
                                sendiri & minimal satu Admin aktif. Templat pengaturan/pengguna.html; TAB_SUB "pengguna": "sistem"
 app/keamanan.py                CSRF (csrf_field)
-app/db.py                      koneksi SQLite per request (journal WAL + synchronous NORMAL; -wal/-shm jangan dihapus) + SKEMA (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
+app/db.py                      koneksi SQLite per request (journal WAL + synchronous NORMAL; -wal/-shm jangan dihapus) ; tabel di inti/skema/ (pengguna, log_proses, spt_batch [jenis pecah|buat], spt,
                                liputan, liputan_foto, materi_podcast, materi_instansi, materi_pertanyaan, sumber_cari, tokoh
                                [sebutan], spt_petugas, spt_penandatangan, spt_buat, pengguna [peran, aktif, wajib_ganti_sandi
-                               + tanggal_lahir + foto + foto_posisi lewat KOLOM_SUSULAN; data lama -> peran 'admin'], liputan.tim & materi_podcast.tim [KOLOM_SUSULAN], alat_sematan & alat_kunjungan
+                               + tanggal_lahir + foto + foto_posisi ; data lama -> peran 'admin'], liputan.tim & materi_podcast.tim, alat_sematan & alat_kunjungan
                                [per pengguna; ikut Cadangan], pengaturan [nama/nilai;
                                JANGAN menamai kolom "kunci" — dijaga uji Cadangan]); ambil_pengaturan()/simpan_pengaturan();
                                PRAGMA foreign_keys=ON di setiap koneksi
@@ -335,7 +339,7 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  (Teks), tampilan sama dengan Excel "Daftar Petugas" (No|Nama|NIP|Pangkat|Jabatan|Uraian Tugas 1-2,
                                  judul biru tua, garis tipis, beku C2, saringan). FORMAT ACUAN = daftar absensi Bagian Prokopim (berisi nama/NIP asli, TIDAK di-commit;
                                  uji memakai salinan fiktif tests/test_impor_petugas.py BARIS_ABSENSI)
-  pengaturan.py                  spt_petugas (nama UNIK bentuk normal = tokoh.normal; jabatan wajib; pangkat opsional [KOLOM_SUSULAN;
+  pengaturan.py                  spt_petugas (nama UNIK bentuk normal = tokoh.normal; jabatan wajib; pangkat opsional [
                                  belum dicetak di SPT]; uraian = BEBERAPA TUGAS satu per baris [formulir: satu isian per tugas
                                  name "tugas_pt_<id|baru>" berulang + "Tambah tugas" (app.js bagian 33); rapikan_tugas, maks. TUGAS_MAKS 10,
                                  kembar dibuang; daftar_tugas()], tugas_bawaan() = baris pertama untuk formulir SPT [data_untuk_formulir() juga
@@ -351,7 +355,7 @@ app/modul/buat_spt/            Fitur "Buat SPT" (kelompok Lembur) — blueprint 
                                  dengan SPT lain. hapus() lewat pemecah_spt.hapus_batch (liputan.spt_id -> NULL).
                                  DAFTAR HADIR LEMBUR = dokumen kedua dari isian SPT yang sama (centang daftar_hadir di Keluaran):
                                  "<nomor> - Daftar Hadir.docx|pdf" di folder batch yang sama (ikut diganti/dihapus bersama SPT),
-                                 kolom spt_buat daftar_hadir/pptk_id/pptk (JSON salinan)/hadir_docx/hadir_pdf (KOLOM_SUSULAN);
+                                 kolom spt_buat daftar_hadir/pptk_id/pptk (JSON salinan)/hadir_docx/hadir_pdf;
                                  kiri "Mengetahui," = penandatangan SPT, kanan = PPTK (dipilih dari daftar penandatangan; wajib bila
                                  dicentang; bawaan = pptk_terakhir()); pangkat petugas disalin ke JSON petugas (SPT lama: dari
                                  spt_petugas). jalur_templat_hadir() membuat templat bila belum ada
@@ -390,7 +394,7 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  sumber" (penanda_sumber, bawaan "prokopim", boleh kosong). periksa_templat(): http/https + nama
                                  situs tertulis, tanpa spasi, hanya PENANDA {kata_kunci} {tokoh} {kegiatan} {judul}
                                  {tanggal_dmy} (29/11/2026) {tanggal} (29 November 2026) {tanggal_iso} {penanda} {akun_ig}.
-                                 Kolom sumber_cari.centang_bawaan (KOLOM_SUSULAN) = chip dicentang bawaan di formulir (atur di
+                                 Kolom sumber_cari.centang_bawaan = chip dicentang bawaan di formulir (atur di
                                  "Ubah"/"Tambah sumber"; lencana "Dicentang bawaan"). isi_awal() = SUMBER_AWAL (5: Instagram
                                  profil, Google Web [satu-satunya yang dicentang bawaan], Google AI udm=50 tanggal angka &
                                  huruf, Google Gambar) SEKALI (tanda "sumber_cari_awal_3"; juga setelah memulihkan cadangan
@@ -640,7 +644,7 @@ app/modul/protokol/            INDUK "Protokol" (id protokol) = judul kelompok d
                                    (app/buka_dokumen.py, salinan jenis="bp"), POST /hapus (surat=<id>).
                                    Kolom paralel pj_nama/pj_tanggal/pj_rute/pj_kelas/pj_tiket (nama lewat nama_rapi), maks. 100
                                    baris; tujuan bawaan "General Manager PT. Garuda Indonesia", maskapai bawaan "Garuda Indonesia"
-                                   (kolom boarding_pass.maskapai, juga di KOLOM_SUSULAN; datalist lewat layanan.terpakai())
+                                   (kolom boarding_pass.maskapai; datalist lewat layanan.terpakai())
     penyedia_cari.py               Cari global (milik sendiri; nomor, tujuan, isi tabel, tanggal surat) → /<id>#hasil
 app/templates/protokol/boarding_pass/ index (riwayat: centang + Hapus terpilih, Word/PDF, Duplikat), form (kiri: Surat [nomor,
                                tanggal, tujuan, maskapai], Penerbangan [data-editor-penerbangan]; kanan: Keluaran [toggle Ukuran kertas
@@ -908,6 +912,7 @@ tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fikti
                                + "Ambil dari daftar petugas" di Penandatangan
 tests/test_inti.py             uji program Go + Python di belakangnya (kunci, alamat asli, mati/menyala lagi, tanpa proses tertinggal; dilewati bila Go tidak
                                ada), login lewat Go (padanan test_keamanan*, sesi dua arah, kiriman serentak), kesamaan aturan Go & Python, kode tabel = skema, dan go test di inti/
+tests/test_skema.py            uji skema bernomor (database lama, gagal di tengah, serentak, lebih baru, cadangan); padanan Go: inti/skema/skema_test.go
 tests/test_pembanding.py       uji alat pembanding (nilai acak disamakan, perbedaan terlihat, data fiktif cocok dengan skema)
 tests/test_progres.py          uji progres tombol (persen & rayapan, kepemilikan token, titipan pengalihan/galat + CSP, tautan unduh wajib data-unduh)
 tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (versi berubah bila isi berubah)
@@ -988,7 +993,8 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   lalu tampilkan makro `progres(url_status, ...)` dari `ui.html`. app.js menanyakan status tiap detik, lalu memuat
   ulang halaman dengan notifikasi. Di thread tidak ada `g.pengguna`: panggil `catat(..., pengguna_id=...)`.
   Batch yang tertinggal berstatus "proses" ditandai gagal saat aplikasi dinyalakan (`db.siapkan_db`).
-  Kolom baru pada tabel lama: tambahkan ke `KOLOM_SUSULAN` di `db.py` (ALTER TABLE otomatis).
+- **Mengubah skema** (tabel/kolom baru): tambah berkas `inti/skema/<nomor berikutnya>_<nama>.sql`; berkas yang sudah dipakai JANGAN diubah. Lalu `go -C inti run ./alat/tabel`
+  (membuat ulang `inti/tabel/`), dan tabel baru didaftarkan di `cadangan/basisdata.py`. Uji yang meniru database lama: `PRAGMA user_version = 0`.
 - **Notifikasi**: server `flash(pesan, "sukses"|"info"|"galat")`; JS `window.notifikasi(pesan, jenis)`.
   Tampil pop-up kanan atas (fixed), jangan pakai alert inline untuk pesan umum. Galat per-field tetap inline (makro `field`).
 - **Breadcrumb di bilah atas**: tulis `{% block remah %}{{ breadcrumb([...]) }}{% endblock %}` (atau `kembali(...)`), BUKAN di
@@ -1159,7 +1165,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 - Pemulihan (pulihkan.py) berurutan: aplikasi mati (locking_mode=EXCLUSIVE + BEGIN EXCLUSIVE: menangkap koneksi penjaga WAL aplikasi yang menganggur; hanya membaca kunci) + kunci -> tanda -> struktur (daftar putih, tolak
   jalur absolut/../huruf drive/backslash/NUL/symlink/terenkripsi/nama ganda case-insensitive/tidak di manifest/hilang;
   batas MAKS_ENTRI, MAKS_TOTAL_BYTE, MAKS_RASIO) -> bongkar ke staging (jalur dihitung sendiri) sambil cek SHA-256 ->
-  validasi DB (trusted_schema=OFF, integrity, foreign_key_check, skema ⊆ SKEMA+KOLOM_SUSULAN, tanpa trigger/view/
+  validasi DB (trusted_schema=OFF, integrity, foreign_key_check, skema ⊆ inti/skema, tanpa trigger/view/
   virtual) -> pratinjau + ketik PULIHKAN -> cadangan otomatis "sebelum-pulihkan" -> pasang (db/data/templat; yang lama
   jadi *.lama-<stempel>, rollback bila gagal) -> sesi_token semua pengguna diputar -> cek akhir + laporan berkas hilang.
   secret_key tidak pernah diubah. Bila kunci.json belum ada (server baru), sandi cadangan yang dipakai memulihkan

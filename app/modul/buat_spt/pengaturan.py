@@ -24,6 +24,11 @@ class GalatIsian(ValueError):
         self.galat = galat
 
 
+def angka_id(teks):
+    """Id dari isian formulir; 0 (tidak pernah dipakai) bila bukan angka biasa."""
+    return int(teks) if teks.isascii() and teks.isdigit() and len(teks) <= 18 else 0
+
+
 # ---------- Petugas ----------
 def daftar_tugas(uraian):
     """Kolom uraian (satu tugas per baris) -> daftar tugas. Tugas pertama = uraian bawaan di SPT."""
@@ -253,8 +258,7 @@ def baca_penandatangan(form, akhiran=""):
         "pangkat": rapikan(form.get("pangkat" + akhiran, ""), NAMA_MAKS),
         "nip": rapikan(form.get("nip" + akhiran, ""), NIP_MAKS),
     }
-    pid = form.get("dari_petugas" + akhiran, "")
-    sumber = ambil_petugas(int(pid)) if pid.isdigit() else None
+    sumber = ambil_petugas(angka_id(form.get("dari_petugas" + akhiran, "")))
     if sumber is not None:
         for kolom in data:
             if not data[kolom]:

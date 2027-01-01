@@ -89,9 +89,10 @@ def _keterangan(app):
 def _katalog(app):
     """Isi halaman inti yang hanya ditulis di Python tetapi dirangkai Go (inti/katalog.go): daftar alat, alamat semua halaman,
     isi Panduan, dan daftar halaman untuk Cari."""
-    from . import akses, berkas, fitur, modules_registry as registry, panduan_isi, peran, routes
-    from .alamat_lama import KELOMPOK_CARI_LAMA
+    from . import akses, berkas, fitur, modules_registry as registry, nama, panduan_isi, peran, routes
+    from .alamat_lama import KELOMPOK_CARI_LAMA, TAB_PENGATURAN_LAMA
     from .cari import penyedia_inti, registri
+    from .modul.arsip_liputan import cari_berita
     from .modul.protokol.surat_disposisi import lembar
     alamat = {}
     for r in app.url_map.iter_rules():
@@ -100,6 +101,10 @@ def _katalog(app):
         return {
             "modul": registry.semua_modul(), "kelompok": registry.kelompok_alat(), "kartu": fitur.semua_id(),
             "status_label": registry.STATUS_LABEL, "buat_baru": registry.DIALOG_BUAT_BARU, "peran": peran.PERAN,
+            "urutan_peran": list(peran.PERAN), "perlu": fitur.PERLU, "modul_tim": list(akses.MODUL_TIM.items()),
+            "tab_pengaturan": list(routes.TAB_PENGATURAN.items()), "tab_lama": TAB_PENGATURAN_LAMA, "tab_sub": routes.TAB_SUB,
+            "judul_sub": {**{k: v[0] for k, v in routes.SUB_PENGATURAN.items()}, "pengguna": "Pengguna"},
+            "penanda": cari_berita.PENANDA, "gelar": nama.GELAR, "kata_kecil": sorted(nama.KATA_KECIL), "singkatan": sorted(nama.SINGKATAN),
             "alamat": alamat, "sumber_log": routes.NAMA_SUMBER_LOG,
             "remah": {k: routes.remah_pengaturan(k) for k in routes.TAB_SUB},
             "beta": bool(app.config["BETA_AKTIF"]), "buka_folder": bool(app.config.get("IZINKAN_BUKA_FOLDER", True)),

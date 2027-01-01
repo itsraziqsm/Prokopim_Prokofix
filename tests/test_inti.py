@@ -27,8 +27,11 @@ from werkzeug.test import EnvironBuilder
 from werkzeug.wrappers import Request
 
 from alat_dev.pembanding import data_uji
-from app import auth, create_app, di_belakang, fitur, keamanan, waktu
+from app import auth, create_app, di_belakang, fitur, keamanan, nama, skema, waktu
 from app.cari import kueri, registri
+from app.modul.arsip_liputan import cari_berita, tokoh
+from app.modul.buat_spt import pengaturan as pengaturan_spt, teks as teks_spt
+from app.modul.kepegawaian.absensi_os import pegawai
 from app.modul.data_podcast.materi import pengurai
 from app.modul.protokol.jadwal_kegiatan.teks import rentang
 
@@ -130,6 +133,15 @@ class UjiPintu(unittest.TestCase):
         self.assertEqual([int(x) for x in re.search(r"batasAkun: (\d+), batasIP: (\d+), jendela: (\d+) \* time.Minute", sumber).groups()],
                          [keamanan.BATAS_GAGAL_AKUN, keamanan.BATAS_GAGAL_IP, keamanan.JENDELA_DETIK // 60])
 
+    def test_batas_pengaturan_sama_dengan_python(self):
+        sumber = (AKAR / "inti" / "atur.go").read_text(encoding="utf-8")
+        batas = {n: int(x) for n, x in re.findall(r"^\t(\w+Maks)\s*= (\d+)", sumber, re.M)}
+        self.assertEqual(batas, {"namaMaks": tokoh.NAMA_MAKS, "sebutanMaks": tokoh.SEBUTAN_MAKS, "nipMaks": pengaturan_spt.NIP_MAKS, "pangkatMaks": pengaturan_spt.PANGKAT_MAKS,
+                                 "jabatanMaks": pengaturan_spt.JABATAN_MAKS, "uraianMaks": pengaturan_spt.URAIAN_MAKS, "tugasMaks": pengaturan_spt.TUGAS_MAKS,
+                                 "namaSumberMaks": cari_berita.NAMA_MAKS, "templatMaks": cari_berita.TEMPLAT_MAKS, "sumberMaks": cari_berita.SUMBER_MAKS,
+                                 "penandaMaks": cari_berita.PENANDA_MAKS})
+        self.assertEqual({pengaturan_spt.NAMA_MAKS, tokoh.NAMA_MAKS}, {batas["namaMaks"]})
+
     def test_alamat_pengirim_asli(self):
         """Pembatas percobaan masuk memakai alamat yang dilihat Go, dan header proxy tetap hanya dipercaya dari komputer ini."""
         terlihat = []
@@ -207,12 +219,37 @@ class DasarGo(unittest.TestCase):
 class UjiProgramInti(DasarGo):
     def test_kode_tabel_sesuai_skema(self):
         """inti/tabel dibuat dari skema; gagal = skema berubah, jalankan ulang inti/alat/tabel (perintahnya ada di berkas itu)."""
-        instance, tujuan = tempfile.mkdtemp(dir=self.folder), Path(tempfile.mkdtemp(dir=self.folder), "tabel")
-        create_app({"TESTING": True}, instance_path=instance)
-        subprocess.run([GO, "-C", str(AKAR / "inti"), "run", "./alat/tabel", str(Path(instance, "superapp.db")), str(tujuan)],
-                       check=True, capture_output=True)
+        tujuan = Path(tempfile.mkdtemp(dir=self.folder), "tabel")
+        subprocess.run([GO, "-C", str(AKAR / "inti"), "run", "./alat/tabel", str(tujuan)], check=True, capture_output=True)
         baru, lama = ({str(f.relative_to(x)): f.read_text(encoding="utf-8") for f in x.rglob("*.go")} for x in (tujuan, AKAR / "inti" / "tabel"))
         self.assertEqual(baru, lama)
+
+    def test_database_lama_dan_folder_lain(self):
+        """Database dari sebelum skema bernomor: hasil Go (program sungguhan) sama dengan hasil Python, isinya tetap."""
+        def lama(app):
+            with closing(sqlite3.connect(app.config["DATABASE"])) as db:
+                db.executescript("INSERT INTO tokoh (nama) VALUES ('Wali Lama'); DROP TABLE pegawai_os; ALTER TABLE liputan DROP COLUMN diubah_oleh;"
+                                 "ALTER TABLE spt_petugas DROP COLUMN pangkat; PRAGMA user_version = 0;")
+            salin = sqlite3.connect(Path(self.folder, "lama.db"))
+            with closing(sqlite3.connect(app.config["DATABASE"])) as db, closing(salin):
+                db.backup(salin)
+
+        def bentuk(jalur):
+            with closing(sqlite3.connect(jalur)) as db:
+                tabel = [b[0] for b in db.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")]
+                return ({t: db.execute(f"PRAGMA table_info({t})").fetchall() for t in tabel}, skema.versi(db),
+                        db.execute("SELECT type, name, sql FROM sqlite_master ORDER BY name").fetchall(), db.execute("SELECT nama FROM tokoh").fetchall())
+        self.nyalakan(isi=lama)
+        with closing(sqlite3.connect(Path(self.folder, "lama.db"))) as db:
+            skema.terapkan(db)
+        self.assertEqual(bentuk(Path(self.instance, "superapp.db")), bentuk(Path(self.folder, "lama.db")))
+        # Database dari aplikasi yang lebih baru tidak disentuh
+        baru = tempfile.mkdtemp(dir=self.folder)
+        with closing(sqlite3.connect(Path(baru, "superapp.db"))) as db:
+            db.execute("PRAGMA user_version = 99")
+        r = subprocess.run([self.program, "-akar", str(AKAR), "-python", sys.executable, "-instance", baru], capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("lebih baru", r.stderr)
 
     def test_uji_go(self):
         r = subprocess.run([GO, "-C", str(AKAR / "inti"), "test", "./..."], capture_output=True, text=True)
@@ -252,6 +289,16 @@ class UjiProgramInti(DasarGo):
         tiruan.start()
         self.addCleanup(tiruan.stop)
         kasus = []
+        ejaan = ["budi", "Santoso", "S.Kom", "s.sos", "dr", "DR.", "H.", "ir.", "bin", "BR.", "dprd", "o'neil", "abdul-rahman", "MM", "m.m.", "SE", "ph.d", "(pj)", "é", "ß", "ǅ", "ª", "1", "_", "İ", "ŉ"]
+        orang = ["Wali", "Sekda", "Bapak Budi", "Andi S.", "Wakil Wali Kota", "ÉCOLE", "Ali"]
+        (Path(self.folder) / "katalog.json").write_text(json.dumps({"gelar": nama.GELAR, "kata_kecil": sorted(nama.KATA_KECIL), "singkatan": sorted(nama.SINGKATAN),
+                                                                    "penanda": list(cari_berita.PENANDA)}), encoding="utf-8")
+
+        def coba(f, x):
+            try:
+                return f(x)
+            except Exception as e:
+                return "! " + str(e)
 
         def catat(fungsi, masuk, hasil):
             kasus.append({"Fungsi": fungsi, "Masuk": masuk, "Hasil": hasil})
@@ -268,12 +315,21 @@ class UjiProgramInti(DasarGo):
             catat("sandi", [q], [urllib.parse.quote(q), self.peta.build("x", {"q": q}).partition("q=")[2]])
             w, x, y = jam(), tanggal(), tanggal()
             catat("waktu", [w, x, y], [waktu.waktu_singkat(w), tanggal_iso(w), rentang([x, y])])
+            n = acak.choice([teks(4), ", ".join("".join(acak.choice(ejaan) + acak.choice([" ", " ", ""]) for _ in range(acak.randint(0, 4))) for _ in range(acak.randint(1, 4)))])
+            n = acak.choice([n, n.upper(), n.lower()])
+            catat("nama", [n], [nama.nama_rapi(n), tokoh.normal(n)])
+            baris = "".join(acak.choice(["a", "A", "ß", "SS", "x", n]) + acak.choice(["\n", "\r\n", "\r", " \n "]) for _ in range(acak.randint(0, 14)))
+            catat("tugas", [baris], [pengaturan_spt.rapikan_tugas(baris), teks_spt.rapikan_baris(baris)])
+            catat("mirip", [n, *orang], (tokoh.mirip(n, [{"nama": o} for o in orang]) or {"nama": None})["nama"])
+            url = acak.choice(["https://", "http://", "HTTPS://", "ftp://", " https://", ""]) + "".join(acak.choice(["x.test", "/", "?q=", "{", "}", "{tokoh}", "{Tokoh}", "{}", "{kata_kunci}", "#", *bahan]) for _ in range(acak.randint(0, 4)))
+            ig = acak.choice(["", "@", "https://instagram.com/", "HTTP://WWW.Instagram.com//", "m.instagram.com/", "@@"]) + acak.choice(["a.b_C", "é", "x" * 31, *bahan]) + acak.choice(["", "/", "/p", "?x", " "])
+            catat("sumber", [url, ig, q], [x[1] if isinstance(x, tuple) else x for x in (coba(cari_berita.periksa_templat, url), coba(cari_berita.normalkan_akun_ig, ig), coba(cari_berita.normalkan_penanda, q))])
             if q.split():
                 catat("inisial", [q], "".join(b[0] for b in q.split()[:2]).upper())
         berkas = Path(self.folder, "kasus.json")
         berkas.write_text(json.dumps(kasus), encoding="utf-8")
         r = subprocess.run([GO, "-C", str(AKAR / "inti"), "test", "-count=1", "-v", "-run", "TestSamaDenganPython", "."], capture_output=True, text=True,
-                           env={**os.environ, "KASUS_PYTHON": str(berkas)})
+                           env={**os.environ, "KASUS_PYTHON": str(berkas), "KATALOG_PYTHON": str(berkas.with_name("katalog.json"))})
         self.assertEqual(r.returncode, 0, r.stdout[-6000:] + r.stderr)
         self.assertIn(f"{len(kasus)} kasus, 0 berbeda", r.stdout)
 
@@ -497,6 +553,47 @@ class UjiHalamanInti(DasarGo):
         for url in self.HALAMAN:
             self.assertIn("/masuk", Peramban(self.port).minta("GET", url).headers["Location"])
         self.assertNotIn("dikerjakan Python", self.keluaran())
+
+    def test_pengaturan_tanpa_python(self):
+        """Halaman dan formulir Pengaturan & Pengguna selesai seluruhnya di Go. Kesamaannya dengan Python: pembanding bagian "atur"."""
+        k = self.masuk("adminuji")
+        token = re.search(r'name="csrf_token" value="([^"]+)"', k.minta("GET", "/pengaturan/tokoh").teks)[1]
+        os.kill(self.python, signal.SIGSTOP)
+        for url in ("/pengaturan?tab=umum", "/pengaturan?tab=sistem", "/pengaturan", *(f"/pengaturan/{x}" for x in
+                    ("tampilan", "arsip-lembur", "cari-berita", "tokoh", "petugas?tambah=1", "petugas?ubah=1", "penandatangan", "pegawai-os?tambah=1", "pengguna"))):
+            self.assertEqual(k.minta("GET", url).status, 200, url)
+        for url, isian, status in (("arsip-lembur", {"simpan_otomatis": "1"}, 302), ("tokoh", {"tokoh_baru": "<b>BARU</b>"}, 302), ("tokoh", {}, 400),
+                                   ("petugas", {"nama_pt_baru": "ANI, SE", "jabatan_pt_baru": "Staf"}, 302), ("petugas", {"nama_pt_baru": "<i>"}, 400),
+                                   ("penandatangan", {"nama_ttd_baru": "Ani", "jabatan_ttd_baru": "Kabag"}, 302), ("pegawai-os", {"nama_os_baru": "Ani", "jabatan_os_baru": "Staf"}, 302),
+                                   ("sumber-cari", {"nama_baru": "X", "templat_baru": "https://x.test/{tokoh}"}, 302), ("pengguna", {"nama_lengkap": "X"}, 400)):
+            r = k.minta("POST", f"/pengaturan/{url}", {"csrf_token": token, **isian})
+            self.assertEqual(r.status, status, url)
+            self.assertNotIn("<i>", r.teks)
+        self.assertIn("&lt;b&gt;", k.minta("GET", "/pengaturan/tokoh").teks)
+        self.assertEqual(self.db("SELECT nama FROM spt_petugas WHERE nama LIKE 'Ani%'"), [("Ani, S.E.",)])
+        self.assertNotIn("dikerjakan Python", self.keluaran())
+
+    def test_formulir_pengaturan_serentak(self):
+        """Dua Admin saling menurunkan pada saat yang sama: selalu tersisa satu. Kiriman kembar: satu tersimpan, lainnya ditolak baik-baik."""
+        with closing(sqlite3.connect(Path(self.instance, "superapp.db"))) as db, db:
+            db.execute("UPDATE pengguna SET peran = 'admin' WHERE nama_pengguna = 'dokpimuji'")
+        akun = [self.masuk(n) for n in ("adminuji", "dokpimuji")]
+        uid = [self.db("SELECT id FROM pengguna WHERE nama_pengguna = ?", n)[0][0] for n in ("adminuji", "dokpimuji")]
+        token = [re.search(r'name="csrf_token" value="([^"]+)"', k.minta("GET", "/akun").teks)[1] for k in akun]
+        kembar = [(0, "/pengaturan/tokoh", {"tokoh_baru": "Tokoh Kembar"}), (0, "/pengaturan/petugas", {"nama_pt_baru": "Kembar", "jabatan_pt_baru": "Staf"}),
+                  (0, "/pengaturan/pengguna", {"nama_lengkap": "K", "nama_pengguna": "kembar", "peran": "dokpim", "sandi": "sementara-Uji-1", "konfirmasi": "sementara-Uji-1"})]
+        with ThreadPoolExecutor(6) as kolam:
+            def kirim(x):
+                i, url, isian = x
+                return Peramban(self.port, akun[i].cookie).minta("POST", url, {"csrf_token": token[i], **isian}).status
+            for x in kembar:
+                self.assertEqual(sorted(kolam.map(kirim, [x] * 6)), [302] + [400] * 5, x[1])
+            for _ in range(5):
+                self.db("UPDATE pengguna SET peran = 'admin' WHERE id IN (?, ?)", *uid)
+                hasil = sorted(kolam.map(kirim, [(i, f"/pengaturan/pengguna/{uid[1 - i]}", {"aksi": "simpan", f"nama_{uid[1 - i]}": "X", f"peran_{uid[1 - i]}": "dokpim"})
+                                                 for i in (0, 1)]))
+                self.assertIn(hasil, ([302, 400], [302, 403]))
+                self.assertEqual(self.db("SELECT COUNT(*) FROM pengguna WHERE peran = 'admin' AND aktif"), [(1,)])
 
     def test_hak_lihat(self):
         admin, dokpim, protokol, kosong = self.masuk_beku("adminuji", "dokpimuji", "protokoluji", "kosonguji")

@@ -77,6 +77,7 @@ func (t *templat) lingkungan() *minijinja.Environment {
 		})
 	}
 	saring("waktu_singkat", func(x string) value.Value { return value.FromString(waktuSingkat(x, time.Now())) })
+	saring("per_baris", func(x string) value.Value { return value.FromAny(strings.Split(x, "\n")) })
 	saring("inisial", func(x string) value.Value { return value.FromString(inisial(x)) })
 	saring("jalur", func(x string) value.Value { // titik patah baris setelah \ dan /
 		return value.FromSafeString(strings.NewReplacer(`\`, `\<wbr>`, "/", "/<wbr>").Replace(lolosHTML(x)))

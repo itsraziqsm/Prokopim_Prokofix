@@ -17,7 +17,7 @@ def daftar():
 def data_tabel():
     """Isi halaman Pengaturan: baris + pilihan saringan Bagian & Jabatan."""
     baris = daftar()
-    pilihan = {k: [(n, n) for n in sorted({p[k] for p in baris if p[k]}, key=str.casefold)] for k in ("bagian", "jabatan")}
+    pilihan = {k: [(n, n) for n in sorted({p[k] for p in baris if p[k]}, key=lambda n: (n.casefold(), n))] for k in ("bagian", "jabatan")}
     return {"pegawai_os": baris, "pilihan_bagian": pilihan["bagian"], "pilihan_jabatan": pilihan["jabatan"]}
 
 

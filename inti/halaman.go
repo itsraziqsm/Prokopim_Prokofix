@@ -75,6 +75,9 @@ func (g *gerbang) cariHalamanInti(jalur string) (f func(*permintaan) error, endp
 	case "/cari/saran":
 		return g.saranCari, "cari.saran", ""
 	}
+	if f, endpoint := g.cariHalamanAtur(jalur); f != nil {
+		return f, endpoint, ""
+	}
 	if c := alamatTutorial.FindStringSubmatch(jalur); c != nil {
 		return g.halamanTutorial, "utama.panduan_tutorial", c[1]
 	}
@@ -143,6 +146,10 @@ func (g *gerbang) keHalaman(p *permintaan, endpoint string, isi map[string]any) 
 
 // kirim merangkai halaman beserta kerangkanya (sidebar, navigasi ponsel, dialog).
 func (g *gerbang) kirim(p *permintaan, templat string, isi map[string]any) error {
+	return g.kirimKode(p, http.StatusOK, templat, isi)
+}
+
+func (g *gerbang) kirimKode(p *permintaan, kode int, templat string, isi map[string]any) error {
 	kerangka, err := g.kerangka(p)
 	if err != nil {
 		return err
@@ -150,7 +157,7 @@ func (g *gerbang) kirim(p *permintaan, templat string, isi map[string]any) error
 	for n, x := range isi {
 		kerangka[n] = x
 	}
-	return g.halaman(p.kunjungan, http.StatusOK, templat, kerangka)
+	return g.halaman(p.kunjungan, kode, templat, kerangka)
 }
 
 func (g *gerbang) kerangka(p *permintaan) (map[string]any, error) {
@@ -177,6 +184,7 @@ func (g *gerbang) kerangka(p *permintaan) (map[string]any, error) {
 			return len(a) == 1 && strings.HasPrefix(p.r.URL.Path, fmt.Sprint(a[0]))
 		}),
 		"adalah_admin":      tetap(p.a.admin),
+		"boleh_fitur":       fungsiTemplat(func(a []any) any { return len(a) == 1 && p.a.boleh(fmt.Sprint(a[0])) }),
 		"jumlah_notifikasi": tetap(lonceng),
 		"sematan_sidebar":   tetap(p.kartu(p.sematan)),
 		"akar_direktori":    tetap(p.a.akarDirektori()),

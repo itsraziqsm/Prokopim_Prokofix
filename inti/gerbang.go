@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -85,14 +86,14 @@ type kunjungan struct {
 func (g *gerbang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	k := &kunjungan{w: w, r: r, sesi: g.penanda.buka(r)}
 	baca := r.Method == "GET" || r.Method == "HEAD"
-	if c := alamatBuka.FindStringSubmatch(r.URL.Path); c != nil && r.Method == "POST" {
-		g.kirimFormulir(k, g.formulirInti(g.prosesBukaLokasi, c[1]))
-		return
-	}
 	if r.Method == "POST" { // formulir yang dikerjakan Go: token CSRF diperiksa sebelum apa pun yang lain
 		if f := map[string]func(*kunjungan) error{"/masuk": g.prosesMasuk, "/siapkan": g.prosesSiapkan, "/keluar": g.prosesKeluar,
-			"/akun": g.prosesSandi, "/alat/sematkan": g.formulirInti(g.prosesSematkan, "")}[r.URL.Path]; f != nil {
+			"/akun": g.prosesSandi}[r.URL.Path]; f != nil {
 			g.kirimFormulir(k, f)
+			return
+		}
+		if f, endpoint, id := g.cariFormulir(r.URL.Path); f != nil {
+			g.kirimFormulir(k, g.formulirInti(f, endpoint, id))
 			return
 		}
 	}
@@ -116,13 +117,30 @@ func (g *gerbang) kirimFormulir(k *kunjungan, f func(*kunjungan) error) {
 	g.jalankan(k, f)
 }
 
-// formulirInti menjaga formulir halaman inti: harus sudah masuk dan tidak sedang diwajibkan mengganti sandi.
-func (g *gerbang) formulirInti(f func(*permintaan) error, id string) func(*kunjungan) error {
+// cariFormulir mengembalikan pengolah formulir milik Go, atau nil bila dikerjakan Python.
+func (g *gerbang) cariFormulir(jalur string) (f func(*permintaan) error, endpoint, id string) {
+	if jalur == "/alat/sematkan" {
+		return g.prosesSematkan, "utama.sematkan_alat", ""
+	}
+	if c := alamatBuka.FindStringSubmatch(jalur); c != nil {
+		return g.prosesBukaLokasi, "utama.buka_lokasi", c[1]
+	}
+	return g.cariFormulirAtur(jalur)
+}
+
+// formulirInti menjaga formulir halaman inti: harus sudah masuk, tidak sedang diwajibkan mengganti sandi, dan berhak.
+func (g *gerbang) formulirInti(f func(*permintaan) error, endpoint, id string) func(*kunjungan) error {
 	return func(k *kunjungan) error {
 		if lanjut, err := g.sudahMasuk(k); !lanjut || err != nil {
 			return err
 		}
-		p, err := g.permintaan(k, "", id)
+		if kode, err := g.hak(k); kode != 0 || err != nil {
+			if err == nil {
+				g.tolak(k, kode)
+			}
+			return err
+		}
+		p, err := g.permintaan(k, endpoint, id)
 		if err != nil {
 			return err
 		}
@@ -263,20 +281,29 @@ func (g *gerbang) kirimPython(k *kunjungan, tambah func(http.Header)) {
 	g.teruskan.ServeHTTP(k.w, k.r.WithContext(context.WithValue(k.r.Context(), kunciKiriman{}, h)))
 }
 
-// tolak meminta Python merangkai halaman galat. Badan permintaannya tidak ikut, jadi Python tidak mengerjakan apa pun.
+// tolak meminta Python merangkai halaman galat. Isian formulirnya tidak ikut, jadi Python tidak mengerjakan apa pun; hanya token CSRF
+// yang sudah diperiksa di sini (formulir milik Go), karena Python memeriksa token lebih dulu daripada hak.
 func (g *gerbang) tolak(k *kunjungan, kode int) {
 	metode := k.r.Method
 	if kode == http.StatusNotFound {
 		metode = "GET" // halaman biasa: akun dikenali dulu, tanpa pemeriksaan token formulir
 	}
-	g.kirimKosong(k, metode, func(h http.Header) { h.Set(headerTolak, strconv.Itoa(kode)) })
+	badan := ""
+	if kode == http.StatusForbidden && k.r.PostForm != nil {
+		badan = url.Values{"csrf_token": {k.r.PostForm.Get("csrf_token")}}.Encode()
+	}
+	g.kirimKosong(k, metode, badan, func(h http.Header) { h.Set(headerTolak, strconv.Itoa(kode)) })
 }
 
-func (g *gerbang) kirimKosong(k *kunjungan, metode string, tambah func(http.Header)) {
+func (g *gerbang) kirimKosong(k *kunjungan, metode, badan string, tambah func(http.Header)) {
 	r := k.r.Clone(k.r.Context())
 	r.Method, r.Body, r.ContentLength, r.TransferEncoding = metode, http.NoBody, 0, nil
 	r.Header.Del("Content-Type")
 	r.Header.Del("Content-Length")
+	if badan != "" {
+		r.Body, r.ContentLength = io.NopCloser(strings.NewReader(badan)), int64(len(badan))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
 	k.r = r
 	g.kirimPython(k, tambah)
 }

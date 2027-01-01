@@ -3,7 +3,7 @@
 //	go -C inti build -o ../bin/     membuat bin/prokopim (Windows: bin\prokopim.exe)
 //	bin/prokopim                    port otomatis; atau: bin/prokopim 8080
 //
-// Program ini menyalakan aplikasi Python, melayani CSS/JS/gambar, mengurus login & hak akses, lalu meneruskan
+// Program ini menyiapkan database, menyalakan aplikasi Python, melayani CSS/JS/gambar, mengurus login & hak akses, lalu meneruskan
 // halaman lainnya ke Python.
 // Kembali ke cara lama kapan saja: python run.py
 package main
@@ -65,11 +65,27 @@ func jalankan() error {
 	}
 	defer pendengar.Close()
 
+	// Skema database milik program ini: dibuat atau diperbarui SEBELUM Python menyala
+	folderData := *instance
+	if folderData == "" {
+		folderData = filepath.Join(akar, "instance")
+	}
+	if folderData, err = filepath.Abs(folderData); err != nil {
+		return err
+	}
+	database, err := siapkanSkema(folderData)
+	if err != nil {
+		return fmt.Errorf("database tidak bisa disiapkan: %w", err)
+	}
+
 	py, err := nyalakanPython(opsiPython{akar: akar, instance: *instance, python: *python, perintah: *perintah, kembang: *kembang})
 	if err != nil {
 		return err
 	}
 	defer py.hentikan()
+	if !berkasSama(database, py.ket.Database) { // mis. -perintah dengan folder data lain
+		return fmt.Errorf("Python memakai database lain (%s). Samakan dengan pilihan -instance", py.ket.Database)
+	}
 
 	https := py.ket.Https
 	statis := &berkasStatis{folder: filepath.Join(akar, "app", "static")}
@@ -153,6 +169,15 @@ func cariAkar(diminta string) (string, error) {
 		}
 	}
 	return "", errors.New("folder proyek tidak ditemukan. Jalankan dari folder proyek atau pakai -akar FOLDER")
+}
+
+func berkasSama(a, b string) bool {
+	sa, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	sb, err := os.Stat(b)
+	return err == nil && os.SameFile(sa, sb)
 }
 
 func ada(jalur string) bool {

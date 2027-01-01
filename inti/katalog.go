@@ -37,6 +37,17 @@ type katalog struct {
 	Penyedia       []keteranganPenyedia  `json:"penyedia"`
 	KelompokLama   map[string]string     `json:"kelompok_lama"`
 	KolomDisposisi [][2]string           `json:"kolom_disposisi"`
+	UrutanPeran    []string              `json:"urutan_peran"`
+	Perlu          map[string]string     `json:"perlu"` // alat -> alat lain yang ikut diberikan
+	ModulTim       [][2]string           `json:"modul_tim"`
+	TabPengaturan  [][2]string           `json:"tab_pengaturan"`
+	TabLama        map[string]string     `json:"tab_lama"`
+	TabSub         map[string]string     `json:"tab_sub"`
+	JudulSub       map[string]string     `json:"judul_sub"`
+	Penanda        []string              `json:"penanda"`
+	Gelar          map[string]string     `json:"gelar"`
+	KataKecil      []string              `json:"kata_kecil"`
+	Singkatan      []string              `json:"singkatan"`
 }
 
 type kelompokAlat struct {
