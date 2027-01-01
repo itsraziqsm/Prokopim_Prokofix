@@ -1072,7 +1072,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 - Responsif 1366×768 sampai monitor lebar; tetap rapi di tablet/ponsel (sidebar jadi ikon saja).
 - Navigasi **hanya sidebar** (lebar md:w-64; logo TIDAK lagi di sidebar): puncak = PROFIL (inisial, nama, peran "User" [placeholder,
   belum ada backend peran]; ke /akun); kolom Cari (panel Spotlight, `Ctrl K`); menu Beranda, Alat, Arsip, Panduan; lalu (HANYA saat
-  menu lebar, `.sidebar-lebar-saja`, md ke atas) DISEMATKAN lalu DIREKTORI gaya VS Code yang HANYA SAMPAI FOLDER: Alat > tahun > "MM - Bulan"
+  menu lebar, `.sidebar-lebar-saja`, md ke atas) FAVORIT (= alat disematkan; di layar SELALU "Favorit", nama kode tetap sematan) lalu DIREKTORI gaya VS Code yang HANYA SAMPAI FOLDER: Alat > tahun > "MM - Bulan"
   (`<details data-simpul data-url>` untuk alat & tahun, dimuat saat dibuka lewat app.js bagian 27, simpul terbuka diingat di
   `localStorage["direktori-terbuka"]`); folder bulan = tautan: Arsip Lembur -> /liputan?tahun=&bulan= (semua kegiatan menurut
   tanggal kegiatan), alat lain -> /arsip?alat=&bulan=YYYY-MM (berkas menurut waktu dibuat); folder bulan halaman ini aria-current; tombol "Lebarkan/Ciutkan menu" (`#tombol-sidebar`, hanya md ke atas); bawah = HANYA Pengaturan. SEMUA hal teknis
@@ -1085,9 +1085,9 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 - **Halaman Alat** (/alat; rancangan pengguna meniru galeri template Notion + daftar ekstensi Raycast): judul besar di tengah, kartu kategori
   berikon warna (--kat-*, satu-satunya tempat warna selain aksen); diklik → kartu pindah ke ujung kiri & membesar potret, kartu alat masuk
   dari kanan (app.js bagian 46, CSS .kat-*; tanpa animasi bila reduced-motion). Kategori terbuka = jangkar (/alat#protokol); klik kartu
-  lagi/Esc/Kembali = tutup. Di bawah: pil "Terakhir dipakai" (maks. 6) | "Favorit" (= alat disematkan) + Cari alat (semua alat).
+  lagi/Esc/Kembali = tutup; panah kiri/kanan = kategori sebelum/sesudah (geser searah, memutar; belum terbuka = pindah fokus antarkartu). Di bawah: pil "Terakhir dipakai" (maks. 6) | "Favorit" (= alat disematkan) + Cari alat (semua alat).
   `<html data-js>` (base.html) + kelas `.butuh-js` = bagian yang hanya berguna dengan JS; tanpa JS semua kategori tampil berurutan.
-- **Beranda** (/): sapaan + tanggal, peringatan cadangan, baris geser "Disematkan" & "Terakhir dipakai" (maks. 5 kartu, tombol pin
+- **Beranda** (/): sapaan + tanggal, peringatan cadangan, baris geser "Favorit" & "Terakhir dipakai" (maks. 5 kartu, tombol pin
   di luar tautan kartu, makro `tombol_pin` di ui.html — impor `with context` karena csrf_field), lalu panel "Histori berkas" (maks. 10
   berkas buatan pengguna, tinggi tetap + gulir, cari ?berkas=, tautan "Lihat semua di Arsip"). Tanpa subhalaman.
 - Tanpa footer. Halaman auth: formulir 60% kiri, gambar 40% kanan, satu layar tanpa scroll.

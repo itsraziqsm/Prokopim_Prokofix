@@ -1,4 +1,4 @@
-"""Uji Beranda, sidebar baru (Direktori + Disematkan), halaman Arsip & Panduan, dan data di baliknya
+"""Uji Beranda, sidebar baru (Direktori + Favorit), halaman Arsip & Panduan, dan data di baliknya
 (app/berkas.py, app/alat_pengguna.py)."""
 import re
 import unittest
@@ -135,9 +135,9 @@ class UjiSematan(DasarBeranda):
         self.assertTrue(r.location.endswith("/alat"))
         beranda = self.klien.get("/").get_data(as_text=True)
         utama = beranda[beranda.index("<main"):]
-        self.assertIn('aria-label="Lepas sematan Buat SPT"', utama)
+        self.assertIn('aria-label="Hapus Buat SPT dari Favorit"', utama)
         sidebar = beranda[:beranda.index("<main")]
-        self.assertIn('href="/buat-spt"', sidebar)                         # Disematkan di sidebar
+        self.assertIn('href="/buat-spt"', sidebar)                         # Favorit di sidebar
         self.assertIn('aria-pressed="true"', self.klien.get("/alat").get_data(as_text=True))
         self.sematkan("buat_spt", "lepas")
         with self.app.app_context():

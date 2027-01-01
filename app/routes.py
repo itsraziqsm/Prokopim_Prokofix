@@ -103,7 +103,7 @@ def sematkan_alat():
     sematkan = request.form.get("aksi") == "sematkan"
     alat_pengguna.atur_sematan(g.pengguna["id"], modul_id, sematkan)
     nama = cari_modul(modul_id)["nama"]
-    flash(f"{nama} disematkan." if sematkan else f"Sematan {nama} dilepas.", "sukses")
+    flash(f"{nama} ditambahkan ke Favorit." if sematkan else f"{nama} dihapus dari Favorit.", "sukses")
     return redirect(_kembali_aman(request.form.get("kembali"), url_for("utama.alat")))
 
 

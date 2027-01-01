@@ -302,7 +302,7 @@
   }
   /* Caret langsung berganti arah (tanpa animasi berputar) */
   :root[data-sidebar="ringkas"] .sidebar-toggle-ikon { transform: scaleX(-1); }
-  /* Direktori & Disematkan hanya saat menu lebar; kolom Cari jadi ikon saja */
+  /* Direktori & Favorit hanya saat menu lebar; kolom Cari jadi ikon saja */
   :root[data-sidebar="ringkas"] .sidebar-lebar-saja { display: none; }
   :root[data-sidebar="ringkas"] .sidebar-cari { border-color: transparent; background: transparent; }
 }

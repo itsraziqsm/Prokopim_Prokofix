@@ -4277,22 +4277,43 @@
       panel.forEach(function (p) { p.toggleAttribute("data-aktif", p.id === id); });
     }
     // Elemen yang sudah "hilang" ditahan di letak lamanya selama memudar
-    function pudarkan(el, l, geser) {
+    function pudarkan(el, l, geser, selesai) {
       el.style.cssText = "display:flex!important;position:absolute;margin:0;max-width:none;min-height:0;pointer-events:none;left:" +
         l.x + "px;top:" + l.y + "px;width:" + l.w + "px;height:" + l.h + "px";
       if (el.matches("[data-panel-kategori]")) el.style.setProperty("display", "block", "important");
       beres.push(function () { el.style.cssText = ""; });
       var a = animasikan(el, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: geser || "none" }],
                          { duration: 200, easing: "ease-out", fill: "both" });
-      a.onfinish = function () { el.style.cssText = ""; };
+      if (selesai) beres.push(selesai);
+      a.onfinish = function () { el.style.cssText = ""; if (selesai) selesai(); };
     }
-    function ubah(id, denganAnimasi) {
+    // Pindah dari kategori terbuka ke kategori lain, searah urutan kartunya: ke berikutnya (arah 1) = yang lama keluar
+    // ke kiri & yang baru masuk dari kanan; ke sebelumnya (arah -1) = kebalikannya.
+    function geser(lama, id, arah) {
+      var kLama = kartuDari(lama), pLama = document.getElementById(lama), kBaru = kartuDari(id);
+      var tinggi = wadahKategori.offsetHeight, lKartu = letak(kLama), lPanel = letak(pLama), keluar = "translateX(" + -4 * arah + "rem)";
+      wadahKategori.setAttribute("data-bergerak", "");
+      beres.push(function () { wadahKategori.removeAttribute("data-bergerak"); });
+      pasang(id);
+      var tinggiBaru = wadahKategori.offsetHeight;
+      kLama.setAttribute("data-aktif", "");          // tetap berbentuk kartu besar selama memudar
+      pudarkan(kLama, lKartu, keluar, function () { kLama.removeAttribute("data-aktif"); });
+      pudarkan(pLama, lPanel, keluar);
+      animasikan(wadahKategori, [{ height: tinggi + "px" }, { height: tinggiBaru + "px" }]);
+      var masuk = [{ opacity: 0, transform: "translateX(" + 4 * arah + "rem)" }, { opacity: 1, transform: "none" }];
+      var akhir = animasikan(kBaru, masuk, { duration: 380, delay: 60 });
+      Array.prototype.forEach.call(document.getElementById(id).querySelectorAll("li"), function (li, i) {
+        akhir = animasikan(li, masuk, { duration: 380, delay: 110 + Math.min(i, 6) * 45 });
+      });
+      akhir.onfinish = hentikan;
+    }
+    function ubah(id, denganAnimasi, arah) {
       if (id === aktif) return;
       var lama = aktif;
       hentikan();
       if (!denganAnimasi || !wadahKategori.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) { pasang(id); return; }
+      if (id && lama) { geser(lama, id, arah || (kartu.indexOf(kartuDari(id)) > kartu.indexOf(kartuDari(lama)) ? 1 : -1)); return; }
       var tokoh = kartuDari(id || lama), tinggi = wadahKategori.offsetHeight, asal = letak(tokoh), tepi = getComputedStyle(tokoh).padding, isiLama = ukuranIsi(tokoh), hilang = [];
-      if (id && lama) { pasang(id); return; }        // pindah kategori lewat alamat: langsung
       if (id) kartu.forEach(function (k) { if (k !== tokoh) hilang.push([k, letak(k)]); });
       else panel.forEach(function (p) { if (p.id === lama) hilang.push([p, letak(p), "translateX(3rem)"]); });
 
@@ -4348,6 +4369,24 @@
       if (e.key !== "Escape" || !aktif || e.defaultPrevented || adaModal() || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
       kartuDari(aktif).focus({ preventScroll: true });
       tutup();
+    });
+    // Panah kiri/kanan: kategori terbuka -> pindah ke kategori sebelum/sesudahnya (memutar di ujung);
+    // belum ada yang terbuka -> fokus berpindah antarkartu, Enter membukanya.
+    document.addEventListener("keydown", function (e) {
+      var arah = { ArrowRight: 1, ArrowLeft: -1 }[e.key], f = document.activeElement;
+      if (!arah || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || adaModal() ||
+          /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) || f.isContentEditable) return;
+      if (wadahKategori.getBoundingClientRect().bottom <= 0) return;       // sudah digulir lewat: jangan berubah diam-diam
+      var kini = aktif ? kartu.indexOf(kartuDari(aktif)) : kartu.indexOf(f);
+      var tuju = kartu[kini < 0 ? (arah > 0 ? 0 : kartu.length - 1) : (kini + arah + kartu.length) % kartu.length];
+      e.preventDefault();
+      if (!aktif) { tuju.focus(); return; }
+      if (e.repeat || kartu.length < 2) return;
+      var bawaFokus = wadahKategori.contains(f), id = tuju.dataset.kartuKategori;
+      // Alamat diganti, bukan ditambah: Kembali tetap sekali langkah ke semua kategori
+      history.replaceState(history.state, "", "#" + id);
+      ubah(id, true, arah);
+      if (bawaFokus) tuju.focus({ preventScroll: true });
     });
     pasang(dariAlamat());
   })();

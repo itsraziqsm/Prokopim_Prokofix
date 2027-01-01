@@ -32,7 +32,7 @@ LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch":
                "gabung_hasil": "hasil gabung PDF", "sumber_cari": "sumber pencarian",
                "tokoh": "tokoh terdaftar", "spt_buat": "SPT buatan", "spt_petugas": "petugas SPT",
                "spt_penandatangan": "penandatangan SPT", "boarding_pass": "surat pengganti boarding pass",
-               "alat_sematan": "alat disematkan", "alat_kunjungan": "riwayat buka alat",
+               "alat_sematan": "alat favorit", "alat_kunjungan": "riwayat buka alat",
                "akses_tambahan": "akses tambahan akun", "akses_fitur": "fitur akun", "presensi_paket": "paket presensi",
                "presensi_pegawai": "pegawai di paket presensi", "presensi_tanggal": "tanggal tidak presensi",
                "presensi_foto": "foto timestamp", "presensi_berkas": "berkas paket presensi",

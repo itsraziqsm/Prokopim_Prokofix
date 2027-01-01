@@ -26,8 +26,8 @@
   <input type="hidden" name="aksi" value="{{ 'lepas' if tersemat else 'sematkan' }}">
   <input type="hidden" name="kembali" value="{{ kembali }}">
   <button type="submit" {% if id_tombol %}id="{{ id_tombol }}"{% endif %} aria-pressed="{{ 'true' if tersemat else 'false' }}"
-          aria-label="{{ ('Lepas sematan ' if tersemat else 'Sematkan ') ~ m.nama }}"
-          title="{{ 'Lepas sematan' if tersemat else 'Sematkan' }}"
+          aria-label="{{ ('Hapus ' ~ m.nama ~ ' dari Favorit') if tersemat else ('Tambahkan ' ~ m.nama ~ ' ke Favorit') }}"
+          title="{{ 'Hapus dari Favorit' if tersemat else 'Tambahkan ke Favorit' }}"
           class="grid size-9 cursor-pointer place-items-center rounded-lg transition-colors
                  {{ 'text-aksen hover:bg-aksen-lembut' if tersemat else 'text-redup hover:bg-permukaan-2 hover:text-teks' }}">
     {{ ikon("pin", "size-4.5" ~ (" fill-current" if tersemat else "")) }}

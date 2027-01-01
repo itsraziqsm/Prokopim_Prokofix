@@ -35,8 +35,9 @@ TUTORIAL = [
         "detail": [
             "Alat yang muncul mengikuti hak akses akun Anda — bila sebuah alat belum diberikan Admin, "
             "kartunya tidak tampil.",
-            "Anda juga bisa menyematkan alat yang sering dipakai lewat ikon pin di halaman Alat; alat "
-            "yang disematkan muncul di Beranda dan di menu samping saat menu dilebarkan.",
+            "Alat yang sering dipakai bisa dijadikan favorit lewat ikon pin di halaman Alat; alat "
+            "favorit muncul di Beranda dan di menu samping saat menu dilebarkan.",
+            "Di halaman Alat, tombol panah kiri dan kanan di keyboard berpindah ke kategori sebelum atau sesudahnya.",
         ],
     },
     {
@@ -78,7 +79,7 @@ TUTORIAL = [
         "ringkas": "Menampilkan label menu dan Direktori berkas per bulan di sisi kiri.",
         "langkah": [
             "Klik tombol panah di bagian bawah menu samping untuk melebarkannya.",
-            "Setelah lebar, muncul label menu, daftar alat Disematkan, dan Direktori berkas.",
+            "Setelah lebar, muncul label menu, daftar alat Favorit, dan Direktori berkas.",
             "Klik tombol yang sama untuk menciutkannya kembali.",
         ],
         "detail": [
