@@ -1167,8 +1167,8 @@ Semua urusan server (systemd + gunicorn + nginx/Cloudflare Tunnel, `requirements
 `SUPERAPP_SERVER`/`SUPERAPP_HTTPS`/`SUPERAPP_PERCAYA_PROXY`, panduan `deploy/README.md`, pembersihan server
 `deploy/BERSIHKAN.md`) HANYA di branch `Deploy`. Jangan menambah berkas deploy ke `main`. Alur: kerjakan di `main` →
 gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree deploy → restart layanan.
-- **Gabung berikutnya (sejak Tahap 1–6 ada di `main`) WAJIB mengubah layanannya**: gunicorn langsung akan menjawab 403. Yang dijalankan `bin/prokopim` dengan `-perintah` gunicorn; lihat "Untuk Deploy nanti" di
-  docs/rencana-go.md.
+- Tahap 1–6 digabung ke `Deploy` 2027-01-01 (`5ad9a9a`): layanannya menjalankan `bin/prokopim` (Go) yang menyalakan gunicorn; gunicorn langsung ditolak. Setiap pembaruan server =
+  pull + `go -C inti build -trimpath -o ../bin/ .` + restart. Langkah pindah & kembali ke versi lama: `deploy/README.md` di branch Deploy.
 - Website live `prokofix.warkophajisobirin.fun` (Cloudflare Tunnel → `http://localhost:8000`) menjalankan branch
   `Deploy` dari **worktree terpisah** `/run/media/jiboziqma/Projects/Prokofix-deploy` (venv & `instance/` sendiri =
   DATA ASLI), lewat layanan systemd pengguna `prokofix` (`deploy/prokofix-laptop.service`). Folder repo utama
