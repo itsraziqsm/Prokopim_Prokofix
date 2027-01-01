@@ -245,7 +245,7 @@ apa pun, atau cadangan dipulihkan. **Keluar di website tidak mengeluarkan ponsel
 **Hak**: arsip, cari, dan unduhan memakai kode yang sama dengan website. Unduhan diperiksa Go, lalu sekali lagi oleh alatnya di Python. API tidak pernah membaca cookie, dan website tidak
 menerima token, jadi tidak ada celah CSRF. Percobaan masuk memakai pembatas yang sama dengan halaman Masuk; hitungannya kini juga tepat untuk kiriman serentak (sebelumnya bisa lebih 3).
 
-**Belum terbukti**: ponsel sungguhan dan Windows. Website belum punya API ini sampai pengguna meminta gabung ke `Deploy`.
+**Belum terbukti**: ponsel sungguhan dan Windows. API ini ikut `Deploy` sejak 2027-01-01.
 
 ## Hasil Tahap 6 (2027-01-01)
 **Kode Python yang sudah digantikan Go dihapus**: masuk, sesi, sandi, pembatas percobaan, hak fitur, header keamanan, Beranda, Alat, Arsip, Cari, Log, Panduan, Pengaturan, dan Pengguna
@@ -294,3 +294,4 @@ Laptop server perlu Go, atau `bin/prokopim` disalin ke sana. Buat cadangan dulu:
 | 2027-01-01 | Tahap 5: API ponsel + pencabutan perangkat selesai dan lulus di Ubuntu; Windows dan ponsel sungguhan belum dicoba |
 | 2027-01-01 | Tahap 6: kode Python yang tergantikan dihapus, saklar kembali berakhir; lulus di Ubuntu, Windows belum dicoba |
 | 2027-01-01 | Tahap 1 sampai 6 digabung ke `Deploy` (`5ad9a9a`) tanpa fitur beta; naik versi & kembali ke versi lama dicoba di Ubuntu dengan data fiktif, belum di laptop server |
+| 2027-01-01 | Pengguna menyatakan versi Go sudah berjalan di laptop server. Berikutnya: aplikasi Flutter, dikerjakan di percakapan tersendiri |
