@@ -29,7 +29,7 @@ TUTORIAL = [
         "ringkas": "Berpindah antar halaman lewat menu samping dan membuka alat dari halaman Alat.",
         "langkah": [
             "Lihat menu di sisi kiri: Beranda, Alat, Arsip, dan Panduan.",
-            "Klik Alat untuk melihat semua alat yang dikelompokkan (Lembur, Data, Protokol, ...).",
+            "Klik Alat, lalu pilih kategorinya (Lembur, Data, Protokol, ...) untuk melihat alat di dalamnya.",
             "Klik kartu alat yang diinginkan untuk membukanya.",
         ],
         "detail": [

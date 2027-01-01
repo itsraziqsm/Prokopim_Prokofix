@@ -1,23 +1,82 @@
-{#- Halaman Alat: kartu modul. Modul tanpa anak di baris pertama (tanpa judul); setiap modul induk
-    (mis. Lembur, Data) menjadi judul kelompok dengan kartu fitur anaknya di bawahnya. -#}
+{#- Halaman Alat. Atas: satu kartu per KATEGORI (modul induk di registry). Kartu yang diklik pindah ke ujung kiri dan membesar
+    menjadi potret, lalu kartu alatnya muncul dari kanan (app.js bagian 46, CSS .kat-*). Kategori yang terbuka = jangkar alamat
+    (/alat#protokol), jadi tautan lama dan tombol Kembali browser tetap berlaku. Tanpa JS: semua kategori tampil berurutan.
+    Bawah: akses cepat "Terakhir dipakai" | "Favorit" (alat yang disematkan) + cari di semua alat. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import kartu_modul with context %}
+{% from "komponen/ui.html" import kartu_modul, lencana, tombol_pin with context %}
+{% from "komponen/ikon.html" import ikon %}
 
 {% block judul %}Alat · {{ nama_aplikasi }}{% endblock %}
 
+{% macro jangkar(k) %}{{ k.induk.jangkar or k.induk.id|replace('_', '-') if k.induk else 'umum' }}{% endmacro %}
+{% macro nama(k) %}{{ k.induk.nama if k.induk else 'Umum' }}{% endmacro %}
+{% macro warna(k) %}kat-{{ (k.induk.warna if k.induk) or 'biru' }}{% endmacro %}
+
 {% block konten %}
-<h1 class="mb-6">Alat</h1>
-{% for k in kelompok %}
-<section class="{{ 'mt-10' if not loop.first }} scroll-mt-6" {% if k.induk %}id="{{ k.induk.jangkar or k.induk.id|replace('_', '-') }}" aria-labelledby="kelompok-{{ k.induk.id }}"{% else %}aria-label="Alat umum"{% endif %}>
-  {% if k.induk %}<h2 id="kelompok-{{ k.induk.id }}" class="mb-4">{{ k.induk.nama }}</h2>{% endif %}
-  <ul role="list" class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-    {% for m in k.modul %}
-    {# Lencana hanya muncul bila status modul berbeda-beda, dan hanya pada modul yang belum siap #}
-    <li class="grid">{{ kartu_modul(m, status_label, status_campur and m.status != "siap", (m.id in disematkan, url_for('utama.alat', fokus='pin-' ~ m.id))) }}</li>
+<h1 class="pt-2 pb-8 text-center text-4xl! font-bold sm:pt-6 sm:pb-12 sm:text-6xl!">Alat</h1>
+
+{% if kelompok %}
+<div class="@container">
+  <div class="kat-wadah" data-kategori-alat>
+    {% for k in kelompok %}
+    <a href="#{{ jangkar(k) }}" class="kat-kartu {{ warna(k) }}" data-kartu-kategori="{{ jangkar(k) }}">
+      <span class="kat-ikon">{{ ikon("padat-" ~ k.induk.id if k.induk else "kotak-empat", "size-10") }}</span>
+      <span class="kat-nama">{{ nama(k) }}</span>
+      <span class="text-sm text-redup">{{ k.modul|length }} alat</span>
+      <span class="kat-tutup">{{ ikon("panah-kiri", "size-4") }}Semua kategori</span>
+    </a>
+    {% endfor %}
+
+    {% for k in kelompok %}
+    <section id="{{ jangkar(k) }}" class="kat-panel {{ warna(k) }}" data-panel-kategori aria-labelledby="kelompok-{{ jangkar(k) }}">
+      <h2 id="kelompok-{{ jangkar(k) }}" class="kat-judul" tabindex="-1">{{ nama(k) }}</h2>
+      <ul role="list" class="grid gap-4 @4xl:grid-cols-2">
+        {% for m in k.modul %}
+        {# Lencana hanya muncul bila status modul berbeda-beda, dan hanya pada modul yang belum siap #}
+        <li class="grid">{{ kartu_modul(m, status_label, status_campur and m.status != "siap", (m.id in disematkan, url_for('utama.alat', fokus='pin-' ~ m.id, _anchor=jangkar(k)|string))) }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+</div>
+
+<section class="mt-14 border-t border-garis pt-8 sm:mt-20" aria-label="Akses cepat" data-akses-cepat>
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4 butuh-js">
+    <div class="pil" role="group" aria-label="Tampilkan alat">
+      <button type="button" aria-pressed="true" data-tab-alat="terakhir">Terakhir dipakai</button>
+      <button type="button" aria-pressed="false" data-tab-alat="favorit">Favorit</button>
+    </div>
+    <div class="relative w-full sm:w-80">
+      <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-redup">{{ ikon("cari", "size-4") }}</span>
+      <input type="search" class="input rounded-xl! pl-10!" placeholder="Cari alat" aria-label="Cari alat" autocomplete="off" maxlength="60" data-cari-alat>
+    </div>
+  </div>
+  <ul role="list" class="grid gap-5 lg:grid-cols-2" data-daftar-alat>
+    {% for m in cepat %}
+    <li class="relative grid" {{ 'hidden' if not loop.index0 < jumlah_terakhir }} data-alat="{{ m.nama }} {{ m.deskripsi }} {{ m.kategori }}"
+        {% if loop.index0 < jumlah_terakhir %}data-terakhir{% endif %} {% if m.id in disematkan %}data-favorit="{{ urutan_favorit[m.id] }}"{% endif %}>
+      <a href="{{ m.url or url_for('utama.modul', modul_id=m.id) }}"
+         class="flex flex-col gap-3 rounded-2xl border border-garis bg-permukaan p-5 text-teks no-underline transition hover:border-garis-kuat hover:shadow-angkat focus-visible:rounded-2xl sm:p-6">
+        <span class="flex items-center gap-4 pr-10">
+          <span class="kat-ubin kat-{{ m.warna }}">{{ ikon(m.ikon, "size-5") }}</span>
+          <span class="text-lg leading-snug font-semibold">{{ m.nama }}</span>
+        </span>
+        <span class="line-clamp-2 text-redup">{{ m.deskripsi }}</span>
+        <span class="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-redup">
+          <span>{{ m.kategori }}</span>
+          {% if m.waktu %}<span class="inline-flex items-center gap-1.5">{{ ikon("riwayat", "size-4") }}{{ m.waktu|waktu_singkat }}</span>{% endif %}
+          {% if m.status == "beta" %}{{ lencana("beta", "Beta") }}{% endif %}
+        </span>
+      </a>
+      {{ tombol_pin(m, m.id in disematkan, url_for('utama.alat', fokus='pin-cepat-' ~ m.id), "absolute top-6 right-4 sm:top-7 sm:right-5", "pin-cepat-" ~ m.id) }}
+    </li>
     {% endfor %}
   </ul>
+  <p class="text-redup" aria-live="polite" data-kosong-alat data-terakhir="Alat yang dibuka akan muncul di sini."
+     data-favorit="Belum ada favorit. Klik ikon pin pada kartu alat." data-cari="Tidak ada alat yang cocok.">{{ "Alat yang dibuka akan muncul di sini." if not jumlah_terakhir }}</p>
 </section>
 {% else %}
-<p class="text-redup">Belum ada fitur yang diberikan ke akun Anda. Hubungi Admin.</p>
-{% endfor %}
+<p class="text-center text-redup">Belum ada fitur yang diberikan ke akun Anda. Hubungi Admin.</p>
+{% endif %}
 {% endblock %}

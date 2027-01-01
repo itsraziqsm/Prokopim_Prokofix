@@ -178,18 +178,32 @@ def panduan_tutorial(slug):
                            lainnya=[x for x in panduan_isi.TUTORIAL if x["slug"] != slug])
 
 
+MAKS_TERAKHIR_ALAT = 6
+
+
 @bp.route("/alat")
 def alat():
-    """Kartu semua alat; modul induk (mis. Lembur, Data) menjadi judul kelompok di atas kartu anaknya."""
+    """Kartu kategori (modul induk, mis. Lembur, Data) berisi kartu alatnya, lalu akses cepat (terakhir dipakai, favorit, cari)."""
     kelompok = fitur.kelompok_boleh()
     daftar = [m for k in kelompok for m in k["modul"]]
+    uid = g.pengguna["id"]
+    terakhir = {m["id"]: m["waktu"] for m in alat_pengguna.terakhir_dipakai(uid, MAKS_TERAKHIR_ALAT)}
+    favorit = {m["id"]: i for i, m in enumerate(alat_pengguna.disematkan(uid))}
+    # Semua alat sekali saja: yang terakhir dipakai di depan, sisanya untuk Favorit & cari (disaring app.js bagian 46)
+    cepat = [{**m, "waktu": terakhir.get(m["id"]), "kategori": k["induk"]["nama"] if k["induk"] else "Umum",
+              "warna": (k["induk"] or {}).get("warna", "biru")} for k in kelompok for m in k["modul"]]
+    urut = list(terakhir)
+    cepat.sort(key=lambda m: urut.index(m["id"]) if m["id"] in terakhir else len(urut))
     return render_template(
         "alat.html",
         kelompok=kelompok,
         status_label=STATUS_LABEL,
         # Lencana hanya berguna bila status modul berbeda-beda
         status_campur=len({m["status"] for m in daftar}) > 1,
-        disematkan=alat_pengguna.id_disematkan(g.pengguna["id"]),
+        disematkan=favorit.keys(),
+        cepat=cepat,
+        jumlah_terakhir=len(terakhir),
+        urutan_favorit=favorit,
     )
 
 

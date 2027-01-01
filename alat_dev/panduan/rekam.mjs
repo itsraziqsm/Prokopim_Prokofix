@@ -108,7 +108,8 @@ async function tBukaHalaman(browser, state) {
   await keKe(page, 'nav[aria-label="Navigasi utama"] a[href="/"]', 400); await tidur(250);
   await keKe(page, 'nav[aria-label="Navigasi utama"] a[href="/arsip"]', 350); await tidur(250);
   await klikNav(page, 'nav[aria-label="Navigasi utama"] a[href="/alat"]', 400); await tidur(800);
-  await klikNav(page, 'a[href="/buat-spt"]', 550); await tidur(1200);
+  await klik(page, '[data-kartu-kategori="berita"]', 500); await tidur(1100);   // kartu membesar, alatnya masuk
+  await klikNav(page, '#berita a[href="/buat-spt"]', 500); await tidur(1200);
   await simpan(ctx, page, "buka-halaman");
 }
 

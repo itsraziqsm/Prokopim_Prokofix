@@ -16,8 +16,10 @@ Keterangan kolom:
     urutan     : urutan pengerjaan (1 = dikerjakan pertama).
     rencana    : daftar rencana fitur (3-5 butir).
     induk      : id modul induk, atau None untuk modul tingkat atas. Modul yang PUNYA anak (mis. "Lembur", "Data")
-                 tidak tampil sebagai kartu, melainkan sebagai JUDUL KELOMPOK di halaman Alat; kartu anak-anaknya
-                 (mis. "Materi Podcast") tampil di bawah judul itu. Fitur anak baru cukup diberi induk yang sama.
+                 tidak tampil sebagai kartu, melainkan sebagai KARTU KATEGORI di halaman Alat; kartu anak-anaknya
+                 (mis. "Materi Podcast") tampil setelah kartu kategori itu dibuka. Fitur anak baru cukup diberi induk yang sama.
+    warna      : hanya modul induk; warna ikon kategori: oranye | ungu | toska | biru | merah | kuning (--kat-* di input.css).
+                 Ikonnya = ikon padat bernama "padat-<id>" di ikon.html.
 """
 
 from flask import current_app, has_app_context
@@ -39,6 +41,7 @@ MODUL = [
     {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /alat#berita
         "id": "berita",
+        "warna": "oranye",
         "nama": "Lembur",
         "deskripsi": "Alat untuk lembur kegiatan: SPT dan arsip lembur.",
         "tujuan": "Kelompok alat untuk menyiapkan berita kegiatan.",
@@ -155,6 +158,7 @@ MODUL = [
     },
     {
         "id": "data_podcast",
+        "warna": "ungu",
         "nama": "Data",   # id tetap "data_podcast" (blueprint & perintah CLI); yang tampil hanya nama
         "jangkar": "data",   # /alat#data (bawaan jangkar = id)
         "deskripsi": "Pertanyaan, jawaban, dan kontak tiap instansi.",
@@ -213,6 +217,7 @@ MODUL = [
     {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /utilitas dialihkan ke /alat#utilitas
         "id": "utilitas",
+        "warna": "biru",
         "nama": "Utilitas",
         "deskripsi": "Alat bantu umum untuk berkas.",
         "tujuan": "Kelompok alat bantu umum untuk mengolah berkas.",
@@ -262,6 +267,7 @@ MODUL = [
     {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /protokol dialihkan ke /alat#protokol
         "id": "protokol",
+        "warna": "toska",
         "nama": "Protokol",
         "deskripsi": "Alat untuk urusan keprotokolan.",
         "tujuan": "Kelompok alat untuk urusan keprotokolan pimpinan.",
@@ -358,6 +364,7 @@ MODUL = [
     {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /alat#kepegawaian
         "id": "kepegawaian",
+        "warna": "merah",
         "nama": "Kepegawaian",
         "deskripsi": "Alat untuk urusan kepegawaian.",
         "tujuan": "Kelompok alat untuk urusan kepegawaian.",

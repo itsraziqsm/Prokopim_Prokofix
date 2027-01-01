@@ -64,8 +64,8 @@ app/__init__.py                create_app(): config, secret key di instance/, bl
                                tanya ulang) — JANGAN menulis alamat /static/... manual di templat; selalu url_for
 app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url_baru (+ nama_baru) = tujuan Alt+Shift+N di halaman
                                alat itu; DIALOG_BUAT_BARU = pilihan dialog di halaman lain (Lembur, Materi Podcast, Seragamkan); field `induk` (None = tingkat atas). Modul yang
-                               punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
-                               anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
+                               punya anak = KARTU KATEGORI di halaman Alat (tanpa halaman sendiri; wajib `warna` + ikon "padat-<id>"), kartu
+                               anaknya tampil setelah kategori dibuka. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berita), "Data" (id data_podcast, jangkar data: Materi Podcast, Kontak OPD [beta]), "Protokol" (id protokol:
                                Penggantian Boarding Pass, Jadwal Kegiatan, Kata Sambutan [beta], Surat Disposisi [beta]), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
                                /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri], Absensi OS [beta]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
@@ -1082,6 +1082,11 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   `komponen/nav_ponsel.html` = kapsul mengambang di tengah bawah (`.nav-ponsel`, jarak bawah ikut safe-area; viewport-fit=cover)
   berisi IKON SAJA (aria-label) Beranda, Alat, Panduan, [Notifikasi], Pengaturan (aturan aktif sama dengan sidebar); konten diberi pb-28 di bawah md agar tidak tertutup;
   elemen sticky bawah di ponsel memakai bottom-24 md:bottom-0. Akun bisa dibuka dari kartu "Akun" di Pengaturan.
+- **Halaman Alat** (/alat; rancangan pengguna meniru galeri template Notion + daftar ekstensi Raycast): judul besar di tengah, kartu kategori
+  berikon warna (--kat-*, satu-satunya tempat warna selain aksen); diklik → kartu pindah ke ujung kiri & membesar potret, kartu alat masuk
+  dari kanan (app.js bagian 46, CSS .kat-*; tanpa animasi bila reduced-motion). Kategori terbuka = jangkar (/alat#protokol); klik kartu
+  lagi/Esc/Kembali = tutup. Di bawah: pil "Terakhir dipakai" (maks. 6) | "Favorit" (= alat disematkan) + Cari alat (semua alat).
+  `<html data-js>` (base.html) + kelas `.butuh-js` = bagian yang hanya berguna dengan JS; tanpa JS semua kategori tampil berurutan.
 - **Beranda** (/): sapaan + tanggal, peringatan cadangan, baris geser "Disematkan" & "Terakhir dipakai" (maks. 5 kartu, tombol pin
   di luar tautan kartu, makro `tombol_pin` di ui.html — impor `with context` karena csrf_field), lalu panel "Histori berkas" (maks. 10
   berkas buatan pengguna, tinggi tetap + gulir, cari ?berkas=, tautan "Lihat semua di Arsip"). Tanpa subhalaman.

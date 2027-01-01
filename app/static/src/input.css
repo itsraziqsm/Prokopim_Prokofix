@@ -36,6 +36,9 @@
 
   --profil-latar: #0f5c4a; --profil-teks: #0f5c4a;   /* kartu profil (Akun saya): hijau tua sesuai rancangan */
 
+  --kat-oranye: #e8650f; --kat-ungu: #9333c9; --kat-toska: #1f8f88;   /* ikon kategori di halaman Alat */
+  --kat-biru: #0b7fc7; --kat-merah: #d9443a; --kat-kuning: #b97a00;
+
   --tirai: rgba(15, 20, 27, .55);   /* latar gelap di belakang dialog */
   --latar-sorot: rgba(10, 14, 20, .58);   /* latar panel Cari global (gelap di kedua tema) */
   --bayangan: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
@@ -67,6 +70,9 @@
   --tanda-latar: #8a6a00;  --tanda-teks: #fffaf0;
 
   --profil-latar: #14705a; --profil-teks: #86d4bd;
+
+  --kat-oranye: #ff9a52; --kat-ungu: #c98bef; --kat-toska: #4fc4bb;
+  --kat-biru: #5ab4f0; --kat-merah: #f58078; --kat-kuning: #f2c14e;
 
   --tirai: rgba(0, 0, 0, .65);
   --latar-sorot: rgba(0, 0, 0, .7);
@@ -444,6 +450,73 @@ mark { background: var(--tanda-latar); color: var(--tanda-teks); border-radius: 
 [data-ef-badan][data-tanpa-pratinjau] .editor-fokus-pratinjau,
 [data-ef-badan][data-tanpa-pratinjau] .editor-fokus-pemisah { display: none; }
 [data-ef-badan][data-menyeret] { cursor: col-resize; user-select: none; }
+
+/* ---------- Halaman Alat: kartu kategori (app.js bagian 46) ----------
+   Tertutup: kartu sejajar di tengah. Terbuka ([data-terbuka]): kartu aktif di kolom kiri (potret, lekat saat digulir),
+   panel alatnya di kanan. Lebar mengikuti WADAH (@container), bukan layar, karena sidebar bisa lebar/ringkas. */
+.kat-oranye { --kat: var(--kat-oranye); }
+.kat-ungu { --kat: var(--kat-ungu); }
+.kat-toska { --kat: var(--kat-toska); }
+.kat-biru { --kat: var(--kat-biru); }
+.kat-merah { --kat: var(--kat-merah); }
+.kat-kuning { --kat: var(--kat-kuning); }
+html:not([data-js]) .butuh-js { display: none; }
+
+.kat-wadah { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem; }
+.kat-kartu {
+  display: flex; flex-direction: column; align-items: flex-start; flex: 0 1 calc(50% - .5rem); min-width: 0;
+  padding: 1.5rem 1rem 1.5rem 1.25rem; border-radius: 1.25rem; background: var(--permukaan); color: var(--teks); text-decoration: none;
+  box-shadow: var(--bayangan); transition: box-shadow 150ms, background-color 150ms;
+}
+.kat-kartu:hover { box-shadow: var(--bayangan-angkat); }
+.kat-kartu:focus-visible { border-radius: 1.25rem; }
+.kat-ikon { color: var(--kat); }
+.kat-nama { margin-top: 1.5rem; font-size: 1.125rem; line-height: 1.3; font-weight: 700; }
+.kat-tutup { display: none; }
+.kat-panel { flex: 1 1 100%; min-width: 0; scroll-margin-top: 14rem; }
+.kat-judul { margin: 1rem 0; }
+.kat-panel a .ikon { color: var(--kat); }
+.kat-ubin {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; flex: none; border-radius: .75rem;
+  color: var(--kat); background: color-mix(in srgb, var(--kat) 14%, var(--permukaan));
+}
+[data-js] .kat-panel:not([data-aktif]) { display: none; }
+[data-js] .kat-judul { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+
+.kat-wadah[data-terbuka] { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.kat-wadah[data-terbuka] .kat-kartu:not([data-aktif]) { display: none; }
+.kat-kartu[data-aktif] .kat-tutup {
+  display: inline-flex; align-items: center; gap: .5rem; margin-top: 1rem; font-size: .875rem; font-weight: 600;
+}
+/* Selama animasi: isi yang masuk dari kanan tidak melebarkan halaman atau menimpa bagian di bawahnya */
+.kat-wadah[data-bergerak] { overflow: clip; overflow-clip-margin: 1rem; }
+
+@container (width >= 42rem) {
+  .kat-wadah { gap: .75rem; }
+  .kat-kartu { flex: 1 1 8.125rem; max-width: 15rem; padding: 1.5rem .75rem 1.5rem .875rem; }   /* lima kartu tetap sebaris di tablet */
+  .kat-nama { margin-top: 1.75rem; font-size: 1rem; }
+  .kat-wadah[data-terbuka] { grid-template-columns: 17rem minmax(0, 1fr); gap: 1.5rem; }
+  .kat-wadah[data-terbuka] .kat-kartu[data-aktif] { position: sticky; top: 1.5rem; width: 100%; max-width: none; min-height: 25rem; padding: 2rem 1.75rem; }
+  .kat-kartu[data-aktif] .kat-ikon .ikon { width: 4rem; height: 4rem; }
+  .kat-kartu[data-aktif] .kat-nama { margin-top: 2rem; font-size: 1.875rem; }
+  .kat-kartu[data-aktif] .kat-tutup { margin-top: auto; }
+}
+
+@container (width >= 64rem) {
+  .kat-wadah { gap: 1.25rem; }
+  .kat-kartu { padding: 2rem 1.75rem; }
+  .kat-nama { font-size: 1.375rem; }
+}
+
+/* Pilihan berbentuk pil (akses cepat di halaman Alat) */
+.pil { display: inline-flex; gap: .25rem; padding: .3rem; border: 1px solid var(--garis); border-radius: 9999px; background: var(--permukaan); }
+.pil button {
+  min-height: 2.5rem; padding: 0 1.1rem; border-radius: 9999px; font-size: .9375rem; font-weight: 500; white-space: nowrap;
+  color: var(--teks-redup); cursor: pointer; transition: background-color 150ms, color 150ms;
+}
+.pil button:hover { color: var(--teks); }
+.pil button[aria-pressed="true"] { background: var(--warna-aksen-lembut); color: var(--teks); }
+.pil button:focus-visible { border-radius: 9999px; }
 
 /* ---------- Transisi antarhalaman ----------
    View Transitions lintas dokumen (CSS saja, tanpa JS): saat pindah halaman di aplikasi ini, konten lama memudar

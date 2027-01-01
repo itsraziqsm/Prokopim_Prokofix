@@ -231,8 +231,8 @@ class UjiHalaman(DasarWeb):
         # judul kelompok: Lembur (Pemecah SPT, Arsip Lembur) lalu Data
         judul = re.findall(r'<h2 id="kelompok-[^"]+"[^>]*>([^<]+)</h2>', alat)
         self.assertEqual(judul, ["Lembur", "Data", "Protokol", "Utilitas", "Kepegawaian"])
-        self.assertLess(alat.index(">Lembur<"), alat.index("Pemecah SPT"))
-        self.assertLess(alat.index("Arsip Lembur"), alat.index(">Data<"))
+        self.assertLess(alat.index(">Lembur</h2>"), alat.index("Pemecah SPT"))
+        self.assertLess(alat.index("Arsip Lembur"), alat.index(">Data</h2>"))
         r = self.klien.get("/data")
         self.assertEqual(r.status_code, 302)
         self.assertTrue(r.location.endswith("/alat#data"))

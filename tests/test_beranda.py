@@ -163,6 +163,49 @@ class UjiSematan(DasarBeranda):
         self.assertEqual(len(re.findall(r'id="pin-sematan-', bagian)), min(5, len(ids)))
 
 
+class UjiHalamanAlat(DasarBeranda):
+    """Kartu kategori (jangkar = kelompok registry) + akses cepat: terakhir dipakai, favorit, cari."""
+
+    def bagian(self):
+        html = self.klien.get("/alat").get_data(as_text=True)
+        return html[html.index("<main"):html.index("</main>")]
+
+    def test_kartu_kategori(self):
+        from app.modules_registry import kelompok_alat
+        html = self.bagian()
+        for k in kelompok_alat():
+            jangkar = k["induk"].get("jangkar") or k["induk"]["id"]
+            kartu = re.search(rf'<a href="#{jangkar}"[^>]*class="kat-kartu kat-(\w+)".*?</a>', html, re.S)
+            self.assertIn(f"{len(k['modul'])} alat", kartu[0])
+            self.assertEqual(kartu[1], k["induk"]["warna"])
+            self.assertNotIn('<circle cx="12" cy="12" r="8"/>', kartu[0])              # ikon "padat-<id>" ada
+            self.assertIn(f'<section id="{jangkar}"', html)
+
+    def test_akses_cepat(self):
+        def item(html, atribut):
+            return [re.search(r'id="pin-cepat-(\w+)"', b)[1] for b in html.split('<li class="relative grid"')[1:]
+                    if re.search(rf"\b{atribut}\b", b.split(">")[0])]
+        html = self.bagian()
+        self.assertEqual(item(html, "data-terakhir"), [])
+        self.assertIn("Alat yang dibuka akan muncul di sini.</p>", html)
+        for url in ("/utilitas/gabung", "/buat-spt"):
+            self.klien.get(url)
+        with self.app.app_context():
+            alat_pengguna.atur_sematan(1, "pemecah_spt", True)
+        html = self.bagian()
+        self.assertEqual(item(html, "data-terakhir"), ["buat_spt", "gabung_dokumen"])
+        self.assertEqual(item(html, "data-favorit"), ["pemecah_spt"])
+        self.assertIn("pemecah_spt", item(html, "hidden"))                            # favorit tampil lewat tab
+        self.assertNotIn("buat_spt", item(html, "hidden"))
+
+    def test_pin_kembali_ke_kategori_terbuka(self):
+        html = self.bagian()
+        self.assertIn('value="/alat?fokus=pin-boarding_pass#protokol"', html)
+        r = self.klien.post("/alat/sematkan", data={"csrf_token": self.token(self.klien, "/alat"), "modul": "boarding_pass",
+                                                    "aksi": "sematkan", "kembali": "/alat?fokus=pin-boarding_pass#protokol"})
+        self.assertTrue(r.location.endswith("/alat?fokus=pin-boarding_pass#protokol"))
+
+
 class UjiKunjungan(DasarBeranda):
     def terakhir(self):
         with self.app.app_context():
