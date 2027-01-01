@@ -8,6 +8,17 @@ berjalan **lokal** di komputer pengguna (Windows), dibuka lewat browser di `http
 Rencana: aplikasi akan dipindah ke **server Ubuntu** — urusan deploy ada di branch `Deploy` (lihat "Deploy").
 Setiap fitur = satu **modul** yang terdaftar di registry dan tampil sebagai kartu di halaman Alat.
 
+## Snapshot sebelum perubahan besar (2027-01-01)
+Keadaan terakhir saat SELURUH backend masih Python (Flask + SQLite), semua uji lulus. Titik kembali bila perubahan besar gagal:
+- `main`   = commit `eec14e367b8f5d536f4afc46a77cfb79a05c8074`
+- `Deploy` = commit `06941e7ea0661687066e8085484740fa2ac1390b` (isi sama + berkas server; fitur beta mati)
+- Isi: 15 alat dalam 5 kategori (11 siap, 4 beta: Kontak OPD, Kata Sambutan, Surat Disposisi, Absensi OS) + Laporkan Bug &
+  Sarankan Fitur (beta); ±24.000 baris Python, 247 rute, 40 tabel, 84 templat, 32 berkas uji.
+- Data TIDAK termasuk snapshot git: cadangkan `instance/` lewat halaman Cadangan.
+
+Arah berikutnya (keputusan pengguna): backend beberapa bahasa — **Go = backend inti**, **Python = modul yang sudah ada**.
+Rinciannya belum diputuskan; jangan mulai memindahkan kode sebelum pengguna menyetujui rancangannya.
+
 ## Pengguna & gaya kerja
 - Berpengalaman membuat website, **belum pernah memakai Python** → beri komentar kode berbahasa Indonesia,
   jelaskan konsep Python/Flask bila perlu.
