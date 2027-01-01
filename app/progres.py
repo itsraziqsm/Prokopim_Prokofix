@@ -23,6 +23,8 @@ import time
 
 from flask import Blueprint, Response, abort, current_app, g, has_request_context, jsonify, request
 
+from .keamanan import csp_nonce
+
 bp = Blueprint("progres", __name__, url_prefix="/progres")
 
 POLA_TOKEN = re.compile(r"[A-Za-z0-9_-]{16,64}\Z")
@@ -131,14 +133,13 @@ def ubah_respons(respons):
             c.lanjutan = (respons.location,)
         elif respons.mimetype == "text/html":
             c.lanjutan = (respons.get_data(), respons.status_code,
-                          {k: v for k, v in respons.headers if k.lower() not in ("content-length", "set-cookie")})
+                          {k: v for k, v in respons.headers if k.lower() not in ("content-length", "set-cookie")} | {"X-Inti-Nonce": csp_nonce()})
         else:
             return respons
     respons.set_data(json.dumps({"lanjut": f"/progres/{request.headers['X-Progres']}/lanjut"}))
     respons.status_code = 200
     respons.mimetype = "application/json"
-    for nama in ("Location", "Content-Security-Policy"):
-        respons.headers.pop(nama, None)
+    respons.headers.pop("Location", None)
     respons.headers["Cache-Control"] = "no-store"
     return respons
 

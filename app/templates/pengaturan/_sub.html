@@ -1,10 +1,11 @@
 {#- Kerangka sub-halaman Pengaturan: breadcrumb "Pengaturan › <Tab> › <judul_sub>" (tab dari routes.TAB_SUB) + judul. Isi di blok isi_sub. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import breadcrumb, alert %}
 {% block judul %}{{ judul_sub }} · Pengaturan · {{ nama_aplikasi }}{% endblock %}
 
-{% block remah %}{{ breadcrumb(remah_pengaturan(bagian_sub) + [(judul_sub, None)]) }}{% endblock %}
+{#- Impor di DALAM blok: MiniJinja (program inti) tidak meneruskan impor templat tengah ke bloknya -#}
+{% block remah %}{% from "komponen/ui.html" import breadcrumb %}{{ breadcrumb(remah_pengaturan(bagian_sub) + [(judul_sub, None)]) }}{% endblock %}
 {% block konten %}
+{%- from "komponen/ui.html" import alert %}
 <h1 class="mb-2">{{ judul_sub }}</h1>
 {% block keterangan %}{% endblock %}
 {% if boleh_ubah is defined and not boleh_ubah %}

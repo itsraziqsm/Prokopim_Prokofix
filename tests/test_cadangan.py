@@ -19,6 +19,7 @@ from unittest import mock
 
 from app import create_app
 from app.cadangan import arsip, audit, basisdata, pulihkan, routes as rute_cadangan, sandi as sandi_mod
+from tests import matikan
 
 SANDI_MASUK = "rahasia123"
 SANDI = "sandi-cadangan-panjang"
@@ -168,6 +169,7 @@ class DasarCadangan(unittest.TestCase):
         if data:
             (folder / "data" / "liputan").mkdir(parents=True)
             (folder / "data" / "liputan" / "lama.jpg").write_bytes(b"\xff\xd8 foto lama b")
+        matikan(app)                                     # pemulihan hanya boleh saat aplikasi mati
         return folder, templat, app, klien
 
 
@@ -519,6 +521,7 @@ class UjiPemulihan(DasarCadangan):
         d.close()
         kunci_b = (tujuan / "secret_key").read_bytes()
         self.assertEqual(klien_b.get("/").status_code, 200)                  # sesi b masih berlaku
+        matikan(app_b)
         with self.assertRaises(pulihkan.GalatPulihkan):                      # konfirmasi salah -> batal
             self.pulihkan_ke(tujuan, templat_b, cadangan, konfirmasi="ya")
         laporan, keluaran = self.pulihkan_ke(tujuan, templat_b, cadangan)

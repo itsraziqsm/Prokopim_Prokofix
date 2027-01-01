@@ -1,0 +1,27 @@
+{#- Ponsel yang masuk lewat aplikasi (inti/perangkat.go); setiap akun hanya melihat miliknya sendiri. -#}
+{% extends "pengaturan/_sub.html" %}
+{% block isi_sub %}
+{%- from "komponen/ikon.html" import ikon %}
+<section class="panel max-w-3xl" aria-label="Daftar perangkat">
+  {% if perangkat %}
+  <ul role="list" class="divide-y divide-garis">
+    {% for x in perangkat %}
+    <li id="perangkat-{{ x.id }}" class="flex flex-wrap items-center gap-3 py-4 first:pt-0 last:pb-0">
+      <span class="text-redup">{{ ikon("ponsel") }}</span>
+      <div class="min-w-0 flex-1">
+        <p class="font-semibold wrap-anywhere">{{ x.nama }}</p>
+        <p class="text-sm text-redup">Terakhir dipakai: {{ x.terakhir_dipakai|waktu_singkat }} · Masuk: {{ x.dibuat|waktu_singkat }}</p>
+      </div>
+      <form method="post" action="{{ url_for('utama.keluarkan_perangkat', perangkat_id=x.id) }}" data-konfirmasi="{{ x.nama }} harus masuk ulang untuk membuka data."
+            data-konfirmasi-judul="Keluarkan perangkat ini?" data-konfirmasi-tombol="Keluarkan">
+        {{ csrf_field() }}
+        <button type="submit" class="tombol tombol-sekunder" aria-label="Keluarkan {{ x.nama }}">Keluarkan</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-redup">Belum ada ponsel yang masuk ke akun ini.</p>
+  {% endif %}
+</section>
+{% endblock %}

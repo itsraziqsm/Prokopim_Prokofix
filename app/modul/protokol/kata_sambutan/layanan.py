@@ -12,7 +12,7 @@ from flask import current_app
 from pypdf import PdfReader
 
 from .... import akses, progres
-from ....cari import kueri as modul_kueri
+from .... import kueri as modul_kueri
 from ....db import ambil_db
 from ...pemecah_spt import pdf
 from ...pemecah_spt.layanan import FORMAT_LABEL

@@ -1,12 +1,16 @@
-"""Konfigurasi gunicorn untuk Super App Prokopim di server.
+"""Konfigurasi gunicorn = server Python DI BELAKANG program inti Go (bin/prokopim).
 
-Dipakai oleh deploy/superapp.service:
-    .venv/bin/gunicorn --config deploy/gunicorn.conf.py run:app
+Dinyalakan, dijaga, dan dimatikan oleh program Go; lihat ExecStart di deploy/prokofix-laptop.service dan deploy/superapp.service:
+    bin/prokopim -port 8000 -perintah ".venv/bin/gunicorn --config deploy/gunicorn.conf.py --bind 127.0.0.1:{port} run:app"
 `run:app` = objek `app` di run.py (dibuat create_app() saat diimpor; bagian "python run.py" tidak dijalankan).
 """
+import os
 
-# Hanya dari mesin ini; dunia luar masuk lewat nginx (lihat deploy/nginx-superapp.conf)
-bind = "127.0.0.1:8000"
+# Login dan hak akses ada di program Go. Gunicorn yang dijalankan langsung hanya akan menjawab 403 untuk semua halaman, jadi lebih baik
+# gagal di sini dengan sebab yang jelas di journalctl.
+if not os.environ.get("SUPERAPP_KUNCI_INTI"):
+    raise SystemExit("Berkas layanan systemd masih versi lama: yang dijalankan sekarang bin/prokopim, bukan gunicorn. "
+                     "Ikuti deploy/README.md bagian \"Pindah ke program Go\".")
 
 # WAJIB 1 proses: proses latar Pemecah SPT berjalan sebagai THREAD di dalam proses web dan progresnya ditanyakan
 # ke proses yang sama. Lebih dari 1 worker = permintaan bisa jatuh ke proses lain. Konkurensi lewat thread.
@@ -22,7 +26,7 @@ keepalive = 5
 
 # JANGAN pakai max_requests: worker yang dimulai ulang akan memutus thread pemrosesan SPT yang sedang jalan.
 
-# Header X-Forwarded-* hanya dipercaya dari nginx di mesin yang sama
+# Header X-Forwarded-* hanya dipercaya dari program Go di mesin yang sama
 forwarded_allow_ips = "127.0.0.1"
 
 # Log ke stdout/stderr -> ditangkap journald (lihat: journalctl -u superapp)
@@ -31,5 +35,6 @@ errorlog = "-"
 loglevel = "info"
 # Format log akses + LAMA PROSES di server dalam milidetik (angka terakhir, "ms"). Untuk membedakan lambat di
 # server vs lambat di jaringan (Cloudflare Tunnel): angka ms kecil (puluhan) = server cepat, lambatnya di jaringan.
+# Yang tercatat hanya halaman yang dikerjakan Python; Beranda, Alat, Arsip, Cari, Pengaturan, dst. dikerjakan Go tanpa log akses.
 #   journalctl --user -u prokofix -f      (laptop)   |   journalctl -u superapp -f   (server)
 access_log_format = '%(h)s "%(r)s" %(s)s %(b)s %(M)sms'

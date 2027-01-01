@@ -1,0 +1,747 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API Super App Prokopim",
+    "version": "1.0.0",
+    "description": "API untuk aplikasi ponsel.\n\n**Token.** `POST /api/v1/masuk` memberi dua token. Token akses dikirim sebagai `Authorization: Bearer <token_akses>` dan berlaku 15 menit. Token penyegar hanya untuk `POST /api/v1/segarkan`, berlaku 60 hari sejak terakhir dipakai, dan SELALU berganti: simpan yang baru segera, buang yang lama. Token penyegar lama yang dipakai lagi lebih dari satu menit kemudian dianggap bocor, dan perangkatnya dikeluarkan. Bila beberapa permintaan mendapat 401 bersamaan, lakukan penyegaran SATU kali saja lalu ulangi semuanya. Simpan token penyegar di penyimpanan aman ponsel (Keystore / Keychain), bukan di berkas biasa.\n\n**401 saat menyegarkan** berarti harus masuk ulang: perangkat dicabut, sandi diganti, atau akun dinonaktifkan.\n\n**Galat** selalu berbentuk `{\"galat\": {\"kode\", \"pesan\"}}`; `pesan` boleh langsung ditampilkan.\n\n`url_web` adalah alamat halaman di website, relatif terhadap alamat server."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Alamat server yang sama dengan website"
+    }
+  ],
+  "security": [
+    {
+      "token": []
+    }
+  ],
+  "paths": {
+    "/api/v1/masuk": {
+      "post": {
+        "operationId": "masuk",
+        "summary": "Masuk dan daftarkan perangkat",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IsianMasuk"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Berhasil masuk.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Galat400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Galat401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Galat403"
+          },
+          "413": {
+            "$ref": "#/components/responses/Galat413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Galat415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Galat429"
+          }
+        }
+      }
+    },
+    "/api/v1/segarkan": {
+      "post": {
+        "operationId": "segarkan",
+        "summary": "Tukar token penyegar dengan pasangan token baru",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IsianSegarkan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pasangan token baru.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Galat400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Galat401"
+          },
+          "413": {
+            "$ref": "#/components/responses/Galat413"
+          },
+          "415": {
+            "$ref": "#/components/responses/Galat415"
+          }
+        }
+      }
+    },
+    "/api/v1/keluar": {
+      "post": {
+        "operationId": "keluar",
+        "summary": "Keluarkan perangkat ini",
+        "responses": {
+          "204": {
+            "description": "Kedua token tidak berlaku lagi."
+          },
+          "401": {
+            "$ref": "#/components/responses/Galat401"
+          }
+        }
+      }
+    },
+    "/api/v1/saya": {
+      "get": {
+        "operationId": "saya",
+        "summary": "Akun yang masuk dan alat yang boleh dipakai",
+        "responses": {
+          "200": {
+            "description": "Akun dan alatnya.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Saya"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Galat401"
+          }
+        }
+      }
+    },
+    "/api/v1/arsip": {
+      "get": {
+        "operationId": "arsip",
+        "summary": "Berkas hasil semua alat, terbaru dulu",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Kata yang dicari di nama berkas dan tanggalnya.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "alat",
+            "in": "query",
+            "required": false,
+            "description": "Id alat dari /saya yang `punya_berkas`-nya true.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "bulan",
+            "in": "query",
+            "required": false,
+            "description": "Bulan dibuat.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "hal",
+            "in": "query",
+            "required": false,
+            "description": "Nomor halaman, mulai 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Satu halaman arsip.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Arsip"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Galat400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Galat401"
+          }
+        }
+      }
+    },
+    "/api/v1/cari": {
+      "get": {
+        "operationId": "cari",
+        "summary": "Cari di semua data yang boleh dilihat",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Kata yang dicari, paling sedikit 2 huruf.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kelompok",
+            "in": "query",
+            "required": false,
+            "description": "Id kelompok: hanya kelompok itu yang diberi hasil, lengkap per halaman. Tanpa ini: 5 hasil teratas setiap kelompok.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hal",
+            "in": "query",
+            "required": false,
+            "description": "Nomor halaman, mulai 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hasil per kelompok.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HasilCari"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Galat400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Galat401"
+          }
+        }
+      }
+    },
+    "/api/v1/berkas/{alat}/{id}/{jenis}": {
+      "get": {
+        "operationId": "unduhBerkas",
+        "summary": "Unduh satu berkas",
+        "description": "Pakai `alamat` dari /arsip. Mendukung header Range untuk melanjutkan unduhan.",
+        "parameters": [
+          {
+            "name": "alat",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "jenis",
+            "in": "path",
+            "required": true,
+            "description": "asli = Word atau Excel",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asli",
+                "pdf"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Isi berkas; namanya di Content-Disposition.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Sebagian isi berkas.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Galat401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Galat404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Galat503"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token akses dari /masuk atau /segarkan"
+      }
+    },
+    "responses": {
+      "Galat400": {
+        "description": "Isian tidak sah.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Galat"
+            }
+          }
+        }
+      },
+      "Galat401": {
+        "description": "Belum masuk, sandi salah, atau token tidak berlaku.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Galat"
+            }
+          }
+        }
+      },
+      "Galat403": {
+        "description": "Akun dinonaktifkan atau kata sandi sementaranya belum diganti.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Galat"
+            }
+          }
+        }
+      },
+      "Galat404": {
+        "description": "Tidak ada, atau tidak boleh dilihat akun ini.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Galat"
+            }
+          }
+        }
+      },
+      "Galat413": {
+        "description": "Isian terlalu besar.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Galat"
+            }
+          }
+        }
+      },
+      "Galat415": {
+        "description": "Isian bukan application/json.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Galat"
+            }
+          }
+        }
+      },
+      "Galat429": {
+        "description": "Terlalu banyak percobaan masuk; lihat header Retry-After (detik).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Galat"
+            }
+          }
+        }
+      },
+      "Galat503": {
+        "description": "Server sedang dinyalakan ulang; coba lagi.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Galat"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "IsianMasuk": {
+        "type": "object",
+        "required": [
+          "nama_pengguna",
+          "sandi"
+        ],
+        "properties": {
+          "nama_pengguna": {
+            "type": "string"
+          },
+          "sandi": {
+            "type": "string",
+            "format": "password"
+          },
+          "perangkat": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Nama ponsel yang tampil di Pengaturan, mis. Samsung A54"
+          }
+        }
+      },
+      "IsianSegarkan": {
+        "type": "object",
+        "required": [
+          "token_penyegar"
+        ],
+        "properties": {
+          "token_penyegar": {
+            "type": "string"
+          }
+        }
+      },
+      "Akun": {
+        "type": "object",
+        "required": [
+          "id",
+          "nama_lengkap",
+          "nama_pengguna",
+          "peran",
+          "label_peran"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "nama_lengkap": {
+            "type": "string"
+          },
+          "nama_pengguna": {
+            "type": "string"
+          },
+          "peran": {
+            "type": "string",
+            "description": "dokpim, kompim, protokol, admin, atau penilai"
+          },
+          "label_peran": {
+            "type": "string"
+          }
+        }
+      },
+      "Token": {
+        "type": "object",
+        "required": [
+          "token_akses",
+          "token_penyegar",
+          "berlaku_detik",
+          "akun"
+        ],
+        "properties": {
+          "token_akses": {
+            "type": "string"
+          },
+          "token_penyegar": {
+            "type": "string"
+          },
+          "berlaku_detik": {
+            "type": "integer",
+            "description": "Umur token akses"
+          },
+          "akun": {
+            "$ref": "#/components/schemas/Akun"
+          }
+        }
+      },
+      "Alat": {
+        "type": "object",
+        "required": [
+          "id",
+          "nama",
+          "deskripsi",
+          "kelompok",
+          "punya_berkas",
+          "url_web"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nama": {
+            "type": "string"
+          },
+          "deskripsi": {
+            "type": "string"
+          },
+          "kelompok": {
+            "type": "string"
+          },
+          "punya_berkas": {
+            "type": "boolean",
+            "description": "Bisa dipakai sebagai ?alat= di /arsip"
+          },
+          "url_web": {
+            "type": "string"
+          }
+        }
+      },
+      "Saya": {
+        "type": "object",
+        "required": [
+          "akun",
+          "perangkat",
+          "alat"
+        ],
+        "properties": {
+          "akun": {
+            "$ref": "#/components/schemas/Akun"
+          },
+          "perangkat": {
+            "type": "string"
+          },
+          "alat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Alat"
+            }
+          }
+        }
+      },
+      "Unduhan": {
+        "type": "object",
+        "required": [
+          "label",
+          "alamat"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Word, Excel, atau PDF"
+          },
+          "alamat": {
+            "type": "string"
+          }
+        }
+      },
+      "Berkas": {
+        "type": "object",
+        "required": [
+          "alat",
+          "nama_alat",
+          "id",
+          "nama",
+          "waktu",
+          "unduh",
+          "url_web"
+        ],
+        "properties": {
+          "alat": {
+            "type": "string"
+          },
+          "nama_alat": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "nama": {
+            "type": "string"
+          },
+          "waktu": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "unduh": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Unduhan"
+            }
+          },
+          "url_web": {
+            "type": "string"
+          }
+        }
+      },
+      "Arsip": {
+        "type": "object",
+        "required": [
+          "total",
+          "halaman",
+          "jumlah_halaman",
+          "berkas"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "halaman": {
+            "type": "integer"
+          },
+          "jumlah_halaman": {
+            "type": "integer"
+          },
+          "berkas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Berkas"
+            }
+          }
+        }
+      },
+      "Temuan": {
+        "type": "object",
+        "required": [
+          "judul",
+          "keterangan",
+          "ditemukan_di",
+          "cuplikan",
+          "url_web"
+        ],
+        "properties": {
+          "judul": {
+            "type": "string"
+          },
+          "keterangan": {
+            "type": "string"
+          },
+          "ditemukan_di": {
+            "type": "string"
+          },
+          "cuplikan": {
+            "type": "string"
+          },
+          "url_web": {
+            "type": "string"
+          }
+        }
+      },
+      "KelompokCari": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "total",
+          "hasil"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "hasil": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Temuan"
+            }
+          }
+        }
+      },
+      "HasilCari": {
+        "type": "object",
+        "required": [
+          "q",
+          "halaman",
+          "kelompok"
+        ],
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Kata yang benar-benar dicari"
+          },
+          "halaman": {
+            "type": "integer"
+          },
+          "kelompok": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KelompokCari"
+            }
+          }
+        }
+      },
+      "Galat": {
+        "type": "object",
+        "required": [
+          "galat"
+        ],
+        "properties": {
+          "galat": {
+            "type": "object",
+            "required": [
+              "kode",
+              "pesan"
+            ],
+            "properties": {
+              "kode": {
+                "type": "string"
+              },
+              "pesan": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

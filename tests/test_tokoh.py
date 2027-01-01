@@ -18,6 +18,13 @@ from tests.test_cadangan import SANDI, DasarCadangan
 from tests.test_cari_berita import AKAR, NODE, DasarWeb
 
 
+# Nama yang mungkin kembar, dicari di browser (app.js) dan di Pengaturan (inti/nama.go): kasus yang sama dipakai test_inti.py.
+# 1-2 huruf berbeda; nama pendek paling banyak 1; yang sama persis dan yang terlalu pendek tidak disebut mirip.
+ORANG = ("Wakil Wali", "Sekda", "Wali", "Asisten I", "Kadis Kominfo")
+MIRIP = (("Wakl Wali", "Wakil Wali"), ("wakil wlai", "Wakil Wali"), ("Wakil  Wali.", None), ("Sekdaa", "Sekda"), ("Sekdaxy", None), ("Wlai", None),
+         ("Asisten II", "Asisten I"), ("Kadis Komnfo", "Kadis Kominfo"), ("Kapolres", None), ("Wa", None), ("", None))
+
+
 # ====================== Logika murni ======================
 class UjiMurni(unittest.TestCase):
     def test_normal(self):
@@ -25,23 +32,6 @@ class UjiMurni(unittest.TestCase):
             self.assertEqual(tk.normal(teks), "pjwali")
         self.assertEqual(tk.rapikan_nama("  Wakil   Wali \n"), "Wakil Wali")
         self.assertEqual(len(tk.rapikan_nama("x" * 500)), tk.NAMA_MAKS)
-
-    def test_jarak_edit(self):
-        self.assertEqual(tk.jarak_edit("wali", "wali"), 0)
-        self.assertEqual(tk.jarak_edit("wali", "walii"), 1)
-        self.assertEqual(tk.jarak_edit("sekda", "sekad"), 2)
-        self.assertEqual(tk.jarak_edit("", "abc"), 3)
-
-    def test_mirip(self):
-        daftar = [{"nama": "Wakil Wali"}, {"nama": "Sekda"}, {"nama": "Wali"}]
-        self.assertEqual(tk.mirip("Wakl Wali", daftar)["nama"], "Wakil Wali")          # 1 huruf hilang
-        self.assertEqual(tk.mirip("wakil wlai", daftar)["nama"], "Wakil Wali")         # 2 huruf tertukar
-        self.assertIsNone(tk.mirip("Wakil  Wali.", daftar))                             # sama persis (normal)
-        self.assertEqual(tk.mirip("Sekdaa", daftar)["nama"], "Sekda")
-        self.assertIsNone(tk.mirip("Sekdaxy", daftar))                                  # 2 huruf, nama pendek: maks. 1
-        self.assertIsNone(tk.mirip("Kapolres", daftar))
-        self.assertIsNone(tk.mirip("Wa", daftar))                                       # terlalu pendek
-
 
 class UjiKapital(unittest.TestCase):
     def test_huruf_besar_semua_dirapikan(self):
@@ -281,6 +271,8 @@ class UjiCadanganTokoh(DasarCadangan):
     def test_cadangan_lama_tanpa_tabel_tokoh(self):
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d, d:
             d.execute("INSERT INTO liputan (pengguna_id, tanggal, tokoh, judul) VALUES (1, '2026-10-13', 'Wali', 'J')")
+            d.execute("DROP TABLE perangkat")
+            d.execute("PRAGMA user_version = 0")      # dari sebelum skema bernomor
             d.execute("DROP TABLE tokoh")
             d.execute("DELETE FROM pengaturan WHERE nama = ?", (tk.PENGATURAN_SUDAH_DIISI,))
         self.siapkan_sandi()
@@ -342,9 +334,8 @@ class UjiFungsiTokohJs(unittest.TestCase):
         self.assertEqual(hasil[6], 2)
 
     def test_mirip_sama_dengan_server(self):
-        daftar = [{"nama": n} for n in ("Wakil Wali", "Sekda", "Wali", "Asisten I", "Kadis Kominfo")]
-        uji = ["Wakl Wali", "wakil wlai", "Sekdaa", "Sekdaxy", "Wlai", "Asisten II", "Kadis Komnfo", "Kapolres", "Wa"]
+        daftar = [{"nama": n} for n in ORANG]
+        uji = [k[0] for k in MIRIP]
         js = self.jalankan("m.u.map(function (t) { var h = tokohMirip(m.d, t); return h && h.nama; })",
                            {"d": daftar, "u": uji})
-        py = [(tk.mirip(t, daftar) or {}).get("nama") for t in uji]
-        self.assertEqual(js, py)
+        self.assertEqual(js, [k[1] for k in MIRIP])

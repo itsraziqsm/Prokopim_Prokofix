@@ -5,7 +5,7 @@
 {% set di_beranda = request.endpoint == "utama.dashboard" %}
 {% set di_alat = request.endpoint in ("utama.alat", "utama.modul")
                  or request.blueprint not in (None, "utama", "auth", "cadangan", "kelola_akun", "cari", "masukan") %}
-{% set di_teknis = request.path.startswith(url_for('utama.pengaturan')) or request.path.startswith(url_for('utama.log'))
+{% set di_teknis = di_alamat(url_for('utama.pengaturan')) or di_alamat(url_for('utama.log'))
                    or request.blueprint in ("cadangan", "kelola_akun") %}
 
 {% macro item(label, url, nama_ikon, aktif, jumlah=0) -%}
@@ -23,7 +23,7 @@
   <ul role="list" class="flex items-center gap-1">
     {{ item("Beranda", url_for('utama.dashboard'), "rumah", di_beranda) }}
     {{ item("Alat", url_for('utama.alat'), "kotak-empat", di_alat) }}
-    {{ item("Panduan", url_for('utama.panduan'), "buku", request.path.startswith(url_for('utama.panduan'))) }}
+    {{ item("Panduan", url_for('utama.panduan'), "buku", di_alamat(url_for('utama.panduan'))) }}
     {% if config.BETA_AKTIF and adalah_admin() %}
     {{ item("Notifikasi", url_for('masukan.notifikasi'), "lonceng", request.endpoint == "masukan.notifikasi", jumlah_notifikasi()) }}
     {% endif %}

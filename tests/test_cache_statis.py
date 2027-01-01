@@ -18,7 +18,7 @@ class UjiCacheStatis(DasarUji):
     def test_halaman_memakai_alamat_bertanda_versi(self):
         self.buat_akun()
         html = self.klien.get("/").get_data(as_text=True)
-        for berkas in ("css/app.css", "js/app.js", "img/favicon.png"):
+        for berkas in ("css/app.css", "js/lenis.min.js", "js/app.js", "img/favicon.png"):
             self.alamat(html, berkas)
 
     def test_alamat_bertanda_versi_dicache_setahun(self):

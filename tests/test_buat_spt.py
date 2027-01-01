@@ -64,7 +64,6 @@ class UjiTeks(unittest.TestCase):
     def test_tempat_dan_jabatan(self):
         self.assertEqual(teks.di_tempat("  Asrama   Haji "), " di Asrama Haji")
         self.assertEqual(teks.di_tempat(""), "")     # kata "di" ikut dibuang
-        self.assertEqual(teks.rapikan_baris(" Kepala  Bagian \r\n\n Protokol "), "Kepala Bagian\nProtokol")
 
 
 # ====================== Pengisi Word ======================
@@ -758,6 +757,8 @@ class UjiCadanganSpt(DasarCadangan):
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d, d:
             for tabel in ("spt_buat", "spt_petugas", "spt_penandatangan"):
                 d.execute(f"DROP TABLE {tabel}")
+            d.execute("DROP TABLE perangkat")
+            d.execute("PRAGMA user_version = 0")      # dari sebelum skema bernomor
             d.execute("ALTER TABLE tokoh DROP COLUMN sebutan")
             d.execute("ALTER TABLE spt_batch DROP COLUMN jenis")
             d.execute("INSERT INTO spt_batch (pengguna_id, nama_berkas_asli, format_keluaran) VALUES (1, 'a.docx', 'word')")

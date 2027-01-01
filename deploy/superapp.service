@@ -1,10 +1,10 @@
-# Layanan systemd Super App Prokopim (gunicorn). Pasang:
+# Layanan systemd Super App Prokopim (program inti Go + gunicorn di belakangnya). Pasang:
 #   sudo cp deploy/superapp.service /etc/systemd/system/superapp.service
 #   sudo systemctl daemon-reload && sudo systemctl enable --now superapp
 # Jalur di bawah mengasumsikan aplikasi di /opt/superapp dan pengguna sistem "superapp" (lihat deploy/README.md).
 
 [Unit]
-Description=Super App Prokopim (gunicorn)
+Description=Super App Prokopim
 After=network.target
 
 [Service]
@@ -12,8 +12,9 @@ Type=simple
 User=superapp
 Group=superapp
 WorkingDirectory=/opt/superapp
-ExecStart=/opt/superapp/.venv/bin/gunicorn --config deploy/gunicorn.conf.py run:app
-ExecReload=/bin/kill -s HUP $MAINPID
+# Program inti Go = pintu masuk; ia sendiri yang menyalakan gunicorn di port acak ({port})
+ExecStart=/opt/superapp/bin/prokopim -port 8000 -perintah "/opt/superapp/.venv/bin/gunicorn --config deploy/gunicorn.conf.py --bind 127.0.0.1:{port} run:app"
+# Yang diminta berhenti hanya program Go; ia menyelesaikan permintaan yang berjalan lalu mematikan gunicorn
 KillMode=mixed
 TimeoutStopSec=60
 Restart=on-failure

@@ -17,7 +17,7 @@ Pola pemakaian di SQL (selalu ber-binding, kolom = teks tepercaya dari kode):
     syarat, param = akses.syarat_tim("l.tim")
     db.execute(f"SELECT ... WHERE {syarat} AND ...", [*param, ...])
 """
-from flask import g
+from flask import g, has_app_context
 
 from . import peran
 from .db import ambil_db
@@ -35,11 +35,6 @@ def _pengguna():
         return None
 
 
-def admin_masuk():
-    p = _pengguna()
-    return bool(p) and peran.adalah_admin(p)
-
-
 def tim_pembuat(pengguna_id):
     """Tim untuk data BARU = peran pembuat. Dibaca dari DB agar juga benar di thread latar
     (Seragamkan Berita). Pengguna tidak dikenal -> tim Admin."""
@@ -51,41 +46,11 @@ def tim_pembuat(pengguna_id):
 
 
 # ---------- Data tim ----------
-def tim_terlihat(modul=None):
-    """None = semua tim (Admin). Selain itu daftar tim yang boleh dilihat untuk data bersama `modul`."""
-    p = _pengguna()
-    if p is None or peran.adalah_admin(p):      # konteks sistem (CLI) atau Admin
-        return None
-    return [p["peran"]] + [t for t in akses_tambahan(p["id"]).get(modul, []) if t != p["peran"]]
-
-
-def akses_tambahan(pengguna_id):
-    """{modul: [tim, ...]} akses tambahan akun. Disimpan di g per permintaan (dipanggil berkali-kali)."""
-    try:
-        simpanan = g.setdefault("_akses_tambahan", {})
-    except RuntimeError:
-        simpanan = {}
-    if pengguna_id not in simpanan:
-        hasil = {}
-        for b in ambil_db().execute("SELECT modul, tim FROM akses_tambahan WHERE pengguna_id = ? ORDER BY modul, tim",
-                                    (pengguna_id,)):
-            if b["modul"] in MODUL_TIM and b["tim"] in peran.PERAN:
-                hasil.setdefault(b["modul"], []).append(b["tim"])
-        simpanan[pengguna_id] = hasil
-    return simpanan[pengguna_id]
-
-
-def atur_akses_tambahan(pengguna_id, pasangan):
-    """Ganti SELURUH akses tambahan akun dengan `pasangan` [(modul, tim)] (yang tak sah dibuang). Tanpa commit."""
-    db = ambil_db()
-    db.execute("DELETE FROM akses_tambahan WHERE pengguna_id = ?", (pengguna_id,))
-    sah = {(m, t) for m, t in pasangan if m in MODUL_TIM and t in peran.PERAN}
-    db.executemany("INSERT INTO akses_tambahan (pengguna_id, modul, tim) VALUES (?, ?, ?)",
-                   [(pengguna_id, m, t) for m, t in sorted(sah)])
-    try:
-        g.pop("_akses_tambahan", None)
-    except RuntimeError:
-        pass
+def tim_terlihat(modul):
+    """None = semua tim (Admin atau konteks sistem). Selain itu daftar tim yang boleh dilihat untuk data bersama `modul`: tim sendiri +
+    akses tambahan dari Admin. Ditentukan Go (timTerlihat di inti/hak.go) dan dikirim bersama setiap permintaan."""
+    akun = g.get("akun") if has_app_context() else None
+    return None if akun is None or akun["admin"] else akun["tim"].get(modul, [])
 
 
 def pilihan_tim_lihat(modul):
@@ -98,7 +63,7 @@ def pilihan_tim_lihat(modul):
     return [(t, peran.label(t)) for t in boleh]
 
 
-def syarat_tim(kolom, modul=None, tim=None):
+def syarat_tim(kolom, modul, tim=None):
     """(sql, param) penyaring data tim. `tim` = saringan "Tim" pilihan pengguna (diabaikan bila tak sah
     atau tidak boleh dilihat)."""
     boleh = tim_terlihat(modul)
@@ -111,7 +76,7 @@ def syarat_tim(kolom, modul=None, tim=None):
     return f"{kolom} IN ({', '.join('?' * len(boleh))})", list(boleh)
 
 
-def boleh_tim(baris, modul=None):
+def boleh_tim(baris, modul):
     """Baris data tim (punya kolom "tim") boleh dilihat & diubah pengguna yang masuk?"""
     if baris is None:
         return False

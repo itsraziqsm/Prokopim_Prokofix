@@ -20,9 +20,9 @@
 {%- endmacro %}
 
 {% set nama = g.pengguna.nama_lengkap or g.pengguna.nama_pengguna %}
-{% set inisial = (nama.split()[:2]|map('first')|join)|upper %}
+{% set inisial = nama|inisial %}
 {% set peran = g.pengguna.peran|label_peran %}
-{% set di_teknis = request.path.startswith(url_for('utama.pengaturan')) or request.path.startswith(url_for('utama.log'))
+{% set di_teknis = di_alamat(url_for('utama.pengaturan')) or di_alamat(url_for('utama.log'))
                    or request.blueprint in ("cadangan", "kelola_akun") %}
 
 <aside id="sidebar" class="sidebar sticky top-0 z-30 hidden h-dvh w-16 md:flex shrink-0 flex-col border-r border-garis bg-permukaan md:w-64">
@@ -57,7 +57,7 @@
                   request.endpoint in ("utama.alat", "utama.modul")
                   or request.blueprint not in (None, "utama", "auth", "cadangan", "kelola_akun", "cari", "masukan")) }}
       {{ item_nav("Arsip", url_for('utama.arsip'), "arsip", request.endpoint == "utama.arsip") }}
-      {{ item_nav("Panduan", url_for('utama.panduan'), "buku", request.path.startswith(url_for('utama.panduan'))) }}
+      {{ item_nav("Panduan", url_for('utama.panduan'), "buku", di_alamat(url_for('utama.panduan'))) }}
       {% if config.BETA_AKTIF and adalah_admin() %}
       {{ item_nav("Notifikasi", url_for('masukan.notifikasi'), "lonceng", request.endpoint == "masukan.notifikasi", jumlah_notifikasi()) }}
       {% endif %}

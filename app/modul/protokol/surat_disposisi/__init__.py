@@ -8,7 +8,6 @@ Struktur:
 - dokumen.py       logika murni: menulis Word (python-docx, tanpa templat)
 - layanan.py       DB (tabel surat_disposisi) & berkas instance/data/surat_disposisi/<id>/
 - routes.py        blueprint "surat_disposisi" di /protokol/surat-disposisi
-- penyedia_cari.py Cari global
 """
 from .routes import bp
 

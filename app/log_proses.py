@@ -1,4 +1,4 @@
-"""Pencatatan riwayat proses & lokasi simpan terakhir.
+"""Pencatatan riwayat proses & lokasi simpannya.
 
 Cara pakai di modul mana pun (di dalam route, saat pengguna sudah masuk):
 
@@ -6,12 +6,8 @@ Cara pakai di modul mana pun (di dalam route, saat pengguna sudah masuk):
     catat("pemecah-spt", "Memecah 12 SPT", lokasi=r"D:\\Arsip\\SPT\\2026-11")
     catat("pemecah-spt", "Gagal membaca file", status="gagal", detail=str(galat))
 
-Data tampil di halaman Log dan di Dashboard (Aktivitas terakhir).
+Ditampilkan di halaman Log oleh program inti Go (inti/halaman.go), yang juga membuka lokasinya.
 """
-import os
-import subprocess
-import sys
-
 from flask import g
 
 from .db import ambil_db
@@ -31,46 +27,3 @@ def catat(modul, aksi, status="sukses", detail=None, lokasi=None, pengguna_id=No
         (pengguna_id, modul, aksi, status, detail, lokasi),
     )
     db.commit()
-
-
-def per_halaman(pengguna_id, halaman=1, per_halaman=20):
-    """Mengembalikan (daftar_baris, total_baris) untuk tabel log, terbaru di atas."""
-    db = ambil_db()
-    total = db.execute("SELECT COUNT(*) FROM log_proses WHERE pengguna_id = ?", (pengguna_id,)).fetchone()[0]
-    baris = db.execute(
-        "SELECT * FROM log_proses WHERE pengguna_id = ? ORDER BY id DESC LIMIT ? OFFSET ?",
-        (pengguna_id, per_halaman, (halaman - 1) * per_halaman),
-    ).fetchall()
-    return baris, total
-
-
-def ambil(pengguna_id, log_id):
-    """Satu baris log milik pengguna (None bila bukan miliknya / tidak ada)."""
-    return ambil_db().execute(
-        "SELECT * FROM log_proses WHERE id = ? AND pengguna_id = ?", (log_id, pengguna_id)
-    ).fetchone()
-
-
-def lokasi_terakhir(pengguna_id):
-    """Baris log terbaru yang punya lokasi simpan, atau None."""
-    return ambil_db().execute(
-        "SELECT * FROM log_proses WHERE pengguna_id = ? AND lokasi IS NOT NULL AND lokasi != '' "
-        "ORDER BY id DESC LIMIT 1", (pengguna_id,)
-    ).fetchone()
-
-
-def buka_di_penjelajah(lokasi):
-    """Buka lokasi di File Explorer (Windows) / Finder (macOS) / pengelola file (Linux).
-    Bila lokasi berupa file, folder induknya dibuka dan file tersebut disorot (Windows/macOS)."""
-    if not os.path.exists(lokasi):
-        raise FileNotFoundError(lokasi)
-    if sys.platform.startswith("win"):
-        if os.path.isfile(lokasi):
-            subprocess.Popen(["explorer", "/select,", os.path.normpath(lokasi)])
-        else:
-            os.startfile(lokasi)  # noqa: S606 — hanya lokasi dari log milik pengguna sendiri
-    elif sys.platform == "darwin":
-        subprocess.Popen(["open", "-R", lokasi] if os.path.isfile(lokasi) else ["open", lokasi])
-    else:
-        folder = lokasi if os.path.isdir(lokasi) else os.path.dirname(lokasi)
-        subprocess.Popen(["xdg-open", folder])

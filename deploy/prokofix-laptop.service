@@ -5,7 +5,7 @@
 #   systemctl --user daemon-reload && systemctl --user enable --now prokofix
 # Jalur di bawah = worktree branch Deploy di laptop; sesuaikan bila berbeda.
 [Unit]
-Description=Super App Prokopim (gunicorn :8000, branch Deploy)
+Description=Super App Prokopim (bin/prokopim :8000, branch Deploy)
 After=network.target
 
 [Service]
@@ -13,7 +13,11 @@ Type=simple
 WorkingDirectory=/run/media/jiboziqma/Projects/Prokofix-deploy
 # Tunggu sampai drive Projects ter-mount
 ExecStartPre=/usr/bin/test -f /run/media/jiboziqma/Projects/Prokofix-deploy/run.py
-ExecStart=/run/media/jiboziqma/Projects/Prokofix-deploy/.venv/bin/gunicorn --config deploy/gunicorn.conf.py run:app
+# Program inti Go = pintu masuk; ia sendiri yang menyalakan gunicorn di port acak ({port}). Dibangun dengan: go -C inti build -trimpath -o ../bin/ .
+ExecStart=/run/media/jiboziqma/Projects/Prokofix-deploy/bin/prokopim -port 8000 -perintah "/run/media/jiboziqma/Projects/Prokofix-deploy/.venv/bin/gunicorn --config deploy/gunicorn.conf.py --bind 127.0.0.1:{port} run:app"
+# Yang diminta berhenti hanya program Go; ia menyelesaikan permintaan yang berjalan lalu mematikan gunicorn
+KillMode=mixed
+TimeoutStopSec=60
 Environment=SUPERAPP_SERVER=1
 Environment=SUPERAPP_HTTPS=1
 Environment=SUPERAPP_PERCAYA_PROXY=1

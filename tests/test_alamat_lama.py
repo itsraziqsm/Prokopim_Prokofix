@@ -91,9 +91,6 @@ class UjiAlamatLama(DasarMultiAkun):
         self.assertIn(">Data</h2>", alat)
         self.assertIn("Seragamkan Berita", alat)
         self.assertFalse(re.search(r">Podcast<|Seragamkan Berkas|/podcast", alat))
-        with self.app.test_request_context():
-            from flask import g
-            from app.cari.registri import semua_penyedia
-            g.pengguna = {"id": 1, "peran": "admin"}
-            label = {p.label for p in semua_penyedia()}
+        from app.katalog import PENYEDIA
+        label = {p[1] for p in PENYEDIA}
         self.assertLessEqual({"Arsip Lembur", "Laporan Presensi Mandiri", "Penggantian Boarding Pass"}, label)

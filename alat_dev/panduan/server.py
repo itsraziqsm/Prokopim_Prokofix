@@ -1,6 +1,7 @@
 """Server demo untuk perekam Panduan (alat PENGEMBANGAN, tidak dipakai aplikasi/Deploy).
 Menjalankan aplikasi dengan instance SEMENTARA berisi data FIKTIF + akun demo, agar video
 tidak pernah memuat data asli. Pemakaian: python server.py <folder_instance> <port>"""
+import os
 import sys
 from pathlib import Path
 
@@ -62,4 +63,5 @@ if __name__ == "__main__":
     folder, port = sys.argv[1], int(sys.argv[2])
     app = create_app({"TESTING": False}, instance_path=folder)
     seed(app)
-    app.run(host="127.0.0.1", port=port, debug=False, use_reloader=False)
+    akar = Path(__file__).resolve().parents[2]                # diganti program inti Go (bangun dulu: npm run build:inti)
+    os.execv(akar / "bin" / "prokopim", ["prokopim", "-python", sys.executable, "-instance", folder, "-port", str(port)])

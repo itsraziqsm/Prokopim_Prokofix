@@ -4,7 +4,6 @@ import math
 from flask import (Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for)
 
 from .. import fitur, log_proses
-from ..auth import jalur_lokal_aman
 from ..panduan_isi import wa_link
 from ..peran import adalah_admin, wajib_admin
 from . import isian as isian_murni, layanan, surel
@@ -30,7 +29,7 @@ def _pilihan_alat():
 def _asal():
     """Halaman yang bermasalah: dari ?dari= (tautan di halaman galat) atau halaman yang dibuka sebelumnya."""
     dari = request.values.get("dari", "")
-    return dari[:200] if jalur_lokal_aman(dari) else ""
+    return dari[:200] if dari.startswith("/") else ""            # hanya ditampilkan sebagai teks
 
 
 def _formulir(jenis, isian=None, galat=None, kode=200):

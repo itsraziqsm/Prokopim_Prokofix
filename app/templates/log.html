@@ -45,7 +45,7 @@
                 {% if terakhir %}<p class="text-xs font-semibold text-aksen">Terakhir</p>{% endif %}
                 <p class="font-mono wrap-anywhere">{{ log.lokasi|jalur }}</p>
               </div>
-              {% if config.get("IZINKAN_BUKA_FOLDER", True) %}
+              {% if config.IZINKAN_BUKA_FOLDER|default(true) %}
               <form method="post" action="{{ url_for('utama.buka_lokasi', log_id=log.id) }}">
                 {{ csrf_field() }}<input type="hidden" name="hal" value="{{ halaman }}">
                 <button type="submit" class="tombol tombol-teks min-h-9 px-2" title="Buka folder" aria-label="Buka folder: {{ log.lokasi }}">{{ ikon("folder", "size-4") }}</button>

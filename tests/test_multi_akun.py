@@ -52,8 +52,10 @@ class UjiPeranDasar(DasarMultiAkun):
         self.assertNotIn(">User<", teks)
 
     def test_akun_lama_tanpa_kolom_peran_jadi_admin(self):
-        # Database versi lama: kolom peran belum ada -> ditambah KOLOM_SUSULAN dengan bawaan admin
+        # Database versi lama: kolom peran belum ada -> dilengkapi (app/skema.py) dengan bawaan admin
         with closing(sqlite3.connect(f"{self.folder}/superapp.db")) as d:
+            d.execute("DROP TABLE perangkat")
+            d.execute("PRAGMA user_version = 0")      # dari sebelum skema bernomor
             d.execute("ALTER TABLE pengguna DROP COLUMN peran")
             d.commit()
         from app import create_app

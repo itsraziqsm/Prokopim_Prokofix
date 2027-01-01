@@ -15,7 +15,7 @@ import sqlite3
 from functools import lru_cache
 from pathlib import Path
 
-from ..db import KOLOM_SUSULAN, SKEMA
+from .. import skema
 
 KOLOM_JALUR = {"log_proses": ("lokasi",), "spt_batch": ("folder",), "gabung_hasil": ("folder",)}
 PENANDA = "{instance}"
@@ -25,7 +25,7 @@ TABEL_UTAMA = ("pengguna", "log_proses", "spt_batch", "spt", "liputan", "liputan
                "spt_penandatangan", "boarding_pass", "alat_sematan", "alat_kunjungan", "akses_tambahan", "akses_fitur",
                "presensi_paket", "presensi_pegawai", "presensi_tanggal", "presensi_foto", "presensi_berkas",
                "pegawai_os", "absensi_os", "absensi_os_berkas", "jadwal_kegiatan", "kata_sambutan", "surat_disposisi", "opd", "opd_kontak", "opd_pertanyaan", "opd_penerima", "masukan", "masukan_lampiran",
-               "masukan_dibaca")
+               "masukan_dibaca", "perangkat")
 LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch": "batch SPT", "spt": "SPT",
                "liputan": "lembur", "liputan_foto": "foto lembur", "materi_podcast": "materi podcast",
                "materi_instansi": "instansi materi", "materi_pertanyaan": "pertanyaan materi",
@@ -40,7 +40,7 @@ LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch":
                "pegawai_os": "pegawai OS", "absensi_os": "absensi OS", "absensi_os_berkas": "berkas absensi OS", "opd": "OPD", "opd_kontak": "kontak OPD",
                "opd_pertanyaan": "pertanyaan ke OPD", "opd_penerima": "penerima pertanyaan OPD",
                "masukan": "laporan & saran", "masukan_lampiran": "lampiran masukan",
-               "masukan_dibaca": "tanda baca notifikasi"}
+               "masukan_dibaca": "tanda baca notifikasi", "perangkat": "perangkat ponsel"}
 _TABEL_SISTEM = {"sqlite_sequence", "sqlite_stat1", "sqlite_stat4"}
 
 
@@ -137,15 +137,10 @@ def ringkas_skema(koneksi):
 
 @lru_cache(maxsize=1)
 def skema_dikenal():
-    """Skema yang dikenal kode ini: SKEMA + KOLOM_SUSULAN, dibangun di database memori."""
+    """Skema yang dikenal kode ini (inti/skema/), dibangun di database memori."""
     koneksi = sqlite3.connect(":memory:")
     try:
-        koneksi.executescript(SKEMA)
-        for tabel, kolom in KOLOM_SUSULAN.items():
-            ada = {b[1] for b in koneksi.execute(f"PRAGMA table_info({tabel})")}
-            for nama, tipe in kolom.items():
-                if nama not in ada:
-                    koneksi.execute(f"ALTER TABLE {tabel} ADD COLUMN {nama} {tipe}")
+        skema.terapkan(koneksi)
         return {t: frozenset(k) for t, k in ringkas_skema(koneksi).items()}
     finally:
         koneksi.close()
@@ -164,8 +159,8 @@ def validasi_db(jalur):
     """Periksa database cadangan. Melempar GalatBasisData; mengembalikan hitungan baris bila lolos.
 
     Ditolak: integrity_check gagal, pelanggaran foreign key, trigger, view, tabel virtual, tabel/kolom yang tidak
-    dikenal kode ini (termasuk skema yang lebih baru). Skema yang lebih LAMA (kolom susulan belum ada) diterima;
-    kolom itu ditambahkan otomatis oleh db.siapkan_db saat aplikasi dinyalakan."""
+    dikenal kode ini (termasuk skema yang lebih baru). Skema yang lebih LAMA diterima; kekurangannya dilengkapi otomatis saat
+    aplikasi dinyalakan. Database yang mengaku berskema terbaru tetapi tidak lengkap ditolak: tidak akan ada yang melengkapinya."""
     try:
         koneksi = buka_baca_saja(jalur)
     except sqlite3.Error:
@@ -177,6 +172,7 @@ def validasi_db(jalur):
             if koneksi.execute("PRAGMA foreign_key_check").fetchall():
                 raise GalatBasisData("Database cadangan berisi rujukan antar-tabel yang rusak.")
             objek = koneksi.execute("SELECT type, name, tbl_name, sql FROM sqlite_master").fetchall()
+            versi = skema.versi(koneksi)
         except sqlite3.DatabaseError:
             raise GalatBasisData("Database cadangan rusak atau bukan database SQLite.")
         dikenal = skema_dikenal()
@@ -200,6 +196,12 @@ def validasi_db(jalur):
             if asing:
                 raise GalatBasisData(f"Database cadangan dibuat oleh versi aplikasi yang lebih baru "
                                      f"(kolom {nama}.{sorted(asing)[0]} tidak dikenal).")
+        if versi > skema.versi_terbaru():
+            raise GalatBasisData("Database cadangan dibuat oleh versi aplikasi yang lebih baru.")
+        if versi == skema.versi_terbaru():
+            punya = ringkas_skema(koneksi)
+            if any(kolom - set(punya.get(t, ())) for t, kolom in dikenal.items()):
+                raise GalatBasisData("Database cadangan tidak lengkap.")
         return hitung_baris(koneksi)
     finally:
         koneksi.close()
@@ -214,6 +216,8 @@ def siapkan_untuk_pasang(jalur, akar_tujuan):
         ids = [b[0] for b in koneksi.execute("SELECT id FROM pengguna")]
         koneksi.executemany("UPDATE pengguna SET sesi_token = ? WHERE id = ?",
                             [(secrets.token_hex(16), i) for i in ids])
+        if koneksi.execute("SELECT 1 FROM sqlite_master WHERE name = 'perangkat'").fetchone():
+            koneksi.execute("DELETE FROM perangkat")    # token ponsel yang sudah dicabut tidak boleh hidup lagi
         koneksi.commit()
     finally:
         koneksi.close()

@@ -17,6 +17,7 @@ from PIL import Image
 from pypdf import PdfReader, PdfWriter
 
 from app import create_app
+from app.db import ambil_db
 from app.cadangan import basisdata
 from app.modul.buat_spt import pengaturan
 from app.modul.buat_spt.dokumen import teks_paragraf
@@ -215,10 +216,10 @@ class DasarPresensi(DasarWeb):
         with self.app.app_context():
             for nama, nip, pangkat in (("Citra Lestari", "198801102025212002", ""), ("Andi Pratama", "197701102025211001", ""),
                                        ("Eko Penuh", "199001102025211003", "Gol. IX"), ("Rudi Pejabat", "199001012012011001", "Pembina")):
-                pengaturan.tambah_petugas({"nama": nama, "nip": nip, "pangkat": pangkat, "jabatan": "Operator Layanan Operasional",
-                                           "uraian": "", "selalu_ikut": 0, "aktif": 1})
-            pengaturan.tambah_penandatangan({"nama": "Rudi Pejabat", "nip": "199001012012011001", "pangkat": "Pembina",
-                                             "jabatan": "Kepala Bagian Contoh"})
+                pengaturan.impor_petugas([{"baris": 1, "nama": nama, "nip": nip, "pangkat": pangkat, "jabatan": "Operator Layanan Operasional", "tugas": []}])
+            ambil_db().execute("INSERT INTO spt_penandatangan (nama, nip, pangkat, jabatan, bawaan, urutan) "
+                               "VALUES ('Rudi Pejabat', '199001012012011001', 'Pembina', 'Kepala Bagian Contoh', 1, 1)")
+            ambil_db().commit()
 
     def kirim(self, url, **data):
         return self.klien.post(self.URL + url, data={"csrf_token": self.token(self.URL + "/baru"), **data},

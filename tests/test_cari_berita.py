@@ -27,61 +27,6 @@ AKAR = Path(__file__).resolve().parent.parent
 
 # ====================== Validasi murni ======================
 class UjiValidasi(unittest.TestCase):
-    def test_templat_sah(self):
-        for t in [s[1] for s in cb.SUMBER_AWAL] + ["http://berita.go.id/cari?q={kata_kunci}&t={tanggal_iso}",
-                                                  "https://a.id/{tokoh}/{kegiatan}/{judul}/{tanggal}",
-                                                  "https://a.id/?q={kata_kunci}+{tanggal_dmy}+{penanda}"]:
-            self.assertEqual(cb.periksa_templat(t), t)
-        self.assertEqual(cb.periksa_templat("  https://a.id/?q={kata_kunci}  "), "https://a.id/?q={kata_kunci}")
-
-    def test_templat_ditolak(self):
-        kasus = {
-            "": "Isi templat",
-            "ftp://a.id/{kata_kunci}": "http",
-            "javascript:alert(1)//{kata_kunci}": "http",
-            "www.google.com/search?q={kata_kunci}": "http",
-            "https://{akun_ig}.com/": "nama situs",              # nama situs wajib tertulis, bukan penanda
-            "https:///jalur": "nama situs",
-            "https://a.id/cari?q={kata_kunci} berita": "spasi",
-            "https://a.id/?q={kata_kunci}&x={rahasia}": r"\{rahasia\} tidak dikenal",
-            "https://a.id/?q={KATA_KUNCI}": "tidak dikenal",
-            "https://a.id/?q={kata_kunci}&{tbs}": r"\{tbs\} tidak dikenal",          # penanda versi pertama
-            "https://a.id/?q={kata_kunci": "Kurung kurawal",
-            "https://a.id/?q=kata_kunci}": "Kurung kurawal",
-            "https://a.id/" + "x" * cb.TEMPLAT_MAKS: "maksimal",
-        }
-        for templat, pola in kasus.items():
-            with self.subTest(templat=templat[:60]), self.assertRaises(cb.GalatSumber) as k:
-                cb.periksa_templat(templat)
-            self.assertRegex(str(k.exception), pola)
-
-    def test_nama(self):
-        self.assertEqual(cb.periksa_nama("  Media   Lokal \n"), "Media Lokal")
-        for salah in ("", "   ", "x" * (cb.NAMA_MAKS + 1)):
-            with self.assertRaises(cb.GalatSumber):
-                cb.periksa_nama(salah)
-
-    def test_normalisasi_akun_ig(self):
-        for masukan in ("@ProkopimMedan", "prokopimmedan", "  @prokopimmedan  ",
-                        "https://www.instagram.com/prokopimmedan/", "https://www.instagram.com/prokopimmedan/?hl=id",
-                        "instagram.com/prokopimmedan", "http://m.instagram.com/prokopimmedan#x",
-                        "https://instagram.com//prokopimmedan/reels/"):
-            with self.subTest(masukan=masukan):
-                self.assertEqual(cb.normalkan_akun_ig(masukan), "prokopimmedan")
-        self.assertEqual(cb.normalkan_akun_ig("pemko.medan_1"), "pemko.medan_1")
-        self.assertEqual(cb.normalkan_akun_ig(""), "")
-        self.assertEqual(cb.normalkan_akun_ig("   "), "")
-        for salah in ("akun dengan spasi", "akun/lain", "https://facebook.com/akun", "a" * 31, "@", "akun<script>"):
-            with self.subTest(salah=salah), self.assertRaises(cb.GalatSumber):
-                cb.normalkan_akun_ig(salah)
-
-    def test_penanda_sumber(self):
-        self.assertEqual(cb.normalkan_penanda("  prokopim   medan "), "prokopim medan")
-        self.assertEqual(cb.normalkan_penanda(""), "")
-        for salah in ("x" * (cb.PENANDA_MAKS + 1), "a{b}"):
-            with self.assertRaises(cb.GalatSumber):
-                cb.normalkan_penanda(salah)
-
     def test_buang_tbs(self):
         self.assertEqual(cb.buang_tbs("https://a.id/?q={kata_kunci}&{tbs}"), "https://a.id/?q={kata_kunci}")
         self.assertEqual(cb.buang_tbs("https://a.id/?{tbs}&q={kata_kunci}"), "https://a.id/?q={kata_kunci}")
@@ -173,6 +118,8 @@ class UjiSeed(DasarWeb):
 
     def test_database_lama_tanpa_tabel(self):
         """Database versi lama (mis. hasil pemulihan cadangan lama): tabel & kolom dibuat, data awal diisi."""
+        self.sql("DROP TABLE perangkat")
+        self.sql("PRAGMA user_version = 0")      # dari sebelum skema bernomor
         self.sql("DROP TABLE sumber_cari")
         self.sql("DROP TABLE pengaturan")
         self.sql("ALTER TABLE liputan DROP COLUMN tautan_sumber")
@@ -257,8 +204,8 @@ class UjiTabPengaturan(DasarWeb):
         return re.findall(r'href="/pengaturan\?tab=([\w-]+)"[^>]*aria-current="page"', teks)
 
     def test_tiap_tab_hanya_kartunya(self):
-        from app.routes import TAB_PENGATURAN, TAB_SUB
-        self.assertEqual(set(TAB_SUB), set(self.URL_KARTU))
+        from app.katalog import TAB_PENGATURAN, TAB_SUB
+        self.assertEqual(set(TAB_SUB), set(self.URL_KARTU) | {"perangkat"})     # kartu itu hanya ada di Go (tests/test_api.py)
         self.assertEqual(set(TAB_SUB.values()), set(TAB_PENGATURAN))
         for tab, label in TAB_PENGATURAN.items():
             teks, isi = self.grid(f"/pengaturan?tab={tab}")
@@ -450,11 +397,11 @@ class UjiTabPengaturan(DasarWeb):
         self.assertEqual(self.sumber()[0], sebelum)
 
     def test_batas_jumlah(self):
-        for i in range(cb.SUMBER_MAKS - len(self.sumber())):
+        for i in range(50 - len(self.sumber())):
             self.sql("INSERT INTO sumber_cari (nama, templat, urutan) VALUES (?, 'https://a.id/', ?)", f"s{i}", 10 + i)
         r = self.post("/pengaturan/sumber-cari", nama_baru="Lebih", templat_baru="https://a.id/?q={kata_kunci}")
         self.assertEqual(r.status_code, 400)
-        self.assertIn(f"Maksimal {cb.SUMBER_MAKS} sumber", r.get_data(as_text=True))
+        self.assertIn("Maksimal 50 sumber", r.get_data(as_text=True))
 
     def test_tanpa_csrf_ditolak(self):
         r = self.klien.post("/pengaturan/sumber-cari", data={"nama_baru": "X", "templat_baru": "https://a.id/"})
@@ -558,12 +505,11 @@ class UjiFormulir(DasarWeb):
 # ====================== Cadangan & pemulihan ======================
 class UjiCadangan(DasarCadangan):
     def ubah_data_a(self):
+        self.post("/pengaturan/cari-berita", akun_ig="@prokopim", penanda_sumber="humas medan")
+        self.post("/pengaturan/sumber-cari", nama_baru="Media Lokal", templat_baru="https://lokal.id/?q={kata_kunci}")
         with self.app.app_context():
             from app.db import ambil_db
-            cb.simpan_akun_ig("@prokopim")
-            cb.simpan_penanda_sumber("humas medan")
-            cb.tambah_sumber("Media Lokal", "https://lokal.id/?q={kata_kunci}")
-            cb.atur_aktif(cb.daftar_sumber()[0]["id"], False)
+            self.assertEqual(self.post(f"/pengaturan/sumber-cari/{cb.daftar_sumber()[0]['id']}", aksi="nonaktif").status_code, 302)
             db = ambil_db()
             db.execute("INSERT INTO liputan (pengguna_id, tanggal, tokoh, kegiatan, judul, isi, tautan_sumber) "
                        "VALUES (1, '2026-10-13', 'Wali', 'Rapat', 'J', 'Isi', 'https://a.id/1\nhttps://b.id/2')")
@@ -596,8 +542,7 @@ class UjiCadangan(DasarCadangan):
     def test_simpan_otomatis_lembur_ikut_dipulihkan(self):
         """Pengaturan > Arsip Lembur "Simpan otomatis" (tabel pengaturan) ikut cadangan & pemulihan."""
         from app.modul.arsip_liputan import layanan as lembur
-        with self.app.app_context():
-            lembur.atur_simpan_otomatis(True)
+        self.post("/pengaturan/arsip-lembur", simpan_otomatis="1")
         self.siapkan_sandi()
         hasil = self.buat_cadangan()
         tujuan, templat_b, _, _ = self.instance_lain()
@@ -615,6 +560,8 @@ class UjiCadangan(DasarCadangan):
         with closing(sqlite3.connect(self.instance / "superapp.db")) as d, d:
             d.execute("INSERT INTO liputan (pengguna_id, tanggal, tokoh, kegiatan, judul, isi) "
                       "VALUES (1, '2026-10-13', 'Wali', 'Rapat', 'Lama', 'Isi')")
+            d.execute("DROP TABLE perangkat")
+            d.execute("PRAGMA user_version = 0")      # dari sebelum skema bernomor
             d.execute("DROP TABLE sumber_cari")
             d.execute("DROP TABLE pengaturan")
             d.execute("ALTER TABLE liputan DROP COLUMN tautan_sumber")

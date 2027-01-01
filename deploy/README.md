@@ -1,8 +1,8 @@
-# Menjalankan Super App Prokopim di server Ubuntu (systemd + gunicorn + nginx)
+# Menjalankan Super App Prokopim di server Ubuntu (systemd + program Go + gunicorn + nginx)
 
 ```
-Browser ──HTTPS──> nginx (port 80/443) ──> gunicorn 127.0.0.1:8000 (1 proses, 8 thread) ──> aplikasi Flask
-                                            dijalankan systemd sebagai pengguna "superapp"
+Browser ──HTTPS──> nginx (port 80/443) ──> bin/prokopim 127.0.0.1:8000 (Go) ──> gunicorn (port acak, 1 proses, 8 thread)
+                                            dijalankan systemd sebagai pengguna "superapp"; gunicorn dinyalakan program Go
 ```
 
 Berkas di folder ini:
@@ -14,6 +14,34 @@ Berkas di folder ini:
 | `nginx-superapp.conf` | reverse proxy nginx (batas unggahan, header keamanan) |
 | `superapp-cadangan.service` + `.timer` | cadangan otomatis harian (opsional) |
 | `BERSIHKAN.md` | menghapus semua yang dipasang panduan ini dari server |
+
+## Pindah ke program Go (sekali saja, untuk server yang sudah berjalan)
+Sejak 2027-01-01 yang dijalankan systemd adalah `bin/prokopim`, bukan gunicorn. Berkas layanan lama **tidak bisa dipakai lagi**.
+Perlu Go 1.21 ke atas (`go version`; Go mengunduh sendiri versi yang dibutuhkan, 1.26+) dan internet saat pertama membangun.
+Langkah untuk laptop (`prokofix`):
+
+1. Cadangkan dulu, selagi versi lama masih berjalan (halaman Cadangan → Semua data dan hasil → Unduh).
+2. Ambil kode dan bangun programnya. Situs tetap berjalan selama langkah ini:
+```bash
+cd /run/media/jiboziqma/Projects/Prokofix-deploy && git pull && .venv/bin/pip install -r requirements-server.txt && go -C inti build -trimpath -o ../bin/ .
+```
+3. Ganti berkas layanan, lalu nyalakan ulang:
+```bash
+cp deploy/prokofix-laptop.service ~/.config/systemd/user/prokofix.service && systemctl --user daemon-reload && systemctl --user restart prokofix
+```
+4. Periksa. Baris terakhir harus `HTTP/1.1 200 OK`:
+```bash
+systemctl --user status prokofix --no-pager; curl -s -o /dev/null -D - http://127.0.0.1:8000/masuk | head -1
+```
+Database dilengkapi otomatis saat pertama menyala; akun, kata sandi, dan sesi masuk tetap berlaku.
+
+Kembali ke versi lama bila gagal:
+```bash
+git checkout 06941e7 && cp deploy/prokofix-laptop.service ~/.config/systemd/user/prokofix.service && systemctl --user daemon-reload && systemctl --user restart prokofix
+```
+Setelah sebabnya diperbaiki, `git checkout Deploy` lalu ulangi dari langkah 2.
+
+---
 
 Panduan ini mengasumsikan aplikasi di **`/opt/superapp`** dan pengguna sistem **`superapp`**. Bila memakai jalur
 lain, sesuaikan jalur di `superapp.service` dan `superapp-cadangan.service`.
@@ -35,12 +63,12 @@ sehingga tata letak PDF hasil konversi tidak bergeser.
 sudo adduser --system --group --no-create-home --home /opt/superapp --shell /usr/sbin/nologin superapp
 ```
 ```bash
-sudo git clone -b main https://github.com/itsraziqsm/Prokopim_Prokofix.git /opt/superapp
+sudo git clone -b Deploy https://github.com/itsraziqsm/Prokopim_Prokofix.git /opt/superapp
 ```
 ```bash
 sudo chown -R superapp:superapp /opt/superapp
 ```
-Wajib `-b main`. Branch lain berisi placeholder lama. Repo privat butuh token GitHub saat clone/pull.
+Wajib `-b Deploy`: hanya branch ini yang berisi berkas server. Repo privat butuh token GitHub saat clone/pull.
 
 ## 3. Virtual environment & dependensi
 ```bash
@@ -51,6 +79,10 @@ sudo -u superapp /opt/superapp/.venv/bin/pip install -r /opt/superapp/requiremen
 ```
 ```bash
 sudo -u superapp mkdir -p /opt/superapp/instance/rumah-layanan
+```
+Program inti Go (perlu Go 1.21 ke atas dan internet saat pertama; atau salin `bin/prokopim` hasil bangun dari komputer Linux lain yang sejenis):
+```bash
+sudo -u superapp go -C /opt/superapp/inti build -trimpath -o ../bin/ .
 ```
 `requirements-server.txt` = `requirements.txt` + gunicorn. Folder `instance/` WAJIB sudah ada sebelum layanan dinyalakan
 (systemd hanya mengizinkan layanan menulis di sana); `rumah-layanan` dipakai LibreOffice.
@@ -70,7 +102,7 @@ cd /opt/superapp && sudo -u superapp env SUPERAPP_SERVER=1 .venv/bin/flask --app
 Lakukan SEBELUM layanan dinyalakan (pemulihan menolak berjalan bila aplikasi sedang aktif). Jalur Windows di database
 otomatis diubah ke jalur server. Kata sandi cadangan yang dipakai juga menjadi kata sandi cadangan di server.
 
-## 5. Layanan systemd (gunicorn)
+## 5. Layanan systemd
 ```bash
 sudo cp /opt/superapp/deploy/superapp.service /etc/systemd/system/superapp.service
 ```
@@ -78,7 +110,7 @@ sudo cp /opt/superapp/deploy/superapp.service /etc/systemd/system/superapp.servi
 sudo systemctl daemon-reload && sudo systemctl enable --now superapp
 ```
 ```bash
-systemctl status superapp --no-pager && curl -sI http://127.0.0.1:8000/masuk | head -1
+systemctl status superapp --no-pager && curl -s -o /dev/null -D - http://127.0.0.1:8000/masuk | head -1
 ```
 Baris terakhir harus `HTTP/1.1 200 OK` (atau `302` bila belum ada akun).
 
@@ -100,7 +132,7 @@ Bila firewall `ufw` aktif:
 ```bash
 sudo ufw allow 'Nginx Full'
 ```
-Port 8000 TIDAK perlu dibuka: gunicorn hanya mendengar dari mesin ini.
+Port 8000 TIDAK perlu dibuka: aplikasi hanya mendengar dari mesin ini.
 
 ## 7. Akun pertama — segera!
 Buka `http://DOMAIN/` di browser. Selama belum ada akun, halaman **/siapkan** bisa dibuka siapa pun yang menjangkau
@@ -154,7 +186,7 @@ Dipakai untuk `prokofix.warkophajisobirin.fun`: aplikasi berjalan di laptop seba
 `cloudflared` meneruskan HTTPS dari Cloudflare ke `http://localhost:8000`. nginx & certbot tidak diperlukan.
 
 ```
-Browser ──HTTPS──> Cloudflare ──tunnel──> cloudflared ──HTTP──> gunicorn 127.0.0.1:8000 (branch Deploy)
+Browser ──HTTPS──> Cloudflare ──tunnel──> cloudflared ──HTTP──> bin/prokopim 127.0.0.1:8000 (branch Deploy)
 ```
 
 1. Kode branch Deploy di worktree terpisah, agar folder `main` bebas untuk pengembangan:
@@ -162,7 +194,7 @@ Browser ──HTTPS──> Cloudflare ──tunnel──> cloudflared ──HTTP
 git -C /jalur/repo-main worktree add /run/media/jiboziqma/Projects/Prokofix-deploy Deploy
 ```
 ```bash
-cd /run/media/jiboziqma/Projects/Prokofix-deploy && python3 -m venv .venv && .venv/bin/pip install -r requirements-server.txt
+cd /run/media/jiboziqma/Projects/Prokofix-deploy && python3 -m venv .venv && .venv/bin/pip install -r requirements-server.txt && go -C inti build -trimpath -o ../bin/ .
 ```
 2. Data live ada di `instance/` worktree ini (TERPISAH dari `instance/` folder pengembangan).
 3. Layanan: `deploy/prokofix-laptop.service` (sudah berisi `SUPERAPP_SERVER=1`, `SUPERAPP_HTTPS=1`,
@@ -180,7 +212,7 @@ Gabungkan PDF yang lebih besar dari itu ditolak Cloudflare (413) sebelum sampai 
 
 Memperbarui (laptop): gabungkan `main` ke `Deploy` di folder pengembangan, push, lalu:
 ```bash
-cd /run/media/jiboziqma/Projects/Prokofix-deploy && git pull && systemctl --user restart prokofix
+cd /run/media/jiboziqma/Projects/Prokofix-deploy && git pull && go -C inti build -trimpath -o ../bin/ . && systemctl --user restart prokofix
 ```
 Log: `journalctl --user -u prokofix -f`. Perintah aplikasi (cadangan, reset sandi) dijalankan dari worktree ini
 dengan `env SUPERAPP_SERVER=1 .venv/bin/flask --app run ...` saat layanan sesuai kebutuhannya (pemulihan: matikan dulu).
@@ -191,7 +223,7 @@ dengan `env SUPERAPP_SERVER=1 .venv/bin/flask --app run ...` saat layanan sesuai
 
 Memperbarui aplikasi (buat cadangan dulu):
 ```bash
-cd /opt/superapp && sudo -u superapp git pull && sudo -u superapp .venv/bin/pip install -r requirements-server.txt
+cd /opt/superapp && sudo -u superapp git pull && sudo -u superapp .venv/bin/pip install -r requirements-server.txt && sudo -u superapp go -C inti build -trimpath -o ../bin/ .
 ```
 ```bash
 sudo systemctl restart superapp
@@ -221,7 +253,9 @@ sudo systemctl start superapp
 
 | Gejala | Penyebab umum |
 |---|---|
-| `502 Bad Gateway` | gunicorn tidak berjalan: `systemctl status superapp`, `journalctl -u superapp -n 50` |
+| `502 Bad Gateway` | aplikasi tidak berjalan: `systemctl status superapp`, `journalctl -u superapp -n 50` |
+| Log berisi "Berkas layanan systemd masih versi lama" | ulangi langkah 3 di "Pindah ke program Go" |
+| Halaman "sedang dinyalakan" (503) terus | bagian Python gagal menyala; sebabnya ada di log |
 | `413 Request Entity Too Large` | unggahan > `client_max_body_size` di nginx |
 | Login selalu kembali ke halaman masuk | `SUPERAPP_HTTPS=1` padahal situs masih `http://` |
 | `Permission denied` di log | berkas bukan milik `superapp`: `sudo chown -R superapp:superapp /opt/superapp` |
@@ -235,5 +269,5 @@ sudo systemctl start superapp
   folder di mesin server, bukan komputer pengguna). Skema http/https dari proxy dibaca gunicorn
   (`forwarded_allow_ips`); IP asli pengunjung dibaca aplikasi bila `SUPERAPP_PERCAYA_PROXY=1`.
 - Header keamanan (CSP, HSTS, X-Frame-Options, ...) dan pembatas percobaan masuk ada di aplikasi
-  (`app/keamanan.py`), bukan di nginx.
-- Saat ini hanya akun pertama yang bisa dibuat lewat web. Akun tambahan untuk rekan kerja belum tersedia.
+  (program Go: `inti/pintu.go`, `inti/sandi.go`), bukan di nginx.
+- Lupa kata sandi: `bin/prokopim reset-sandi NAMA_PENGGUNA`. Akun lain dibuat Admin di Pengaturan › Pengguna.

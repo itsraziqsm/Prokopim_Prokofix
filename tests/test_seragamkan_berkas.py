@@ -315,8 +315,8 @@ class UjiWeb(unittest.TestCase):
 
     def test_tanpa_tabel_baru(self):
         """Seragamkan Berita tidak menambah tabel: hasilnya kegiatan Arsip Lembur biasa (ikut Cadangan)."""
-        from app.db import SKEMA
-        self.assertNotIn("seragam", SKEMA.lower())
+        from app import skema
+        self.assertNotIn("seragam", skema.daftar()[0].read_text(encoding="utf-8").lower())
 
 
 if __name__ == "__main__":

@@ -35,7 +35,7 @@
       {% set isi_remah %}{% block remah %}{% endblock %}{% endset %}
       {% if isi_remah|trim %}
       <div class="flex min-h-16 border-b border-garis bg-permukaan" data-tidak-dicetak>
-        <div class="mx-auto flex w-full {{ lebar_isi|default('max-w-6xl') }} items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">{{ isi_remah }}</div>
+        <div class="mx-auto flex w-full {{ lebar_isi|default('max-w-6xl') }} items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">{{ isi_remah|safe }}</div>
       </div>
       {% endif %}
       {# Lebar isi: halaman boleh menulis {% set lebar_isi = "max-w-7xl" %} di tingkat teratas (mis. Tutorial) #}
@@ -140,6 +140,7 @@
   {# Cetakan untuk notifikasi dari JavaScript: window.notifikasi("Pesan", "sukses") #}
   {% for jenis in ("sukses", "info", "galat") %}<template id="cetakan-notifikasi-{{ jenis }}">{{ toast("", jenis) }}</template>{% endfor %}
 
+  <script src="{{ url_for('static', filename='js/lenis.min.js') }}"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

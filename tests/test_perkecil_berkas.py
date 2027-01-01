@@ -20,7 +20,7 @@ from werkzeug.test import EnvironBuilder
 
 from app import create_app
 from app.cadangan import basisdata
-from app.cari import registri
+from app.katalog import PENYEDIA
 from app.modul.utilitas.perkecil_berkas import layanan, pekerja, pengecil
 from tests import fixture_perkecil as fx
 
@@ -462,7 +462,7 @@ class UjiTanpaJejakPermanen(DasarWeb):
         self.assertFalse(any("perkecil" in t for t in basisdata.TABEL_UTAMA))
 
     def test_kartu_ditemukan_cari_halaman_tanpa_penyedia_baru(self):
-        self.assertFalse(any("perkecil" in p for p in registri.PENDAFTAR))
+        self.assertFalse(any("perkecil" in p[0] for p in PENYEDIA))
         data = self.klien.get("/cari/saran?q=perkecil").json
         halaman = next(k for k in data["kelompok"] if k["id"] == "halaman")
         self.assertIn("/utilitas/perkecil", [h["url"].split("?")[0] for h in halaman["hasil"]])

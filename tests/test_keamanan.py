@@ -1,10 +1,9 @@
 """Uji fitur keamanan (OWASP Top 10): header HTTP, pembatas percobaan masuk, kebijakan kata sandi,
-kunci rahasia, dan tombol "Buka folder" di mode server."""
+kunci rahasia, dan tombol "Buka folder" di mode server. Jendela waktu pembatas, batas per alamat IP, dan header proxy: inti/masuk_test.go."""
 import os
 import stat
 import unittest
 
-from app.keamanan import PembatasMasuk
 from tests.test_aplikasi import SANDI, DasarUji
 
 
@@ -91,40 +90,6 @@ class UjiPembatasMasuk(DasarUji):
 
     def test_sandi_sangat_panjang_ditolak_tanpa_galat(self):
         self.assertEqual(self.masuk(self.klien, sandi="a" * 10000).status_code, 401)
-
-    def test_ip_dari_header_proxy_hanya_bila_dipercaya(self):
-        from app.keamanan import ip_klien
-        with self.app.test_request_context("/", headers={"CF-Connecting-IP": "203.0.113.9"},
-                                           environ_base={"REMOTE_ADDR": "127.0.0.1"}):
-            self.assertEqual(ip_klien(), "127.0.0.1")
-        self.app.config["PERCAYA_PROXY"] = True
-        with self.app.test_request_context("/", headers={"CF-Connecting-IP": "203.0.113.9"},
-                                           environ_base={"REMOTE_ADDR": "127.0.0.1"}):
-            self.assertEqual(ip_klien(), "203.0.113.9")
-        with self.app.test_request_context("/", headers={"CF-Connecting-IP": "203.0.113.9"},
-                                           environ_base={"REMOTE_ADDR": "198.51.100.1"}):
-            self.assertEqual(ip_klien(), "198.51.100.1")   # bukan dari proxy lokal -> header diabaikan
-
-
-class UjiPembatasWaktu(unittest.TestCase):
-    def test_terbuka_lagi_setelah_jendela_lewat(self):
-        waktu = [1000.0]
-        p = PembatasMasuk(batas_akun=3, batas_ip=100, jendela=60, jam=lambda: waktu[0])
-        for _ in range(3):
-            p.catat_gagal("budi", "1.1.1.1")
-        self.assertEqual(p.sisa_tunggu("BUDI", "2.2.2.2"), 60)
-        waktu[0] += 59.5
-        self.assertEqual(p.sisa_tunggu("budi", "2.2.2.2"), 1)
-        waktu[0] += 1
-        self.assertEqual(p.sisa_tunggu("budi", "2.2.2.2"), 0)
-
-    def test_batas_per_ip(self):
-        p = PembatasMasuk(batas_akun=100, batas_ip=3, jendela=60, jam=lambda: 0.0)
-        for i in range(3):
-            p.catat_gagal(f"orang{i}", "9.9.9.9")
-        self.assertGreater(p.sisa_tunggu("baru", "9.9.9.9"), 0)
-        self.assertEqual(p.sisa_tunggu("baru", "8.8.8.8"), 0)
-
 
 class UjiKebijakanSandi(DasarUji):
     def siapkan(self, sandi, nama="budi"):

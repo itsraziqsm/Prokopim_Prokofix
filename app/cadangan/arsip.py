@@ -94,17 +94,6 @@ def daftar_cadangan(folder):
     return sorted(hasil, key=lambda i: (i["dibuat_lokal"], i["nama"]), reverse=True)
 
 
-def cadangan_terakhir(folder):
-    """Waktu (datetime) cadangan terbaru di folder, atau None."""
-    daftar = daftar_cadangan(folder)
-    if not daftar:
-        return None
-    try:
-        return datetime.strptime(daftar[0]["dibuat_lokal"], "%Y-%m-%d %H:%M:%S")
-    except (KeyError, ValueError):
-        return None
-
-
 # ---------- Validasi nama entri ----------
 def jalur_entri_aman(nama):
     """True bila nama entri ZIP aman dan termasuk daftar putih struktur cadangan."""
@@ -157,12 +146,6 @@ def daftar_berkas(instance, folder_templat, jenis):
                 continue
             berkas.append((relatif, jalur))
     return berkas, dilewati
-
-
-def perkiraan_ukuran(instance, folder_templat, jenis):
-    berkas, _ = daftar_berkas(instance, folder_templat, jenis)
-    db = Path(instance) / "superapp.db"
-    return (db.stat().st_size if db.is_file() else 0) + sum(j.stat().st_size for _, j in berkas)
 
 
 # ---------- Manifest & tanda ----------

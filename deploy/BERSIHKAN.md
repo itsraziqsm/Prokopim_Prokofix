@@ -8,7 +8,7 @@ Jalankan berurutan. Perintah yang gagal karena bagiannya memang belum pernah dip
 
 ## 1. Hentikan aplikasi yang dijalankan manual
 ```bash
-sudo pkill -f "run.py|app.py|gunicorn"
+sudo pkill -f "run.py|app.py|gunicorn|prokopim"
 ```
 
 ## 2. Layanan systemd
