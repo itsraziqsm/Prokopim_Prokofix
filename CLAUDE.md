@@ -21,7 +21,8 @@ Keadaan terakhir saat SELURUH backend masih Python (Flask + SQLite), semua uji l
 
 Arah berikutnya (keputusan pengguna): **Go = backend inti**, **Python = pembuat dokumen & modul yang sudah ada**, bertahap, tampilan tetap,
 SQLite. Acuan tunggal: **`docs/rencana-go.md`** (tahapan, keamanan, database, catatan kemajuan; perbarui setiap ada perubahan).
-Statusnya masih RANCANGAN: jangan mulai memindahkan kode sebelum pengguna menyetujuinya, dan satu tahap selesai dulu sebelum tahap berikutnya.
+Rancangan DISETUJUI; Tahap 0 (persiapan) selesai. Tahap berikutnya dimulai HANYA setelah pengguna menyetujuinya, satu per satu. Kode Go: tanpa Prisma,
+usahakan tanpa raw query (go-jet), templat Jinja yang sama lewat MiniJinja.
 
 ## Pengguna & gaya kerja
 - Berpengalaman membuat website, **belum pernah memakai Python** → beri komentar kode berbahasa Indonesia,
@@ -158,6 +159,9 @@ alat_dev/panduan/              ALAT PENGEMBANGAN (bukan bagian aplikasi; TIDAK d
                                (Playwright + ffmpeg; package.json sendiri). rekam.sh -> server.py (instance sementara + data
                                FIKTIF + kursor tiruan) -> keluar/*.webm; jadikan.sh -> app/static/panduan/umum/*.mp4+.jpg.
                                Rekam ulang bila tampilan berubah; hasil MP4 yang di-commit
+alat_dev/pembanding/           ALAT PENGEMBANGAN: banding.py mengirim ±1.300 permintaan yang sama ke DUA server (A = Python, B = penggantinya; 4 akun +
+                               tanpa masuk; data fiktif data_uji.py) dan melaporkan beda status/header/cookie/isi. WAJIB `SAMA` sebelum bagian
+                               mana pun pindah ke Go (juga dengan SUPERAPP_SERVER=1); tabel/kolom baru -> tambah isinya di data_uji.py
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
                                Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Presensi, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
                                (_KOLOM; dibungkus _sumber() agar nama kolom sama walau hanya satu alat) -> UNION ALL. daftar(uid,
@@ -882,6 +886,7 @@ tests/test_pratinjau.py        uji Buka Pratinjau kesembilan alat (PDF dari isia
 tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fiktif dibangun sendiri: NAMA/NIP, judul bagian, rich
                                text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
                                + "Ambil dari daftar petugas" di Penandatangan
+tests/test_pembanding.py       uji alat pembanding (nilai acak disamakan, perbedaan terlihat, data fiktif cocok dengan skema)
 tests/test_progres.py          uji progres tombol (persen & rayapan, kepemilikan token, titipan pengalihan/galat + CSP, tautan unduh wajib data-unduh)
 tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (versi berubah bila isi berubah)
 tests/test_multi_akun.py       uji multi akun (akun pertama Admin, DB lama -> admin, tambah/ubah/nonaktif/atur ulang sandi,

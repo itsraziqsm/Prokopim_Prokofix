@@ -1,15 +1,15 @@
 # Rencana backend Go + Python
 
-Status: **RANCANGAN, menunggu persetujuan pengguna** (disusun 2027-01-01). Belum ada kode yang dipindah.
+Status: **disetujui 2027-01-01; Tahap 0 selesai, Tahap 1 menunggu persetujuan**. Belum ada kode yang dipindah.
 Titik kembali: branch `main-python` (commit `d335b16`) = keadaan terakhir saat seluruh backend masih Python.
 
 ## Keputusan pengguna
-1. Tujuan: lebih cepat, efisien, siap untuk aplikasi ponsel Flutter, dan seragam dengan proyek pengguna yang sudah ada
-   (proyek mana: **belum diketahui**).
+1. Tujuan: lebih cepat, efisien, siap untuk aplikasi ponsel Flutter, dan seragam dengan proyek lain milik pengguna yang
+   memakai Go (proyek itu tidak perlu dibuka).
 2. Go memegang login, keamanan, hak akses, pengaturan, pencarian, arsip, log, dan API. Python tetap membuat dokumen.
 3. Bertahap. Aplikasi harus bisa dipakai penuh di akhir setiap tahap.
 4. Tampilan tidak berubah.
-5. Database tetap SQLite. Prisma dipertimbangkan (lihat di bawah).
+5. Database tetap SQLite, **tanpa Prisma**, dan sebisa mungkin **tanpa raw query** di kode Go.
 6. Berjalan di Windows (lokal) dan di server.
 7. Alat baru yang menghasilkan Word/PDF/Excel dibuat dengan Python; selain itu dengan Go.
 
@@ -61,7 +61,8 @@ Fitur beta tetap mati di server pada setiap tahap. Setiap tahap masuk ke `Deploy
 - Hak lihat data (tim, pemegang fitur) tetap diperiksa juga di Python selama alatnya ada di sana. Satu lapis yang lolos tidak membuka data.
 - Cookie, CSRF, CSP, pembatas percobaan, dan kebijakan sandi yang ada tidak boleh melemah di tahap mana pun.
 - API ponsel memakai token, bukan cookie: disimpan sebagai hash, berumur pendek dengan token penyegar, dapat dicabut per perangkat.
-- Cloudflare Access di depan website akan menahan aplikasi ponsel. Cara membukanya khusus untuk `/api/v1` diputuskan di Tahap 5.
+- Halaman masuk website saat ini terbuka langsung tanpa Cloudflare Access (diperiksa 2027-01-01). Bila Access dipasang, `/api/v1` perlu
+  pengecualian agar aplikasi ponsel bisa masuk.
 
 ## Database: dengan atau tanpa Prisma
 Diperiksa 2027-01-01 di repositori resmi masing-masing:
@@ -81,24 +82,60 @@ Diperiksa 2027-01-01 di repositori resmi masing-masing:
 | Tambahan di Windows & server | Mesin Prisma atau Node | Tidak ada |
 | Query rumit yang sudah ada (Arsip gabungan, Cari) | Banyak yang tetap harus SQL mentah | SQL yang ada bisa dipindah hampir apa adanya |
 
-**Saran: tanpa Prisma.** Kelebihannya paling terasa pada backend TypeScript; di sini kedua bahasa justru memakai klien yang ditinggalkan.
-Bila kelak ada backend TypeScript, Prisma bisa membaca skema dari database SQLite yang sama.
+**Diputuskan pengguna: tanpa Prisma.** (Tabel di atas menyebut sqlc; setelah permintaan "jangan raw query" diganti go-jet, lihat di bawah.)
 
-## Pustaka Go yang diusulkan (perlu persetujuan)
+### Tanpa raw query: go-jet
+sqlc gugur karena SQL-nya tetap ditulis tangan. **go-jet** membaca database lalu membuat kode Go untuk setiap tabel dan kolom; query disusun
+dari kode itu, sehingga salah nama kolom ketahuan saat program dibangun dan isian pengguna selalu dikirim terpisah dari query.
+- Diuji dengan query tersulit (Arsip: gabungan beberapa alat + hak lihat + pencarian + jumlah total): hasilnya sama dengan Python untuk 6 pencarian.
+- SQL tetap dipakai hanya untuk membuat/mengubah tabel (berkas migrasi) dan pengaturan SQLite (`PRAGMA`).
+- Kode tabel dibuat ulang setiap skema berubah.
+
+## Pustaka Go
 | Pustaka | Guna |
 |---|---|
-| `modernc.org/sqlite` | SQLite tanpa kompilator C, sehingga program Windows bisa dibangun dari Linux |
+| `modernc.org/sqlite` | SQLite tanpa kompilator C; program Windows (±8 MB) berhasil dibangun dari Linux |
+| `github.com/go-jet/jet/v2` | Menyusun query tanpa SQL mentah |
 | `golang.org/x/crypto` | Membaca hash sandi yang ada (scrypt) |
+| `github.com/mitsuhiko/minijinja/minijinja-go/v2` | Memakai templat Jinja yang sama dari Go |
 | `github.com/pressly/goose/v3` | Migrasi database (Tahap 4) |
-| `github.com/nikolalohinski/gonja/v2` | Memakai templat Jinja yang sama dari Go (bila lulus Tahap 0) |
-| `sqlc` | Hanya alat saat mengembangkan, tidak ikut program |
 
 Rute, proxy, dan JSON memakai pustaka bawaan Go.
 
+## Hasil Tahap 0 (2027-01-01)
+**Pembanding otomatis** (`alat_dev/pembanding/`): ±1.300 permintaan, 221 alamat, 4 akun + tanpa masuk, ±10 detik. Python lawan Python = sama,
+juga di mode server. Empat kerusakan yang sengaja dibuat (data tim bocor, fitur tanpa izin terbuka, header keamanan hilang, CSRF mati) semuanya
+tertangkap. Tidak memakai rekaman yang disimpan: kedua server dijalankan bersamaan, jadi acuannya tidak pernah basi.
+
+**Templat**: 54 halaman direkam dari Python (data + hasil HTML), lalu dirangkai ulang oleh Go.
+| Pustaka | Terbaca | HTML sama persis |
+|---|---|---|
+| gonja | 77 dari 84, setelah disesuaikan | 1 dari 22 yang dicoba; salah membaca bentuk umum seperti `a if x else b` di dalam pemanggilan |
+| MiniJinja | 84 dari 84 | **52 dari 54**, ±1,2 ms per halaman |
+
+Dua sisanya: satu `select|join` pada daftar kosong, satu halaman yang meminta fungsi modul Python (tidak bisa direkam). Keputusan: **MiniJinja**.
+Penyesuaian templat yang diperlukan (aman juga untuk Python, dikerjakan di Tahap 3): 77 pemanggilan metode Python (`.get`, `.split`, ...)
+menjadi fungsi bersama; `|safe` untuk 3 potongan HTML yang ditangkap `set`; impor diulang di 11 templat bertingkat.
+Versi Go-nya masih berlabel *alpha*: versinya dikunci dan setiap halaman dijaga pembanding.
+
+**Kecepatan halaman**: membuat HTML di Go ±1,2 ms, tetapi SQLite versi Go justru lebih lambat per query (0,9 ms lawan 0,4 ms). Kesimpulan awal
+tetap: halaman tidak akan terasa lebih cepat.
+
+**PDF** (LibreOffice; Word di Windows tidak berubah):
+| Cara | Waktu per PDF |
+|---|---|
+| Sekarang: profil baru setiap kali | ±0,58 detik |
+| LibreOffice terus menyala | tidak berhasil: berhenti sendiri setelah konversi pertama |
+| Profil siap pakai disalin setiap kali | **±0,42 detik**, pengaman profil tetap ditulis ulang, tiga konversi serentak lancar |
+
+Cara ketiga tidak bergantung pada Go dan bisa dipasang di Python kapan saja (belum dipasang).
+
+**Website** (diukur dari Amerika, bukan dari Medan): jawaban pertama halaman masuk 0,3-1,2 detik, sedangkan titik Cloudflare terdekat menjawab ±0,05
+detik sejak sambungan siap. CSS/JS sudah disimpan Cloudflare dengan benar. Jadi waktunya habis antara Cloudflare dan laptop server. Angka dari Medan
+dan lama proses di laptop perlu dilihat pengguna (`journalctl --user -u prokofix`, angka terakhir tiap baris).
+
 ## Risiko yang sudah terlihat
-- **Templat.** Agar tampilan tetap dan tidak ada dua salinan, Go sebaiknya memakai 84 templat Jinja yang sekarang. Uji awal: 9 dari 84
-  terbaca langsung; setelah 6 baris `{% set a, b = ... %}` diubah (di salinan), 77 dari 84 terbaca. Ini baru *terbaca*, belum tentu
-  hasilnya sama. Bila Tahap 0 gagal: Go memegang data dan aturan, Python tetap merangkai HTML-nya.
+- **Templat.** MiniJinja untuk Go masih alpha. Bila ada halaman yang tidak bisa disamakan, halaman itu tetap dirangkai Python.
 - **Dua proses menulis satu SQLite.** Aman dengan WAL, tetapi hanya satu penulis pada satu waktu: transaksi pendek dan batas tunggu wajib di
   kedua sisi, dan hanya satu pihak yang mengubah skema.
 - **Aturan di dua tempat** selama peralihan. Karena itu pemindahan dilakukan per bagian utuh, dan uji yang sama dijalankan terhadap keduanya.
@@ -112,4 +149,6 @@ Rute, proxy, dan JSON memakai pustaka bawaan Go.
 ### Catatan kemajuan
 | Tanggal | Catatan |
 |---|---|
-| 2027-01-01 | Branch `main-python` dibuat; rancangan ditulis; menunggu persetujuan |
+| 2027-01-01 | Branch `main-python` dibuat; rancangan ditulis |
+| 2027-01-01 | Rancangan disetujui: tanpa Prisma, usahakan tanpa raw query |
+| 2027-01-01 | Tahap 0 selesai: pembanding otomatis, MiniJinja + go-jet dipilih lewat uji |
