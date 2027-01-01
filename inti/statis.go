@@ -86,3 +86,16 @@ func (s *berkasStatis) hitungSidik(b *berkas, f *os.File) string {
 	s.sidik.Store(b.nama, sidikBerkas{b.info.ModTime(), b.info.Size(), isi})
 	return isi
 }
+
+// alamat = url_for("static", filename=...): alamat bertanda versi, jadi browser mengambil ulang begitu isinya berubah.
+func (s *berkasStatis) alamat(nama string) string {
+	if b := s.cari(nama); b != nil {
+		if f, err := os.Open(b.jalur); err == nil {
+			defer f.Close()
+			if sidik := s.hitungSidik(b, f); sidik != "" {
+				return "/static/" + nama + "?v=" + sidik[:10]
+			}
+		}
+	}
+	return "/static/" + nama
+}

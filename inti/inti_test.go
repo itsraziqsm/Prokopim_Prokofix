@@ -79,7 +79,7 @@ func pintuUji(t *testing.T, https bool) (http.Handler, string) {
 	t.Cleanup(python.Close)
 	p := &prosesPython{alamat: strings.TrimPrefix(python.URL, "http://")}
 	p.transport = &http.Transport{DialContext: p.hubungi, DisableKeepAlives: true}
-	return pintu(folder, p, https), folder
+	return pintu(&berkasStatis{folder: folder}, https, buatPenerus(p, https)), folder
 }
 
 func minta(h http.Handler, metode, url string, header ...string) *httptest.ResponseRecorder {
@@ -145,7 +145,7 @@ func TestPythonTidakAda(t *testing.T) {
 	p := &prosesPython{alamat: "127.0.0.1:" + strconv.Itoa(kosong)}
 	// Batas tunggu asli 15 detik; di uji permintaannya sendiri yang dibatasi
 	p.transport = &http.Transport{DialContext: p.hubungi}
-	h := http.TimeoutHandler(pintu(t.TempDir(), p, false), 300*time.Millisecond, "masih menunggu")
+	h := http.TimeoutHandler(pintu(&berkasStatis{folder: t.TempDir()}, false, buatPenerus(p, false)), 300*time.Millisecond, "masih menunggu")
 	if w := minta(h, "GET", "/"); w.Body.String() != "masih menunggu" {
 		t.Errorf("permintaan seharusnya ditahan, bukan langsung gagal: %q", w.Body)
 	}

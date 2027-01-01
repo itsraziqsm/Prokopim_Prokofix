@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -32,10 +33,9 @@ func pasangKeamanan(h http.Header, https bool) {
 	}
 }
 
-// pintu = semua permintaan masuk lewat sini: berkas statis dijawab langsung, sisanya diteruskan ke Python.
-func pintu(folderStatis string, py *prosesPython, https bool) http.Handler {
-	statis := &berkasStatis{folder: folderStatis}
-	penerus := &httputil.ReverseProxy{
+// buatPenerus meneruskan permintaan ke Python apa adanya.
+func buatPenerus(py *prosesPython, https bool) http.Handler {
+	return &httputil.ReverseProxy{
 		Transport: py.transport,
 		Rewrite:   func(r *httputil.ProxyRequest) { siapkanKiriman(r, py.kunci) },
 		ModifyResponse: func(j *http.Response) error {
@@ -51,6 +51,10 @@ func pintu(folderStatis string, py *prosesPython, https bool) http.Handler {
 			halamanMenunggu(w, r)
 		},
 	}
+}
+
+// pintu = semua permintaan masuk lewat sini: berkas statis dijawab langsung, sisanya ke gerbang (login & hak akses).
+func pintu(statis *berkasStatis, https bool, lainnya http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if nama, ok := strings.CutPrefix(r.URL.Path, "/static/"); ok && (r.Method == "GET" || r.Method == "HEAD") {
 			if b := statis.cari(nama); b != nil {
@@ -59,7 +63,7 @@ func pintu(folderStatis string, py *prosesPython, https bool) http.Handler {
 				return
 			}
 		}
-		penerus.ServeHTTP(w, r) // termasuk berkas statis yang tidak ada: halaman 404 dari Python
+		lainnya.ServeHTTP(w, r)
 	})
 }
 
@@ -91,6 +95,9 @@ func siapkanKiriman(r *httputil.ProxyRequest, kunci string) {
 		}
 	} else {
 		r.Out.Header.Del("Cf-Connecting-Ip")
+	}
+	if h, ada := r.In.Context().Value(kunciKiriman{}).(http.Header); ada { // keputusan gerbang
+		maps.Copy(r.Out.Header, h)
 	}
 	r.Out.Header.Set(headerKunci, kunci)
 	r.Out.Header.Set(headerAlamat, pengirim)

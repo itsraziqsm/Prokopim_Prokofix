@@ -7,7 +7,8 @@ Kedua server mendapat salinan data fiktif yang SAMA (data_uji.py) lalu menerima 
 1. setiap akun menelusuri halaman lewat tautan yang dilihatnya sendiri;
 2. setiap akun (juga tanpa masuk) membuka SEMUA alamat yang ditemukan akun mana pun -> hak akses ikut dibandingkan;
 3. alamat ganjil dan kiriman tidak sah (tanpa CSRF, sandi salah);
-4. alur kerja sungguhan: simpan, unggah (sampai 188 MB), progres, Word, unduh, cetak, gabung PDF (alir.py; lewati dengan --tanpa-alir).
+4. alur kerja sungguhan: simpan, unggah (sampai 188 MB), progres, Word, unduh, cetak, gabung PDF (alir.py; lewati dengan --tanpa-alir);
+   sandi sementara, ganti sandi, keluar, akun nonaktif (selalu).
 Yang dibandingkan: kode status, header penting, sifat cookie, dan isi. Nilai yang memang acak (CSRF, nonce) disamakan dulu.
 Keluar dengan kode 1 bila ada perbedaan. Hanya pustaka bawaan Python."""
 import argparse
@@ -88,7 +89,7 @@ class Peramban:
                 nama, _, sisa = v.partition("=")
                 nilai, _, atribut = sisa.partition(";")
                 self.cookie[nama] = nilai
-                sifat.append((nama, re.sub(r"Expires=[^;]+", "Expires=*", atribut)))
+                sifat.append((nama, sorted(re.sub(r"Expires=[^;]+", "Expires=*", atribut).strip().split("; "))))      # urutan atribut tidak berarti
         return Jawaban(r.status, {k.lower(): v for k, v in r.getheaders()}, sifat, isi_, self.port)
 
 
@@ -264,6 +265,7 @@ def main():
                 p.minta(nama, pasang, "POST", url, ({"x": "1"}, {"x": "1"}))        # tanpa token CSRF -> 400
         if not opsi.tanpa_alir:
             alir.jalankan(p, p.masuk("dokpimuji"))
+        alir.akun(p, SANDI)
         for _ in range(6):                                                         # pembatas percobaan -> 429
             p.masuk("dokpimuji", "sandi-yang-salah")
 

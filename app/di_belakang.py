@@ -1,4 +1,4 @@
-"""Aplikasi Python DI BELAKANG program inti Go (folder inti/, docs/rencana-go.md Tahap 1).
+"""Aplikasi Python DI BELAKANG program inti Go (folder inti/, docs/rencana-go.md).
 
 Dinyalakan oleh program Go, bukan dengan tangan:  python -m app.di_belakang <port> [--instance FOLDER] [--kembang]
 Cara lama tanpa Go tetap berlaku: python run.py
@@ -7,12 +7,18 @@ Pintu() memastikan hanya program Go yang dilayani. Tanpa itu, program lain di ko
 menghubungi port Python dan memalsukan alamat pengirim yang dipakai pembatas percobaan masuk.
 """
 import argparse
+import base64
 import hmac
+import json
 import logging
 import os
 import signal
 import sys
 import threading
+
+from flask import abort
+
+from . import keamanan
 
 JALUR_SIAP = "/__inti/siap"
 
@@ -21,21 +27,60 @@ class Pintu:
     """Pembungkus WSGI = lapisan paling luar, dijalankan sebelum Flask. Go mengirim kunci acak (baru setiap kali aplikasi
     dinyalakan) di X-Inti-Kunci dan alamat pengirim asli di X-Inti-Alamat; kiriman tanpa kunci yang benar ditolak."""
 
-    def __init__(self, wsgi, kunci):
-        self.wsgi, self.kunci = wsgi, kunci.encode()
+    def __init__(self, wsgi, kunci, keterangan):
+        self.wsgi, self.kunci, self.keterangan = wsgi, kunci.encode(), json.dumps(keterangan).encode()
 
     def __call__(self, environ, mulai):
         kunci = environ.pop("HTTP_X_INTI_KUNCI", "").encode("utf-8", "ignore")
-        alamat = environ.pop("HTTP_X_INTI_ALAMAT", "")
+        alamat, pengguna, tolak, galat = (environ.pop(f"HTTP_X_INTI_{n}", "") for n in ("ALAMAT", "PENGGUNA", "TOLAK", "GALAT"))
         if not hmac.compare_digest(kunci, self.kunci):
             mulai("403 FORBIDDEN", [("Content-Type", "text/plain; charset=utf-8")])
             return ["Buka aplikasi lewat alamat yang dicetak program inti.".encode()]
         if environ.get("PATH_INFO") == JALUR_SIAP:
-            mulai("204 NO CONTENT", [])
-            return []
+            mulai("200 OK", [("Content-Type", "application/json")])
+            return [self.keterangan]
         if alamat:
             environ["REMOTE_ADDR"] = alamat         # yang dilihat request.remote_addr
+        # Keputusan gerbang Go (inti/gerbang.go). Nama ber-"inti." tidak bisa dikirim dari luar: hanya dipasang di sini.
+        environ["inti.pengguna"], environ["inti.tolak"] = int(pengguna or 0), int(tolak or 0)
+        if galat:
+            environ["inti.galat"] = json.loads(base64.b64decode(galat))
         return self.wsgi(environ, mulai)
+
+
+# Formulir yang dikerjakan Go. Python tidak ikut melayaninya: pembatas percobaan masuk hanya ada satu, di Go.
+DIPEGANG_GO = {"auth.masuk", "auth.siapkan", "auth.keluar", "auth.akun"}
+
+
+def periksa_awal(permintaan):
+    """Sebelum apa pun: permintaan yang sudah ditolak Go (selain 403) hanya perlu halaman galatnya."""
+    tolak = permintaan.environ.get("inti.tolak", 0)
+    if tolak and tolak != 403:
+        abort(tolak, description=keamanan.PESAN_CSRF if tolak == 400 else None)
+    if "inti.pengguna" in permintaan.environ and permintaan.method == "POST" and permintaan.endpoint in DIPEGANG_GO:
+        abort(404)
+
+
+def akun_sama(permintaan, pengguna):
+    """Akun yang dikenali Python harus sama dengan yang dikenali Go. Tanpa Go: selalu benar."""
+    return permintaan.environ.get("inti.pengguna", pengguna["id"]) == pengguna["id"]
+
+
+def periksa_akhir(permintaan):
+    """Setelah login & CSRF: hak fitur / khusus Admin menurut Go. Alamat yang tidak ada tetap dijawab 404."""
+    if permintaan.environ.get("inti.tolak") == 403 and permintaan.endpoint:
+        abort(403)
+
+
+def _keterangan(app):
+    """Setelan yang perlu diketahui Go. Kunci rahasia tidak ikut: Go membacanya sendiri dari instance/secret_key."""
+    from . import fitur
+    with app.app_context():
+        kartu = set(fitur.semua_id())
+    return {"instance": app.instance_path, "database": app.config["DATABASE"], "https": bool(app.config["SESSION_COOKIE_SECURE"]),
+            "percaya_proxy": bool(app.config["PERCAYA_PROXY"]), "cookie": app.config["SESSION_COOKIE_NAME"],
+            "umur_sesi": int(app.permanent_session_lifetime.total_seconds()),
+            "alat": [{"id": n, "awalan": b.url_prefix} for n, b in app.blueprints.items() if n in kartu]}
 
 
 def pasang(app):
@@ -43,7 +88,7 @@ def pasang(app):
     # pop: kuncinya tidak ikut diwariskan ke Word/LibreOffice yang dijalankan aplikasi
     kunci = os.environ.pop("SUPERAPP_KUNCI_INTI", "")
     if kunci:
-        app.wsgi_app = Pintu(app.wsgi_app, kunci)
+        app.wsgi_app = Pintu(app.wsgi_app, kunci, _keterangan(app))
 
 
 def _ikut_berhenti():

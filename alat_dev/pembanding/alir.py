@@ -148,6 +148,67 @@ def jalankan(p, pasang, siapa="dokpimuji"):
         p.beda.append((siapa, "POST", "/utilitas/gabung/unggah (260 MB)", [f"{jawab[0]} -> {jawab[1]}"]))
 
 
+def akun(p, sandi):
+    """Login & keamanan: sandi sementara, ganti sandi, keluar, cookie lama, akun nonaktif. Status tiap langkah dipastikan."""
+    siapa = "(akun baru)"
+
+    def langkah(pasang, metode, url, status, isian=None, halaman=None, tujuan=None):
+        badan = (None, None)
+        if metode == "POST":
+            sumber = [x.minta("GET", halaman or url) for x in pasang]
+            badan = [{"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', j.teks)[1], **isian} for j in sumber]
+        a, _ = j = p.minta(siapa, pasang, metode, url, badan)
+        if a.status != status or (tujuan and a.header.get("location") != tujuan):
+            raise SystemExit(f"Alur akun terputus di {metode} {url}: {a.status} {a.header.get('location')}, seharusnya {status} {tujuan}")
+        return j
+
+    def masuk(nama, kata, status=302, **lain):
+        pasang = p.pasangan()
+        langkah(pasang, "POST", "/masuk", status, {"nama_pengguna": nama, "sandi": kata, **lain})
+        return pasang
+
+    admin, kelola = p.masuk("adminuji"), "/pengaturan/pengguna"
+    sementara, baru = "sementara-Uji-1", "sandi-baru-Uji-2 é"
+    langkah(admin, "POST", kelola, 302, {"nama_lengkap": "Akun <Baru> & 'Uji'", "nama_pengguna": "baru.uji", "peran": "dokpim", "sandi": sementara,
+                                         "konfirmasi": sementara, "fitur": "arsip_liputan"})
+    uid = re.search(r'name="nama_(\d+)"[^>]*value="Akun &lt;Baru', admin[0].minta("GET", kelola).teks)[1]
+    satu = masuk("BARU.UJI", sementara, next="/liputan?hal=1", ingat="1")
+    for url in ("/", "/alat", "/liputan", "/akun/foto/posisi"):                 # semua dialihkan sampai sandinya diganti
+        langkah(satu, "GET", url, 302, tujuan="/akun")
+    langkah(satu, "GET", "/akun", 200)
+    for isian in ({}, {"sandi_lama": "salah", "sandi_baru": "pendek"}, {"sandi_lama": sementara, "sandi_baru": sementara, "konfirmasi": sementara},
+                  {"sandi_lama": sementara, "sandi_baru": "password123", "konfirmasi": "password123"},
+                  {"sandi_lama": sementara, "sandi_baru": "Baru.Uji", "konfirmasi": "Baru.Uji"},
+                  {"sandi_lama": sementara, "sandi_baru": baru, "konfirmasi": "beda"}):
+        langkah(satu, "POST", "/akun", 400, isian)
+    langkah(satu, "POST", "/akun", 302, {"sandi_lama": sementara, "sandi_baru": baru, "konfirmasi": baru}, tujuan="/")
+    langkah(satu, "GET", "/", 200)
+    masuk("baru.uji", sementara, 401)
+    dua = masuk("baru.uji", baru, next="/.//contoh.test")
+    langkah(dua, "GET", "/liputan", 200)
+    langkah(dua, "GET", "/buat-spt", 403)
+    langkah(dua, "GET", kelola, 403)
+    langkah(dua, "GET", "/cadangan", 403)
+    langkah(dua, "POST", "/pengaturan/tokoh", 403, {"nama": "X"}, halaman="/akun")
+    langkah(dua, "POST", "/akun", 302, {"sandi_lama": baru, "sandi_baru": baru + "3", "konfirmasi": baru + "3"}, tujuan="/akun")
+    langkah(satu, "GET", "/alat", 302, tujuan="/masuk?next=/alat")              # sesi di perangkat lain berakhir
+    lama = [x.kembar() for x in dua]
+    langkah(dua, "POST", "/keluar", 302, {}, halaman="/akun", tujuan="/masuk")
+    langkah(dua, "GET", "/masuk", 200)
+    langkah(lama, "GET", "/alat?x=a b&y=é".replace(" ", "%20").replace("é", "%C3%A9"), 302)     # cookie sebelum keluar tidak berlaku
+    tiga = masuk("baru.uji", baru + "3")
+    langkah(admin, "POST", f"{kelola}/{uid}", 302, {"aksi": "nonaktif"}, halaman=kelola)
+    langkah(tiga, "GET", "/alat", 302)
+    langkah(tiga, "GET", "/masuk", 200)
+    masuk("baru.uji", baru + "3", 403)
+    langkah(p.masuk("kosonguji"), "GET", "/log", 200)                           # catatan percobaan masuk ikut dibandingkan
+    masuk("tidak.ada", "x" * 300, 401)
+    langkah(p.pasangan(), "POST", "/masuk", 302, {"nama_pengguna": "kosonguji", "sandi": sandi, "next": "/log?hal=1#log-1"}, tujuan="/log?hal=1#log-1")
+    multi = p.pasangan()                                                        # formulir multipart juga diterima
+    t = [re.search(r'name="csrf_token" value="([^"]+)"', x.minta("GET", "/masuk").teks)[1] for x in multi]
+    p.minta(siapa, multi, "POST", "/masuk", [multipart({"csrf_token": x, "nama_pengguna": "kosonguji", "sandi": sandi}) for x in t])
+
+
 def _terlalu_besar(x):
     """Kirim 260 MB dan laporkan apa yang dialami browser: kode status, atau "terputus"."""
     s = socket.create_connection(("127.0.0.1", x.port), timeout=30)

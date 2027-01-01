@@ -16,7 +16,7 @@ from flask import (Blueprint, abort, current_app, flash, g, jsonify, redirect, r
                    session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import foto_profil, keamanan, log_proses, peran
+from . import di_belakang, foto_profil, keamanan, log_proses, peran
 from .db import ambil_db
 
 bp = Blueprint("auth", __name__)
@@ -130,6 +130,7 @@ def masukkan_ke_sesi(pengguna, ingat=False):
 # ---------- Dijalankan sebelum SETIAP request ----------
 @bp.before_app_request
 def jaga_halaman():
+    di_belakang.periksa_awal(request)       # hanya bila dijalankan program inti Go
     keamanan.periksa_csrf()
 
     # Muat pengguna yang sedang masuk (bila ada) ke g.pengguna
@@ -138,7 +139,8 @@ def jaga_halaman():
     if uid is not None:
         baris = ambil_db().execute("SELECT * FROM pengguna WHERE id = ?", (uid,)).fetchone()
         if baris and secrets.compare_digest(session.get("token", ""), baris["sesi_token"]):
-            g.pengguna = baris
+            if di_belakang.akun_sama(request, baris):
+                g.pengguna = baris
         else:
             session.clear()  # akun dihapus atau sandi diganti di tempat lain
         if g.pengguna is not None and not g.pengguna["aktif"]:
@@ -157,6 +159,7 @@ def jaga_halaman():
     if g.pengguna["wajib_ganti_sandi"] and request.endpoint not in ENDPOINT_GANTI_SANDI:
         # Kata sandi sementara dari Admin: wajib diganti dulu sebelum membuka halaman lain
         return redirect(url_for("auth.akun"))
+    di_belakang.periksa_akhir(request)
     return None
 
 
@@ -274,7 +277,9 @@ def keluar():
 @bp.route("/akun", methods=["GET", "POST"])
 def akun():
     """Profil singkat & ganti kata sandi."""
-    galat = {}
+    galat = request.environ.get("inti.galat", {})      # formulirnya diperiksa Go, halamannya dirangkai di sini
+    if galat:
+        flash("Kata sandi belum diganti. Periksa isian yang ditandai.", "galat")
     if request.method == "POST":
         if not check_password_hash(g.pengguna["sandi_hash"], request.form.get("sandi_lama", "")):
             galat["sandi_lama"] = "Kata sandi saat ini salah."

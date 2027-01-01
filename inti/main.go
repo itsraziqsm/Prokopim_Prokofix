@@ -1,9 +1,10 @@
-// Program inti Super App Prokopim: satu-satunya pintu masuk aplikasi (Tahap 1 di docs/rencana-go.md).
+// Program inti Super App Prokopim: satu-satunya pintu masuk aplikasi (docs/rencana-go.md).
 //
 //	go -C inti build -o ../bin/     membuat bin/prokopim (Windows: bin\prokopim.exe)
 //	bin/prokopim                    port otomatis; atau: bin/prokopim 8080
 //
-// Program ini menyalakan aplikasi Python, melayani CSS/JS/gambar sendiri, dan meneruskan permintaan lain ke Python.
+// Program ini menyalakan aplikasi Python, melayani CSS/JS/gambar, mengurus login & hak akses, lalu meneruskan
+// halaman lainnya ke Python.
 // Kembali ke cara lama kapan saja: python run.py
 package main
 
@@ -19,7 +20,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 )
@@ -71,8 +71,17 @@ func jalankan() error {
 	}
 	defer py.hentikan()
 
+	https := py.ket.Https
+	statis := &berkasStatis{folder: filepath.Join(akar, "app", "static")}
+	g, err := buatGerbang(py.ket, &templat{folder: filepath.Join(akar, "app", "templates"), statis: statis, kembang: *kembang})
+	if err != nil {
+		return fmt.Errorf("data aplikasi tidak bisa dibuka: %w", err)
+	}
+	defer g.data.db.Close()
+	g.teruskan = buatPenerus(py, https)
+
 	server := &http.Server{
-		Handler:           pintu(filepath.Join(akar, "app", "static"), py, bendera("SUPERAPP_HTTPS")),
+		Handler:           pintu(statis, https, g),
 		ReadHeaderTimeout: 15 * time.Second, // pengirim yang sengaja lambat tidak menahan sambungan
 		IdleTimeout:       2 * time.Minute,
 		MaxHeaderBytes:    64 << 10,
@@ -146,13 +155,4 @@ func cariAkar(diminta string) (string, error) {
 func ada(jalur string) bool {
 	_, err := os.Stat(jalur)
 	return err == nil
-}
-
-// bendera membaca variabel lingkungan 1/true/ya/yes, sama dengan sisi Python.
-func bendera(nama string) bool {
-	switch strings.ToLower(strings.TrimSpace(os.Getenv(nama))) {
-	case "1", "true", "ya", "yes":
-		return true
-	}
-	return false
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -41,6 +42,8 @@ type prosesPython struct {
 	opsi      opsiPython
 	kunci     string
 	transport *http.Transport
+
+	ket keteranganPython // diisi sekali, saat pertama kali siap
 
 	mu       sync.Mutex
 	alamat   string // "127.0.0.1:port"
@@ -132,8 +135,13 @@ func (p *prosesPython) tungguSiap(alamat string, mati <-chan struct{}) error {
 		r, _ := http.NewRequest("GET", "http://"+alamat+jalurSiap, nil)
 		r.Header.Set(headerKunci, p.kunci)
 		if j, err := klien.Do(r); err == nil {
+			var ket keteranganPython
+			galat := json.NewDecoder(io.LimitReader(j.Body, 1<<20)).Decode(&ket)
 			j.Body.Close()
-			if j.StatusCode == http.StatusNoContent {
+			if j.StatusCode == http.StatusOK && galat == nil {
+				if p.ket.Database == "" {
+					p.ket = ket
+				}
 				return nil
 			}
 			return fmt.Errorf("server Python menjawab %d, bukan aplikasi ini atau kuncinya tidak cocok", j.StatusCode)

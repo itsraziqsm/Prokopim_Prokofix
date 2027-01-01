@@ -124,7 +124,7 @@
 
 {# Notifikasi pop-up. jenis: sukses | info | galat. Perilaku (tutup otomatis, jeda saat disorot) di app.js #}
 {% macro toast(pesan, jenis="info") -%}
-{% set gaya = {"sukses": "text-siap-teks", "galat": "text-bahaya-teks"}.get(jenis, "text-info-teks") %}
+{% set gaya = {"sukses": "text-siap-teks", "galat": "text-bahaya-teks"}[jenis]|default("text-info-teks") %}
 <div class="toast pointer-events-auto flex items-start gap-3 rounded-xl border border-garis bg-permukaan p-4 shadow-angkat"
      role="{{ 'alert' if jenis == 'galat' else 'status' }}" data-toast data-jenis="{{ jenis }}">
   <span class="mt-0.5 {{ gaya }}">{{ ikon("peringatan" if jenis == "galat" else ("centang" if jenis == "sukses" else "info")) }}</span>

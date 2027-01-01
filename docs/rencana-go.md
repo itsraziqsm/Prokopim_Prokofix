@@ -1,7 +1,7 @@
 # Rencana backend Go + Python
 
-Status: **disetujui 2027-01-01; Tahap 0 selesai; Tahap 1 selesai di Ubuntu, belum dicoba di Windows**. Belum ada
-fitur yang dipindah: Go baru menjadi pintu masuk.
+Status: **disetujui 2027-01-01; Tahap 0 selesai; Tahap 1 dan 2 selesai di Ubuntu, belum dicoba di Windows**. Go sudah menjadi
+pintu masuk serta mengurus login dan hak akses; halaman lain masih dikerjakan Python.
 Titik kembali: branch `main-python` (commit `d335b16`) = keadaan terakhir saat seluruh backend masih Python.
 
 ## Keputusan pengguna
@@ -58,7 +58,8 @@ Fitur beta tetap mati di server pada setiap tahap. Setiap tahap masuk ke `Deploy
 
 ## Keamanan
 - Python hanya mendengarkan di 127.0.0.1, dan menolak permintaan yang tidak membawa kunci rahasia acak dari Go (baru setiap kali aplikasi dinyalakan).
-- Selama Tahap 1 Python tetap memeriksa login sendiri. Mulai Tahap 2 Go mengirim identitas bertanda HMAC; header serupa dari luar selalu dibuang.
+- Selama Tahap 1 Python tetap memeriksa login sendiri. Mulai Tahap 2 Go mengirim identitas akun lewat header; header serupa dari
+  luar selalu dibuang. Tanda HMAC tersendiri (rencana semula) tidak diperlukan: kunci acak di atas sudah membuktikan pengirimnya Go.
 - Hak lihat data (tim, pemegang fitur) tetap diperiksa juga di Python selama alatnya ada di sana. Satu lapis yang lolos tidak membuka data.
 - Cookie, CSRF, CSP, pembatas percobaan, dan kebijakan sandi yang ada tidak boleh melemah di tahap mana pun.
 - API ponsel memakai token, bukan cookie: disimpan sebagai hash, berumur pendek dengan token penyegar, dapat dicabut per perangkat.
@@ -166,6 +167,31 @@ Satu-satunya perbedaan disengaja: CSS/JS/gambar tidak lagi membawa cookie. Kecep
 **Untuk Deploy nanti** (hanya bila diminta): layanan systemd menjalankan `bin/prokopim -port 8000` dengan `-perintah` gunicorn, dan Go perlu dipasang
 atau programnya disalin ke laptop server.
 
+## Hasil Tahap 2 (2027-01-01)
+**Dikerjakan Go sendiri**: halaman dan formulir Masuk, Buat akun pertama, Keluar, dan ganti kata sandi, termasuk CSRF, pembatas percobaan, dan catatan Log-nya.
+Templatnya sama (`app/templates/auth`, lewat MiniJinja); query-nya seluruhnya go-jet, tanpa SQL mentah.
+
+**Gerbang untuk semua halaman lain**: Go memeriksa sesi, akun nonaktif, wajib ganti sandi, hak fitur, dan halaman khusus Admin **sebelum** Python
+dihubungi. Python tetap memeriksa hal yang sama untuk halamannya, jadi yang terbuka hanya yang diizinkan keduanya.
+
+Yang masih di Python, dengan alasannya:
+- Halaman Akun (tampilan) dan foto profil: memakai sidebar (Tahap 3) dan pengolah gambar.
+- Token CSRF formulir lain: ada di dalam kiriman yang bisa berisi berkas ratusan MB, jadi dibaca oleh yang mengerjakannya.
+- Mengelola akun dan hak fitur (Pengaturan › Pengguna): Tahap 4.
+
+**Saklar kembali** tetap `python run.py`. Cookie dan hash sandi memakai format yang sama, jadi berpindah arah mana pun tidak perlu masuk ulang.
+Konsekuensinya, selama peralihan aturan login ada di dua tempat: mengubahnya harus di `inti/` **dan** `app/auth.py`/`app/keamanan.py`.
+
+Pemeriksaan di Ubuntu: pembanding `SAMA` untuk 1.378 permintaan (mode server 1.255), sekarang termasuk sandi sementara, ganti sandi, keluar, cookie lama,
+dan akun nonaktif. Uji keamanan punya padanan di `inti/masuk_test.go` dan `tests/test_inti.py`, ditambah kiriman serentak: 30 tebakan
+sandi bersamaan tetap tertahan pembatas, dan 6 pembuatan akun pertama bersamaan menghasilkan satu Admin. Bila database gagal dibaca, akses ditolak.
+
+Kecepatan halaman tidak membaik (median 4,9 lawan 4,3 milidetik): akun kini diperiksa dua kali. Selisihnya tidak terasa, dan hilang untuk halaman yang
+pindah ke Go di Tahap 3. Program Go menjadi ±20 MB karena SQLite dan pembaca templat ikut di dalamnya; membangunnya perlu Go 1.26 ke atas dan, pertama
+kali, internet untuk mengunduh pustaka.
+
+**Belum terbukti**: Windows (sama seperti Tahap 1).
+
 ## Risiko yang sudah terlihat
 - **Templat.** MiniJinja untuk Go masih alpha. Bila ada halaman yang tidak bisa disamakan, halaman itu tetap dirangkai Python.
 - **Dua proses menulis satu SQLite.** Aman dengan WAL, tetapi hanya satu penulis pada satu waktu: transaksi pendek dan batas tunggu wajib di
@@ -185,3 +211,4 @@ atau programnya disalin ke laptop server.
 | 2027-01-01 | Rancangan disetujui: tanpa Prisma, usahakan tanpa raw query |
 | 2027-01-01 | Tahap 0 selesai: pembanding otomatis, MiniJinja + go-jet dipilih lewat uji |
 | 2027-01-01 | Tahap 1: program `inti/` selesai dan lulus di Ubuntu; menunggu percobaan di Windows |
+| 2027-01-01 | Tahap 2: login, keamanan, dan hak akses di Go selesai dan lulus di Ubuntu; Windows belum dicoba |

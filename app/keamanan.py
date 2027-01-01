@@ -12,6 +12,9 @@ from flask import abort, current_app, g, request, session
 from markupsafe import Markup
 
 
+PESAN_CSRF = "Formulir kedaluwarsa atau tidak sah. Muat ulang halaman lalu coba lagi."
+
+
 def csrf_token():
     if "_csrf" not in session:
         session["_csrf"] = secrets.token_urlsafe(32)
@@ -31,7 +34,7 @@ def periksa_csrf():
         dikirim = request.form.get("csrf_token", "").encode("utf-8", "ignore")
         disimpan = session.get("_csrf", "").encode("utf-8", "ignore")
         if not disimpan or not hmac.compare_digest(dikirim, disimpan):
-            abort(400, description="Formulir kedaluwarsa atau tidak sah. Muat ulang halaman lalu coba lagi.")
+            abort(400, description=PESAN_CSRF)
 
 
 # =====================================================================================================
