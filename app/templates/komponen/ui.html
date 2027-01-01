@@ -26,8 +26,8 @@
   <input type="hidden" name="aksi" value="{{ 'lepas' if tersemat else 'sematkan' }}">
   <input type="hidden" name="kembali" value="{{ kembali }}">
   <button type="submit" {% if id_tombol %}id="{{ id_tombol }}"{% endif %} aria-pressed="{{ 'true' if tersemat else 'false' }}"
-          aria-label="{{ ('Lepas sematan ' if tersemat else 'Sematkan ') ~ m.nama }}"
-          title="{{ 'Lepas sematan' if tersemat else 'Sematkan' }}"
+          aria-label="{{ ('Hapus ' ~ m.nama ~ ' dari Favorit') if tersemat else ('Tambahkan ' ~ m.nama ~ ' ke Favorit') }}"
+          title="{{ 'Hapus dari Favorit' if tersemat else 'Tambahkan ke Favorit' }}"
           class="grid size-9 cursor-pointer place-items-center rounded-lg transition-colors
                  {{ 'text-aksen hover:bg-aksen-lembut' if tersemat else 'text-redup hover:bg-permukaan-2 hover:text-teks' }}">
     {{ ikon("pin", "size-4.5" ~ (" fill-current" if tersemat else "")) }}
@@ -79,6 +79,12 @@
 {#- "Cetak dokumen" = alur Ctrl+P halaman ini (form[data-cetak-url], app.js bagian 29). Tersembunyi sampai JS aktif. -#}
 {% macro tombol_cetak() -%}
 <button type="button" class="tombol tombol-sekunder w-full" hidden data-tombol-cetak>{{ ikon("cetak", "size-4") }}<span>Cetak dokumen</span></button>
+{%- endmacro %}
+
+{#- "Buka Pratinjau" tepat di bawah tombol Buat / Buat ulang: dokumen dari isian form #id_form dibuka selayar penuh TANPA
+    menyimpan (app.js bagian 45, app/cetak.py jawab_pratinjau). Tersembunyi sampai JS aktif. -#}
+{% macro tombol_pratinjau(url, id_form) -%}
+<button type="button" class="tombol tombol-sekunder w-full" hidden data-tombol-pratinjau="{{ url }}" data-form-pratinjau="{{ id_form }}">{{ ikon("mata", "size-4") }}<span>Buka Pratinjau</span></button>
 {%- endmacro %}
 
 {# Breadcrumb & kembali() ditulis di {% block remah %}: tampil di bilah paling atas konten (base.html).

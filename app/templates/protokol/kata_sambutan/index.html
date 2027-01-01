@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% from "komponen/ikon.html" import ikon %}
+{% block judul %}Kata Sambutan · {{ nama_aplikasi }}{% endblock %}
+
+{% block remah %}{{ breadcrumb([("Alat", url_for('utama.alat')), ("Kata Sambutan", None)]) }}{% endblock %}
+{% block konten %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+  <h1>Kata Sambutan</h1>
+  <a href="{{ url_for('kata_sambutan.baru') }}" class="tombol tombol-primer">{{ ikon("plus", "size-4") }}<span>Naskah baru</span></a>
+</div>
+
+<section aria-labelledby="judul-daftar">
+  <div class="mb-4 flex flex-wrap items-end justify-between gap-4">
+    <h2 id="judul-daftar">Daftar naskah</h2>
+    {% if daftar or q %}
+    <form method="get" action="{{ url_for('kata_sambutan.index') }}" role="search" class="flex w-full max-w-sm gap-2">
+      <label for="f-q" class="sr-only">Cari nama atau isi naskah</label>
+      <input id="f-q" name="q" type="search" class="input" value="{{ q }}" placeholder="Cari nama atau isi naskah">
+      <button type="submit" class="tombol tombol-sekunder">{{ ikon("cari", "size-4") }}<span class="sr-only">Cari</span></button>
+    </form>
+    {% endif %}
+  </div>
+  {% if daftar %}
+  <form method="post" action="{{ url_for('kata_sambutan.hapus') }}"
+        data-konfirmasi="Hapus {n} naskah terpilih beserta berkas Word/PDF-nya? Naskah ini juga hilang untuk pengguna lain."
+        data-konfirmasi-judul="Hapus naskah" data-konfirmasi-tombol="Hapus">
+    {{ csrf_field() }}
+    <div class="panel overflow-hidden p-0!">
+      <div class="relative overflow-x-auto" tabindex="0" role="region" aria-label="Daftar naskah (geser untuk melihat semua kolom)">
+        <table class="w-full min-w-3xl border-collapse text-left text-sm">
+          <thead class="bg-permukaan-2 text-redup">
+            <tr>
+              <th scope="col" class="w-12 px-4 py-3">
+                <input type="checkbox" class="size-4 accent-aksen" data-pilih-semua aria-label="Pilih semua naskah">
+              </th>
+              <th scope="col" class="px-4 py-3 font-semibold">Naskah</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Halaman</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Terakhir diubah</th>
+              <th scope="col" class="px-4 py-3 font-semibold">Berkas</th>
+              <th scope="col" class="px-4 py-3"><span class="sr-only">Aksi</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-garis">
+            {% for s in daftar %}
+            {% set nama = s.judul %}
+            <tr class="align-top" id="naskah-{{ s.id }}">
+              <td class="px-4 py-3">
+                <input type="checkbox" name="naskah" value="{{ s.id }}" class="size-4 accent-aksen" data-pilih-item aria-label="Pilih {{ nama }}">
+              </td>
+              <td class="px-4 py-3">
+                <a href="{{ url_for('kata_sambutan.detail', naskah_id=s.id) }}" class="font-medium">{{ s.judul }}</a>
+                {% if s.status == "sebagian" %}<span class="lencana lencana-peringatan ml-1">Tanpa PDF</span>{% endif %}
+              </td>
+              <td class="whitespace-nowrap px-4 py-3 tabular-nums">{{ s.halaman or '–' }}</td>
+              <td class="px-4 py-3 text-redup">{{ s.diubah|waktu_singkat }}<span class="block">{{ (s.diubah_oleh or s.pengguna_id)|nama_pengguna }}</span></td>
+              <td class="whitespace-nowrap px-4 py-3">
+                {% if s.jalur_docx %}<a data-unduh href="{{ url_for('kata_sambutan.unduh', naskah_id=s.id, jenis='docx') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh Word {{ nama }}">{{ ikon("unduh", "size-4") }}<span>Word</span></a>{% endif %}
+                {% if s.jalur_pdf %}<a data-unduh href="{{ url_for('kata_sambutan.unduh', naskah_id=s.id, jenis='pdf') }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Unduh PDF {{ nama }}">{{ ikon("unduh", "size-4") }}<span>PDF</span></a>{% endif %}
+              </td>
+              <td class="whitespace-nowrap px-4 py-3">
+                <a href="{{ url_for('kata_sambutan.baru', salin=s.id) }}" class="tombol tombol-teks min-h-8 px-2 text-xs" aria-label="Duplikat {{ nama }}">{{ ikon("salin", "size-4") }}<span>Duplikat</span></a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center gap-3">
+      <button type="submit" class="tombol tombol-sekunder" data-perlu-pilihan>{{ ikon("hapus", "size-4") }}<span>Hapus terpilih</span></button>
+      <p class="text-sm text-redup" aria-live="polite"><span data-jumlah-dipilih>0</span> dipilih</p>
+    </div>
+  </form>
+  {% elif q %}
+  <p class="text-redup">Tidak ada naskah yang cocok dengan “{{ q }}”.</p>
+  {% else %}
+  <p class="text-redup">Belum ada naskah yang dibuat.</p>
+  {% endif %}
+</section>
+{% endblock %}

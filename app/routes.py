@@ -16,7 +16,8 @@ from .auth import jalur_lokal_aman
 from .db import ambil_db
 from .modul.arsip_liputan import cari_berita, layanan as layanan_lembur, tokoh as daftar_tokoh
 from .modul.buat_spt import impor_excel, pengaturan as pengaturan_spt
-from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul
+from .modul.kepegawaian.absensi_os import impor as impor_os, pegawai as daftar_os
+from .modules_registry import DIALOG_BUAT_BARU, STATUS_LABEL, cari_modul, tersedia
 from .peran import PERAN, adalah_admin, label as label_peran, tolak_bukan_admin
 from .ringkasan import perlu_cadangan
 from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
@@ -24,7 +25,7 @@ from .waktu import BULAN, sapaan, tanggal_indonesia, waktu_singkat
 bp = Blueprint("utama", __name__)
 
 # Nama tampilan untuk sumber log yang bukan modul
-NAMA_SUMBER_LOG = {"akun": "Akun", "sistem": "Sistem", "cadangan": "Cadangan"}
+NAMA_SUMBER_LOG = {"akun": "Akun", "sistem": "Sistem", "cadangan": "Cadangan", "masukan": "Masukan"}
 
 
 def nama_sumber(modul_id):
@@ -102,7 +103,7 @@ def sematkan_alat():
     sematkan = request.form.get("aksi") == "sematkan"
     alat_pengguna.atur_sematan(g.pengguna["id"], modul_id, sematkan)
     nama = cari_modul(modul_id)["nama"]
-    flash(f"{nama} disematkan." if sematkan else f"Sematan {nama} dilepas.", "sukses")
+    flash(f"{nama} ditambahkan ke Favorit." if sematkan else f"{nama} dihapus dari Favorit.", "sukses")
     return redirect(_kembali_aman(request.form.get("kembali"), url_for("utama.alat")))
 
 
@@ -145,11 +146,11 @@ def pohon_arsip():
 
 @bp.route("/cetak/<token>")
 def cetak_pdf(token):
-    """PDF sementara untuk Ctrl+P (app/cetak.py), ditampilkan INLINE agar bisa dicetak dari iframe. Hanya pemiliknya."""
+    """PDF sementara untuk Ctrl+P & Buka Pratinjau (app/cetak.py), ditampilkan INLINE agar bisa dicetak dari iframe. Hanya pemiliknya."""
     jalur = cetak.jalur_pdf(token, g.pengguna["id"])
     if jalur is None:
         abort(404)
-    respons = send_file(jalur, mimetype="application/pdf", download_name="cetak.pdf")
+    respons = send_file(jalur, mimetype="application/pdf", download_name=cetak.nama_unduhan(token))
     respons.headers["Cache-Control"] = "no-store"
     return respons
 
@@ -162,23 +163,47 @@ def panduan():
 
 
 @bp.route("/panduan/tutorial")
-def panduan_tutorial():
-    """Subhalaman Tutorial: video singkat + langkah + penjelasan detail (info di luar video)."""
-    return render_template("panduan/tutorial.html", tutorial=panduan_isi.TUTORIAL)
+def panduan_tutorial_daftar():
+    """Alamat lama (semua tutorial dalam satu halaman) -> daftar tutorial di Panduan."""
+    return redirect(url_for("utama.panduan", _anchor="judul-tutorial"))
+
+
+@bp.route("/panduan/tutorial/<slug>")
+def panduan_tutorial(slug):
+    """Satu tutorial = satu halaman: video besar + langkah + penjelasan; tutorial lain di samping."""
+    t = panduan_isi.PETA_TUTORIAL.get(slug)
+    if t is None:
+        abort(404)
+    return render_template("panduan/tutorial.html", t=t,
+                           lainnya=[x for x in panduan_isi.TUTORIAL if x["slug"] != slug])
+
+
+MAKS_TERAKHIR_ALAT = 6
 
 
 @bp.route("/alat")
 def alat():
-    """Kartu semua alat; modul induk (mis. Lembur, Data) menjadi judul kelompok di atas kartu anaknya."""
+    """Kartu kategori (modul induk, mis. Lembur, Data) berisi kartu alatnya, lalu akses cepat (terakhir dipakai, favorit, cari)."""
     kelompok = fitur.kelompok_boleh()
     daftar = [m for k in kelompok for m in k["modul"]]
+    uid = g.pengguna["id"]
+    terakhir = {m["id"]: m["waktu"] for m in alat_pengguna.terakhir_dipakai(uid, MAKS_TERAKHIR_ALAT)}
+    favorit = {m["id"]: i for i, m in enumerate(alat_pengguna.disematkan(uid))}
+    # Semua alat sekali saja: yang terakhir dipakai di depan, sisanya untuk Favorit & cari (disaring app.js bagian 46)
+    cepat = [{**m, "waktu": terakhir.get(m["id"]), "kategori": k["induk"]["nama"] if k["induk"] else "Umum",
+              "warna": (k["induk"] or {}).get("warna", "biru")} for k in kelompok for m in k["modul"]]
+    urut = list(terakhir)
+    cepat.sort(key=lambda m: urut.index(m["id"]) if m["id"] in terakhir else len(urut))
     return render_template(
         "alat.html",
         kelompok=kelompok,
         status_label=STATUS_LABEL,
         # Lencana hanya berguna bila status modul berbeda-beda
         status_campur=len({m["status"] for m in daftar}) > 1,
-        disematkan=alat_pengguna.id_disematkan(g.pengguna["id"]),
+        disematkan=favorit.keys(),
+        cepat=cepat,
+        jumlah_terakhir=len(terakhir),
+        urutan_favorit=favorit,
     )
 
 
@@ -240,16 +265,21 @@ def _data_cari_berita():
             "sumber": cari_berita.daftar_sumber(), "penanda": cari_berita.PENANDA}
 
 
+def _id_ubah():
+    """?ubah=<id> yang sah (baris yang modal Ubah-nya dibuka), atau None."""
+    ubah = request.args.get("ubah", "")
+    return int(ubah) if ubah.isascii() and ubah.isdigit() else None
+
+
 def _data_petugas():
     """Tabel Daftar petugas: tiap baris + daftar tugasnya. Kolom "Uraian Tugas" = maks. jumlah tugas, minimal 2
     (Uraian Tugas 3 dst. hanya tampil bila ada petugas yang punya lebih dari dua tugas)."""
     petugas = [dict(b, tugas=pengaturan_spt.daftar_tugas(b["uraian"])) for b in pengaturan_spt.daftar_petugas()]
-    ubah = request.args.get("ubah", "")
     jabatan = sorted({p["jabatan"] for p in petugas if p["jabatan"]}, key=str.casefold)
     return {"petugas": petugas, "kolom_tugas": max([2] + [len(p["tugas"]) for p in petugas]),
             "pilihan_jabatan": [(j, j) for j in jabatan],      # saring Jabatan di bilah alat
             "tugas_maks": pengaturan_spt.TUGAS_MAKS,
-            "id_ubah": int(ubah) if ubah.isascii() and ubah.isdigit() else None}
+            "id_ubah": _id_ubah()}
 
 
 # bagian -> (judul, templat, fungsi data). Judul dipakai breadcrumb & <title>.
@@ -263,6 +293,7 @@ SUB_PENGATURAN = {
     "penandatangan": ("Penandatangan SPT", "pengaturan/penandatangan.html",
                       lambda: {"penandatangan": pengaturan_spt.daftar_penandatangan(),
                                "petugas_pilihan": pengaturan_spt.pilihan_petugas_ttd()}),
+    "pegawai_os": ("Daftar pegawai OS", "pengaturan/pegawai_os.html", lambda: {**daftar_os.data_tabel(), "id_ubah": _id_ubah()}),
 }
 
 
@@ -275,7 +306,8 @@ TAB_SUB = {
     "tampilan": "umum", "akun": "umum",
     "arsip_lembur": "lembur", "cari_berita": "lembur",
     "tokoh": "daftar-nama", "petugas": "daftar-nama", "penandatangan": "daftar-nama",
-    "log": "sistem", "pengguna": "sistem", "cadangan": "sistem",
+    "pegawai_os": "daftar-nama",
+    "log": "sistem", "pengguna": "sistem", "cadangan": "sistem", "surel": "sistem",
 }
 KUNCI_TAB_SESI = "tab_pengaturan"   # tab terakhir yang dibuka (cookie sesi Flask; bukan data rahasia)
 
@@ -356,7 +388,9 @@ def pengaturan():
         jumlah={"sumber": hitung("SELECT COUNT(*) FROM sumber_cari WHERE aktif = 1"),
                 "tokoh": hitung("SELECT COUNT(*) FROM tokoh"),
                 "petugas": hitung("SELECT COUNT(*) FROM spt_petugas WHERE aktif = 1"),
-                "penandatangan": hitung("SELECT COUNT(*) FROM spt_penandatangan")},
+                "penandatangan": hitung("SELECT COUNT(*) FROM spt_penandatangan"),
+                "pegawai_os": hitung("SELECT COUNT(*) FROM pegawai_os")},
+        ada_absensi_os=tersedia("absensi_os"),
         simpan_otomatis=layanan_lembur.simpan_otomatis_aktif(),
         perlu_cadangan=adalah_admin() and perlu_cadangan(datetime.now()))
 
@@ -618,6 +652,102 @@ def aksi_petugas(petugas_id):
     else:
         abort(400)
     return _ke(".pengaturan_petugas")
+
+
+# ---------- Daftar pegawai OS (dipakai alat Absensi OS; ikut mati bersama alatnya selama masih beta) ----------
+def _pegawai_os_tersedia():
+    if not tersedia("absensi_os"):
+        abort(404)
+
+
+@bp.route("/pengaturan/pegawai-os")
+def pengaturan_pegawai_os():
+    _pegawai_os_tersedia()
+    return _halaman_sub("pegawai_os")
+
+
+def _simpan_pegawai_os(akhiran, pegawai_id=None):
+    """Tambah/ubah. Isian ditolak -> halaman yang sama dengan modalnya tetap terbuka (galat.pegawai_os = yang diubah)."""
+    data = daftar_os.baca(request.form, akhiran)
+    try:
+        daftar_os.simpan(data, pegawai_id)
+    except pengaturan_spt.GalatIsian as e:
+        flash("Pegawai OS belum disimpan. Periksa isian yang ditandai.", "galat")
+        return _halaman_sub("pegawai_os", galat={**_galat_berakhiran(e.galat, akhiran), "pegawai_os": pegawai_id},
+                            isian={f"{k}{akhiran}": v for k, v in data.items()}, status_kode=400)
+    log_proses.catat("absensi_os", "Ubah pegawai OS" if pegawai_id else "Tambah pegawai OS", detail=data["nama"])
+    flash(f"“{data['nama']}” " + ("disimpan." if pegawai_id else "ditambahkan."), "sukses")
+    return _ke(".pengaturan_pegawai_os")
+
+
+def _hapus_pegawai_os(*ids):
+    nama = daftar_os.hapus(*ids)
+    if nama:
+        log_proses.catat("absensi_os", "Hapus pegawai OS", detail=", ".join(nama)[:300])
+        flash((f"“{nama[0]}”" if len(nama) == 1 else f"{len(nama)} pegawai OS")
+              + " dihapus dari daftar. Absensi yang sudah dibuat tidak berubah.", "sukses")
+    else:
+        flash("Tidak ada pegawai yang dipilih.", "info")
+    return _ke(".pengaturan_pegawai_os")
+
+
+@bp.route("/pengaturan/pegawai-os", methods=["POST"])
+def tambah_pegawai_os():
+    _pegawai_os_tersedia()
+    return _simpan_pegawai_os("_os_baru")
+
+
+@bp.route("/pengaturan/pegawai-os/impor", methods=["POST"])
+def impor_pegawai_os():
+    """Impor dari Excel (.xlsx)/CSV (lembar pertama), pola sama dengan impor petugas. Berkas tidak disimpan."""
+    _pegawai_os_tersedia()
+    berkas = request.files.get("berkas")
+    kembali = url_for(".pengaturan_pegawai_os", impor=1)
+    if berkas is None or not berkas.filename:
+        flash("Pilih berkas Excel (.xlsx) atau CSV.", "galat")
+        return redirect(kembali)
+    try:
+        baris, dilewati = impor_os.baris_pegawai(impor_os.baca_tabel(berkas.read(BATAS_IMPOR_PETUGAS + 1), berkas.filename))
+    except impor_os.GalatImpor as e:
+        flash(str(e), "galat")
+        return redirect(kembali)
+    hasil = daftar_os.impor(baris, perbarui=request.form.get("bila_ada") == "perbarui")
+    dilewati = sorted(dilewati + hasil["dilewati"])
+    ringkas = f"{len(hasil['ditambah'])} ditambah · {len(hasil['diperbarui'])} diperbarui · {len(dilewati)} dilewati"
+    log_proses.catat("absensi_os", "Impor pegawai OS", detail=ringkas)
+    berubah = hasil["ditambah"] or hasil["diperbarui"]
+    flash(("Impor selesai: " if berubah else "Tidak ada pegawai yang berubah: ") + ringkas + ".", "sukses" if berubah else "info")
+    if dilewati:
+        flash("Dilewati: " + _rincian(dilewati) + ".", "info")
+    return _ke(".pengaturan_pegawai_os")
+
+
+@bp.route("/pengaturan/pegawai-os/templat.xlsx")
+def templat_pegawai_os():
+    _pegawai_os_tersedia()
+    return send_file(io.BytesIO(impor_os.templat()), as_attachment=True, download_name="Templat daftar pegawai OS.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@bp.route("/pengaturan/pegawai-os/hapus", methods=["POST"])
+def hapus_pegawai_os_terpilih():
+    _pegawai_os_tersedia()
+    return _hapus_pegawai_os(*sorted({int(i) for i in request.form.getlist("pegawai")
+                                      if i.isascii() and i.isdigit() and len(i) < 10}))
+
+
+@bp.route("/pengaturan/pegawai-os/<int:pegawai_id>", methods=["POST"])
+def aksi_pegawai_os(pegawai_id):
+    """aksi = simpan (kolom berakhiran _os_<id>) | hapus."""
+    _pegawai_os_tersedia()
+    if daftar_os.ambil(pegawai_id) is None:
+        abort(404)
+    aksi = request.form.get("aksi", "")
+    if aksi == "simpan":
+        return _simpan_pegawai_os(f"_os_{pegawai_id}", pegawai_id)
+    if aksi == "hapus":
+        return _hapus_pegawai_os(pegawai_id)
+    abort(400)
 
 
 @bp.route("/pengaturan/penandatangan", methods=["POST"])

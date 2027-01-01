@@ -27,13 +27,14 @@
 {% block konten %}
 <h1 class="mb-4">Pengaturan</h1>
 
-{#- Tab = tautan biasa; di layar sempit bilah tab digeser mendatar -#}
-<nav aria-label="Kelompok pengaturan" class="-mx-4 mb-6 overflow-x-auto border-b border-garis px-4 md:mx-0 md:px-0">
+{#- Tab = tautan biasa; di layar sempit bilah tab digeser MENDATAR saja (tanpa margin negatif: itu yang dulu membuatnya
+    bisa tergulir tegak) -#}
+<nav aria-label="Kelompok pengaturan" class="-mx-4 mb-6 overflow-x-auto overflow-y-hidden border-b border-garis px-4 md:mx-0 md:px-0">
   <ul role="list" class="flex gap-1">
     {% for id_tab, label in daftar_tab.items() %}
     <li>
       <a href="{{ url_for('utama.pengaturan', tab=id_tab) }}"
-         class="-mb-px inline-flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 font-medium sm:px-4 no-underline transition-colors
+         class="flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 font-medium sm:px-4 no-underline transition-colors
                 {{ 'border-aksen text-aksen' if id_tab == tab else 'border-transparent text-redup hover:border-garis-kuat hover:text-teks' }}"
          {% if id_tab == tab %}aria-current="page"{% endif %}>{{ label }}</a>
     </li>
@@ -98,11 +99,20 @@
              jumlah.penandatangan ~ " penandatangan" if jumlah.penandatangan else "Belum ada penandatangan") }}
     {% endif %}
 
+    {% if tab_sub.pegawai_os == tab and ada_absensi_os %}
+    {{ kartu("Daftar pegawai OS", url_for('utama.pengaturan_pegawai_os'), "pengguna",
+             "Nama pegawai outsourcing untuk Absensi OS.",
+             jumlah.pegawai_os ~ " pegawai" if jumlah.pegawai_os else "Belum ada pegawai") }}
+    {% endif %}
+
     {% if tab_sub.log == tab %}
     {{ kartu("Log proses", url_for('utama.log'), "riwayat", "Riwayat pekerjaan setiap alat beserta lokasi berkasnya.") }}
     {% endif %}
     {% if tab_sub.pengguna == tab and adalah_admin() %}
     {{ kartu("Pengguna", url_for('kelola_akun.index'), "pengguna", "Akun pegawai, perannya, dan kata sandi sementara.") }}
+    {% endif %}
+    {% if tab_sub.surel == tab and config.BETA_AKTIF and adalah_admin() %}
+    {{ kartu("Email masukan", url_for('masukan.pengaturan'), "surel", "Email pengirim dan tujuan laporan bug serta saran fitur.") }}
     {% endif %}
     {% if tab_sub.cadangan == tab and adalah_admin() %}
     {{ kartu("Cadangan", url_for('cadangan.index'), "cadangan", "Buat, unduh, dan uji cadangan data aplikasi.",

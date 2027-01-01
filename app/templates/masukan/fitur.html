@@ -1,0 +1,84 @@
+{#- Sarankan Fitur Baru (beta): satu formulir, 4 langkah (app.js bagian 41). Tanpa JS semua langkah tampil sekaligus. -#}
+{% extends "base.html" %}
+{% from "komponen/ikon.html" import ikon %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% from "masukan/_isian.html" import teks, area, pilihan %}
+{% block judul %}Sarankan Fitur Baru · {{ nama_aplikasi }}{% endblock %}
+{% block remah %}{{ breadcrumb([("Panduan", url_for('utama.panduan')), ("Sarankan Fitur Baru", None)]) }}{% endblock %}
+
+{% macro bagian(n) -%}
+<section class="grid gap-5" data-langkah="{{ n }}" aria-labelledby="judul-langkah-{{ n }}">
+  <h2 id="judul-langkah-{{ n }}" class="text-lg" tabindex="-1">{{ langkah[n] }}</h2>
+  {{ caller() }}
+</section>
+{%- endmacro %}
+
+{% block konten %}
+<h1 class="mb-6">Sarankan Fitur Baru</h1>
+<form method="post" action="{{ url_for('masukan.saran') }}" enctype="multipart/form-data" class="grid max-w-3xl gap-5"
+      data-form-langkah data-kirim-sekali data-teks-proses="Mengirim…" data-jaga-perubahan>
+  {{ csrf_field() }}
+
+  <ol role="list" class="grid grid-cols-4 gap-2" aria-label="Langkah pengisian" data-nav-langkah hidden>
+    {% for n, nama in langkah.items() %}
+    <li>
+      <button type="button" data-ke-langkah="{{ n }}" class="langkah-tombol">
+        <span class="langkah-nomor" aria-hidden="true">{{ n }}</span>
+        <span class="sr-only sm:not-sr-only">{{ nama }}</span>
+      </button>
+    </li>
+    {% endfor %}
+  </ol>
+
+  <div class="panel grid gap-8">
+    {% call bagian(1) %}
+      {{ pilihan(kolom.jenis_masukan, isian, galat) }}
+      {{ teks(kolom.nama_fitur, isian, galat, "Mis. Rekap kegiatan bulanan otomatis") }}
+      {{ area(kolom.masalah, isian, galat, "Mis. rekap disusun manual dari puluhan berkas Word setiap akhir bulan.") }}
+      {{ teks(kolom.pengguna, isian, galat, "Mis. staf Dokpim, 4 orang") }}
+      {{ pilihan(kolom.frekuensi, isian, galat) }}
+    {% endcall %}
+
+    {% call bagian(2) %}
+      {{ area(kolom.solusi, isian, galat, "Mis. tombol untuk membuat rekap Excel dari kegiatan satu bulan.") }}
+      <div class="grid gap-5 sm:grid-cols-2">
+        {{ area(kolom.alur_sekarang, isian, galat, "Mis. buka tiap berkas, salin judul, tempel ke Excel.", 5) }}
+        {{ area(kolom.alur_harapan, isian, galat, "Mis. pilih bulan, tekan Buat rekap, unduh.", 5) }}
+      </div>
+      {{ area(kolom.manfaat, isian, galat, "Mis. pekerjaan dua hari selesai dalam beberapa menit.", 3) }}
+    {% endcall %}
+
+    {% call bagian(3) %}
+      {{ area(kolom.kebutuhan, isian, galat, "Mis. format rekap resmi, akses data bagian lain.", 3) }}
+      <div data-ringkas="Lampiran">
+        <p id="l-lampiran" class="label">Contoh file atau tangkapan layar <span class="font-normal text-redup">(opsional)</span></p>
+        <div data-seret-berkas class="grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-garis-kuat px-4 py-6 text-center transition-colors data-seret:border-aksen data-seret:bg-aksen-lembut">
+          <input id="f-lampiran" name="lampiran" type="file" multiple data-pilih-berkas class="peer sr-only" aria-describedby="p-lampiran n-lampiran"
+                 accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.pdf,.docx,.xlsx">
+          <label for="f-lampiran" class="tombol tombol-sekunder peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-aksen">
+            {{ ikon("folder", "size-4") }}<span>Pilih berkas</span></label>
+          <p id="n-lampiran" class="min-w-0 text-sm font-medium wrap-anywhere" data-nama-berkas>Belum ada berkas dipilih</p>
+          <p id="p-lampiran" class="text-sm text-redup">atau seret ke sini · gambar, PDF, Word, Excel · maks. {{ maks_lampiran }} berkas, {{ maks_byte // 1048576 }} MB per berkas</p>
+        </div>
+        {% if galat.lampiran %}<p class="galat-field">{{ galat.lampiran }}</p>{% endif %}
+      </div>
+      {{ area(kolom.referensi, isian, galat, "Mis. tautan atau nama aplikasi serupa.", 3) }}
+    {% endcall %}
+
+    {% call bagian(4) %}
+      {{ pilihan(kolom.kegentingan, isian, galat) }}
+      {{ area(kolom.alasan, isian, galat, "Mis. dipakai untuk laporan akhir tahun, paling lambat 20 Desember.", 3) }}
+      <div class="grid gap-3" data-ringkasan hidden>
+        <h3 class="font-semibold">Ringkasan</h3>
+        <div class="divide-y divide-garis rounded-lg border border-garis" data-isi-ringkasan></div>
+      </div>
+    {% endcall %}
+
+    <div class="flex flex-wrap justify-between gap-3">
+      <button type="button" class="tombol tombol-sekunder" data-langkah-kembali hidden>Kembali</button>
+      <button type="button" class="tombol tombol-primer ml-auto" data-langkah-lanjut hidden>Berikutnya</button>
+      <button type="submit" class="tombol tombol-primer ml-auto" data-langkah-kirim>{{ ikon("kirim", "size-4") }}<span>Kirim saran</span></button>
+    </div>
+  </div>
+</form>
+{% endblock %}

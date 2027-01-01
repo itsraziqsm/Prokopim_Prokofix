@@ -15,4 +15,5 @@ npm install            # sekali (hanya untuk merekam; tidak pernah di server)
 ./jadikan.sh           # kompres ke app/static/panduan/umum/*.mp4 + *.jpg
 ```
 Butuh `ffmpeg` dan Chromium Playwright. Semua data di video fiktif — tidak pernah memuat data asli.
-Rekam ulang bila tampilan berubah; hasil MP4-lah yang di-commit (dipakai halaman Panduan), bukan `.webm`.
+Jendela rekaman 960 x 600 dengan kerapatan 1,5 (hasil 1440 x 900): tulisan besar dan tetap tajam di halaman Tutorial.
+Fitur beta tidak ikut terekam. Rekam ulang bila tampilan berubah; hasil MP4-lah yang di-commit (dipakai halaman Panduan), bukan `.webm`.

@@ -1,7 +1,7 @@
 """Halaman web Materi Podcast (alamat diawali /data/materi). Data TIM: anggota tim pembuat + Admin (app/akses.py)."""
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 
-from .... import akses, log_proses, peran
+from .... import akses, cetak, log_proses, peran
 from . import layanan
 from .pengurai import PANJANG_MAKS, ada_isi, html as jawaban_html, rapikan
 
@@ -290,6 +290,16 @@ def baca(materi_id):
 
 
 # ---------- Ekspor ----------
+@bp.route("/<int:materi_id>/pratinjau", methods=["POST"])
+def pratinjau_word(materi_id):
+    """Buka Pratinjau (app.js bagian 45): PDF sementara dari materi tersimpan + judul & keterangan di formulir, TANPA menyimpan."""
+    materi = _materi_atau_404(materi_id)
+    isian, galat = _baca_materi()
+    if galat:
+        return cetak.tolak_pratinjau(galat)
+    return cetak.jawab_pratinjau(lambda kerja: layanan.susun_pratinjau({**dict(materi), **isian}, kerja), g.pengguna["id"])
+
+
 @bp.route("/<int:materi_id>/ekspor", methods=["POST"])
 def ekspor(materi_id):
     materi = _materi_atau_404(materi_id)

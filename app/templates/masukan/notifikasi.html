@@ -1,0 +1,36 @@
+{#- Notifikasi (Admin): semua laporan bug & saran fitur; belum dibaca = tebal + titik. -#}
+{% extends "base.html" %}
+{% from "komponen/ui.html" import alert %}
+{% from "masukan/_daftar.html" import daftar_masukan, halaman %}
+{% block judul %}Notifikasi · {{ nama_aplikasi }}{% endblock %}
+{% macro ke(n) %}{{ url_for('masukan.notifikasi', jenis=saring_jenis or None, status=saring_status or None, hal=n) }}{% endmacro %}
+
+{% block konten %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  <h1>Notifikasi</h1>
+  {% if jumlah_notifikasi() %}
+  <form method="post" action="{{ url_for('masukan.baca_semua') }}">{{ csrf_field() }}
+    <button type="submit" class="tombol tombol-sekunder">Tandai semua dibaca</button></form>
+  {% endif %}
+</div>
+{% if not email_aktif %}
+<div class="mb-5">{{ alert("Email belum diatur. Masukan baru hanya tampil di halaman ini.", "peringatan", url_for('masukan.pengaturan'), "Atur email") }}</div>
+{% endif %}
+
+{% if daftar or saring_jenis or saring_status %}
+<form method="get" action="{{ url_for('masukan.notifikasi') }}" class="mb-5 flex flex-wrap items-end gap-3">
+  <div><label for="s-jenis" class="label">Jenis</label>
+    <select id="s-jenis" name="jenis" class="input"><option value="">Semua</option>
+      {% for n, t in jenis.items() %}<option value="{{ n }}" {% if n == saring_jenis %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  <div><label for="s-status" class="label">Status</label>
+    <select id="s-status" name="status" class="input"><option value="">Semua</option>
+      {% for n, t in status.items() %}<option value="{{ n }}" {% if n == saring_status %}selected{% endif %}>{{ t[0] }}</option>{% endfor %}</select></div>
+  <button type="submit" class="tombol tombol-sekunder min-h-11">Saring</button>
+</form>
+{% endif %}
+{% if daftar %}
+{{ daftar_masukan(daftar, status, jenis, untuk_admin=true) }}
+{{ halaman(hal, jumlah_halaman, ke) }}
+{% elif saring_jenis or saring_status %}<p class="text-redup">Tidak ada yang cocok.</p>
+{% else %}<p class="text-redup">Belum ada laporan bug atau saran fitur.</p>{% endif %}
+{% endblock %}

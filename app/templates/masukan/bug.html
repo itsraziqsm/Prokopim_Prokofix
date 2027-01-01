@@ -1,0 +1,43 @@
+{#- Laporkan Bug (beta): cerita + tangkapan layar opsional. Log terkait dilampirkan server (masukan/layanan.susun_catatan). -#}
+{% extends "base.html" %}
+{% from "komponen/ikon.html" import ikon %}
+{% from "komponen/ui.html" import breadcrumb %}
+{% from "masukan/_isian.html" import area %}
+{% block judul %}Laporkan Bug · {{ nama_aplikasi }}{% endblock %}
+{% block remah %}{{ breadcrumb([("Panduan", url_for('utama.panduan')), ("Laporkan Bug", None)]) }}{% endblock %}
+
+{% block konten %}
+<h1 class="mb-6">Laporkan Bug</h1>
+<form method="post" action="{{ url_for('masukan.bug') }}" enctype="multipart/form-data" class="panel grid max-w-3xl gap-5"
+      data-kirim-sekali data-teks-proses="Mengirim…" data-jaga-perubahan>
+  {{ csrf_field() }}
+  <input type="hidden" name="dari" value="{{ dari }}">
+  <div>
+    <label for="f-alat" class="label">Alat atau halaman <span class="font-normal text-redup">(opsional)</span></label>
+    <select id="f-alat" name="alat" class="input">
+      <option value="">Umum / tidak tahu</option>
+      {% for m in alat %}<option value="{{ m.id }}" {% if m.id == isian.alat %}selected{% endif %}>{{ m.nama }}</option>{% endfor %}
+    </select>
+  </div>
+  {{ area(kolom.isi, isian, galat, "Mis. tombol Buat Word di Arsip Lembur ditekan, tetapi muncul halaman galat.", 6) }}
+
+  <div class="grid gap-3" role="group" aria-labelledby="l-lampiran">
+    <p id="l-lampiran" class="text-sm font-semibold">Tangkapan layar <span class="font-normal text-redup">(opsional)</span></p>
+    <div data-zona-unggah data-maks-berkas="{{ maks_byte }}" data-sisa="{{ maks_lampiran }}" data-pesan-tempel="ditempel."
+         class="grid justify-items-center gap-3 rounded-xl border-2 border-dashed border-garis-kuat px-4 py-6 text-center transition-colors data-seret:border-aksen data-seret:bg-aksen-lembut">
+      <input id="f-lampiran" name="lampiran" type="file" multiple class="peer sr-only" aria-describedby="p-lampiran"
+             accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,image/jpeg,image/png,image/webp,image/gif,image/bmp">
+      <label for="f-lampiran" class="tombol tombol-sekunder peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-aksen">
+        {{ ikon("gambar", "size-4") }}<span>Pilih gambar</span></label>
+      <p id="p-lampiran" class="text-sm text-redup">atau seret / tempel (Ctrl+V) ke sini · maks. {{ maks_lampiran }} gambar</p>
+    </div>
+    {% if galat.lampiran %}<p class="galat-field">{{ galat.lampiran }}</p>{% endif %}
+    <ul role="list" class="grid grid-cols-2 gap-3 sm:grid-cols-5" data-pratinjau-unggah aria-live="polite"></ul>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <button type="submit" class="tombol tombol-primer">{{ ikon("kirim", "size-4") }}<span>Kirim laporan</span></button>
+    <p class="text-sm text-redup">Catatan aktivitas dan galat terakhir akun Anda ikut terkirim.</p>
+  </div>
+</form>
+{% endblock %}

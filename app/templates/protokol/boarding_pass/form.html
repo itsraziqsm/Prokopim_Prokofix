@@ -1,6 +1,6 @@
 {#- Formulir surat baru / surat tersimpan (edit ulang). Kiri: isian; kanan: kertas, keluaran, tombol Buat, hasil. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak with context %}
+{% from "komponen/ui.html" import breadcrumb, field, alert, tombol_buka_dokumen, tombol_cetak, jejak, tombol_pratinjau with context %}
 {% from "komponen/ikon.html" import ikon %}
 {% set judul_halaman = ("Surat " ~ rekaman.nomor) if rekaman else "Surat baru" %}
 {% block judul %}{{ judul_halaman }} · Penggantian Boarding Pass · {{ nama_aplikasi }}{% endblock %}
@@ -73,6 +73,7 @@
     {% if not ada_templat %}{{ alert("Templat app/templat_docx/boarding_pass.docx tidak ditemukan. Lihat README di folder itu.", "galat") }}{% endif %}
     <button type="submit" form="form-bp" class="tombol tombol-primer w-full"
             data-tombol-progres="{{ 'Membuat ulang surat…' if rekaman else 'Membuat surat…' }}">{{ ikon("dokumen-tulis", "size-4") }}<span>{{ "Buat ulang surat" if rekaman else "Buat surat" }}</span></button>
+    {{ tombol_pratinjau(url_for('boarding_pass.pratinjau'), 'form-bp') }}
   </section>
 
   {% if rekaman %}

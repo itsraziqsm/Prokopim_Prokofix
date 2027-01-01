@@ -1,11 +1,13 @@
-"""Uji Beranda, sidebar baru (Direktori + Disematkan), halaman Arsip & Panduan, dan data di baliknya
+"""Uji Beranda, sidebar baru (Direktori + Favorit), halaman Arsip & Panduan, dan data di baliknya
 (app/berkas.py, app/alat_pengguna.py)."""
 import re
 import unittest
+from html import escape
 
 from app import berkas, alat_pengguna
 from app.cadangan import basisdata
 from app.db import ambil_db
+from app.panduan_isi import TUTORIAL
 from tests.test_aplikasi import DasarUji
 
 
@@ -133,9 +135,9 @@ class UjiSematan(DasarBeranda):
         self.assertTrue(r.location.endswith("/alat"))
         beranda = self.klien.get("/").get_data(as_text=True)
         utama = beranda[beranda.index("<main"):]
-        self.assertIn('aria-label="Lepas sematan Buat SPT"', utama)
+        self.assertIn('aria-label="Hapus Buat SPT dari Favorit"', utama)
         sidebar = beranda[:beranda.index("<main")]
-        self.assertIn('href="/buat-spt"', sidebar)                         # Disematkan di sidebar
+        self.assertIn('href="/buat-spt"', sidebar)                         # Favorit di sidebar
         self.assertIn('aria-pressed="true"', self.klien.get("/alat").get_data(as_text=True))
         self.sematkan("buat_spt", "lepas")
         with self.app.app_context():
@@ -159,6 +161,49 @@ class UjiSematan(DasarBeranda):
         html = self.klien.get("/").get_data(as_text=True)
         bagian = html[html.index('id="judul-beranda-sematan"'):html.index('id="judul-beranda-terakhir"')]
         self.assertEqual(len(re.findall(r'id="pin-sematan-', bagian)), min(5, len(ids)))
+
+
+class UjiHalamanAlat(DasarBeranda):
+    """Kartu kategori (jangkar = kelompok registry) + akses cepat: terakhir dipakai, favorit, cari."""
+
+    def bagian(self):
+        html = self.klien.get("/alat").get_data(as_text=True)
+        return html[html.index("<main"):html.index("</main>")]
+
+    def test_kartu_kategori(self):
+        from app.modules_registry import kelompok_alat
+        html = self.bagian()
+        for k in kelompok_alat():
+            jangkar = k["induk"].get("jangkar") or k["induk"]["id"]
+            kartu = re.search(rf'<a href="#{jangkar}"[^>]*class="kat-kartu kat-(\w+)".*?</a>', html, re.S)
+            self.assertIn(f"{len(k['modul'])} alat", kartu[0])
+            self.assertEqual(kartu[1], k["induk"]["warna"])
+            self.assertNotIn('<circle cx="12" cy="12" r="8"/>', kartu[0])              # ikon "padat-<id>" ada
+            self.assertIn(f'<section id="{jangkar}"', html)
+
+    def test_akses_cepat(self):
+        def item(html, atribut):
+            return [re.search(r'id="pin-cepat-(\w+)"', b)[1] for b in html.split('<li class="relative grid"')[1:]
+                    if re.search(rf"\b{atribut}\b", b.split(">")[0])]
+        html = self.bagian()
+        self.assertEqual(item(html, "data-terakhir"), [])
+        self.assertIn("Alat yang dibuka akan muncul di sini.</p>", html)
+        for url in ("/utilitas/gabung", "/buat-spt"):
+            self.klien.get(url)
+        with self.app.app_context():
+            alat_pengguna.atur_sematan(1, "pemecah_spt", True)
+        html = self.bagian()
+        self.assertEqual(item(html, "data-terakhir"), ["buat_spt", "gabung_dokumen"])
+        self.assertEqual(item(html, "data-favorit"), ["pemecah_spt"])
+        self.assertIn("pemecah_spt", item(html, "hidden"))                            # favorit tampil lewat tab
+        self.assertNotIn("buat_spt", item(html, "hidden"))
+
+    def test_pin_kembali_ke_kategori_terbuka(self):
+        html = self.bagian()
+        self.assertIn('value="/alat?fokus=pin-boarding_pass#protokol"', html)
+        r = self.klien.post("/alat/sematkan", data={"csrf_token": self.token(self.klien, "/alat"), "modul": "boarding_pass",
+                                                    "aksi": "sematkan", "kembali": "/alat?fokus=pin-boarding_pass#protokol"})
+        self.assertTrue(r.location.endswith("/alat?fokus=pin-boarding_pass#protokol"))
 
 
 class UjiKunjungan(DasarBeranda):
@@ -206,20 +251,30 @@ class UjiHalaman(DasarBeranda):
         self.assertNotIn("Dalam pengembangan", html)
         self.assertIn('href="https://wa.me/628176056476', html)        # 0817... -> 62817...
         self.assertIn("08176056476", html)
-        # Satu kartu Tutorial per video (menuju bagiannya di subhalaman)
-        for slug in ("buka-halaman", "ganti-sandi", "pencarian"):
-            self.assertIn(f'href="/panduan/tutorial#{slug}"', html)
+        # Satu kartu Tutorial per video: judul saja, menuju halamannya sendiri
+        for t in TUTORIAL:
+            self.assertIn(f'href="/panduan/tutorial/{t["slug"]}"', html)
+            self.assertNotIn(t["ringkas"], html)
         for nama in ("Buat SPT", "Arsip Lembur", "Gabungkan PDF"):      # FAQ fungsi alat
             self.assertIn(nama, html)
 
-    def test_panduan_tutorial_subhalaman(self):
-        html = self.klien.get("/panduan/tutorial").get_data(as_text=True)
-        self.assertRegex(html, r'href="/panduan" title="Panduan" aria-current="page"')   # menu Panduan tetap aktif
-        for slug in ("ganti-sandi", "buka-halaman", "ubah-dokumen", "pencarian", "lebarkan-sidebar"):
-            self.assertIn(f"panduan/umum/{slug}.mp4", html)
-            self.assertIn(f"panduan/umum/{slug}.jpg", html)      # poster
-        self.assertIn("data-video-panduan", html)
-        self.assertIn("Langkah", html)
+    def test_panduan_tutorial_satu_per_halaman(self):
+        for t in TUTORIAL:
+            html = self.klien.get(f"/panduan/tutorial/{t['slug']}").get_data(as_text=True)
+            self.assertRegex(html, r'href="/panduan" title="Panduan" aria-current="page"')   # menu Panduan tetap aktif
+            self.assertIn(f"<h1>{escape(t['judul'])}</h1>", html)
+            self.assertEqual(html.count("<video"), 1)
+            self.assertIn(f"panduan/umum/{t['slug']}.mp4", html)
+            self.assertNotRegex(html, r"<video[^>]*\bcontrols\b")                            # hanya videonya
+            for x in TUTORIAL:                                                               # yang lain di samping
+                self.assertEqual(f'href="/panduan/tutorial/{x["slug"]}"' in html, x is not t)
+        self.assertEqual(self.klien.get("/panduan/tutorial/asing").status_code, 404)
+        self.assertEqual(self.klien.get("/panduan/tutorial").location, "/panduan#judul-tutorial")   # alamat lama
+
+    def test_panduan_di_menu_ponsel(self):
+        html = self.klien.get("/panduan").get_data(as_text=True)
+        nav = html[html.index("nav-ponsel fixed"):]
+        self.assertRegex(nav[:nav.index("</nav>")], r'href="/panduan" aria-current="page" aria-label="Panduan"')
 
     def test_wa_link(self):
         from app.panduan_isi import wa_link
@@ -246,7 +301,7 @@ class UjiHalaman(DasarBeranda):
             self.assertIsNotNone(m, url)
             return m.group(1)
         isi = nav("/")
-        self.assertEqual(re.findall(r'href="([^"]+)"', isi), ["/", "/alat", "/pengaturan"])
+        self.assertEqual(re.findall(r'href="([^"]+)"', isi), ["/", "/alat", "/panduan", "/pengaturan"])
         self.assertRegex(isi, r'href="/" aria-current="page"')
         for url, aktif in (("/buat-spt", "/alat"), ("/log", "/pengaturan"), ("/pengaturan/tampilan", "/pengaturan")):
             isi = nav(url)

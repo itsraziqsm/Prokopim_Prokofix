@@ -7,6 +7,9 @@
   <p class="mb-2 text-5xl font-bold text-aksen" aria-hidden="true">{{ kode }}</p>
   <h1 class="mb-3">{{ judul }}</h1>
   <p class="mb-6 text-redup">{{ pesan }}</p>
-  {{ tombol("Ke dashboard", url_for('utama.dashboard'), "primer") }}
+  <div class="flex flex-wrap justify-center gap-3">
+    {{ tombol("Ke dashboard", url_for('utama.dashboard'), "primer") }}
+    {% if kode >= 500 and config.BETA_AKTIF and g.get("pengguna") %}{{ tombol("Laporkan bug", url_for('masukan.bug', dari=request.path, alat=request.blueprint), "sekunder", "bug") }}{% endif %}
+  </div>
 </section>
 {% endblock %}

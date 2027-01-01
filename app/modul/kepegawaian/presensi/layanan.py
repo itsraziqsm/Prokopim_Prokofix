@@ -128,8 +128,8 @@ def teks_selisih(orang):
     return f"{len(orang['foto'])} foto untuk {len(orang['tanggal'])} presensi, {'lebih' if n > 0 else 'kurang'} {abs(n)}" if n else ""
 
 
-def kekurangan(paket, pegawai):
-    """Alasan berkas BELUM bisa dibuat: [(pesan, id pegawai | None)]. Kosong = siap."""
+def kekurangan(paket, pegawai, periksa_foto=True):
+    """Alasan berkas BELUM bisa dibuat: [(pesan, id pegawai | None)]. Kosong = siap. Pratinjau tidak memeriksa kelengkapan foto."""
     hasil = []
     if not paket["penandatangan"].get("nama"):
         hasil.append(("Penandatangan belum dipilih", None))
@@ -140,6 +140,8 @@ def kekurangan(paket, pegawai):
             continue
         if not o["tanggal"]:
             hasil.append((f"{o['nama']}: tanggal belum diisi", o["id"]))
+            continue
+        if not periksa_foto:
             continue
         lepas = sum(f["tanggal_id"] is None for f in o["foto"])
         if selisih_foto(o):
@@ -178,11 +180,20 @@ def buat_paket(bulan, pengguna_id, sertakan_resign):
     return paket_id
 
 
+def _penandatangan(paket, isian):
+    """(baris | None, salinan). Tetap yang lama (salinan) bila yang dipilih sudah dihapus dari Pengaturan."""
+    ttd = pengaturan.ambil_penandatangan(isian["penandatangan_id"]) if isian["penandatangan_id"] else None
+    return ttd, pengaturan.salinan_penandatangan(ttd) if ttd else paket["penandatangan"]
+
+
+def dengan_isian(paket, isian):
+    """Paket seolah-olah isian formulir sudah disimpan (untuk Buka Pratinjau)."""
+    return {**paket, **isian, "penandatangan": _penandatangan(paket, isian)[1]}
+
+
 def simpan_paket(paket, isian):
     """isian: KOLOM_SURAT + penandatangan_id + format_keluaran + foto_per_halaman. perlu_buat hanya naik bila ada nilai yang berbeda."""
-    ttd = pengaturan.ambil_penandatangan(isian["penandatangan_id"]) if isian["penandatangan_id"] else None
-    # Penandatangan tetap yang lama (salinan) bila yang dipilih sudah dihapus dari Pengaturan
-    salinan = pengaturan.salinan_penandatangan(ttd) if ttd else paket["penandatangan"]
+    ttd, salinan = _penandatangan(paket, isian)
     baru = {k: isian[k] for k in (*KOLOM_SURAT, "format_keluaran", "foto_per_halaman")}
     if all(paket[k] == v for k, v in baru.items()) and salinan == paket["penandatangan"]:
         return False
@@ -350,44 +361,63 @@ def pratinjau_foto(paket, pegawai, per_halaman):
                          gabungan.BATAS - gabungan.PERKIRAAN_SURAT) if foto else None
 
 
-def buat_berkas(paket, pegawai):
-    """Buat ulang semua berkas paket. Berkas lama baru diganti setelah semuanya jadi; ada yang sedang dibuka ->
-    GalatBerkas dan tidak ada yang berubah. Mengembalikan catatan (None = lengkap)."""
+def _susun(paket, pegawai, kerja, dengan_gabungan=True):
+    """Tulis semua dokumen paket ke folder kerja. Mengembalikan catatan (None = lengkap)."""
     ttd = paket["penandatangan"]
     umum = {"periode": paket["periode"], "ttd_jabatan": ttd["jabatan"], "ttd_nama": ttd["nama"],
             "ttd_pangkat": ttd.get("pangkat", ""), "ttd_nip": ttd.get("nip", "")}
+    jalur_docx, catatan = [], None
+    for jenis in progres.tiap(SURAT, "Menyusun surat…", 8):
+        tujuan = kerja / f"{teks.nama_berkas(jenis, paket['bulan'])}.docx"
+        tanggal = paket[f"{jenis}_tanggal"]
+        nilai = {**umum, "nomor": paket[f"{jenis}_nomor"],
+                 # Nota dinas tanpa tanggal dibiarkan kosong seperti contoh; surat lain "Medan,      <tahun>"
+                 "tanggal": "" if jenis == "nota" and not tanggal else teks.tanggal_surat(tanggal, paket["bulan"])}
+        dokumen.buat_word(Path(current_app.config["FOLDER_TEMPLAT"]) / NAMA_TEMPLAT[jenis], tujuan, nilai,
+                          pegawai if jenis == "keterangan" else None)
+        jalur_docx.append(tujuan)
+    if paket["format_keluaran"] in ("pdf", "keduanya"):
+        progres.tahap("Membuat PDF…", 45, len(jalur_docx))
+        hasil = pdf.konversi_ke_pdf(jalur_docx, kerja, lambda n, _: progres.maju(n))
+        if not all(j.with_suffix(".pdf").is_file() for j in jalur_docx):
+            catatan = (hasil.galat or "Sebagian PDF tidak dapat dibuat.") + " Hasil tersedia dalam bentuk Word."
+    foto = _foto_terpakai(pegawai)
+    if foto:
+        progres.tahap("Menyusun foto…", 60)
+        nama = teks.nama_berkas("foto", paket["bulan"])
+        foto_pdf.buat_pdf(foto, kerja / f"{nama}.pdf", nama[3:], paket["foto_per_halaman"])
+    if paket["format_keluaran"] in ("pdf", "keduanya") and dengan_gabungan and not catatan:
+        progres.tahap("Menggabungkan…", 95)
+        nama = teks.nama_berkas("gabungan", paket["bulan"])
+        isi = gabungan.buat([j.with_suffix(".pdf") for j in jalur_docx], foto, nama, paket["foto_per_halaman"])
+        (kerja / f"{nama}.pdf").write_bytes(isi)
+        if len(isi) > 1_000_000:
+            catatan = f"PDF gabungan melebihi 1 MB karena fotonya terlalu banyak ({len(foto)} foto)."
+    return catatan
+
+
+def susun_pratinjau(paket, pegawai, kerja):
+    """[(label, jalur)] tiap dokumen untuk Buka Pratinjau (Word bila PDF gagal: dicoba lagi & dijelaskan app/cetak.py).
+    Tanpa PDF gabungan karena isinya sama; tidak menyimpan apa pun."""
+    _susun({**paket, "format_keluaran": "keduanya"}, pegawai, kerja, dengan_gabungan=False)
+    hasil = []
+    for jenis, label in teks.JENIS.items():
+        dasar = teks.nama_berkas(jenis, paket["bulan"])
+        jalur = next((j for j in (kerja / f"{dasar}.pdf", kerja / f"{dasar}.docx") if j.is_file()), None)
+        if jalur:
+            hasil.append((label, jalur))
+    return hasil
+
+
+def buat_berkas(paket, pegawai):
+    """Buat ulang semua berkas paket. Berkas lama baru diganti setelah semuanya jadi; ada yang sedang dibuka ->
+    GalatBerkas dan tidak ada yang berubah. Mengembalikan catatan (None = lengkap)."""
     akar_tmp = Path(current_app.instance_path) / "tmp" / "presensi"
     akar_tmp.mkdir(parents=True, exist_ok=True)
     kerja = Path(tempfile.mkdtemp(prefix="kerja-", dir=akar_tmp))
     db = ambil_db()
     try:
-        jalur_docx, catatan = [], None
-        for jenis in progres.tiap(SURAT, "Menyusun surat…", 8):
-            tujuan = kerja / f"{teks.nama_berkas(jenis, paket['bulan'])}.docx"
-            tanggal = paket[f"{jenis}_tanggal"]
-            nilai = {**umum, "nomor": paket[f"{jenis}_nomor"],
-                     # Nota dinas tanpa tanggal dibiarkan kosong seperti contoh; surat lain "Medan,      <tahun>"
-                     "tanggal": "" if jenis == "nota" and not tanggal else teks.tanggal_surat(tanggal, paket["bulan"])}
-            dokumen.buat_word(Path(current_app.config["FOLDER_TEMPLAT"]) / NAMA_TEMPLAT[jenis], tujuan, nilai,
-                              pegawai if jenis == "keterangan" else None)
-            jalur_docx.append(tujuan)
-        if paket["format_keluaran"] in ("pdf", "keduanya"):
-            progres.tahap("Membuat PDF…", 45, len(jalur_docx))
-            hasil = pdf.konversi_ke_pdf(jalur_docx, kerja, lambda n, _: progres.maju(n))
-            if not all(j.with_suffix(".pdf").is_file() for j in jalur_docx):
-                catatan = (hasil.galat or "Sebagian PDF tidak dapat dibuat.") + " Hasil tersedia dalam bentuk Word."
-        foto = _foto_terpakai(pegawai)
-        if foto:
-            progres.tahap("Menyusun foto…", 60)
-            nama = teks.nama_berkas("foto", paket["bulan"])
-            foto_pdf.buat_pdf(foto, kerja / f"{nama}.pdf", nama[3:], paket["foto_per_halaman"])
-        if paket["format_keluaran"] in ("pdf", "keduanya") and not catatan:
-            progres.tahap("Menggabungkan…", 95)
-            nama = teks.nama_berkas("gabungan", paket["bulan"])
-            isi = gabungan.buat([j.with_suffix(".pdf") for j in jalur_docx], foto, nama, paket["foto_per_halaman"])
-            (kerja / f"{nama}.pdf").write_bytes(isi)
-            if len(isi) > 1_000_000:
-                catatan = f"PDF gabungan melebihi 1 MB karena fotonya terlalu banyak ({len(foto)} foto)."
+        catatan = _susun(paket, pegawai, kerja)
         progres.tahap("Menyimpan…", 98)
         db.execute("DELETE FROM presensi_berkas WHERE paket_id = ?", (paket["id"],))
         for jenis in teks.JENIS:

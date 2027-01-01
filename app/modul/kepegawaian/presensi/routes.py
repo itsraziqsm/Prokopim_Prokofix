@@ -7,7 +7,7 @@ from datetime import date
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 
-from .... import log_proses, progres
+from .... import cetak, log_proses, progres
 from ....db import ambil_db
 from ....waktu import BULAN
 from ...arsip_liputan.foto import UKURAN_MAKS, GalatFoto
@@ -138,6 +138,19 @@ def proses(paket_id):
     flash(f"Berkas dibuat, dengan catatan: {catatan}" if catatan else "Berkas paket presensi dibuat.",
           "info" if catatan else "sukses")
     return redirect(url_for(".detail", paket_id=paket_id) + "#hasil")
+
+
+@bp.route("/<int:paket_id>/pratinjau", methods=["POST"])
+def pratinjau(paket_id):
+    """Buka Pratinjau (app.js bagian 45): keempat dokumen dari isian yang dikirim + pegawai & foto tersimpan, TANPA menyimpan.
+    Foto boleh belum lengkap (yang sudah berpasangan saja yang tampil)."""
+    paket = _paket_atau_404(paket_id)
+    isian, galat = _baca_paket(paket)
+    paket, pegawai = layanan.dengan_isian(paket, isian), layanan.daftar_pegawai(paket_id)
+    kurang = list(galat.values()) or [k[0] for k in layanan.kekurangan(paket, pegawai, periksa_foto=False)]
+    if kurang:
+        return cetak.tolak_pratinjau(kurang)
+    return cetak.jawab_pratinjau(lambda kerja: layanan.susun_pratinjau(paket, pegawai, kerja), g.pengguna["id"])
 
 
 @bp.route("/<int:paket_id>/lembar-foto/<int:per_halaman>")

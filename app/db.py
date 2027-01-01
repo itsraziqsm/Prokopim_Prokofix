@@ -252,6 +252,55 @@ CREATE TABLE IF NOT EXISTS jadwal_kegiatan (
 );
 CREATE INDEX IF NOT EXISTS idx_jadwal_kegiatan_tanggal ON jadwal_kegiatan (tanggal_awal DESC, id DESC);
 
+-- Protokol > Kata Sambutan. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
+-- Berkas di instance/data/kata_sambutan/<id>/ (folder dihitung dari id, tanpa kolom jalur).
+CREATE TABLE IF NOT EXISTS kata_sambutan (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengguna_id      INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,   -- pembuat
+    judul            TEXT NOT NULL,                -- nama naskah (tidak ikut dicetak)
+    isi              TEXT NOT NULL DEFAULT '[]',   -- JSON [{rata, potongan: [{t, b, i, u}]}] (lihat naskah.py)
+    cuplikan         TEXT NOT NULL DEFAULT '',     -- teks polos naskah (untuk pencarian)
+    huruf            TEXT NOT NULL DEFAULT 'Times New Roman',
+    ukuran           INTEGER NOT NULL DEFAULT 12,  -- poin
+    spasi            TEXT NOT NULL DEFAULT '1.5',
+    lanjutan         TEXT NOT NULL DEFAULT 'polos', -- kertas halaman 2 dst.: polos | berkop
+    format_keluaran  TEXT NOT NULL DEFAULT 'keduanya', -- word | pdf | keduanya
+    nama_docx        TEXT,
+    nama_pdf         TEXT,
+    halaman          INTEGER,                      -- jumlah halaman PDF (NULL bila PDF tidak dibuat)
+    status           TEXT NOT NULL DEFAULT 'sukses', -- sukses | sebagian (PDF gagal, Word saja)
+    catatan          TEXT,
+    dibuat           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh      INTEGER                       -- pengguna terakhir yang mengubah
+);
+
+-- Protokol > Surat Disposisi. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
+-- Berkas di instance/data/surat_disposisi/<id>/ (folder dihitung dari id, tanpa kolom jalur).
+CREATE TABLE IF NOT EXISTS surat_disposisi (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengguna_id      INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,   -- pembuat
+    indeks           TEXT NOT NULL DEFAULT '',     -- kolom lembar, teks apa adanya (lihat lembar.py KOLOM)
+    kode             TEXT NOT NULL DEFAULT '',
+    nomor_urut       TEXT NOT NULL DEFAULT '',
+    tgl_penyelesaian TEXT NOT NULL DEFAULT '',
+    perihal          TEXT NOT NULL,
+    asal             TEXT NOT NULL DEFAULT '',
+    tanggal          TEXT NOT NULL DEFAULT '',
+    nomor            TEXT NOT NULL DEFAULT '',
+    lampiran         TEXT NOT NULL DEFAULT '',
+    huruf            TEXT NOT NULL DEFAULT 'Arial',
+    ukuran           INTEGER NOT NULL DEFAULT 11,  -- poin
+    format_keluaran  TEXT NOT NULL DEFAULT 'keduanya', -- word | pdf | keduanya
+    nama_docx        TEXT,
+    nama_pdf         TEXT,
+    status           TEXT NOT NULL DEFAULT 'sukses', -- sukses | sebagian (PDF gagal, Word saja)
+    catatan          TEXT,
+    dibuat           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah           TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh      INTEGER                       -- pengguna terakhir yang mengubah
+);
+
 -- Data > Kontak OPD. Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
 CREATE TABLE IF NOT EXISTS opd (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -364,6 +413,44 @@ CREATE TABLE IF NOT EXISTS presensi_berkas (
     UNIQUE (paket_id, jenis)
 );
 
+-- Kepegawaian > Absensi OS (pegawai outsourcing). Data BERSAMA semua akun yang diberi fitur ini + Admin (tanpa kolom tim).
+-- Berkas di instance/data/absensi_os/<id>/ (folder dihitung dari id, tanpa kolom jalur).
+CREATE TABLE IF NOT EXISTS pegawai_os (
+    id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    nama    TEXT NOT NULL COLLATE NOCASE UNIQUE,
+    bagian  TEXT NOT NULL DEFAULT '',
+    uraian  TEXT NOT NULL DEFAULT '',               -- uraian tugas
+    jabatan TEXT NOT NULL DEFAULT 'Staf',
+    dibuat  TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+);
+CREATE TABLE IF NOT EXISTS absensi_os (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    pengguna_id       INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,   -- pembuat
+    bulan             TEXT NOT NULL UNIQUE,         -- YYYY-MM: satu rekaman per bulan
+    libur             TEXT NOT NULL DEFAULT '[]',   -- JSON tanggal libur/cuti bersama selain Sabtu & Minggu
+    nomor             TEXT NOT NULL DEFAULT '',     -- sambungan "800/"
+    tanggal           TEXT NOT NULL DEFAULT '',     -- tanggal nota dinas (ISO; kosong = diisi tangan)
+    penandatangan_id  INTEGER REFERENCES spt_penandatangan(id) ON DELETE SET NULL,
+    penandatangan     TEXT NOT NULL DEFAULT '{}',   -- JSON salinan {jabatan, nama, pangkat, nip}
+    pegawai           TEXT NOT NULL DEFAULT '[]',   -- JSON salinan [{id, nama, ikut, sakit, izin, tanpa, keterangan}]
+    cuplikan          TEXT NOT NULL DEFAULT '',     -- bulan & nama pegawai (untuk pencarian)
+    status            TEXT NOT NULL DEFAULT 'sukses', -- sukses | sebagian (PDF gagal)
+    catatan           TEXT,
+    perlu_buat        INTEGER NOT NULL DEFAULT 1,   -- 1 = ada perubahan setelah berkas terakhir dibuat
+    dibuat            TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah            TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh       INTEGER
+);
+CREATE TABLE IF NOT EXISTS absensi_os_berkas (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    absensi_id  INTEGER NOT NULL REFERENCES absensi_os(id) ON DELETE CASCADE,
+    jenis       TEXT NOT NULL,                      -- nota | daftar | gabungan
+    nama_asli   TEXT,                               -- .docx | .xlsx
+    nama_pdf    TEXT,
+    dibuat      TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    UNIQUE (absensi_id, jenis)
+);
+
 -- Beranda & sidebar: alat yang disematkan pengguna, dan kapan terakhir halaman alat dibuka (modul_id = id registry)
 CREATE TABLE IF NOT EXISTS alat_sematan (
     pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
@@ -393,6 +480,37 @@ CREATE TABLE IF NOT EXISTS akses_fitur (
     pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
     modul        TEXT NOT NULL,
     PRIMARY KEY (pengguna_id, modul)
+);
+
+-- Masukan pengguna (app/masukan/): laporan bug & saran fitur. isian = JSON kolom formulir; catatan = log teknis
+-- (laporan bug saja); surel = status email: mati (belum diatur) | antre | terkirim | gagal.
+CREATE TABLE IF NOT EXISTS masukan (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    jenis        TEXT NOT NULL,                       -- bug | fitur
+    pengguna_id  INTEGER REFERENCES pengguna(id) ON DELETE SET NULL,
+    judul        TEXT NOT NULL,
+    isian        TEXT NOT NULL DEFAULT '{}',
+    catatan      TEXT NOT NULL DEFAULT '',
+    status       TEXT NOT NULL DEFAULT 'baru',        -- baru | diproses | selesai | ditolak
+    balasan      TEXT NOT NULL DEFAULT '',
+    surel        TEXT NOT NULL DEFAULT 'mati',
+    surel_galat  TEXT,
+    dibuat       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah       TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    diubah_oleh  INTEGER
+);
+CREATE TABLE IF NOT EXISTS masukan_lampiran (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    masukan_id   INTEGER NOT NULL REFERENCES masukan(id) ON DELETE CASCADE,
+    nama_asli    TEXT NOT NULL,
+    berkas       TEXT NOT NULL,                       -- nama acak di instance/data/masukan/<masukan_id>/
+    ukuran       INTEGER NOT NULL DEFAULT 0
+);
+-- Notifikasi Admin: baris ada = masukan sudah dibuka akun itu
+CREATE TABLE IF NOT EXISTS masukan_dibaca (
+    masukan_id   INTEGER NOT NULL REFERENCES masukan(id) ON DELETE CASCADE,
+    pengguna_id  INTEGER NOT NULL REFERENCES pengguna(id) ON DELETE CASCADE,
+    PRIMARY KEY (masukan_id, pengguna_id)
 );
 
 -- Pengaturan aplikasi sederhana (nama -> nilai), mis. akun Instagram Prokopim.
@@ -470,6 +588,8 @@ def tutup_db(_error=None):
 # Kolom yang ditambahkan setelah tabelnya pertama kali dibuat. CREATE TABLE IF NOT EXISTS tidak
 # menambah kolom ke tabel lama, jadi kolom ini ditambahkan lewat ALTER TABLE bila belum ada.
 KOLOM_SUSULAN = {
+    "pegawai_os": {"bagian": "TEXT NOT NULL DEFAULT ''", "uraian": "TEXT NOT NULL DEFAULT ''",
+                   "jabatan": "TEXT NOT NULL DEFAULT 'Staf'"},
     "presensi_paket": {"foto_per_halaman": "INTEGER NOT NULL DEFAULT 9"},
     "spt_batch": {
         "progres": "INTEGER NOT NULL DEFAULT 0",
@@ -549,4 +669,6 @@ def siapkan_db(app):
         # Proses latar tidak bertahan bila aplikasi dimatikan; tandai batch yang tertinggal
         db.execute("UPDATE spt_batch SET status = 'gagal', tahap = NULL, "
                    "catatan = 'Proses terhenti karena aplikasi ditutup sebelum selesai.' WHERE status = 'proses'")
+        db.execute("UPDATE masukan SET surel = 'gagal', surel_galat = 'Aplikasi ditutup sebelum email terkirim.' "
+                   "WHERE surel = 'antre'")
         db.commit()

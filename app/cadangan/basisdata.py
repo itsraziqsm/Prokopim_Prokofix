@@ -24,19 +24,23 @@ TABEL_UTAMA = ("pengguna", "log_proses", "spt_batch", "spt", "liputan", "liputan
                "materi_instansi", "materi_pertanyaan", "gabung_hasil", "sumber_cari", "tokoh", "spt_buat", "spt_petugas",
                "spt_penandatangan", "boarding_pass", "alat_sematan", "alat_kunjungan", "akses_tambahan", "akses_fitur",
                "presensi_paket", "presensi_pegawai", "presensi_tanggal", "presensi_foto", "presensi_berkas",
-               "jadwal_kegiatan", "opd", "opd_kontak", "opd_pertanyaan", "opd_penerima")
+               "pegawai_os", "absensi_os", "absensi_os_berkas", "jadwal_kegiatan", "kata_sambutan", "surat_disposisi", "opd", "opd_kontak", "opd_pertanyaan", "opd_penerima", "masukan", "masukan_lampiran",
+               "masukan_dibaca")
 LABEL_TABEL = {"pengguna": "pengguna", "log_proses": "catatan log", "spt_batch": "batch SPT", "spt": "SPT",
                "liputan": "lembur", "liputan_foto": "foto lembur", "materi_podcast": "materi podcast",
                "materi_instansi": "instansi materi", "materi_pertanyaan": "pertanyaan materi",
                "gabung_hasil": "hasil gabung PDF", "sumber_cari": "sumber pencarian",
                "tokoh": "tokoh terdaftar", "spt_buat": "SPT buatan", "spt_petugas": "petugas SPT",
                "spt_penandatangan": "penandatangan SPT", "boarding_pass": "surat pengganti boarding pass",
-               "alat_sematan": "alat disematkan", "alat_kunjungan": "riwayat buka alat",
+               "alat_sematan": "alat favorit", "alat_kunjungan": "riwayat buka alat",
                "akses_tambahan": "akses tambahan akun", "akses_fitur": "fitur akun", "presensi_paket": "paket presensi",
                "presensi_pegawai": "pegawai di paket presensi", "presensi_tanggal": "tanggal tidak presensi",
                "presensi_foto": "foto timestamp", "presensi_berkas": "berkas paket presensi",
-               "jadwal_kegiatan": "jadwal kegiatan", "opd": "OPD", "opd_kontak": "kontak OPD",
-               "opd_pertanyaan": "pertanyaan ke OPD", "opd_penerima": "penerima pertanyaan OPD"}
+               "jadwal_kegiatan": "jadwal kegiatan", "kata_sambutan": "kata sambutan", "surat_disposisi": "surat disposisi",
+               "pegawai_os": "pegawai OS", "absensi_os": "absensi OS", "absensi_os_berkas": "berkas absensi OS", "opd": "OPD", "opd_kontak": "kontak OPD",
+               "opd_pertanyaan": "pertanyaan ke OPD", "opd_penerima": "penerima pertanyaan OPD",
+               "masukan": "laporan & saran", "masukan_lampiran": "lampiran masukan",
+               "masukan_dibaca": "tanda baca notifikasi"}
 _TABEL_SISTEM = {"sqlite_sequence", "sqlite_stat1", "sqlite_stat4"}
 
 

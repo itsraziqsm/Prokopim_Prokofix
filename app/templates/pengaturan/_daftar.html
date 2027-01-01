@@ -1,3 +1,4 @@
+{% from "komponen/ikon.html" import ikon %}
 {#- Kepala panel daftar di sub-halaman Pengaturan: judul + jumlah + kolom cari (saring di browser, app.js bagian 11).
     Item daftar diberi data-saring-teks; pesan kosong [data-saring-kosong] di dalam wadah. -#}
 {% macro kepala_daftar(id, judul, jumlah, label_cari) -%}
@@ -11,4 +12,39 @@
   </div>
   {% endif %}
 </div>
+{%- endmacro %}
+
+{#- Tabel lebar bergaya Daftar petugas (juga Daftar pegawai OS): kepala kolom, saringan, halaman. id = tabel-/wadah-/jumlah-tampil-<tabel> -#}
+{% macro kepala(label, kelas="") -%}
+<th scope="col" class="border-b border-garis bg-permukaan-2 px-4 py-3 text-left text-xs font-semibold text-redup {{ kelas }}">{{ label }}</th>
+{%- endmacro %}
+
+{#- Pilihan saring di bilah alat (app.js bagian 11: select[data-saring-pilih] + item data-saring-<kunci>). -#}
+{% macro pilih_saring(tabel, id, label, kunci, pilihan) -%}
+<label for="{{ id }}" class="sr-only">{{ label }}</label>
+<select id="{{ id }}" class="input w-auto min-w-0 max-w-full min-h-10 py-2 text-sm sm:max-w-60" data-saring-pilih="#wadah-{{ tabel }}" data-saring-kunci="{{ kunci }}"
+        data-saring-hitung="#jumlah-tampil-{{ tabel }}">
+  {% for nilai, teks in pilihan %}<option value="{{ nilai }}">{{ teks }}</option>{% endfor %}
+</select>
+{%- endmacro %}
+
+{% macro halaman_tabel(tabel, label) -%}
+  {#- Halaman tabel (app.js bagian 34); tanpa JS tetap tersembunyi dan semua baris tampil -#}
+  <nav class="-mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-garis px-5 py-3 text-sm"
+       aria-label="{{ label }}" data-halaman-tabel="#tabel-{{ tabel }}" data-ingat="{{ tabel }}-per-halaman" hidden>
+    <div class="flex items-center gap-2">
+      <label for="ukuran-halaman-{{ tabel }}" class="text-redup">Baris per halaman</label>
+      <select id="ukuran-halaman-{{ tabel }}" class="input w-auto min-h-9 py-1.5 text-sm" data-ukuran-halaman>
+        <option value="10" selected>10</option>
+        <option value="25">25</option>
+        <option value="50">50</option>
+        <option value="0">Semua</option>
+      </select>
+    </div>
+    <div class="flex items-center gap-2">
+      <p class="tabular-nums text-redup" aria-live="polite" data-halaman-info></p>
+      <button type="button" class="tombol tombol-sekunder min-h-9 px-2" data-halaman-sebelum aria-label="Halaman sebelumnya" title="Sebelumnya">{{ ikon("caret-kiri", "size-4") }}</button>
+      <button type="button" class="tombol tombol-sekunder min-h-9 px-2" data-halaman-berikut aria-label="Halaman berikutnya" title="Berikutnya">{{ ikon("chevron-kanan", "size-4") }}</button>
+    </div>
+  </nav>
 {%- endmacro %}

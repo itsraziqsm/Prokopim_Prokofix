@@ -64,17 +64,17 @@ app/__init__.py                create_app(): config, secret key di instance/, bl
                                tanya ulang) — JANGAN menulis alamat /static/... manual di templat; selalu url_for
 app/modules_registry.py        DAFTAR MODUL (sumber tunggal) + STATUS_LABEL; url_baru (+ nama_baru) = tujuan Alt+Shift+N di halaman
                                alat itu; DIALOG_BUAT_BARU = pilihan dialog di halaman lain (Lembur, Materi Podcast, Seragamkan); field `induk` (None = tingkat atas). Modul yang
-                               punya anak = JUDUL KELOMPOK di halaman Alat (bukan kartu, tanpa halaman sendiri), kartu
-                               anaknya tampil di bawah judul itu. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
+                               punya anak = KARTU KATEGORI di halaman Alat (tanpa halaman sendiri; wajib `warna` + ikon "padat-<id>"), kartu
+                               anaknya tampil setelah kategori dibuka. Kelompok saat ini: "Lembur" (id berita: Buat SPT, Daftar Hadir Lembur, Pemecah SPT,
                                Arsip Lembur, Seragamkan Berita), "Data" (id data_podcast, jangkar data: Materi Podcast, Kontak OPD [beta]), "Protokol" (id protokol:
-                               Penggantian Boarding Pass, Jadwal Kegiatan), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
-                               /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
+                               Penggantian Boarding Pass, Jadwal Kegiatan, Kata Sambutan [beta], Surat Disposisi [beta]), "Utilitas" (id utilitas: Gabungkan PDF, Perkecil Berkas), dan "Kepegawaian" (id kepegawaian, url
+                               /alat#kepegawaian tanpa blueprint induk: Laporan Presensi Mandiri [id presensi_mandiri], Absensi OS [beta]); modul_dev.html menyembunyikan "Rencana fitur" bila rencana kosong; kelompok_alat(), modul_utama(), anak_dari()
 app/routes.py                  blueprint "utama": / (BERANDA; endpoint tetap "dashboard"), /alat (kartu modul + tombol pin),
                                POST /alat/sematkan (modul, aksi=sematkan|lepas, kembali [hanya jalur lokal "/..."]; judul kelompok/id
                                asing -> 404), /arsip (?q=&alat=&bulan=YYYY-MM&hal=; semua berkas hasil yang boleh dilihat), /arsip/pohon?simpul=
                                (fragmen Direktori sidebar, no-store; kunci tak sah -> 404), /panduan (PUSAT BANTUAN: 3 kartu
-                               [Sarankan Fitur Baru & Laporkan Bug = Beta "segera hadir", hilang bila BETA_AKTIF False; Hubungi = WhatsApp], FAQ = fungsi tiap
-                               alat dari fitur.kelompok_boleh(), kartu Tutorial) + /panduan/tutorial (video app/panduan_isi.TUTORIAL +
+                               [Sarankan Fitur Baru & Laporkan Bug = Beta (app/masukan), hilang bila BETA_AKTIF False; Hubungi = WhatsApp], FAQ = fungsi tiap
+                               alat dari fitur.kelompok_boleh(), kartu Tutorial [judul saja]) + /panduan/tutorial/<slug> (SATU halaman per tutorial, tutorial lain di samping; /panduan/tutorial lama -> /panduan; isi app/panduan_isi.TUTORIAL: video +
                                langkah + detail; app/static/panduan/umum/<slug>.mp4+.jpg dari alat_dev/panduan),
                                context processor sematan_sidebar()/akar_direktori()/buat_baru(), after_app_request catat_kunjungan,
                                /log, /log/<id>/buka, /modul/<id>,
@@ -118,6 +118,22 @@ app/alamat_lama.py             ALAMAT YANG PERNAH DIGANTI, dipasang tanpa batas 
                                (307 agar formulir & unggahan dari halaman lama ikut terkirim; hak akses diperiksa di alamat baru; dilewati
                                progres.mulai), TAB_PENGATURAN_LAMA (spt -> daftar-nama), KELOMPOK_CARI_LAMA (kegiatan -> arsip-lembur).
                                Mengganti alamat lagi = tambahkan di sini + uji
+app/masukan/                   LAPORKAN BUG & SARANKAN FITUR (BETA, bukan modul registry; blueprint "masukan" hanya didaftarkan bila BETA_AKTIF):
+  isian.py                       murni: KOLOM_BUG, KOLOM_FITUR (4 langkah), STATUS (baru|diproses|selesai|ditolak); satu daftar kolom untuk
+                                 formulir, validasi, rincian, dan email
+  layanan.py                     tabel masukan (isian = JSON, catatan = log teknis, surel = mati|antre|terkirim|gagal), masukan_lampiran (berkas acak
+                                 di instance/data/masukan/<id>/; bug = gambar saja, saran juga pdf/docx/xlsx; maks. 5 x 10 MB), masukan_dibaca
+                                 (per Admin); susun_catatan() = galat server + log_proses MILIK PELAPOR (tanpa lokasi berkas); maks. 10 kiriman per
+                                 akun per jam; kirim_latar() = email di thread (gangguan jaringan diulang 2x)
+  catatan_galat.py               logging.Handler di app.logger: 50 galat terakhir di memori, per akun
+  surel.py                       SMTP smtplib (TLS wajib, 465|587); pengaturan + sandi aplikasi di instance/surel.json (0600, DI LUAR database:
+                                 tidak ikut Cadangan; sandi tidak pernah dikirim ke browser; server/pengirim berubah = sandi wajib diketik ulang)
+  routes.py                      /panduan/laporkan-bug (?dari=&alat=, tautan juga di halaman galat 5xx), /panduan/sarankan-fitur, /panduan/kiriman (milik
+                                 sendiri), /panduan/kiriman/<id> (pengirim | Admin; log teknis hanya Admin) + /lampiran/<lid>; Admin: /notifikasi
+                                 (lonceng + angka di sidebar & nav ponsel), POST /notifikasi/<id> (status, balasan), /<id>/kirim-ulang, /baca-semua,
+                                 /pengaturan/email-masukan (aksi=simpan|uji|matikan). WhatsApp = tautan chat saja (keputusan pengguna)
+app/templates/masukan/         bug, fitur (form[data-form-langkah], app.js bagian 41; tanpa JS semua langkah tampil), kiriman, notifikasi, rincian,
+                               surel, _isian & _daftar (makro)
 app/foto_profil.py             foto profil pengguna: simpan JPEG PROPORSIONAL (object-fit:cover saat tampil = anti distorsi) di
                                instance/data/profil/<uid>-<token>.jpg, nama di pengguna.foto; jalur() aman; dilayani auth.foto_profil_tampil
 app/ringkasan.py               perlu_cadangan() (peringatan cadangan > 7 hari di Beranda & kartu Cadangan di Pengaturan)
@@ -144,6 +160,10 @@ app/cetak.py                   CETAK LANGSUNG Ctrl+P: siapkan(sumber .docx|.pdf,
                                simpan-otomatis + wajib lengkap + ekspor), /buat-spt/<id>/cetak & /protokol/boarding-pass/<id>/cetak
                                (simpan_dan_buat; PDF hasil dipakai bila ada), /utilitas/gabung/hasil/<id>/cetak (PDF hasil);
                                GET /cetak/<token> (utama.cetak_pdf, INLINE). Pemecah SPT tidak memakai Ctrl+P
+                               BUKA PRATINJAU (penyimpanan PDF sama): jawab_pratinjau(susun, uid) = susun(folder kerja instance/tmp/pratinjau) ->
+                               [(label, jalur .pdf|.docx)] -> JSON {ok, dokumen: [{label, url}]}; tolak_pratinjau(galat) = 422. Rute POST
+                               <alat>/pratinjau (tanpa id: Buat SPT, Boarding Pass, Jadwal, Kata Sambutan, Surat Disposisi; ber-id: Lembur, Materi,
+                               Presensi, Absensi OS) + layanan.susun_pratinjau(): memakai isian yang DIKIRIM, TANPA menyimpan apa pun (dijaga uji)
 app/progres.py                 PROGRES TOMBOL dalam SATU permintaan (memori proses, tanpa DB): kode modul memanggil progres.tahap("Membuat PDF…",
                                90, langkah=3) / progres.maju(n) / `for x in progres.tiap(daftar, "Mengolah foto…", 95)`; di luar permintaan
                                bertoken (CLI, thread, uji) tidak melakukan apa-apa. Batas langkah sungguhan; di dalam satu langkah merayap
@@ -405,7 +425,7 @@ app/modul/arsip_liputan/       Fitur 2 "Arsip Lembur" (id & folder tetap arsip_l
                                  layanan.ekspor() → dibuat ulang, PermissionError (Word lama terbuka) → gagal; satu gagal tidak
                                  menghentikan yang lain. catat("Buat ulang Word massal") TANPA lokasi; pesan_selesai() = notifikasi
   buka_word.py                   "Buka Word" (tanpa Flask; dipakai juga Pemecah SPT): SALINAN sementara Word di
-                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT, "bp" = Boarding Pass, "dh" = Daftar Hadir, "jk" = Jadwal Kegiatan; JENIS_SAH;
+                                 instance/tmp/buka_word/<jenis><id>-<6 heksa>/ (jenis "" = kegiatan, "spt" = SPT, "bp" = Boarding Pass, "dh" = Daftar Hadir, "jk" = Jadwal Kegiatan, "ks" = Kata Sambutan, "sd" = Surat Disposisi; JENIS_SAH;
                                  PDF juga boleh disalin)
                                  <nama asli>.docx, read-only (Word membuka Read-Only, Ctrl+S = Simpan Sebagai); berkas asli TIDAK
                                  PERNAH dibuka. siapkan_salinan() memakai ulang salinan yang mtime-nya >= Word asli (copy2; umur =
@@ -603,6 +623,30 @@ app/templates/protokol/boarding_pass/ index (riwayat: centang + Hapus terpilih, 
                                    (urutan tanggal pemilik kegiatan); BATAS_BAGIAN_FORM/BATAS_TEKS_FORM dipasang di create_app
 app/templates/protokol/jadwal_kegiatan/ index, form (app.js bagian 37 form[data-editor-jadwal]: tambah/naik/turun/hapus kegiatan & tanggal,
                                tanggal baru = besoknya, tahun di ujung judul mengikuti tanggal)
+  kata_sambutan/                 Fitur anak "Kata Sambutan" (id kata_sambutan, BETA) — blueprint "kata_sambutan" di /protokol/kata-sambutan: naskah sambutan di
+                                 kertas F5 (16,5 x 21 cm) yang SUDAH berkop "WALI KOTA MEDAN" → hasil HANYA teks, kop tidak pernah dicetak. DATA BERSAMA
+                                 pemegang fitur + Admin (berkas.ALAT_TERBUKA; bentrok() dari jadwal_kegiatan). Batas teks = kotak merah dari pengguna.
+    naskah.py                      murni: SATU sumber ukuran kertas & area teks (cm; ATAS_BERKOP 4,85 | ATAS_POLOS 1,8), HURUF/UKURAN/SPASI/LANJUTAN,
+                                   urai() JSON [{rata, potongan [{t, b, i, u}]}] (paragraf kosong = Enter; TANPA HTML), tinggi_baris() twip
+    dokumen.py                     Word dari nol; halaman 2 dst. kertas polos (bawaan) mulai lebih atas = header khusus halaman pertama mendorong teks;
+                                   keepLines (paragraf pindah utuh), tinggi baris atLeast supaya jumlah baris = pratinjau
+    layanan.py, routes.py          tabel kata_sambutan (+ halaman = jumlah halaman PDF), berkas instance/data/kata_sambutan/<id>/; rute seperti Jadwal
+                                   Kegiatan (isian "isi" JSON, hapus naskah=<id>, salinan "ks")
+app/templates/protokol/kata_sambutan/ index, form (app.js bagian 42 form[data-editor-naskah]: editor contenteditable [tebal/miring/garis bawah/rata, Tab,
+                               tempel dari Word dibersihkan] → JSON → pratinjau per halaman di atas app/static/img/kop-wali-kota.png [panduan di
+                               layar saja]; bagiHalaman() di antara penanda <naskah-murni> WAJIB sama dengan hasil Word; paragraf > 1 halaman diberi tahu)
+  surat_disposisi/               Fitur anak "Surat Disposisi" (id surat_disposisi, BETA) — blueprint "surat_disposisi" di /protokol/surat-disposisi: mengisi
+                                 LEMBAR DISPOSISI F5 yang garis & judul kolomnya SUDAH tercetak → hasil HANYA isi kolom. "Diajukan/Diteruskan" dan
+                                 "Instruksi/Informasi" = tulisan tangan (tanpa isian). DATA BERSAMA pemegang fitur + Admin (berkas.ALAT_TERBUKA; bentrok()).
+    lembar.py                      murni, SATU sumber: KOLOM (letak cm, diukur dari pindaian formulir kosong), SKALA + GESER (KALIBRASI dari foto cetakan di kertas asli: formulir 2,45% lebih
+                                   kecil dari pindaian, isi digeser 2,2 mm ke kanan & 9,2 mm ke bawah; meleset lagi = ubah GESER), RATA_KIRI (perihal sejajar
+                                   "I" Isi Ringkas, asal surat di ujung kiri garis; kolom lain di tengah kotak lewat jarak_atas()), AMAN (teks WAJIB >= 2 mm dari garis & judul, diuji per piksel), LEBAR_HURUF, bagi_baris() (baris dibagi
+                                   SENDIRI, bukan oleh Word; nomor surat patah setelah "/" atau "-"), tidak_muat() = kolom kelebihan DITOLAK (400) + saran ukuran
+    dokumen.py                     Word: satu paragraf berbingkai (w:framePr, terkunci ke tepi kertas) per kolom, ganti baris ditulis eksplisit
+    layanan.py, routes.py          tabel surat_disposisi (satu kolom per isian), berkas instance/data/surat_disposisi/<id>/; rute seperti Kata Sambutan
+                                   (hapus disposisi=<id>, salinan "sd")
+app/templates/protokol/surat_disposisi/ index, form (app.js bagian 44 form[data-editor-disposisi]: pratinjau di atas app/static/img/lembar-disposisi.png [panduan
+                               di layar saja] + "Baris n dari m, sisa sekitar x huruf" per kolom; fungsi <disposisi-murni> WAJIB sama dengan lembar.py)
 app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman Alat; SEMUA_BLUEPRINT didaftarkan di create_app.
   presensi/                      Fitur anak "Laporan Presensi Mandiri" (id presensi_mandiri) — blueprint "presensi_mandiri" di
                                  /kepegawaian/presensi: paket bulanan PPPK Paruh Waktu yang tidak presensi = 1. Nota Dinas, 2. Surat
@@ -636,6 +680,22 @@ app/modul/kepegawaian/         INDUK "Kepegawaian" = judul kelompok di halaman A
                                    SEMUA aksi menyimpan kalender hari="YYYY-MM-DD:masuk", pasangan foto_<fid>, dan foto baru), /hapus,
                                    /<id>/foto/<fid>, /<id>/lembar-foto/<4|6|9> ("Lihat": PDF foto di tab baru, mutu = PDF gabungan, tidak
                                    disimpan), /unduh/<berkas_id>/<docx|pdf>, POST /hapus (paket=<id>). Batas unggah di create_app
+  absensi_os/                    Fitur anak "Absensi OS" (id absensi_os, BETA) — blueprint "absensi_os" di /kepegawaian/absensi-os: paket bulanan pegawai
+                                 outsourcing = nota dinas (Word, A4) + Excel daftar hadir & rekap (F4 MENDATAR) + PDF masing-masing & gabungan. DATA BERSAMA
+                                 pemegang fitur + Admin (berkas.ALAT_TERBUKA; bentrok() dari jadwal_kegiatan). Satu rekaman per bulan (bulan UNIQUE).
+    pegawai.py                     tabel pegawai_os (nama, bagian, uraian, jabatan [bawaan "Staf"]; absensi hanya memakai nama) = Pengaturan › Daftar Nama › "Daftar pegawai OS" (/pengaturan/pegawai-os, rute di app/routes.py,
+                                   HANYA Admin mengubah; tabel & modal = desain Daftar petugas, "Impor Excel" [impor.py: kolom No, Nama (wajib), Bagian, Uraian Tugas, Jabatan (kosong = Staf); POST /impor, /templat.xlsx; Excel daftar hadir OS juga terbaca], makro kepala/pilih_saring/halaman_tabel di pengaturan/_daftar.html; 404 & kartu hilang bila betanya mati lewat tersedia("absensi_os"))
+    teks.py                        murni: hari_kerja() = Senin–Jumat dikurangi libur yang dicentang; AWALAN_NOMOR "800/"; baris_jabatan()
+    templat.py                     python -m app.modul.kepegawaian.absensi_os.templat contoh.docx → app/templat_docx/absensi_os_nota.docx (contoh berisi NIP,
+                                   TIDAK di-commit; salah ketik kop dibetulkan)
+    excel.py                       .xlsx dari XML tanpa paket: Sabtu/Minggu/libur merah, kotak Pagi/Sore KOSONG untuk paraf, kertas 14 = Folio (kode Excel
+                                   terdekat dengan F4), tiap lembar kerja = satu halaman, > 16 pegawai = "Daftar Hadir 2", > 24 = "Rekap 2"; UKURAN DIMAKSIMALKAN (margin ±5 mm): ukuran asli sengaja sedikit
+                                   lebih besar dari area cetak karena fitToPage hanya mengecilkan, huruf rekap = terbesar yang muat; Hadir/Tidak Hadir = rumus
+    layanan.py                     pegawai = salinan JSON (nama ikut Pengaturan selama masih terdaftar; pegawai baru ikut otomatis hanya sebelum berkas
+                                   dibuat); pas_f4() memotong PDF Folio jadi tepat 21 x 33 cm; PDF Excel lewat pemecah_spt/pdf.py (Excel COM [BELUM diuji di
+                                   Windows] / LibreOffice CALC — server perlu paket libreoffice-calc)
+app/templates/kepegawaian/absensi_os/ index, baru (pilih bulan), detail (kalender libur, tidak hadir, nota dinas; app.js bagian 43 form[data-absensi-os]
+                               menghitung hari kerja & hadir langsung)
 app/templates/kepegawaian/presensi/ index, baru, detail (pegawai, surat, berkas; dialog Tambah pegawai), pegawai (kalender + foto; app.js
                                bagian 36 form[data-presensi]: tanggal tiap foto dipilih lewat TOMBOL + MODAL #dialog-pasangan, BUKAN dropdown
                                (permintaan pengguna); modal hanya memuat presensi yang dicentang & belum punya foto; satu presensi =
@@ -711,6 +771,7 @@ app/templat_docx/berita.docx   TEMPLAT berita (taruh berkas asli di sini; lihat 
 app/templat_docx/spt.docx      TEMPLAT SPT berpenanda (hasil templat.py; ikut Cadangan seperti templat lain)
 app/templat_docx/daftar_hadir.docx  TEMPLAT Daftar Hadir Lembur (hasil templat_hadir.py; boleh disunting di Word, penanda tetap)
 app/templat_docx/jadwal_kegiatan.docx  TEMPLAT Jadwal Kegiatan (hasil protokol/jadwal_kegiatan/templat.py)
+app/templat_docx/absensi_os_nota.docx  TEMPLAT nota dinas Absensi OS (hasil kepegawaian/absensi_os/templat.py)
 app/templat_docx/boarding_pass.docx  TEMPLAT surat pengganti boarding pass (hasil protokol/boarding_pass/templat.py)
 app/templates/base.html        kerangka: sidebar + konten; wadah notifikasi; skrip tema/sidebar di <head>
 app/templates/komponen/        sidebar.html, pohon.html (makro daftar_simpul; juga fragmen /arsip/pohon), ui.html (makro), ikon.html (SVG)
@@ -719,7 +780,7 @@ app/templates/auth/            _kartu.html (tata letak 60/40), masuk, siapkan, a
                                kartu, ukuran cqw terhadap .wadah-kartu-profil; wadah < 32rem = corong menghadap bawah; .kp-garis = garis tepi lekukan;
                                [data-atur-foto]/[data-geser-foto] app.js bagian 40 = geser & perbesar foto, simpan sendiri + ubah profil + checklist sandi anjuran)
 app/templates/                 dashboard (Beranda), arsip, panduan (pusat bantuan) + panduan/tutorial.html (video <video data-video-panduan>
-                               controls muted loop), alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
+                               autoplay muted loop TANPA controls [permintaan pengguna: hanya videonya]; klik/Spasi = jeda; halaman max-w-7xl lewat {% set lebar_isi %}), alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
 app/templat_docx/presensi_{nota,pengantar,keterangan}.docx  TEMPLAT paket Presensi (hasil kepegawaian/presensi/templat.py)
 app/static/src/input.css       SUMBER CSS (edit ini); transisi antarhalaman = @view-transition CSS (sidebar & nav-ponsel diam,
@@ -739,8 +800,13 @@ instance/tmp/gabung_dokumen/<token>/           sesi penyusunan Gabungkan PDF (PD
 instance/data/gabung_dokumen/<id>/             PDF hasil Gabungkan PDF (satu berkas, nama tersanitasi dari pengguna)
 instance/tmp/perkecil_berkas/<token>/          sesi Perkecil Berkas (sesi.json, sumber/, hasil/), > 24 jam dihapus; tidak dicadangkan
 instance/tmp/seragamkan_berkas/<token>/        sesi Seragamkan Berita (sesi.json, foto/), > 24 jam dihapus; tidak dicadangkan
+instance/surel.json                            pengaturan email masukan + sandi aplikasi (0600; tidak ikut git/cadangan)
+instance/data/masukan/<id>/                    lampiran laporan bug & saran fitur
 instance/data/boarding_pass/<id>/              Word/PDF surat Penggantian Boarding Pass
 instance/data/jadwal_kegiatan/<id>/            Word/PDF Jadwal Kegiatan
+instance/data/kata_sambutan/<id>/              Word/PDF Kata Sambutan
+instance/data/surat_disposisi/<id>/            Word/PDF Surat Disposisi
+instance/data/absensi_os/<id>/                 Word/Excel/PDF Absensi OS
 instance/data/presensi/<id>/{foto,hasil}/      foto timestamp (nama acak) & berkas paket Presensi
 instance/tmp/cetak/<token>/                    PDF sementara Ctrl+P (cetak.pdf + pemilik.json), > 1 jam dihapus
 instance/tmp/buat_ulang_lembur/<token>.json    status "Buat ulang Word terpilih" Arsip Lembur, > 24 jam dihapus
@@ -783,14 +849,21 @@ tests/test_boarding_pass.py    uji Penggantian Boarding Pass (templat dari conto
                                hapus, milik pengguna, Cari, Cadangan)
 tests/test_jadwal_kegiatan.py  uji Jadwal Kegiatan (teks, templat, baris & bagi halaman, tata letak PDF juga dengan font lebar, alur web,
                                data bersama pemegang fitur, bentrok, multipart > 1.000 isian, Cari, Arsip)
+tests/test_kata_sambutan.py   uji Kata Sambutan (urai isi, Word tanpa kop, kata di PDF tidak keluar batas & paragraf utuh, bagiHalaman lewat node,
+                               alur web, data bersama & bentrok, Cari, Arsip)
+tests/test_surat_disposisi.py  uji Surat Disposisi (pembagian baris Python = app.js lewat node, tidak muat, letak kata di PDF, alur web, data bersama)
 tests/test_alamat_lama.py      uji alamat lama -> baru (halaman, formulir, unggahan berprogres, hak akses, beta di server, tab, kelompok Cari)
 tests/test_kontak_opd.py       uji Kontak OPD (nomor & pesan, impor, setelan, kirim/terkunci/jawaban, data bersama, Cari & Log tanpa nomor)
                                dan aturan BETA (UjiBeta: mati total di mode server); semua data fiktif
+tests/test_masukan.py          uji Laporkan Bug & Sarankan Fitur (isian, lampiran, log per akun, notifikasi, hak akses, email SMTP di-mock, mati di server)
+tests/test_absensi_os.py       uji Absensi OS (hari kerja, templat tanpa data contoh, Excel & PDF F4, daftar pegawai OS khusus Admin, bentrok, beta mati di
+                               server); semua data fiktif
 tests/test_presensi.py         uji Laporan Presensi Mandiri (teks, templat tanpa data contoh, tabel, PDF foto, tata letak LibreOffice, alur
                                web, terkunci/PDF gagal, milik pengguna, Cari, Arsip, Cadangan); semua data fiktif
 tests/test_cetak.py            uji Ctrl+P (rute cetak Lembur/SPT/Boarding Pass: isian tersimpan + Word dibuat ulang, wajib kurang &
                                galat isian 422, tanpa pengonversi 409 + folder dibersihkan, PDF inline no-store, token milik
                                sendiri/kedaluwarsa/tak sah, saklar; konversi PDF di-mock)
+tests/test_pratinjau.py        uji Buka Pratinjau kesembilan alat (PDF dari isian terkirim, database & folder data tidak berubah, galat, letak tombol)
 tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fiktif dibangun sendiri: NAMA/NIP, judul bagian, rich
                                text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
                                + "Ambil dari daftar petugas" di Penandatangan
@@ -813,7 +886,8 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Mekanisme: `BETA_AKTIF` di create_app (False bila `SUPERAPP_SERVER` terpasang) → blueprint tidak didaftarkan (404);
   `modules_registry.tersedia()` menyaring semua_modul()/cari_modul(), dan `fitur.boleh()` False → hilang dari Alat, Beranda,
   Cari, Buat baru, dan Atur fitur. Kode & tabel kosongnya tetap ikut tergabung. Fitur beta baru: blueprint = id modul,
-  dan jangan menautkan url_for fitur beta dari halaman fitur lain tanpa `boleh_fitur(id)`. Beta saat ini: `kontak_opd`.
+  dan jangan menautkan url_for fitur beta dari halaman fitur lain tanpa `boleh_fitur(id)`. Beta saat ini: `kontak_opd`, `kata_sambutan`, `surat_disposisi`, `absensi_os`, dan `app/masukan`
+  (bukan modul registry: dijaga langsung lewat `BETA_AKTIF`).
 - **Id modul**: huruf kecil dengan tanda hubung/garis bawah (mis. `pemecah_spt`); id yang sama dipakai di `catat()`
   agar nama modul tampil di tabel Log. Modul siap: `status="siap"`, `url` diisi (mis. `/spt`).
 - **Menambah modul**: tambah satu dict di `MODUL` (`app/modules_registry.py`): id, nama, deskripsi,
@@ -902,6 +976,11 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   JSON -> PDF dimuat di iframe tersembunyi `#bingkai-cetak` (1px, opacity 0 — BUKAN display:none) lalu contentWindow.print();
   gagal -> PDF di tab baru; berhasil -> event "tersimpan" ke penjaga perubahan. Saklar "Ambil alih Ctrl+P" di Pengaturan ›
   Tampilan (`localStorage["cetak-ctrl-p"]` = "mati"); halaman lain/saklar mati/dialog modal = cetak bawaan browser.
+- **Buka Pratinjau** (app.js bagian 45; makro `tombol_pratinjau(url, id_form)` di ui.html): WAJIB ada tepat di bawah tombol Buat/Buat
+  ulang setiap alat penghasil dokumen; dokumen asli (PDF) dibuka selayar penuh di `<dialog id="dialog-pratinjau">` (base.html), beberapa
+  dokumen = pilihan di atas, ponsel tanpa penampil PDF = tombol ke tab baru. TATA LETAK (keputusan pengguna): dua sisi dengan
+  pratinjau langsung HANYA untuk isian sedikit yang letaknya di kertas penting (Kata Sambutan, Surat Disposisi); alat lain satu
+  halaman penuh + Buka Pratinjau.
 - **Cari global** (app.js bagian 23; `<dialog id="dialog-cari">` di base.html, hanya bila login): dibuka Ctrl+F/Cmd+F
   (bisa dimatikan di Pengaturan → "Ambil alih Ctrl+F", `localStorage["cari-ctrl-f"]` = "mati"; bawaan aktif), Ctrl+K, atau
   `/` di luar isian, atau tombol sidebar `[data-buka-cari]` (tautan /cari tanpa JS). TIDAK mengambil alih saat
@@ -993,7 +1072,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
 - Responsif 1366×768 sampai monitor lebar; tetap rapi di tablet/ponsel (sidebar jadi ikon saja).
 - Navigasi **hanya sidebar** (lebar md:w-64; logo TIDAK lagi di sidebar): puncak = PROFIL (inisial, nama, peran "User" [placeholder,
   belum ada backend peran]; ke /akun); kolom Cari (panel Spotlight, `Ctrl K`); menu Beranda, Alat, Arsip, Panduan; lalu (HANYA saat
-  menu lebar, `.sidebar-lebar-saja`, md ke atas) DISEMATKAN lalu DIREKTORI gaya VS Code yang HANYA SAMPAI FOLDER: Alat > tahun > "MM - Bulan"
+  menu lebar, `.sidebar-lebar-saja`, md ke atas) FAVORIT (= alat disematkan; di layar SELALU "Favorit", nama kode tetap sematan) lalu DIREKTORI gaya VS Code yang HANYA SAMPAI FOLDER: Alat > tahun > "MM - Bulan"
   (`<details data-simpul data-url>` untuk alat & tahun, dimuat saat dibuka lewat app.js bagian 27, simpul terbuka diingat di
   `localStorage["direktori-terbuka"]`); folder bulan = tautan: Arsip Lembur -> /liputan?tahun=&bulan= (semua kegiatan menurut
   tanggal kegiatan), alat lain -> /arsip?alat=&bulan=YYYY-MM (berkas menurut waktu dibuat); folder bulan halaman ini aria-current; tombol "Lebarkan/Ciutkan menu" (`#tombol-sidebar`, hanya md ke atas); bawah = HANYA Pengaturan. SEMUA hal teknis
@@ -1001,9 +1080,14 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   Pengaturan aktif untuk /pengaturan*, /log*, blueprint cadangan & kelola_akun (blueprint non-modul baru WAJIB ditambahkan ke pengecualian "Alat" di sidebar.html & nav_ponsel.html). Bawaan menu **tertutup** (ringkas) kecuali
   `localStorage["sidebar"] == "lebar"`. PONSEL (< md): sidebar disembunyikan, gantinya
   `komponen/nav_ponsel.html` = kapsul mengambang di tengah bawah (`.nav-ponsel`, jarak bawah ikut safe-area; viewport-fit=cover)
-  berisi IKON SAJA (aria-label) Beranda, Alat, Pengaturan (aturan aktif sama dengan sidebar); konten diberi pb-28 di bawah md agar tidak tertutup;
+  berisi IKON SAJA (aria-label) Beranda, Alat, Panduan, [Notifikasi], Pengaturan (aturan aktif sama dengan sidebar); konten diberi pb-28 di bawah md agar tidak tertutup;
   elemen sticky bawah di ponsel memakai bottom-24 md:bottom-0. Akun bisa dibuka dari kartu "Akun" di Pengaturan.
-- **Beranda** (/): sapaan + tanggal, peringatan cadangan, baris geser "Disematkan" & "Terakhir dipakai" (maks. 5 kartu, tombol pin
+- **Halaman Alat** (/alat; rancangan pengguna meniru galeri template Notion + daftar ekstensi Raycast): judul besar + subjudul di tengah (.kat-kepala: tengah baris kartu ±53% tinggi layar), kartu kategori
+  berikon warna (--kat-*, satu-satunya tempat warna selain aksen); diklik → kartu pindah ke ujung kiri & membesar potret, kartu alat masuk
+  dari kanan (app.js bagian 46, CSS .kat-*; tanpa animasi bila reduced-motion). Kategori terbuka = jangkar (/alat#protokol); klik kartu
+  lagi/Esc/Kembali = tutup; panah kiri/kanan = kategori sebelum/sesudah (geser searah, memutar; belum terbuka = pindah fokus antarkartu). Di bawah: pil "Terakhir dipakai" (maks. 6) | "Favorit" (= alat disematkan) + Cari alat (semua alat).
+  `<html data-js>` (base.html) + kelas `.butuh-js` = bagian yang hanya berguna dengan JS; tanpa JS semua kategori tampil berurutan.
+- **Beranda** (/): sapaan + tanggal, peringatan cadangan, baris geser "Favorit" & "Terakhir dipakai" (maks. 5 kartu, tombol pin
   di luar tautan kartu, makro `tombol_pin` di ui.html — impor `with context` karena csrf_field), lalu panel "Histori berkas" (maks. 10
   berkas buatan pengguna, tinggi tetap + gulir, cari ?berkas=, tautan "Lihat semua di Arsip"). Tanpa subhalaman.
 - Tanpa footer. Halaman auth: formulir 60% kiri, gambar 40% kanan, satu layar tanpa scroll.
@@ -1025,7 +1109,7 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   di session (cookie Flask hanya ditandatangani). Pesan galat sandi tidak membedakan "salah" dan "terkunci".
   "Buat cadangan" & "Ganti sandi" meminta sandi diketik ulang (lewat pembatas yang sama).
 - Isi ZIP: manifest.json, database/superapp.db (snapshot konsisten, TANPA kompresi agar tidak tertolak cek rasio),
-  data/** (hanya ekstensi pdf/docx/jpg/jpeg/png/gif/bmp/webp/json; lain-lain, symlink & .lama* dilewati),
+  data/** (hanya ekstensi pdf/docx/xlsx/jpg/jpeg/png/gif/bmp/webp/json; lain-lain, symlink & .lama* dilewati),
   templat_docx/*.docx. TIDAK PERNAH: secret_key, tmp/, cadangan/, pulihkan_tmp/, .lama*.
 - Manifest: versi_format, dibuat (ISO+zona), jenis, skema, hitungan, berkas (jalur/ukuran/SHA-256), kdf (scrypt + salt),
   tanda = HMAC-SHA256(JSON kanonik terurut tanpa "tanda"), kunci = scrypt(sandi, salt). Parameter KDF dari manifest

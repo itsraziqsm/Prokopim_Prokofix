@@ -37,17 +37,17 @@
 
 <section aria-labelledby="judul-beranda-sematan" class="mb-8">
   <div class="mb-3 flex items-baseline justify-between gap-3">
-    <h2 id="judul-beranda-sematan">Disematkan</h2>
+    <h2 id="judul-beranda-sematan">Favorit</h2>
     <a href="{{ url_for('utama.alat') }}" class="shrink-0 text-sm whitespace-nowrap">Semua alat</a>
   </div>
   {% if disematkan %}
-  <div class="relative overflow-x-auto pb-2" tabindex="0" role="region" aria-label="Alat disematkan (geser ke samping)">
+  <div class="relative overflow-x-auto pb-2" tabindex="0" role="region" aria-label="Alat favorit (geser ke samping)">
     <ul role="list" class="flex snap-x gap-4">
       {% for m in disematkan[:maks_pratinjau] %}{{ kartu_alat(m, None, "pin-sematan-") }}{% endfor %}
     </ul>
   </div>
   {% else %}
-  <p class="text-redup">Belum ada alat disematkan. Sematkan lewat ikon pin di halaman <a href="{{ url_for('utama.alat') }}">Alat</a>.</p>
+  <p class="text-redup">Belum ada favorit. Tambahkan lewat ikon pin di halaman <a href="{{ url_for('utama.alat') }}">Alat</a>.</p>
   {% endif %}
 </section>
 
@@ -94,7 +94,7 @@
           <td class="px-3 py-2.5 whitespace-nowrap text-redup">{{ b.waktu|waktu_singkat }}</td>
           <td class="px-5 py-2">
             <span class="flex justify-end gap-1.5">
-              {% if b.url_word %}<a data-unduh href="{{ b.url_word }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">Word</a>{% endif %}
+              {% if b.url_word %}<a data-unduh href="{{ b.url_word }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">{{ b.label_asli }}</a>{% endif %}
               {% if b.url_pdf %}<a data-unduh href="{{ b.url_pdf }}" class="tombol tombol-sekunder min-h-8 px-2.5 py-1 text-xs">PDF</a>{% endif %}
             </span>
           </td>

@@ -31,7 +31,7 @@ from .sandi import PARAMETER_KDF, tulis_atomik, turunkan_kunci
 VERSI_FORMAT = 1
 JENIS = {"lengkap": "Semua data dan hasil", "database": "Database saja", "sebelum-pulihkan": "Sebelum pemulihan"}
 JENIS_DENGAN_DATA = {"lengkap", "sebelum-pulihkan"}
-EKSTENSI_DATA = {".pdf", ".docx", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".json"}
+EKSTENSI_DATA = {".pdf", ".docx", ".xlsx", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".json"}
 POLA_NAMA = re.compile(r"cadangan-(lengkap|database|sebelum-pulihkan)-\d{4}-\d{2}-\d{2}-\d{4}(-\d{1,3})?\.zip")
 JALUR_DB = "database/superapp.db"
 

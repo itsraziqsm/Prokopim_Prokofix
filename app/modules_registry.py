@@ -16,8 +16,10 @@ Keterangan kolom:
     urutan     : urutan pengerjaan (1 = dikerjakan pertama).
     rencana    : daftar rencana fitur (3-5 butir).
     induk      : id modul induk, atau None untuk modul tingkat atas. Modul yang PUNYA anak (mis. "Lembur", "Data")
-                 tidak tampil sebagai kartu, melainkan sebagai JUDUL KELOMPOK di halaman Alat; kartu anak-anaknya
-                 (mis. "Materi Podcast") tampil di bawah judul itu. Fitur anak baru cukup diberi induk yang sama.
+                 tidak tampil sebagai kartu, melainkan sebagai KARTU KATEGORI di halaman Alat; kartu anak-anaknya
+                 (mis. "Materi Podcast") tampil setelah kartu kategori itu dibuka. Fitur anak baru cukup diberi induk yang sama.
+    warna      : hanya modul induk; warna ikon kategori: oranye | ungu | toska | biru | merah | kuning (--kat-* di input.css).
+                 Ikonnya = ikon padat bernama "padat-<id>" di ikon.html.
 """
 
 from flask import current_app, has_app_context
@@ -39,6 +41,7 @@ MODUL = [
     {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /alat#berita
         "id": "berita",
+        "warna": "oranye",
         "nama": "Lembur",
         "deskripsi": "Alat untuk lembur kegiatan: SPT dan arsip lembur.",
         "tujuan": "Kelompok alat untuk menyiapkan berita kegiatan.",
@@ -155,6 +158,7 @@ MODUL = [
     },
     {
         "id": "data_podcast",
+        "warna": "ungu",
         "nama": "Data",   # id tetap "data_podcast" (blueprint & perintah CLI); yang tampil hanya nama
         "jangkar": "data",   # /alat#data (bawaan jangkar = id)
         "deskripsi": "Pertanyaan, jawaban, dan kontak tiap instansi.",
@@ -213,6 +217,7 @@ MODUL = [
     {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /utilitas dialihkan ke /alat#utilitas
         "id": "utilitas",
+        "warna": "biru",
         "nama": "Utilitas",
         "deskripsi": "Alat bantu umum untuk berkas.",
         "tujuan": "Kelompok alat bantu umum untuk mengolah berkas.",
@@ -262,6 +267,7 @@ MODUL = [
     {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /protokol dialihkan ke /alat#protokol
         "id": "protokol",
+        "warna": "toska",
         "nama": "Protokol",
         "deskripsi": "Alat untuk urusan keprotokolan.",
         "tujuan": "Kelompok alat untuk urusan keprotokolan pimpinan.",
@@ -314,8 +320,51 @@ MODUL = [
         ],
     },
     {
+        # Data bersama semua akun yang diberi fitur ini + Admin. BETA: tidak aktif di Deploy sampai status "siap"
+        "id": "kata_sambutan",
+        "nama": "Kata Sambutan",
+        "deskripsi": "Naskah sambutan yang pas di kertas F5 berkop, dengan pratinjau tiap halaman.",
+        "tujuan": (
+            "Menulis naskah sambutan untuk dicetak di kertas F5 yang sudah berkop: teks dijaga di dalam batas kertas, "
+            "pembagian halamannya terlihat sambil mengetik, hasilnya Word dan/atau PDF tanpa kop."
+        ),
+        "ikon": "naskah",
+        "status": "beta",
+        "url": "/protokol/kata-sambutan",
+        "url_baru": "/protokol/kata-sambutan/baru",   # Alt+Shift+N di halaman alat ini
+        "urutan": 3,
+        "induk": "protokol",
+        "rencana": [
+            "Rata teks, tebal, miring, garis bawah, ukuran huruf, dan spasi",
+            "Pratinjau per halaman di atas gambar kertas berkop",
+            "Paragraf yang tidak muat pindah utuh ke halaman berikutnya",
+        ],
+    },
+    {
+        # Data bersama semua akun yang diberi fitur ini + Admin. BETA: tidak aktif di Deploy sampai status "siap"
+        "id": "surat_disposisi",
+        "nama": "Surat Disposisi",
+        "deskripsi": "Isi kolom Lembar Disposisi F5 yang sudah tercetak, dengan pratinjau letaknya.",
+        "tujuan": (
+            "Mengisi Lembar Disposisi yang garis dan judul kolomnya sudah tercetak di kertas F5: tiap isian jatuh tepat di "
+            "kolomnya, dan kolom yang tidak muat lagi diberi tahu sambil mengetik."
+        ),
+        "ikon": "disposisi",
+        "status": "beta",
+        "url": "/protokol/surat-disposisi",
+        "url_baru": "/protokol/surat-disposisi/baru",   # Alt+Shift+N di halaman alat ini
+        "urutan": 4,
+        "induk": "protokol",
+        "rencana": [
+            "Pratinjau di atas gambar formulir kosong",
+            "Sisa tempat tiap kolom terlihat sambil mengetik",
+            "Keluaran Word dan/atau PDF F5, hanya isi kolom",
+        ],
+    },
+    {
         # Kelompok (judul di halaman Alat), tanpa halaman sendiri: /alat#kepegawaian
         "id": "kepegawaian",
+        "warna": "merah",
         "nama": "Kepegawaian",
         "deskripsi": "Alat untuk urusan kepegawaian.",
         "tujuan": "Kelompok alat untuk urusan kepegawaian.",
@@ -344,6 +393,27 @@ MODUL = [
             "Kalender Masuk/Pulang per pegawai dari daftar petugas",
             "Foto timestamp dipasangkan otomatis dari nama berkas",
             "Empat berkas sekali buat, unduh satuan atau ZIP",
+        ],
+    },
+    {
+        # Data bersama semua akun yang diberi fitur ini + Admin. BETA: tidak aktif di Deploy sampai status "siap"
+        "id": "absensi_os",
+        "nama": "Absensi OS",
+        "deskripsi": "Nota dinas, daftar hadir, dan rekap bulanan pegawai outsourcing.",
+        "tujuan": (
+            "Cukup pilih bulan, centang tanggal libur, dan isi yang tidak hadir, lalu nota dinas (Word A4) serta daftar "
+            "hadir dan rekap (Excel F4) dibuat sekaligus beserta PDF-nya."
+        ),
+        "ikon": "kalender",
+        "status": "beta",
+        "url": "/kepegawaian/absensi-os",
+        "url_baru": "/kepegawaian/absensi-os/baru",   # Alt+Shift+N di halaman alat ini
+        "urutan": 2,
+        "induk": "kepegawaian",
+        "rencana": [
+            "Tanggal libur dicentang di kalender, hari kerja dihitung otomatis",
+            "Pegawai diambil dari Daftar pegawai OS di Pengaturan",
+            "Nota dinas, daftar hadir, dan rekap sekali buat",
         ],
     },
 ]

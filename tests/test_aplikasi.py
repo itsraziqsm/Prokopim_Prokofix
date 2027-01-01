@@ -281,7 +281,7 @@ class UjiHalaman(DasarUji):
 
     def test_beranda_tanpa_ringkasan_lama(self):
         html = self.klien.get("/").get_data(as_text=True)
-        for teks in ("Disematkan", "Terakhir dipakai", "Histori berkas"):
+        for teks in ("Favorit", "Terakhir dipakai", "Histori berkas"):
             self.assertIn(teks, html)
         self.assertNotIn("Lembur terakhir diubah", html)
 

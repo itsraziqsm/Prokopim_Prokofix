@@ -1,0 +1,92 @@
+{#- Rincian satu masukan: pengirim melihat status & balasan; Admin juga log teknis, email, dan tindak lanjut. -#}
+{% extends "base.html" %}
+{% from "komponen/ikon.html" import ikon %}
+{% from "komponen/ui.html" import kembali, lencana %}
+{% block judul %}{{ label }} #{{ m.id }} · {{ nama_aplikasi }}{% endblock %}
+{% block remah %}{% if adalah_admin() %}{{ kembali("Notifikasi", url_for('masukan.notifikasi')) }}{% else %}{{ kembali("Kiriman saya", url_for('masukan.kiriman')) }}{% endif %}{% endblock %}
+
+{% block konten %}
+<header class="mb-6">
+  <h1 class="wrap-anywhere">{{ m.judul }}</h1>
+  <p class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-redup">
+    {{ lencana(status[m.status][1], status[m.status][0]) }}
+    <span>{{ label }} #{{ m.id }} · {{ m.nama_pengirim or "akun terhapus" }} · {{ m.dibuat|waktu_singkat }}</span></p>
+</header>
+
+<div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
+  <div class="grid min-w-0 grid-cols-1 gap-5 lg:col-span-2">
+    <section class="panel grid gap-5" aria-label="Isi">
+      <dl class="grid gap-5">
+        {% for nama, nilai in rincian %}
+        <div><dt class="text-sm font-semibold text-redup">{{ nama }}</dt>
+          <dd class="mt-1 whitespace-pre-line wrap-anywhere">{{ nilai }}</dd></div>
+        {% endfor %}
+      </dl>
+      {% if lampiran %}
+      <div>
+        <h2 class="mb-2 text-sm! font-semibold text-redup">Lampiran</h2>
+        <ul role="list" class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {% for l in lampiran %}
+          {% set url = url_for('masukan.lampiran', masukan_id=m.id, lampiran_id=l.id) %}
+          {% if l.berkas.endswith((".jpg", ".png")) %}
+          <li class="min-w-0"><a href="{{ url }}" target="_blank" rel="noopener" class="grid gap-1 text-sm no-underline">
+            <img src="{{ url }}" alt="" loading="lazy" class="aspect-video w-full rounded-lg border border-garis bg-permukaan-2 object-cover object-top">
+            <span class="truncate">{{ l.nama_asli }}</span></a></li>
+          {% else %}
+          <li class="min-w-0"><a data-unduh href="{{ url }}" class="tombol tombol-sekunder w-full min-w-0 justify-start">{{ ikon("unduh", "size-4") }}<span class="truncate">{{ l.nama_asli }}</span></a></li>
+          {% endif %}
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+    </section>
+    {% if adalah_admin() and m.catatan %}
+    <details class="panel min-w-0 p-0! sm:p-0!">
+      <summary class="cursor-pointer px-5 py-3.5 font-semibold sm:px-8">Log teknis</summary>
+      <pre class="overflow-x-auto border-t border-garis px-5 py-4 text-xs leading-relaxed sm:px-8" tabindex="0" role="region" aria-label="Log teknis">{{ m.catatan }}</pre>
+    </details>
+    {% endif %}
+  </div>
+
+  <div class="grid grid-cols-1 gap-5">
+    {% if adalah_admin() %}
+    <section class="panel sm:p-6!" aria-labelledby="judul-tindak">
+      <h2 id="judul-tindak" class="mb-4 text-lg">Tindak lanjut</h2>
+      <form method="post" action="{{ url_for('masukan.tindak_lanjut', masukan_id=m.id) }}" class="grid gap-4" data-kirim-sekali data-jaga-perubahan>
+        {{ csrf_field() }}
+        <div><label for="f-status" class="label">Status</label>
+          <select id="f-status" name="status" class="input">
+            {% for n, t in status.items() %}<option value="{{ n }}" {% if n == m.status %}selected{% endif %}>{{ t[0] }}</option>{% endfor %}</select></div>
+        <div><label for="f-balasan" class="label">Balasan untuk pengirim</label>
+          <textarea id="f-balasan" name="balasan" rows="4" maxlength="{{ maks_balasan }}" class="input">
+{{ m.balasan }}</textarea></div>
+        <div><button type="submit" class="tombol tombol-primer">Simpan</button></div>
+      </form>
+    </section>
+    <section class="panel sm:p-6!" aria-labelledby="judul-surel">
+      <h2 id="judul-surel" class="mb-2 text-lg">Email</h2>
+      <p class="text-sm {{ 'text-bahaya-teks' if m.surel == 'gagal' else 'text-redup' }}">
+        {%- if m.surel == "terkirim" %}Terkirim.{% elif m.surel == "antre" %}Sedang dikirim.
+        {%- elif m.surel == "gagal" %}Gagal. {{ m.surel_galat }}{% else %}Tidak dikirim karena email belum diatur.{% endif %}</p>
+      {% if m.surel == "mati" %}<p class="mt-2 text-sm"><a href="{{ url_for('masukan.pengaturan') }}">Atur email</a></p>{% endif %}
+      {% if m.surel in ("gagal", "mati") %}
+      <form method="post" action="{{ url_for('masukan.kirim_ulang', masukan_id=m.id) }}" class="mt-3" data-kirim-sekali>
+        {{ csrf_field() }}<button type="submit" class="tombol tombol-sekunder">Kirim email</button></form>
+      {% endif %}
+    </section>
+    {% elif m.balasan %}
+    <section class="panel sm:p-6!" aria-labelledby="judul-balasan">
+      <h2 id="judul-balasan" class="mb-2 text-lg">Balasan</h2>
+      <p class="whitespace-pre-line wrap-anywhere">{{ m.balasan }}</p>
+      <p class="mt-2 text-sm text-redup">{{ m.diubah|waktu_singkat }}</p>
+    </section>
+    {% endif %}
+    {% if m.pengguna_id == g.pengguna.id %}
+    <section class="panel sm:p-6!" aria-labelledby="judul-wa">
+      <h2 id="judul-wa" class="mb-3 text-lg">Perlu cepat?</h2>
+      <a href="{{ wa }}" target="_blank" rel="noopener noreferrer" class="tombol tombol-sekunder w-full">{{ ikon("telepon", "size-4") }}<span>Chat lewat WhatsApp</span></a>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

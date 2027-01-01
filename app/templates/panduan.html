@@ -5,16 +5,17 @@
 {% block judul %}Panduan · {{ nama_aplikasi }}{% endblock %}
 
 {% block konten %}
-<header class="mb-6 flex items-center gap-3">
+<header class="mb-6 flex flex-wrap items-center gap-3">
   <span class="text-aksen">{{ ikon("buku", "size-7") }}</span>
-  <div>
+  <div class="min-w-0 flex-1 basis-64">
     <h1>Bagaimana kami bisa membantu?</h1>
     <p class="text-redup">Pelajari fungsi tiap alat, tonton tutorial singkat, atau hubungi kami.</p>
   </div>
+  {% if config.BETA_AKTIF %}<a href="{{ url_for('masukan.kiriman') }}" class="tombol tombol-sekunder">Kiriman saya</a>{% endif %}
 </header>
 
-{#- Tiga kartu kontak. Sarankan Fitur & Laporkan Bug: mekanismenya menyusul (tanpa tombol palsu);
-    berstatus BETA, jadi tidak tampil di server (BETA_AKTIF=False) seperti fitur beta lain. -#}
+{#- Tiga kartu kontak. Sarankan Fitur & Laporkan Bug (app/masukan) berstatus BETA, jadi tidak tampil di server
+    (BETA_AKTIF=False) seperti fitur beta lain. -#}
 <div class="mb-6 grid gap-4 {{ 'md:grid-cols-3' if config.BETA_AKTIF }}">
   {% if config.BETA_AKTIF %}
   <div class="panel flex flex-col gap-2">
@@ -22,7 +23,8 @@
       {{ lencana("pengembangan", "Beta") }}</span>
     <h2 class="text-lg">Sarankan Fitur Baru</h2>
     <p class="text-sm text-redup">Usulkan fitur atau alat baru yang Anda butuhkan untuk pekerjaan sehari-hari.</p>
-    <span class="mt-auto pt-1 text-sm font-medium text-redup">Segera hadir</span>
+    <a href="{{ url_for('masukan.saran') }}" class="mt-auto inline-flex items-center gap-1.5 self-start pt-1 font-medium text-aksen no-underline hover:underline">
+      Tulis saran {{ ikon("chevron-kanan", "size-4") }}</a>
   </div>
 
   <div class="panel flex flex-col gap-2">
@@ -30,7 +32,8 @@
       {{ lencana("pengembangan", "Beta") }}</span>
     <h2 class="text-lg">Laporkan Bug</h2>
     <p class="text-sm text-redup">Temukan kesalahan atau tampilan yang keliru? Laporkan agar bisa segera diperbaiki.</p>
-    <span class="mt-auto pt-1 text-sm font-medium text-redup">Segera hadir</span>
+    <a href="{{ url_for('masukan.bug') }}" class="mt-auto inline-flex items-center gap-1.5 self-start pt-1 font-medium text-aksen no-underline hover:underline">
+      Buat laporan {{ ikon("chevron-kanan", "size-4") }}</a>
   </div>
   {% endif %}
 
@@ -76,27 +79,24 @@
     {% endif %}
   </section>
 
-  {#- Tutorial: satu kartu per video, masing-masing menuju bagiannya di subhalaman. -#}
+  {#- Tutorial: satu kartu per video, judul saja; masing-masing menuju halamannya sendiri. -#}
   <section aria-labelledby="judul-tutorial" class="grid content-start gap-3">
     <h2 id="judul-tutorial" class="flex items-center gap-2 text-lg">
       <span class="text-aksen">{{ ikon("putar", "size-6") }}</span>Tutorial</h2>
     <ul role="list" class="flex flex-col gap-3">
       {% for t in tutorial %}
       <li>
-        <a href="{{ url_for('utama.panduan_tutorial', _anchor=t.slug) }}"
+        <a href="{{ url_for('utama.panduan_tutorial', slug=t.slug) }}"
            class="group flex gap-3 rounded-xl border border-garis bg-permukaan p-2.5 text-teks no-underline shadow-kartu transition hover:border-garis-kuat hover:shadow-angkat">
           <span class="relative shrink-0">
             <img src="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.jpg') }}" alt=""
-                 class="aspect-video w-28 rounded-md object-cover" width="1280" height="800" loading="lazy">
+                 class="aspect-video w-28 rounded-md object-cover" width="1440" height="900" loading="lazy">
             <span class="absolute inset-0 flex items-center justify-center">
               <span class="flex size-7 items-center justify-center rounded-full bg-white/90 text-aksen shadow-angkat">
                 {{ ikon("putar", "size-4") }}</span>
             </span>
           </span>
-          <span class="min-w-0 flex-1 self-center">
-            <span class="block font-medium leading-snug">{{ t.judul }}</span>
-            <span class="mt-0.5 block text-xs text-redup">{{ t.ringkas }}</span>
-          </span>
+          <span class="min-w-0 flex-1 self-center font-medium leading-snug">{{ t.judul }}</span>
         </a>
       </li>
       {% endfor %}

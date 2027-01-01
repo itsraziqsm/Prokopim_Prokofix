@@ -1,6 +1,6 @@
 {#- Satu paket. Kiri: pegawai, lalu nomor & tanggal ketiga surat; kanan: keluaran, tombol Buat, hasil. -#}
 {% extends "base.html" %}
-{% from "komponen/ui.html" import breadcrumb, alert, jejak with context %}
+{% from "komponen/ui.html" import breadcrumb, alert, jejak, tombol_pratinjau with context %}
 {% from "komponen/ikon.html" import ikon %}
 {% block judul %}Presensi {{ paket.periode }} · {{ nama_aplikasi }}{% endblock %}
 
@@ -153,6 +153,7 @@
     <button type="submit" form="form-paket" formaction="{{ url_for('presensi_mandiri.proses', paket_id=paket.id) }}"
             class="tombol w-full {{ 'tombol-primer' if paket.perlu_buat or not berkas else 'tombol-sekunder' }}"
             data-tombol-progres="Membuat berkas…" {% if not pegawai or kekurangan|selectattr(1)|list %}disabled{% endif %}>{{ ikon("dokumen-tulis", "size-4") }}<span>{{ "Buat ulang berkas" if berkas else "Buat berkas" }}</span></button>
+    {{ tombol_pratinjau(url_for('presensi_mandiri.pratinjau', paket_id=paket.id), 'form-paket') }}
   </section>
 
   {% if berkas %}

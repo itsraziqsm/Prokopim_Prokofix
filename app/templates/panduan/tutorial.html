@@ -1,51 +1,51 @@
-{#- Subhalaman Tutorial: video singkat + langkah + penjelasan detail (info di luar video). -#}
+{#- Satu tutorial: video besar (tanpa bilah kendali) + langkah + penjelasan; tutorial lain di kolom kanan. -#}
 {% extends "base.html" %}
-{% from "komponen/ikon.html" import ikon %}
-{% from "komponen/ui.html" import breadcrumb %}
-{% block judul %}Tutorial · Panduan · {{ nama_aplikasi }}{% endblock %}
-{% block remah %}{{ breadcrumb([("Panduan", url_for('utama.panduan')), ("Tutorial", None)]) }}{% endblock %}
+{% from "komponen/ui.html" import kembali %}
+{% set lebar_isi = "max-w-7xl" %}
+{% block judul %}{{ t.judul }} · Panduan · {{ nama_aplikasi }}{% endblock %}
+{% block remah %}{{ kembali("Semua tutorial", url_for('utama.panduan', _anchor='judul-tutorial')) }}{% endblock %}
 
 {% block konten %}
-<header class="mb-2 flex items-center gap-3">
-  <span class="text-aksen">{{ ikon("putar", "size-7") }}</span>
-  <h1>Tutorial</h1>
-</header>
-<p class="mb-6 max-w-2xl text-redup">Video singkat memakai aplikasi, lengkap dengan langkah dan penjelasan
-  tambahan yang tidak dimuat di video. Video tanpa suara — klik untuk memutar.</p>
+<div class="grid grid-cols-1 gap-x-10 gap-y-10 lg:grid-cols-4">
+  <article class="min-w-0 lg:col-span-3">
+    <h1>{{ t.judul }}</h1>
+    <p class="mt-2 text-lg text-redup">{{ t.ringkas }}</p>
 
-{#- Daftar lompat cepat -#}
-<nav aria-label="Daftar tutorial" class="mb-6 flex flex-wrap gap-2">
-  {% for t in tutorial %}
-  <a href="#{{ t.slug }}" class="rounded-full border border-garis bg-permukaan px-3 py-1 text-sm text-teks no-underline transition hover:border-garis-kuat">{{ t.judul }}</a>
-  {% endfor %}
-</nav>
+    {#- Rasio 16:10 dikunci agar halaman tidak melompat saat video dimuat. Klik = jeda/putar (app.js bagian 38) -#}
+    <video class="mt-5 block aspect-16/10 w-full cursor-pointer rounded-lg border border-garis bg-permukaan-2"
+           width="1440" height="900" autoplay muted loop playsinline disablepictureinpicture preload="auto" tabindex="0"
+           poster="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.jpg') }}" data-video-panduan
+           aria-label="Video {{ t.judul }}. Tekan Spasi untuk menjeda atau memutar.">
+      <source src="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.mp4') }}" type="video/mp4">
+    </video>
 
-<div class="flex flex-col gap-5">
-  {% for t in tutorial %}
-  <section id="{{ t.slug }}" class="panel scroll-mt-24" aria-labelledby="judul-{{ t.slug }}">
-    <h2 id="judul-{{ t.slug }}" class="mb-1 text-lg">{{ loop.index }}. {{ t.judul }}</h2>
-    <p class="mb-4 text-sm text-redup">{{ t.ringkas }}</p>
-    <div class="grid gap-5 md:grid-cols-2">
-      <video class="w-full rounded-lg border border-garis bg-black" controls muted loop playsinline preload="none"
-             poster="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.jpg') }}" data-video-panduan
-             aria-label="Video: {{ t.judul }}">
-        <source src="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.mp4') }}" type="video/mp4">
-        <a data-unduh href="{{ url_for('static', filename='panduan/umum/' ~ t.slug ~ '.mp4') }}">Unduh video</a>
-      </video>
-      <div class="min-w-0">
-        <p class="mb-2 text-sm font-semibold">Langkah</p>
-        <ol class="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-teks marker:text-redup">
-          {% for s in t.langkah %}<li>{{ s }}</li>{% endfor %}
-        </ol>
-        {% if t.detail %}
-        <p class="mb-2 mt-4 text-sm font-semibold">Tahu lebih lanjut</p>
-        <div class="flex flex-col gap-2 text-sm text-redup">
-          {% for d in t.detail %}<p>{{ d }}</p>{% endfor %}
-        </div>
-        {% endif %}
+    <div class="mt-8 max-w-3xl">
+      <h2 class="mb-3 text-lg">Langkah</h2>
+      <ol class="flex list-decimal flex-col gap-2 pl-6 marker:text-redup">
+        {% for s in t.langkah %}<li>{{ s }}</li>{% endfor %}
+      </ol>
+      {% if t.detail %}
+      <h2 class="mb-3 mt-8 text-lg">Tahu lebih lanjut</h2>
+      <div class="flex flex-col gap-4">
+        {% for d in t.detail %}<p>{{ d }}</p>{% endfor %}
       </div>
+      {% endif %}
     </div>
-  </section>
-  {% endfor %}
+  </article>
+
+  <aside aria-labelledby="judul-lainnya" class="min-w-0">
+    <h2 id="judul-lainnya" class="border-b border-garis pb-3 text-sm font-medium text-redup">Tutorial lainnya</h2>
+    <ul role="list">
+      {% for x in lainnya %}
+      <li class="border-b border-garis">
+        <a href="{{ url_for('utama.panduan_tutorial', slug=x.slug) }}" class="group flex items-center gap-4 py-4 text-teks no-underline">
+          <img src="{{ url_for('static', filename='panduan/umum/' ~ x.slug ~ '.jpg') }}" alt="" width="1440" height="900" loading="lazy"
+               class="aspect-16/10 w-24 shrink-0 rounded-md border border-garis object-cover">
+          <span class="min-w-0 font-medium leading-snug group-hover:underline">{{ x.judul }}</span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </aside>
 </div>
 {% endblock %}

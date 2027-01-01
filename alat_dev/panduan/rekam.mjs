@@ -8,7 +8,10 @@ const PORT = process.argv[2] || "5099";
 const DASAR = `http://127.0.0.1:${PORT}`;
 const KELUAR = process.argv[3] || "keluar";
 const AKUN = { pengguna: "dinda", sandi: "panduan-prokopim-9" };
-const UK = { width: 1280, height: 800 };
+// Jendela sengaja kecil (960 x 600) agar tulisan di video besar const UK = { width: 1280, height: 800 }; terbaca; direkam 1,5x lebih rapat supaya tetap tajam.
+const UK = { width: 960, height: 600 };
+const RAPAT = 1.5;
+const UK_VIDEO = { width: UK.width * RAPAT, height: UK.height * RAPAT };
 
 const tidur = (ms) => new Promise((r) => setTimeout(r, ms));
 const mulus = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2); // easeInOutQuad
@@ -69,8 +72,8 @@ async function ketik(page, sel, teks) {
 
 async function konteks(browser, state) {
   return browser.newContext({
-    viewport: UK, deviceScaleFactor: 1, colorScheme: "light", reducedMotion: "no-preference",
-    storageState: state, recordVideo: { dir: KELUAR, size: UK },
+    viewport: null, colorScheme: "light", reducedMotion: "no-preference",
+    storageState: state, recordVideo: { dir: KELUAR, size: UK_VIDEO },
   });
 }
 // Kursor tiruan disuntik ULANG setiap navigasi (DOM baru menghapusnya); guard mencegah ganda.
@@ -105,7 +108,8 @@ async function tBukaHalaman(browser, state) {
   await keKe(page, 'nav[aria-label="Navigasi utama"] a[href="/"]', 400); await tidur(250);
   await keKe(page, 'nav[aria-label="Navigasi utama"] a[href="/arsip"]', 350); await tidur(250);
   await klikNav(page, 'nav[aria-label="Navigasi utama"] a[href="/alat"]', 400); await tidur(800);
-  await klikNav(page, 'a[href="/buat-spt"]', 550); await tidur(1200);
+  await klik(page, '[data-kartu-kategori="berita"]', 500); await tidur(1100);   // kartu membesar, alatnya masuk
+  await klikNav(page, '#berita a[href="/buat-spt"]', 500); await tidur(1200);
   await simpan(ctx, page, "buka-halaman");
 }
 
@@ -164,7 +168,10 @@ async function tGantiSandi(browser, state) {
 }
 
 async function main() {
-  const browser = await chromium.launch();
+  // Kerapatan dipasang lewat argumen Chromium + viewport: null; deviceScaleFactor Playwright tidak ikut ke rekaman video
+  const browser = await chromium.launch({
+    args: [`--force-device-scale-factor=${RAPAT}`, `--window-size=${UK.width},${UK.height}`, "--hide-scrollbars"],
+  });
   // Login sekali -> storageState (login tidak ikut terekam)
   const masuk = await browser.newContext({ viewport: UK });
   const p = await masuk.newPage();
