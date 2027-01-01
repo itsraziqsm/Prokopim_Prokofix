@@ -1,0 +1,88 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Jenis berkas ditulis tetap di sini: bawaan Windows membaca registry, yang bisa salah (mis. .js = text/plain).
+// Berkas berjenis lain diteruskan ke Python.
+var jenisStatis = map[string]string{
+	".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+	".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".mp4": "video/mp4",
+}
+
+// berkasStatis melayani app/static. Dibaca dari folder (bukan ditanam di program), jadi CSS hasil build langsung terpakai.
+type berkasStatis struct {
+	folder string
+	sidik  sync.Map // nama -> sidikBerkas
+}
+
+type sidikBerkas struct {
+	diubah time.Time
+	ukuran int64
+	isi    string // SHA-256 heksa; 10 huruf pertama = tanda ?v= buatan _pasang_cache_statis() di app/__init__.py
+}
+
+type berkas struct {
+	nama, jalur, jenis string
+	info               os.FileInfo
+}
+
+func (s *berkasStatis) cari(nama string) *berkas {
+	jenis := jenisStatis[path.Ext(nama)]
+	// IsLocal menolak "..", jalur absolut, serta huruf drive dan nama perangkat Windows
+	if jenis == "" || strings.ContainsAny(nama, "\\:\x00") || path.Clean(nama) != nama || !filepath.IsLocal(filepath.FromSlash(nama)) {
+		return nil
+	}
+	jalur := filepath.Join(s.folder, filepath.FromSlash(nama))
+	info, err := os.Stat(jalur)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	return &berkas{nama, jalur, jenis, info}
+}
+
+func (s *berkasStatis) layani(w http.ResponseWriter, r *http.Request, b *berkas) {
+	f, err := os.Open(b.jalur)
+	if err != nil {
+		http.Error(w, "Berkas tidak bisa dibaca", http.StatusInternalServerError)
+		return
+	}
+	defer f.Close()
+	h := w.Header()
+	h.Set("Content-Type", b.jenis)
+	h.Set("Content-Disposition", "inline; filename="+path.Base(b.nama))
+	h.Set("Cache-Control", "no-cache") // = boleh disimpan, tetapi tanya ulang dulu
+	if sidik := s.hitungSidik(b, f); sidik != "" {
+		h.Set("ETag", `"`+sidik[:32]+`"`)
+		if r.URL.Query().Get("v") == sidik[:10] { // alamat bertanda versi saat ini: simpan 1 tahun
+			h.Set("Cache-Control", "public, max-age=31536000")
+		}
+	}
+	http.ServeContent(w, r, "", b.info.ModTime(), f) // mengurus Range (video), HEAD, dan 304
+}
+
+// hitungSidik menghitung ulang hanya bila waktu ubah atau ukuran berkas berubah.
+func (s *berkasStatis) hitungSidik(b *berkas, f *os.File) string {
+	if x, ok := s.sidik.Load(b.nama); ok {
+		if x := x.(sidikBerkas); x.diubah.Equal(b.info.ModTime()) && x.ukuran == b.info.Size() {
+			return x.isi
+		}
+	}
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return ""
+	}
+	isi := hex.EncodeToString(h.Sum(nil))
+	s.sidik.Store(b.nama, sidikBerkas{b.info.ModTime(), b.info.Size(), isi})
+	return isi
+}

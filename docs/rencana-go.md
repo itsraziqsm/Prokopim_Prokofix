@@ -1,6 +1,7 @@
 # Rencana backend Go + Python
 
-Status: **disetujui 2027-01-01; Tahap 0 selesai, Tahap 1 menunggu persetujuan**. Belum ada kode yang dipindah.
+Status: **disetujui 2027-01-01; Tahap 0 selesai; Tahap 1 selesai di Ubuntu, belum dicoba di Windows**. Belum ada
+fitur yang dipindah: Go baru menjadi pintu masuk.
 Titik kembali: branch `main-python` (commit `d335b16`) = keadaan terakhir saat seluruh backend masih Python.
 
 ## Keputusan pengguna
@@ -134,12 +135,43 @@ Cara ketiga tidak bergantung pada Go dan bisa dipasang di Python kapan saja (bel
 detik sejak sambungan siap. CSS/JS sudah disimpan Cloudflare dengan benar. Jadi waktunya habis antara Cloudflare dan laptop server. Angka dari Medan
 dan lama proses di laptop perlu dilihat pengguna (`journalctl --user -u prokofix`, angka terakhir tiap baris).
 
+## Hasil Tahap 1 (2027-01-01)
+Program Go di `inti/`, hanya dengan pustaka bawaan Go. Membuat lalu menjalankannya dari folder proyek:
+```bash
+npm run build:inti
+```
+```bash
+bin/prokopim
+```
+**Saklar kembali**: `python run.py`, tanpa mengubah apa pun. Data dan akunnya sama. Jangan menjalankan keduanya bersamaan.
+
+| Pilihan | Guna |
+|---|---|
+| `8080` | Port tertentu (bawaan: mencari sendiri, sama dengan run.py) |
+| `-kembang` | Muat ulang otomatis saat kode Python diubah |
+| `-python`, `-instance`, `-akar` | Letak Python, folder data, dan folder proyek |
+| `-perintah "... {port}"` | Server Python lain, mis. gunicorn di server (juga lewat `SUPERAPP_PERINTAH_PYTHON`) |
+
+Cara kerjanya:
+- Go menjawab `/static` sendiri dan meneruskan sisanya. Selain berkas statis, jawaban Python tidak diubah.
+- Python berada di port acak 127.0.0.1 dan menolak kiriman tanpa kunci dari Go. Kunci baru setiap kali aplikasi dinyalakan.
+- Header yang bisa menipu Python dibuang; alamat pengirim asli tetap sampai ke pembatas percobaan masuk.
+- Python mati mendadak: dinyalakan lagi otomatis, dan permintaan baru menunggu alih-alih gagal. Go mati dengan cara apa pun: Python ikut berhenti.
+
+Pemeriksaan di Ubuntu: pembanding `SAMA` untuk 1.338 permintaan (mode server 1.248), sekarang termasuk simpan, unggah foto dengan progres, Word, unduh,
+cetak PDF, gabung PDF, unggahan 188 MB, dan penolakan 260 MB. Di browser: video, unggah, Ctrl+P, dan unduhan berjalan, juga dengan gunicorn.
+Satu-satunya perbedaan disengaja: CSS/JS/gambar tidak lagi membawa cookie. Kecepatan halaman tidak berubah.
+
+**Belum terbukti**: Windows. Programnya bisa dibangun untuk Windows, tetapi belum pernah dijalankan di sana (Ctrl+C, Word, antivirus).
+**Untuk Deploy nanti** (hanya bila diminta): layanan systemd menjalankan `bin/prokopim -port 8000` dengan `-perintah` gunicorn, dan Go perlu dipasang
+atau programnya disalin ke laptop server.
+
 ## Risiko yang sudah terlihat
 - **Templat.** MiniJinja untuk Go masih alpha. Bila ada halaman yang tidak bisa disamakan, halaman itu tetap dirangkai Python.
 - **Dua proses menulis satu SQLite.** Aman dengan WAL, tetapi hanya satu penulis pada satu waktu: transaksi pendek dan batas tunggu wajib di
   kedua sisi, dan hanya satu pihak yang mengubah skema.
 - **Aturan di dua tempat** selama peralihan. Karena itu pemindahan dilakukan per bagian utuh, dan uji yang sama dijalankan terhadap keduanya.
-- **Antivirus Windows** bisa mencurigai program .exe yang tidak bertanda tangan. Diuji di Tahap 1.
+- **Antivirus Windows** bisa mencurigai program .exe yang tidak bertanda tangan. Belum diuji.
 
 ## Menjaga rencana ini
 - Berkas ini acuan tunggal. Perubahan arah dicatat di bawah, bukan hanya dibicarakan.
@@ -152,3 +184,4 @@ dan lama proses di laptop perlu dilihat pengguna (`journalctl --user -u prokofix
 | 2027-01-01 | Branch `main-python` dibuat; rancangan ditulis |
 | 2027-01-01 | Rancangan disetujui: tanpa Prisma, usahakan tanpa raw query |
 | 2027-01-01 | Tahap 0 selesai: pembanding otomatis, MiniJinja + go-jet dipilih lewat uji |
+| 2027-01-01 | Tahap 1: program `inti/` selesai dan lulus di Ubuntu; menunggu percobaan di Windows |

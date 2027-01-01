@@ -1,12 +1,13 @@
 """Membandingkan jawaban DUA server: A = Python (acuan), B = calon penggantinya (nanti: Go di depan Python).
 
     python alat_dev/pembanding/banding.py                          # A vs A: memeriksa pembandingnya sendiri
-    python alat_dev/pembanding/banding.py --b "inti/prokopim --instance {instance} --port {port}"
+    python alat_dev/pembanding/banding.py --b "bin/prokopim -instance {instance} -port {port}"
 
 Kedua server mendapat salinan data fiktif yang SAMA (data_uji.py) lalu menerima permintaan yang sama persis:
 1. setiap akun menelusuri halaman lewat tautan yang dilihatnya sendiri;
 2. setiap akun (juga tanpa masuk) membuka SEMUA alamat yang ditemukan akun mana pun -> hak akses ikut dibandingkan;
-3. alamat ganjil dan kiriman tidak sah (tanpa CSRF, sandi salah).
+3. alamat ganjil dan kiriman tidak sah (tanpa CSRF, sandi salah);
+4. alur kerja sungguhan: simpan, unggah (sampai 188 MB), progres, Word, unduh, cetak, gabung PDF (alir.py; lewati dengan --tanpa-alir).
 Yang dibandingkan: kode status, header penting, sifat cookie, dan isi. Nilai yang memang acak (CSRF, nonce) disamakan dulu.
 Keluar dengan kode 1 bila ada perbedaan. Hanya pustaka bawaan Python."""
 import argparse
@@ -30,6 +31,7 @@ from pathlib import Path
 DI_SINI = Path(__file__).resolve().parent
 AKAR = DI_SINI.parents[1]
 sys.path.insert(0, str(AKAR))
+from alat_dev.pembanding import alir                          # noqa: E402
 from alat_dev.pembanding.data_uji import AKUN, SANDI, isi     # noqa: E402
 
 MAKS_PER_POLA = 4       # /liputan/1, /liputan/2, ... = satu pola; cukup beberapa contoh
@@ -37,6 +39,7 @@ LEWATI = re.compile(r"^/(keluar|progres|cetak)|/buka(/|$)")      # mengubah sesi
 HEADER = ("location", "content-type", "content-disposition", "cache-control", "content-security-policy", "x-frame-options",
           "x-content-type-options", "referrer-policy", "permissions-policy", "cross-origin-opener-policy",
           "cross-origin-resource-policy", "strict-transport-security", "retry-after", "allow", "vary", "accept-ranges")
+TOKEN = re.compile(r"(/(?:utilitas/gabung|utilitas/perkecil|cetak|progres)/(?!hasil|unggah)|/unduh/(?!docx|pdf))[A-Za-z0-9_-]{8,}")   # alamat bertoken acak
 GANJIL = ["/tidak-ada", "/liputan/99999", "/liputan/99999999999999999999999", "/liputan/abc", "/liputan/", "/liputan//1", "//contoh.test/x",
           "/static/../run.py", "/static/%2e%2e/run.py", "/static/js/tidak-ada.js", "/alat?x=%FF", "/liputan?hal=abc", "/liputan?hal=-1",
           "/arsip?bulan=2026-11&hal=2", "/arsip?q=%25", "/cari?q=rapat", "/cari/saran?q=rapat", "/cari/saran?q=29+November+2026",
@@ -51,12 +54,21 @@ class Peramban:
         self.port, self.cookie, self.lama = port, {}, []
         self.sambungan = http.client.HTTPConnection("127.0.0.1", port, timeout=60)
 
-    def minta(self, metode, url, data=None):
-        kepala = {"Accept-Encoding": "identity"}
+    def kembar(self):
+        """Sambungan kedua dengan sesi yang sama (browser membuka beberapa sambungan sekaligus)."""
+        k = Peramban(self.port)
+        k.cookie = dict(self.cookie)
+        return k
+
+    def minta(self, metode, url, data=None, kepala=None):
+        """data = dict isian, atau (badan, content-type) dari alir.multipart()."""
+        kepala = {"Accept-Encoding": "identity", **(kepala or {})}
         if self.cookie:
             kepala["Cookie"] = "; ".join(f"{k}={v}" for k, v in self.cookie.items())
         badan = None
-        if data is not None:
+        if isinstance(data, tuple):
+            badan, kepala["Content-Type"] = data
+        elif data is not None:
             badan, kepala["Content-Type"] = urllib.parse.urlencode(data), "application/x-www-form-urlencoded"
         for percobaan in (1, 2):
             mulai = time.perf_counter()
@@ -92,6 +104,8 @@ class Jawaban:
         """Bentuk yang dibandingkan: {bagian: nilai}."""
         h = {k: re.sub(r"'nonce-[^']+'", "'nonce-*'", self.header[k]).replace(f"127.0.0.1:{self.port}", "*")
              for k in HEADER if k in self.header}
+        if "location" in h:
+            h["location"] = TOKEN.sub(r"\1*", h["location"])
         if "allow" in h:                                    # daftar tanpa urutan
             h["allow"] = ", ".join(sorted(x.strip() for x in h["allow"].split(",")))
         if h.get("retry-after", "").isdigit():              # sisa detik: boleh berselisih sedikit
@@ -99,20 +113,29 @@ class Jawaban:
         jenis = self.header.get("content-type", "")
         if jenis.startswith("text/html") or "json" in jenis:
             badan = re.sub(r'(name="csrf_token" value=|nonce=|data-csrf=)"[^"]*"', r'\1"*"', self.teks)
-            badan = badan.replace(f"127.0.0.1:{self.port}", "*")
-        elif jenis == "application/zip":                    # waktu di dalam ZIP berbeda; yang penting isinya
-            with zipfile.ZipFile(io.BytesIO(self.isi)) as z:
-                badan = [(i.filename, i.CRC) for i in z.infolist()]
+            badan = TOKEN.sub(r"\1*", badan.replace(f"127.0.0.1:{self.port}", "*"))
+            badan = re.sub(r"(?<![0-9a-f])[0-9a-f]{16}(?![0-9a-f])", "*", badan)       # pengenal acak berkas di Gabungkan PDF/Perkecil Berkas
+            badan = re.sub(r"(\d{4}-\d\d-\d\d[T ]\d\d:\d\d):\d\d", r"\1:*", badan)   # detik: kedua server tidak tepat bersamaan
+        elif self.isi[:4] == b"PK\x03\x04":                 # ZIP & Word: waktu di dalamnya berbeda; yang penting isinya
+            badan = isi_zip(self.isi)
+        elif self.isi[:5] == b"%PDF-" and self.status == 200:  # waktu & pengenal di dalam PDF berbeda: bandingkan halamannya
+            from pypdf import PdfReader
+            badan = [(tuple(h.mediabox), h.extract_text() if len(self.isi) < 5_000_000 else "") for h in PdfReader(io.BytesIO(self.isi)).pages]
         else:
             badan = self.isi
         return {"status": self.status, "cookie": self.cookie, **h, "isi": badan}
 
 
-def beda(a, b):
+# Perbedaan yang DISENGAJA: berkas statis dari Go tidak menyentuh sesi, jadi tanpa cookie dan "Vary: Cookie" (lebih mudah disimpan CDN)
+STATIS_ABAIKAN = ("cookie", "vary")
+
+
+def beda(a, b, url=""):
+    statis = url.startswith("/static/") and a.status == 200
     a, b = a.ringkas(), b.ringkas()
     hasil = []
     for k in {**a, **b}:
-        if a.get(k) == b.get(k):
+        if a.get(k) == b.get(k) or (statis and k in STATIS_ABAIKAN):
             continue
         va, vb = a.get(k), b.get(k)
         if k == "isi" and isinstance(va, str) and isinstance(vb, str):
@@ -123,6 +146,12 @@ def beda(a, b):
     return hasil
 
 
+def isi_zip(data):
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        return [(i.filename, isi_zip(z.read(i)) if i.filename.endswith(".docx") else i.CRC) for i in z.infolist()
+                if i.filename != "docProps/core.xml"]
+
+
 def pola(url):
     return re.sub(r"\d+", "#", url.split("?")[0]) + "?" + ",".join(sorted(urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)))
 
@@ -130,22 +159,28 @@ def pola(url):
 class Pembanding:
     def __init__(self, a, b):
         self.port, self.beda, self.jumlah, self.status = (a, b), [], 0, Counter()
-        self.semua_lama = ([], [])
+        self.catatan = []
         self.kolam = ThreadPoolExecutor(2)
 
     def pasangan(self):
         return Peramban(self.port[0]), Peramban(self.port[1])
 
-    def minta(self, siapa, pasang, metode, url, data=(None, None)):
-        """Kirim ke kedua server bersamaan (agar jam yang tampil sama). Bila berbeda, GET diulang sekali: siapa tahu menitnya berganti."""
+    def minta(self, siapa, pasang, metode, url, data=(None, None), kepala=None):
+        """Kirim ke kedua server bersamaan (agar jam yang tampil sama). url boleh sepasang. Bila berbeda, GET diulang sekali: siapa tahu menitnya berganti."""
+        alamat = url if isinstance(url, (list, tuple)) else (url, url)
+        url = alamat[0]
         for percobaan in (1, 2):
-            a, b = self.kolam.map(lambda i: pasang[i].minta(metode, url, data[i]), (0, 1))
-            d = beda(a, b)
+            a, b = self.kolam.map(lambda i: pasang[i].minta(metode, alamat[i], data[i], kepala), (0, 1))
+            d = beda(a, b, url)
             if not d or metode != "GET":
                 break
         self.jumlah += 1
         self.status[a.status] += 1
-        if d:
+        if d and metode == "GET" and url.split("?")[0] in ("/", "/alat") and len(d) == 1 and \
+                sorted(a.ringkas()["isi"].splitlines()) == sorted(b.ringkas()["isi"].splitlines()):
+            # "Terakhir dipakai" diurutkan per detik: bisa tertukar bila detik berganti di antara kedua server. Tetap dilaporkan.
+            self.catatan.append(f"urutan saja yang berbeda: {siapa} {url}")
+        elif d:
             self.beda.append((siapa, metode, url, d))
         return a, b
 
@@ -200,6 +235,7 @@ def main():
     ap.add_argument("--a", default=python, help="perintah server acuan; {instance} dan {port} diganti otomatis")
     ap.add_argument("--b", default=python, help="perintah server yang diuji")
     ap.add_argument("--port", type=int, default=5180)
+    ap.add_argument("--tanpa-alir", action="store_true", help="lewati alur unggah/unduh/cetak (lebih cepat)")
     opsi = ap.parse_args()
 
     kerja = Path(tempfile.mkdtemp(prefix="pembanding-"))
@@ -226,6 +262,8 @@ def main():
                 p.minta(nama, pasang, metode, "/alat")
             for url in ("/liputan/baru", "/pengaturan/tokoh", "/pengaturan/pengguna", "/keluar", "/tidak-ada"):
                 p.minta(nama, pasang, "POST", url, ({"x": "1"}, {"x": "1"}))        # tanpa token CSRF -> 400
+        if not opsi.tanpa_alir:
+            alir.jalankan(p, p.masuk("dokpimuji"))
         for _ in range(6):                                                         # pembatas percobaan -> 429
             p.masuk("dokpimuji", "sandi-yang-salah")
 
@@ -233,6 +271,7 @@ def main():
             print(f"BEDA  {siapa:14} {metode} {url}")
             for baris in d[:4]:
                 print("        ", baris)
+        print(*p.catatan, sep="\n")
         rerata = [statistics.median([x for pasang in akun.values() for x in pasang[i].lama]) for i in (0, 1)]
         print(f"{p.jumlah} permintaan, {len(semua)} alamat, {len(akun)} akun, {time.monotonic() - mulai:.0f} detik; status "
               + ", ".join(f"{k}: {v}" for k, v in sorted(p.status.items())))

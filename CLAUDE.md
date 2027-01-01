@@ -21,7 +21,7 @@ Keadaan terakhir saat SELURUH backend masih Python (Flask + SQLite), semua uji l
 
 Arah berikutnya (keputusan pengguna): **Go = backend inti**, **Python = pembuat dokumen & modul yang sudah ada**, bertahap, tampilan tetap,
 SQLite. Acuan tunggal: **`docs/rencana-go.md`** (tahapan, keamanan, database, catatan kemajuan; perbarui setiap ada perubahan).
-Rancangan DISETUJUI; Tahap 0 (persiapan) selesai. Tahap berikutnya dimulai HANYA setelah pengguna menyetujuinya, satu per satu. Kode Go: tanpa Prisma,
+Rancangan DISETUJUI; Tahap 0 selesai; Tahap 1 (Go sebagai pintu masuk, folder `inti/`) selesai di Ubuntu, menunggu percobaan di Windows. Tahap berikutnya dimulai HANYA setelah pengguna menyetujuinya, satu per satu. Kode Go: tanpa Prisma,
 usahakan tanpa raw query (go-jet), templat Jinja yang sama lewat MiniJinja.
 
 ## Pengguna & gaya kerja
@@ -55,6 +55,8 @@ usahakan tanpa raw query (go-jet), templat Jinja yang sama lewat MiniJinja.
 ```bash
 pip install -r requirements.txt
 python run.py            # pilih port otomatis (5000, 8000, 8080, ...); atau: python run.py 8080
+npm run build:inti       # membuat bin/prokopim (butuh Go 1.25+; bin/ tidak ikut git)
+bin/prokopim             # aplikasi lewat program Go (menyalakan Python sendiri); -kembang = muat ulang otomatis
 npm install              # sekali, hanya bila mengubah tampilan
 npm run watch:css        # build CSS otomatis saat mengedit template / input.css
 npm run build:css        # build minify — WAJIB dijalankan sebelum commit bila kelas Tailwind berubah
@@ -75,6 +77,11 @@ buat/periksa/pulihkan; tidak dipakai reset-sandi). Jangan menaruh variabel itu d
 ```
 run.py                         titik masuk; pemilihan port
 package.json                   skrip build Tailwind
+inti/                          PROGRAM INTI GO (pustaka bawaan saja; docs/rencana-go.md): main.go (bendera, port, berhenti rapi), python.go (menyalakan,
+                               menjaga, mematikan Python; kunci acak per nyala), pintu.go (proxy, header keamanan = SAMA dengan keamanan.py, buang header palsu,
+                               halaman 503), statis.go (/static: sidik ?v= = SAMA dengan _pasang_cache_statis; jenis berkas baru -> tambah di jenisStatis)
+app/di_belakang.py             sisi Python-nya: Pintu (WSGI: tanpa X-Inti-Kunci = 403; X-Inti-Alamat -> REMOTE_ADDR), python -m app.di_belakang (hanya
+                               dijalankan Go). Tanpa SUPERAPP_KUNCI_INTI tidak melakukan apa-apa: python run.py = saklar kembali
 app/__init__.py                create_app(): config, secret key di instance/, blueprint, halaman galat; _pasang_cache_statis(): url_for('static')
                                otomatis + ?v=<sidik isi 10 heksa> dan alamat bervers SAAT INI dikirim max-age 1 tahun (tanpa/beda versi =
                                tanya ulang) — JANGAN menulis alamat /static/... manual di templat; selalu url_for
@@ -160,7 +167,7 @@ alat_dev/panduan/              ALAT PENGEMBANGAN (bukan bagian aplikasi; TIDAK d
                                FIKTIF + kursor tiruan) -> keluar/*.webm; jadikan.sh -> app/static/panduan/umum/*.mp4+.jpg.
                                Rekam ulang bila tampilan berubah; hasil MP4 yang di-commit
 alat_dev/pembanding/           ALAT PENGEMBANGAN: banding.py mengirim ±1.300 permintaan yang sama ke DUA server (A = Python, B = penggantinya; 4 akun +
-                               tanpa masuk; data fiktif data_uji.py) dan melaporkan beda status/header/cookie/isi. WAJIB `SAMA` sebelum bagian
+                               tanpa masuk; data fiktif data_uji.py; alur unggah/cetak/unduh alir.py) dan melaporkan beda status/header/cookie/isi. WAJIB `SAMA` sebelum bagian
                                mana pun pindah ke Go (juga dengan SUPERAPP_SERVER=1); tabel/kolom baru -> tambah isinya di data_uji.py
 app/berkas.py                  BERKAS HASIL LINTAS ALAT (tanpa tabel baru): _SUMBER = satu SELECT per alat (Arsip Lembur, Buat SPT,
                                Daftar Hadir Lembur [spt_buat.hadir_docx/pdf], Pemecah SPT, Materi Podcast, Boarding Pass, Presensi, Gabungkan PDF; BUKAN Perkecil Berkas) berkolom seragam
@@ -886,6 +893,8 @@ tests/test_pratinjau.py        uji Buka Pratinjau kesembilan alat (PDF dari isia
 tests/test_impor_petugas.py    uji impor Excel/CSV petugas (format absensi fiktif dibangun sendiri: NAMA/NIP, judul bagian, rich
                                text, inlineStr, NIP angka rusak, XXE, .xls/rusak, batas baris & 5 MB, lewati/perbarui, templat)
                                + "Ambil dari daftar petugas" di Penandatangan
+tests/test_inti.py             uji program Go + Python di belakangnya (kunci, alamat asli, mati/menyala lagi, tanpa proses tertinggal; dilewati bila Go tidak
+                               ada) dan menjalankan go test di inti/
 tests/test_pembanding.py       uji alat pembanding (nilai acak disamakan, perbedaan terlihat, data fiktif cocok dengan skema)
 tests/test_progres.py          uji progres tombol (persen & rayapan, kepemilikan token, titipan pengalihan/galat + CSP, tautan unduh wajib data-unduh)
 tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (versi berubah bila isi berubah)
@@ -1188,6 +1197,7 @@ gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree de
 
 ## Verifikasi sebelum selesai
 1. `npm run build:css` bila ada kelas Tailwind baru.
-2. `python -m unittest -v` harus lulus; tambah uji untuk perilaku baru di `tests/`.
-3. Jalankan aplikasi, cek halaman yang diubah di mode terang & gelap, lebar 1366 dan 390 (tanpa scroll horizontal).
-4. Commit ke `main` dengan pesan Bahasa Indonesia, lalu push.
+2. Bila kode Go atau rute berubah: `gofmt -l inti` kosong dan pembanding `SAMA` lewat `bin/prokopim`.
+3. `python -m unittest -v` harus lulus; tambah uji untuk perilaku baru di `tests/`.
+4. Jalankan aplikasi, cek halaman yang diubah di mode terang & gelap, lebar 1366 dan 390 (tanpa scroll horizontal).
+5. Commit ke `main` dengan pesan Bahasa Indonesia, lalu push.

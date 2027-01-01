@@ -1,0 +1,158 @@
+// Program inti Super App Prokopim: satu-satunya pintu masuk aplikasi (Tahap 1 di docs/rencana-go.md).
+//
+//	go -C inti build -o ../bin/     membuat bin/prokopim (Windows: bin\prokopim.exe)
+//	bin/prokopim                    port otomatis; atau: bin/prokopim 8080
+//
+// Program ini menyalakan aplikasi Python, melayani CSS/JS/gambar sendiri, dan meneruskan permintaan lain ke Python.
+// Kembali ke cara lama kapan saja: python run.py
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+)
+
+const host = "127.0.0.1" // hanya dari komputer ini; dunia luar masuk lewat Cloudflare Tunnel/nginx
+
+// Sama dengan PORT_CADANGAN di run.py: di Windows port tertentu bisa dicadangkan Hyper-V/WSL.
+var portCadangan = []int{5000, 8000, 8080, 8765, 5050, 3000, 0} // 0 = dipilihkan sistem operasi
+
+func main() {
+	log.SetFlags(log.Ltime)
+	log.SetPrefix("inti: ")
+	if err := jalankan(); err != nil {
+		fmt.Fprintln(os.Stderr, "\n  "+err.Error())
+		os.Exit(1)
+	}
+}
+
+func jalankan() error {
+	akarBendera := flag.String("akar", "", "folder proyek (bawaan: dicari dari letak program)")
+	instance := flag.String("instance", "", "folder data (bawaan: instance/ di folder proyek)")
+	python := flag.String("python", os.Getenv("SUPERAPP_PYTHON"), "program Python (bawaan: .venv, venv, lalu PATH)")
+	perintah := flag.String("perintah", os.Getenv("SUPERAPP_PERINTAH_PYTHON"),
+		"perintah lengkap pengganti server Python bawaan; {port} diganti otomatis")
+	port := flag.Int("port", 0, "port tertentu (boleh juga ditulis tanpa -port)")
+	kembang := flag.Bool("kembang", false, "muat ulang Python otomatis saat kodenya diubah")
+	flag.Parse()
+	if flag.NArg() > 0 {
+		p, err := strconv.Atoi(flag.Arg(0))
+		if err != nil || p < 1 || p > 65535 {
+			return fmt.Errorf("port %q tidak sah. Contoh: prokopim 8080", flag.Arg(0))
+		}
+		*port = p
+	}
+
+	akar, err := cariAkar(*akarBendera)
+	if err != nil {
+		return err
+	}
+	pendengar, err := bukaPort(*port)
+	if err != nil {
+		return err
+	}
+	defer pendengar.Close()
+
+	py, err := nyalakanPython(opsiPython{akar: akar, instance: *instance, python: *python, perintah: *perintah, kembang: *kembang})
+	if err != nil {
+		return err
+	}
+	defer py.hentikan()
+
+	server := &http.Server{
+		Handler:           pintu(filepath.Join(akar, "app", "static"), py, bendera("SUPERAPP_HTTPS")),
+		ReadHeaderTimeout: 15 * time.Second, // pengirim yang sengaja lambat tidak menahan sambungan
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    64 << 10,
+		// Tanpa batas waktu keseluruhan: unggahan 200 MB dan pembuatan PDF memang bisa lama
+	}
+	berhenti, batal := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer batal()
+	galat := make(chan error, 1)
+	go func() { galat <- server.Serve(pendengar) }()
+	fmt.Printf("\n  Super App Prokopim berjalan di:  http://%s\n  Tekan Ctrl+C untuk berhenti.\n\n", pendengar.Addr())
+
+	select {
+	case err := <-galat:
+		return err
+	case <-berhenti.Done():
+		batal() // Ctrl+C kedua menghentikan paksa
+		ctx, selesai := context.WithTimeout(context.Background(), 20*time.Second)
+		defer selesai()
+		if err := server.Shutdown(ctx); errors.Is(err, context.DeadlineExceeded) {
+			log.Print("masih ada permintaan berjalan setelah 20 detik; dihentikan")
+		}
+		return nil
+	}
+}
+
+func bukaPort(diminta int) (net.Listener, error) {
+	daftar := portCadangan
+	if diminta != 0 {
+		daftar = []int{diminta}
+	}
+	for _, p := range daftar {
+		if l, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(p))); err == nil {
+			return l, nil
+		}
+	}
+	return nil, fmt.Errorf("port %d tidak bisa dipakai. Coba port lain, misalnya: prokopim 8080", diminta)
+}
+
+// cariAkar mencari folder proyek (berisi run.py dan app/) dari letak program lalu dari folder kerja, naik ke atas.
+func cariAkar(diminta string) (string, error) {
+	var awal []string
+	if diminta != "" {
+		awal = []string{diminta}
+	} else {
+		if p, err := os.Executable(); err == nil {
+			awal = append(awal, filepath.Dir(p))
+		}
+		if k, err := os.Getwd(); err == nil {
+			awal = append(awal, k)
+		}
+	}
+	for _, f := range awal {
+		f, err := filepath.Abs(f)
+		if err != nil {
+			continue
+		}
+		for {
+			if ada(filepath.Join(f, "run.py")) && ada(filepath.Join(f, "app", "di_belakang.py")) {
+				return f, nil
+			}
+			atas := filepath.Dir(f)
+			if atas == f || diminta != "" {
+				break
+			}
+			f = atas
+		}
+	}
+	return "", errors.New("folder proyek tidak ditemukan. Jalankan dari folder proyek atau pakai -akar FOLDER")
+}
+
+func ada(jalur string) bool {
+	_, err := os.Stat(jalur)
+	return err == nil
+}
+
+// bendera membaca variabel lingkungan 1/true/ya/yes, sama dengan sisi Python.
+func bendera(nama string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(nama))) {
+	case "1", "true", "ya", "yes":
+		return true
+	}
+	return false
+}

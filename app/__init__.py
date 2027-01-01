@@ -118,7 +118,7 @@ def create_app(konfigurasi=None, instance_path=None):
     from . import db
     db.siapkan_db(app)
 
-    from . import alamat_lama, auth, cadangan, fitur, kelola_akun, masukan, peran, progres, routes
+    from . import alamat_lama, auth, cadangan, di_belakang, fitur, kelola_akun, masukan, peran, progres, routes
     from .cari import routes as cari_routes
     from .modul import arsip_liputan, buat_spt, data_podcast, kepegawaian, pemecah_spt, protokol, seragamkan_berkas, utilitas
 
@@ -215,4 +215,6 @@ def create_app(konfigurasi=None, instance_path=None):
                  400: "Ada nilai yang tidak valid pada permintaan ini. Muat ulang halaman lalu coba lagi."}[kode]
         return render_template("galat.html", kode=kode, judul=judul, pesan=pesan), kode
 
+    # Bila dinyalakan program inti Go: hanya melayani permintaan dari program itu (app/di_belakang.py)
+    di_belakang.pasang(app)
     return app
