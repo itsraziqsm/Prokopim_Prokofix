@@ -1,4 +1,4 @@
-/* Super App Prokopim — JS: tema, sidebar, notifikasi, konfirmasi, unggah foto, editor pertanyaan, mode baca. */
+/* Super App Prokopim. HASIL GABUNGAN app/static/src/js/ (bagian N = berkas NN-*.js): ubah di sana, lalu npm run build:js. */
 (function () {
   "use strict";
 
@@ -2035,7 +2035,7 @@
     });
 
 
-    /* ---------- 19. Editor fokus jawaban (layar penuh, ala aplikasi catatan) ----------
+    /* ---------- 17b. Editor fokus jawaban (layar penuh, ala aplikasi catatan); dulu juga bernomor 19 ----------
        Tombol [data-buka-editor="<id textarea>"] membuka <dialog id="editor-fokus">. Teks disalin langsung ke
        kolom jawaban asli (event "input") sehingga pratinjau di halaman, tanda "belum disimpan", dan
        "Tandai selesai" ikut diperbarui; tetap disimpan lewat tombol Simpan.

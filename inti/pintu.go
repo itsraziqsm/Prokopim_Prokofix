@@ -80,7 +80,7 @@ func pintu(statis *berkasStatis, https bool, lainnya http.Handler) http.Handler 
 				return
 			}
 		}
-		lainnya.ServeHTTP(w, r)
+		layaniGzip(lainnya, w, r)
 	})
 }
 

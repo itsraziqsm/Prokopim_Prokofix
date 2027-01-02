@@ -1,4 +1,5 @@
 """Uji tanda versi & cache panjang berkas statis (agar pindah halaman tidak menanyakan ulang CSS/JS ke server)."""
+import gzip
 import os
 import re
 import shutil
@@ -29,6 +30,23 @@ class UjiCacheStatis(DasarUji):
         self.assertIn("max-age=31536000", r.headers["Cache-Control"])
         self.assertIn("public", r.headers["Cache-Control"])
         r.close()
+
+    def test_css_js_dan_halaman_dipadatkan_selain_itu_tidak(self):
+        """Halaman dari Go (/) dan dari Python (/akun); JSON dan gambar apa adanya; tanpa Accept-Encoding tidak berubah."""
+        self.buat_akun()
+        self.klien.get("/")                                     # notifikasi setelah masuk hanya tampil sekali
+        minta = {"Accept-Encoding": "gzip, deflate, br"}
+        for alamat in ("/", "/akun", "/tidak-ada", "/static/js/app.js", "/static/css/app.css"):
+            polos, padat = self.klien.get(alamat), self.klien.get(alamat, headers=minta)
+            self.assertNotIn("Content-Encoding", polos.headers, alamat)
+            self.assertEqual(padat.headers.get("Content-Encoding"), "gzip", alamat)
+            self.assertEqual(padat.status_code, polos.status_code)
+            self.assertIn("Accept-Encoding", padat.headers.get("Vary", ""))
+            self.assertLess(len(padat.data), len(polos.data) / 2)
+            samakan = lambda b: re.sub(rb'nonce="[^"]*"', b"", b)
+            self.assertEqual(samakan(gzip.decompress(padat.data)), samakan(polos.data), alamat)
+        for alamat in ("/cari/saran?q=berita", "/static/img/logo.png"):
+            self.assertNotIn("Content-Encoding", self.klien.get(alamat, headers=minta).headers, alamat)
 
     def test_tanpa_versi_atau_versi_lama_tetap_ditanya_ulang(self):
         for alamat in ("/static/css/app.css", "/static/css/app.css?v=0000000000"):

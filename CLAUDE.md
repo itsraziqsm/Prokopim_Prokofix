@@ -49,7 +49,11 @@ pengurai kata/tanggal pencarian (`app/kueri.py` <-> `kueri.go`), teks polos jawa
   LibreOffice `soffice --headless`. Bila keduanya tidak ada, hasil tetap Word dan batch berstatus "sebagian".
 - **Tailwind CSS v4 lewat paket npm** (`@tailwindcss/cli` 4.3.2) — BUKAN CDN.
   Hasil build `app/static/css/app.css` **di-commit** agar aplikasi jalan tanpa Node & tanpa internet.
-- JS biasa (tanpa framework), satu file `app/static/js/app.js`.
+- JS biasa (tanpa framework), satu berkas `app/static/js/app.js` = HASIL GABUNGAN `app/static/src/js/` (JANGAN diedit manual; di-commit seperti app.css).
+  **"app.js bagian N" = `app/static/src/js/NN-*.js`** (bagian 5 = `05-tombol-progres.js`). Ubah di sana lalu `npm run build:js` (Node tanpa paket,
+  `alat_dev/gabung_js.mjs`). Semua berkas disambung apa adanya menurut `urutan.json` ke dalam SATU fungsi: variabel & fungsi dipakai bersama, jadi urutan penting
+  dan nama tingkat atas tidak boleh kembar. Bagian baru = berkas bernomor berikutnya + baris di `urutan.json`. Bagian 19 = tampilkan kata sandi; editor fokus Materi Podcast
+  yang dulu juga bernomor 19 (masih disebut begitu di `materi/instansi.html`) = 17b di `17-editor-pertanyaan.js`. Dijaga tests/test_gabung_js.py.
 - **Lenis** 1.3.32 (gulir halus, diminta pengguna) = salinan `app/static/js/lenis.min.js` dari npm, di-commit, JANGAN disunting; dipasang di app.js
   bagian 47. HANYA gulir halaman dengan roda mouse: area ber-`overflow` & dialog modal dikenali otomatis dan tetap gulir bawaan, begitu juga
   layar sentuh & keyboard; mati saat reduced-motion. Kecepatan = `lerp`. Gulir lewat kode cukup `scrollIntoView` seperti biasa.
@@ -67,6 +71,8 @@ bin/prokopim             # menjalankan tanpa membangun ulang (menyalakan Python 
 npm install              # sekali, hanya bila mengubah tampilan
 npm run watch:css        # build CSS otomatis saat mengedit template / input.css
 npm run build:css        # build minify — WAJIB dijalankan sebelum commit bila kelas Tailwind berubah
+npm run watch:js         # menggabungkan ulang app.js setiap app/static/src/js berubah (tanpa npm install)
+npm run build:js         # sekali; WAJIB sebelum commit bila app/static/src/js berubah
 python run.py reset-sandi <nama_pengguna>          # lupa kata sandi
 python -m unittest -v    # uji otomatis lewat program Go sungguhan (butuh Go; wajib lulus sebelum commit)
 
@@ -86,7 +92,9 @@ run.py                         peluncur: membangun & menjalankan inti/ ; `app` u
 package.json                   skrip build Tailwind
 inti/                          PROGRAM INTI GO (docs/rencana-go.md): main.go (bendera, port, berhenti rapi), python.go (menyalakan,
                                menjaga, mematikan Python; kunci acak per nyala), pintu.go (proxy, header keamanan & CSP untuk SEMUA jawaban, buang header palsu,
-                               halaman 503), statis.go (/static: sidik ?v= = SAMA dengan _pasang_cache_statis; jenis berkas baru -> tambah di jenisStatis)
+                               halaman 503), statis.go (/static: sidik ?v= = SAMA dengan _pasang_cache_statis; jenis berkas baru -> tambah di jenisStatis),
+                               kompresi.go (gzip HANYA untuk CSS/JS [sekali per isi, disimpan di memori] & halaman HTML dari Go maupun Python; JSON, unduhan, potongan Range, gambar,
+                               dan jawaban yang sudah ber-Content-Encoding apa adanya -> tidak ganda dengan nginx/Cloudflare)
                                Tahap 2: gerbang.go (SEMUA permintaan selain statis: sesi, akun nonaktif, wajib ganti sandi, hak fitur menurut awalan alamat blueprint,
                                area Admin; hasilnya dikirim ke Python lewat X-Inti-Akun [id, admin, fitur, tim, sematan]/-Tolak/-Galat/-Nonce; Python tidak menilai ulang), masuk.go (/masuk, /siapkan,
                                POST /keluar & /akun), sesi.go (cookie format Flask, dibaca & ditulis kedua sisi), sandi.go (hash werkzeug, aturan sandi, pembatas), reset_sandi.go (perintah reset-sandi), data.go
@@ -812,6 +820,8 @@ app/templat_docx/presensi_{nota,pengantar,keterangan}.docx  TEMPLAT paket Presen
 app/static/src/input.css       SUMBER CSS (edit ini); transisi antarhalaman = @view-transition CSS (sidebar & nav-ponsel diam,
                                ::view-transition berlatar --latar, mati saat reduced-motion; JANGAN view-transition-name ganda)
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)
+app/static/src/js/             SUMBER app.js: satu berkas per bagian (NN-nama.js), urutan.json = urutan gabung, _awal.js & _akhir.js = pembuka & penutup fungsi
+app/static/js/app.js           HASIL GABUNGAN (jangan diedit manual; npm run build:js)
 app/static/img/                logo.png (logo Prokopim polos, latar transparan; sidebar & halaman masuk), logo-teks.png
                                (logo + tulisan PROKOPIM; panel kanan halaman masuk di atas alas --latar-logo karena
                                tulisannya hitam), favicon.png (64 px), gambar halaman masuk opsional: masuk.jpg/.png/.webp
@@ -901,6 +911,7 @@ tests/test_api.py              uji API ponsel (kontrak, token, hak sama dengan w
 tests/test_skema.py            uji skema bernomor (database lama, gagal di tengah, serentak, lebih baru, cadangan); padanan Go: inti/skema/skema_test.go
 tests/test_pembanding.py       uji alat pembanding (nilai acak disamakan, perbedaan terlihat, data fiktif cocok dengan skema)
 tests/test_progres.py          uji progres tombol (persen & rayapan, kepemilikan token, titipan pengalihan/galat + CSP, tautan unduh wajib data-unduh)
+tests/test_gabung_js.py        uji app.js = gabungan sumbernya (tahan CRLF/LF, tanpa Node), nomor bagian unik, setiap rujukan "app.js bagian N" punya berkas
 tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (versi berubah bila isi berubah)
 tests/test_multi_akun.py       uji multi akun (akun pertama Admin, DB lama -> admin, tambah/ubah/nonaktif/atur ulang sandi,
                                wajib ganti sandi, minimal satu Admin, 403 non-admin di Pengguna & Cadangan, kartu & Cari tersembunyi;
@@ -1180,7 +1191,7 @@ gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree de
 - Header di SETIAP respons (`pintu.go`): nosniff, X-Frame-Options SAMEORIGIN,
   Referrer-Policy, Permissions-Policy, COOP/CORP; HSTS bila `SESSION_COOKIE_SECURE`. CSP hanya untuk text/html:
   `script-src 'self' 'nonce-…'` → JANGAN menambah `<script>` inline / atribut `onclick=` / `<style>`; skrip baru
-  masuk app.js. Bila terpaksa inline: `<script nonce="{{ csp_nonce() }}">`. Atribut `style="…"` masih boleh.
+  masuk `app/static/src/js`. Bila terpaksa inline: `<script nonce="{{ csp_nonce() }}">`. Atribut `style="…"` masih boleh.
   Halaman HTML setelah masuk: `Cache-Control: no-store` (kecuali rute mengatur sendiri).
 - Pembatas percobaan masuk (memori proses; 1 worker): 5 gagal/nama pengguna, 20 gagal/IP per 15 menit → 429 +
   Retry-After. IP asli dari CF-Connecting-IP/X-Forwarded-For HANYA bila `PERCAYA_PROXY=True` dan permintaan dari
@@ -1202,7 +1213,7 @@ gabungkan `main` ke `Deploy` (bukan sebaliknya) → push → pull di worktree de
 - Uji: tests/test_keamanan.py, tests/test_keamanan_perbaikan.py.
 
 ## Verifikasi sebelum selesai
-1. `npm run build:css` bila ada kelas Tailwind baru.
+1. `npm run build:css` bila ada kelas Tailwind baru; `npm run build:js` bila `app/static/src/js` berubah.
 2. Bila kode Go berubah: `gofmt -l inti` kosong, `go -C inti vet ./...` dan `go -C inti test ./...` lulus; bila perilaku tidak boleh berubah, pembanding `SAMA` terhadap commit sebelumnya.
 3. `python -m unittest -v` harus lulus; tambah uji untuk perilaku baru di `tests/`.
 4. Jalankan aplikasi, cek halaman yang diubah di mode terang & gelap, lebar 1366 dan 390 (tanpa scroll horizontal).

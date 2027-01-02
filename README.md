@@ -195,6 +195,14 @@ npm run build:css      # build sekali (minify) sebelum commit
 - Warna tema = CSS variable (`--warna-aksen`, `--latar`, ...) yang dipetakan ke kelas Tailwind (`bg-aksen`, `text-redup`, ...).
 - Tema terang/gelap dipilih di halaman **Pengaturan** (Terang / Gelap / Ikuti sistem), disimpan di browser.
 
+`app/static/js/app.js` juga **hasil gabungan** dan ikut di-commit. Sumbernya satu berkas per fitur di `app/static/src/js/`
+(nomor berkas = nomor "app.js bagian N" di komentar, urutannya di `urutan.json`). Setelah mengubahnya (cukup Node.js, tanpa `npm install`):
+
+```bash
+npm run watch:js       # gabung ulang otomatis selama mengedit
+npm run build:js       # gabung sekali sebelum commit
+```
+
 ## Akun & keamanan
 - Kata sandi disimpan sebagai hash (scrypt), bukan teks asli. Database: `instance/superapp.db` (tidak ikut git).
 - Semua formulir dilindungi token CSRF; percobaan masuk yang salah tercatat di Log.
@@ -245,7 +253,7 @@ Aktivitas akun (masuk, percobaan gagal, ganti sandi) sudah tercatat otomatis.
 ```
 run.py                      # peluncur: membangun lalu menjalankan program Go
 inti/                       # program inti Go: login, hak akses, keamanan, halaman inti, Pengaturan, API, skema database
-package.json                # skrip build Tailwind
+package.json                # skrip build Tailwind dan penggabung JS
 app/
   __init__.py               # app factory, konfigurasi, halaman galat
   auth.py                   # halaman Akun dan foto profil (masuk/keluar/ganti sandi: inti/masuk.go)
@@ -263,7 +271,8 @@ app/
   static/
     src/input.css           # SUMBER CSS Tailwind (edit ini)
     css/app.css             # hasil build (jangan diedit)
-    js/app.js               # tema, sidebar, notifikasi, konfirmasi, unggah foto, editor pertanyaan, mode baca
+    src/js/                 # SUMBER JS, satu berkas per fitur (edit ini)
+    js/app.js               # hasil gabungan (jangan diedit)
 app/modul/buat_spt/         # Buat SPT: templat (pembuat spt.docx), dokumen (pengisi Word), teks, pengaturan, layanan, routes
 app/modul/pemecah_spt/      # Fitur 1: pemecah, penamaan, pdf, layanan, routes
 app/modul/arsip_liputan/    # Fitur 2: teks, foto, ekspor, kelengkapan, cari_berita, tokoh, layanan, routes
