@@ -180,6 +180,14 @@ func (d *basisData) kunjungan(ctx context.Context, uid int64) ([]model.AlatKunju
 	return b, err
 }
 
+func (d *basisData) catatKunjungan(ctx context.Context, uid int64, modul string) error {
+	_, err := AlatKunjungan.INSERT(AlatKunjungan.PenggunaID, AlatKunjungan.ModulID, AlatKunjungan.Terakhir).VALUES(uid, modul, waktuKini()).
+		ON_CONFLICT(AlatKunjungan.PenggunaID, AlatKunjungan.ModulID).
+		DO_UPDATE(SET(AlatKunjungan.Terakhir.SET(String(waktuKini())), AlatKunjungan.Jumlah.SET(AlatKunjungan.Jumlah.ADD(Int(1))))).
+		ExecContext(ctx, d.db)
+	return err
+}
+
 // belumDibaca = angka di ikon lonceng Admin (Laporkan Bug & Sarankan Fitur).
 func (d *basisData) belumDibaca(ctx context.Context, uid int64) (int64, error) {
 	sudah := SELECT(MasukanDibaca.MasukanID).FROM(MasukanDibaca).

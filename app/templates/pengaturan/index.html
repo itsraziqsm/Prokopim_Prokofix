@@ -1,4 +1,4 @@
-{#- Pengaturan: TAB (?tab=umum|lembur|spt|sistem, dirender server tanpa JS) + grid kartu navigasi ke sub-halaman.
+{#- Pengaturan: TAB (?tab=..., dirender server tanpa JS) + grid kartu navigasi ke sub-halaman.
     Kartu tampil di tab menurut routes.TAB_SUB (tab_sub; satu sumber dengan breadcrumb sub-halaman), urut seperti di bawah. -#}
 {% extends "base.html" %}
 {% from "komponen/ikon.html" import ikon %}
@@ -34,9 +34,9 @@
     {% for id_tab, label in daftar_tab %}
     <li>
       <a href="{{ url_for('utama.pengaturan', tab=id_tab) }}"
-         class="flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 font-medium sm:px-4 no-underline transition-colors
-                {{ 'border-aksen text-aksen' if id_tab == tab else 'border-transparent text-redup hover:border-garis-kuat hover:text-teks' }}"
-         {% if id_tab == tab %}aria-current="page"{% endif %}>{{ label }}</a>
+         class="relative flex min-h-11 items-center whitespace-nowrap border-b-2 border-transparent px-3 font-medium sm:px-4 no-underline transition-colors
+                {{ 'text-aksen' if id_tab == tab else 'text-redup hover:border-garis-kuat hover:text-teks' }}"
+         {% if id_tab == tab %}aria-current="page"{% endif %}>{{ label }}{% if id_tab == tab %}<span class="garis-tab"></span>{% endif %}</a>
     </li>
     {% endfor %}
   </ul>

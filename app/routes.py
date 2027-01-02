@@ -41,8 +41,6 @@ def _filter_jalur(teks):
     return Markup(aman.replace("\\", Markup("\\<wbr>")).replace("/", Markup("/<wbr>")))
 
 
-# "Terakhir dipakai": dicatat setiap kali halaman alat dibuka (lihat alat_pengguna.catat_kunjungan)
-bp.after_app_request(alat_pengguna.catat_kunjungan)
 
 
 @bp.app_context_processor

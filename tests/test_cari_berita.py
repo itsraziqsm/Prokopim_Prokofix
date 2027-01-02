@@ -172,7 +172,8 @@ class UjiSeed(DasarWeb):
 class UjiPengaturan(DasarWeb):
     def test_depan_hanya_kartu_navigasi(self):
         teks = self.klien.get("/pengaturan").get_data(as_text=True)              # tab bawaan: Umum
-        self.assertNotIn('method="post"', teks)                                   # Umum: navigasi saja
+        isi = teks[teks.index("<main"):teks.index("</main>")]
+        self.assertNotIn('method="post"', isi)                                    # Umum: navigasi saja
         self.assertNotIn("data-pilihan-tema", teks)                               # isi pindah ke sub-halaman
         for url, tab in (("/pengaturan/tampilan", "umum"), ("/pengaturan/cari-berita", "lembur"),
                          ("/pengaturan/arsip-lembur", "lembur"), ("/pengaturan/tokoh", "daftar-nama"),

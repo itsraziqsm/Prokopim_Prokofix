@@ -60,6 +60,9 @@ func lengkapiJawaban(j *http.Response, https bool) {
 	if jenis, _, _ := strings.Cut(j.Header.Get("Content-Type"), ";"); strings.TrimSpace(jenis) != "text/html" {
 		return
 	}
+	if catat, ada := j.Request.Context().Value(kunciCatat{}).(func()); ada && j.StatusCode == http.StatusOK {
+		catat() // halaman sebuah alat benar-benar dibuka
+	}
 	kirim, _ := j.Request.Context().Value(kunciKiriman{}).(http.Header)
 	if nonce == "" {
 		nonce = kirim.Get(headerNonce)
@@ -67,6 +70,9 @@ func lengkapiJawaban(j *http.Response, https bool) {
 	j.Header.Set("Content-Security-Policy", kebijakanIsi(nonce, https))
 	if kirim.Get(headerAkun) != "" && j.Header.Get("Cache-Control") == "" {
 		j.Header.Set("Cache-Control", "no-store") // halaman setelah masuk berisi data pribadi: tidak disimpan browser maupun proxy
+	}
+	if kirim.Get(headerAkun) != "" {
+		j.Header.Set(headerAturan, sumberAturan)
 	}
 }
 
@@ -79,6 +85,10 @@ func pintu(statis *berkasStatis, https bool, lainnya http.Handler) http.Handler 
 				statis.layani(w, r, b)
 				return
 			}
+		}
+		if r.URL.Path == alamatAturan && r.Method == "GET" {
+			kirimAturan(w, https)
+			return
 		}
 		layaniGzip(lainnya, w, r)
 	})

@@ -95,6 +95,7 @@ inti/                          PROGRAM INTI GO (docs/rencana-go.md): main.go (be
                                halaman 503), statis.go (/static: sidik ?v= = SAMA dengan _pasang_cache_statis; jenis berkas baru -> tambah di jenisStatis),
                                kompresi.go (gzip HANYA untuk CSS/JS [sekali per isi, disimpan di memori] & halaman HTML dari Go maupun Python; JSON, unduhan, potongan Range, gambar,
                                dan jawaban yang sudah ber-Content-Encoding apa adanya -> tidak ganda dengan nginx/Cloudflare)
+                               dulu.go (HALAMAN DIAMBIL SEBELUM DIKLIK: lihat "Ambil halaman lebih dulu")
                                Tahap 2: gerbang.go (SEMUA permintaan selain statis: sesi, akun nonaktif, wajib ganti sandi, hak fitur menurut awalan alamat blueprint,
                                area Admin; hasilnya dikirim ke Python lewat X-Inti-Akun [id, admin, fitur, tim, sematan]/-Tolak/-Galat/-Nonce; Python tidak menilai ulang), masuk.go (/masuk, /siapkan,
                                POST /keluar & /akun), sesi.go (cookie format Flask, dibaca & ditulis kedua sisi), sandi.go (hash werkzeug, aturan sandi, pembatas), reset_sandi.go (perintah reset-sandi), data.go
@@ -135,7 +136,7 @@ app/routes.py                  filter & data kerangka templat, GET /cetak/<token
                                [Sarankan Fitur Baru & Laporkan Bug = Beta (app/masukan), hilang bila BETA_AKTIF False; Hubungi = WhatsApp], FAQ = fungsi tiap
                                alat dari fitur.kelompok_boleh(), kartu Tutorial [judul saja]) + /panduan/tutorial/<slug> (SATU halaman per tutorial, tutorial lain di samping; /panduan/tutorial lama -> /panduan; isi app/panduan_isi.TUTORIAL: video +
                                langkah + detail; app/static/panduan/umum/<slug>.mp4+.jpg dari alat_dev/panduan),
-                               context processor sematan_sidebar()/akar_direktori()/buat_baru(), after_app_request catat_kunjungan,
+                               context processor sematan_sidebar()/akar_direktori()/buat_baru(), pencatatan "Terakhir dipakai" di inti/dulu.go,
                                /log, /log/<id>/buka, /modul/<id>,
                                /pengaturan?tab=umum|lembur|daftar-nama|sistem (TAB tautan biasa dirender server + grid kartu navigasi &
                                jumlah ringkas; tab tak dikenal/kosong -> tab terakhir di session["tab_pengaturan"] -> umum;
@@ -232,7 +233,7 @@ app/buka_dokumen.py            "BUKA DOKUMEN" bersama (Buat SPT, Boarding Pass):
                                lewat arsip_liputan/buka_word.py lalu redirect + flash; Log tanpa lokasi. Templat: makro
                                tombol_buka_dokumen(url_docx, url_pdf) (Word bawaan; keduanya ada -> panah details[data-menu]) &
                                tombol_cetak() ([data-tombol-cetak]) di komponen/ui.html (impor with context)
-app/alat_pengguna.py           catat_kunjungan() (after_request: GET + 200 + text/html pada blueprint yang id-nya kartu modul -> alat_kunjungan) dan disematkan() (dari Go). Menyematkan &
+app/alat_pengguna.py           disematkan() (dari Go). "Terakhir dipakai" (GET + 200 + HTML di bawah awalan alamat alat -> alat_kunjungan; gerbang.jaga -> pintu.lengkapiJawaban) & menyematkan &
                                "Terakhir dipakai" di inti/halaman.go
 app/auth.py                    halaman /akun (KARTU PROFIL Circle Role + formulir ganti sandi [dikirim ke Go]; checklist sandi = ANJURAN via app.js), POST /akun/profil (foto + tanggal_lahir; aksi=hapus-foto),
                                POST /akun/foto/posisi (x, y persen, zoom 1-3 -> pengguna.foto_posisi "x y zoom"; foto baru -> NULL; JSON), GET /akun/foto. Masuk, akun pertama (= Admin), keluar, ganti sandi:
@@ -817,8 +818,9 @@ app/templates/                 dashboard (Beranda), arsip, panduan (pusat bantua
                                autoplay muted loop TANPA controls [permintaan pengguna: hanya videonya]; klik/Spasi = jeda; halaman max-w-7xl lewat {% set lebar_isi %}), alat (kartu modul), log, modul_dev, pengaturan/ (index = tab + grid kartu, kartu(peringatan=, {% call %} = kontrol di kanan atas di LUAR <a>); _sub.html kerangka; _daftar.html kepala daftar + cari; tampilan, cari_berita, tokoh, petugas,
                                penandatangan), galat
 app/templat_docx/presensi_{nota,pengantar,keterangan}.docx  TEMPLAT paket Presensi (hasil kepegawaian/presensi/templat.py)
-app/static/src/input.css       SUMBER CSS (edit ini); transisi antarhalaman = @view-transition CSS (sidebar & nav-ponsel diam,
-                               ::view-transition berlatar --latar, mati saat reduced-motion; JANGAN view-transition-name ganda)
+app/static/src/input.css       SUMBER CSS (edit ini); transisi antarhalaman = @view-transition CSS: halaman lama tetap penuh, halaman baru muncul di
+                               ATASNYA 160 ms (JANGAN memudarkan yang lama/menggeser yang baru = berkedip lagi); sidebar, nav-ponsel, dan .garis-tab
+                               (garis tab aktif Pengaturan, bergeser) bernama sendiri; mati saat reduced-motion; JANGAN view-transition-name ganda
 app/static/css/app.css         HASIL BUILD (jangan diedit manual)
 app/static/src/js/             SUMBER app.js: satu berkas per bagian (NN-nama.js), urutan.json = urutan gabung, _awal.js & _akhir.js = pembuka & penutup fungsi
 app/static/js/app.js           HASIL GABUNGAN (jangan diedit manual; npm run build:js)
@@ -912,6 +914,7 @@ tests/test_skema.py            uji skema bernomor (database lama, gagal di tenga
 tests/test_pembanding.py       uji alat pembanding (nilai acak disamakan, perbedaan terlihat, data fiktif cocok dengan skema)
 tests/test_progres.py          uji progres tombol (persen & rayapan, kepemilikan token, titipan pengalihan/galat + CSP, tautan unduh wajib data-unduh)
 tests/test_gabung_js.py        uji app.js = gabungan sumbernya (tahan CRLF/LF, tanpa Node), nomor bagian unik, setiap rujukan "app.js bagian N" punya berkas
+tests/test_dulu.py             uji ambil halaman lebih dulu: SEMUA rute GET dengan Sec-Purpose tidak mengubah database/berkas/cookie, unduhan dikecualikan, POST /kunjungan
 tests/test_cache_statis.py     uji tanda versi & cache 1 tahun berkas statis (versi berubah bila isi berubah)
 tests/test_multi_akun.py       uji multi akun (akun pertama Admin, DB lama -> admin, tambah/ubah/nonaktif/atur ulang sandi,
                                wajib ganti sandi, minimal satu Admin, 403 non-admin di Pengguna & Cadangan, kartu & Cari tersembunyi;
@@ -1026,6 +1029,11 @@ tests/test_beranda.py          uji Beranda & sidebar baru (hak lihat berkas mili
   dokumen = pilihan di atas, ponsel tanpa penampil PDF = tombol ke tab baru. TATA LETAK (keputusan pengguna): dua sisi dengan
   pratinjau langsung HANYA untuk isian sedikit yang letaknya di kertas penting (Kata Sambutan, Surat Disposisi); alat lain satu
   halaman penuh + Buka Pratinjau.
+- **Ambil halaman lebih dulu** (inti/dulu.go + app.js bagian 48; Chrome/Edge, browser lain mengabaikannya): header `Speculation-Rules` di halaman setelah masuk ->
+  /prapengambilan.json, HANYA prefetch, "moderate" (kursor diam ±0,2 detik / mulai ditekan). Permintaan ber-`Sec-Purpose: prefetch` TIDAK BOLEH mengubah apa pun: cookie dibuang,
+  kunjungan tidak dicatat; selain HTML 200, atau bila ada notifikasi menunggu -> 503 (browser mengambil ulang saat diklik). Halaman yang dipakai mengirim POST /kunjungan
+  (catat "Terakhir dipakai" & tab Pengaturan; jawaban selain 204, mis. umurnya > 1 menit atau sudah keluar -> muat ulang). Setiap POST menjawab `Clear-Site-Data: "prefetchCache"`
+  supaya data lama tidak tampil. Rute GET BARU yang berupa berkas/JSON atau punya efek samping WAJIB cocok dengan `bukanUntukDulu` (dijaga uji).
 - **Cari global** (app.js bagian 23; `<dialog id="dialog-cari">` di base.html, hanya bila login): dibuka Ctrl+F/Cmd+F
   (bisa dimatikan di Pengaturan → "Ambil alih Ctrl+F", `localStorage["cari-ctrl-f"]` = "mati"; bawaan aktif), Ctrl+K, atau
   `/` di luar isian, atau tombol sidebar `[data-buka-cari]` (tautan /cari tanpa JS). TIDAK mengambil alih saat

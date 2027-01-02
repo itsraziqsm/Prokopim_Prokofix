@@ -295,4 +295,5 @@ Laptop server perlu Go, atau `bin/prokopim` disalin ke sana. Buat cadangan dulu:
 | 2027-01-01 | Tahap 6: kode Python yang tergantikan dihapus, saklar kembali berakhir; lulus di Ubuntu, Windows belum dicoba |
 | 2027-01-01 | Tahap 1 sampai 6 digabung ke `Deploy` (`5ad9a9a`) tanpa fitur beta; naik versi & kembali ke versi lama dicoba di Ubuntu dengan data fiktif, belum di laptop server |
 | 2027-01-01 | Pengguna menyatakan versi Go sudah berjalan di laptop server. Berikutnya: aplikasi Flutter, dikerjakan di percakapan tersendiri |
-| 2027-01-02 | app.js dipecah per bagian (`app/static/src/js/`, hasil gabungannya tetap satu berkas) dan Go memadatkan CSS, JS, dan HTML dengan gzip; belum di Deploy |
+| 2027-01-02 | app.js dipecah per bagian (`app/static/src/js/`, hasil gabungannya tetap satu berkas) dan Go memadatkan CSS, JS, dan HTML dengan gzip; digabung ke `Deploy` (`8dea6ed`) tanpa fitur beta |
+| 2027-01-02 | Halaman diambil lebih dulu oleh browser (`inti/dulu.go`); pencatatan "Terakhir dipakai" pindah dari Python ke Go; belum di `Deploy` |
