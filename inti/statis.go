@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -24,12 +26,18 @@ var jenisStatis = map[string]string{
 type berkasStatis struct {
 	folder string
 	sidik  sync.Map // nama -> sidikBerkas
+	padat  sync.Map // nama -> berkasPadat (CSS & JS)
 }
 
 type sidikBerkas struct {
 	diubah time.Time
 	ukuran int64
 	isi    string // SHA-256 heksa; 10 huruf pertama = tanda ?v= buatan _pasang_versi_statis() di app/__init__.py
+}
+
+type berkasPadat struct {
+	sidik string
+	isi   []byte
 }
 
 type berkas struct {
@@ -62,10 +70,23 @@ func (s *berkasStatis) layani(w http.ResponseWriter, r *http.Request, b *berkas)
 	h.Set("Content-Type", b.jenis)
 	h.Set("Content-Disposition", "inline; filename="+path.Base(b.nama))
 	h.Set("Cache-Control", "no-cache") // = boleh disimpan, tetapi tanya ulang dulu
-	if sidik := s.hitungSidik(b, f); sidik != "" {
+	sidik := s.hitungSidik(b, f)
+	if sidik != "" {
 		h.Set("ETag", `"`+sidik[:32]+`"`)
 		if r.URL.Query().Get("v") == sidik[:10] { // alamat bertanda versi saat ini: simpan 1 tahun
 			h.Set("Cache-Control", "public, max-age=31536000")
+		}
+	}
+	if strings.HasPrefix(b.jenis, "text/") {
+		h.Set("Vary", "Accept-Encoding")
+		if sidik != "" && r.Header.Get("Range") == "" && terimaGzip(r) {
+			if isi := s.versiPadat(b, f, sidik); isi != nil {
+				h.Set("Content-Encoding", "gzip")
+				h.Set("ETag", `"`+sidik[:32]+`-gzip"`)          // byte-nya berbeda, jadi penandanya juga
+				h.Set("Content-Length", strconv.Itoa(len(isi))) // ServeContent tidak mengisinya untuk isi ber-Content-Encoding
+				http.ServeContent(w, r, "", b.info.ModTime(), bytes.NewReader(isi))
+				return
+			}
 		}
 	}
 	http.ServeContent(w, r, "", b.info.ModTime(), f) // mengurus Range (video), HEAD, dan 304
@@ -84,6 +105,18 @@ func (s *berkasStatis) hitungSidik(b *berkas, f *os.File) string {
 	}
 	isi := hex.EncodeToString(h.Sum(nil))
 	s.sidik.Store(b.nama, sidikBerkas{b.info.ModTime(), b.info.Size(), isi})
+	return isi
+}
+
+// versiPadat memadatkan berkas sekali saja per isinya.
+func (s *berkasStatis) versiPadat(b *berkas, f *os.File, sidik string) []byte {
+	if x, ok := s.padat.Load(b.nama); ok && x.(berkasPadat).sidik == sidik {
+		return x.(berkasPadat).isi
+	}
+	isi := padatkan(f)
+	if isi != nil {
+		s.padat.Store(b.nama, berkasPadat{sidik, isi})
+	}
 	return isi
 }
 
