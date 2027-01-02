@@ -86,6 +86,7 @@ type kunjungan struct {
 	pengguna *model.Pengguna // nil = belum masuk
 	hakAkun  *akun           // diisi muatAkun
 	sematan  []string        // alat yang disematkan dan masih boleh dipakai
+	dulu     bool            // diambil browser sebelum diklik: tidak boleh mengubah apa pun (dulu.go)
 }
 
 // muatAkun membaca hak akun ini dari database, sekali per permintaan.
@@ -116,7 +117,14 @@ func (g *gerbang) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	k := &kunjungan{w: w, r: r, sesi: g.penanda.buka(r)}
+	if diambilDulu(r) {
+		g.layaniDulu(k)
+		return
+	}
 	baca := r.Method == "GET" || r.Method == "HEAD"
+	if !baca && r.URL.Path != alamatKunjungan { // ada yang mungkin berubah: halaman yang sudah diambil lebih dulu dibuang browser
+		w.Header().Set("Clear-Site-Data", `"prefetchCache"`)
+	}
 	if r.Method == "POST" { // formulir yang dikerjakan Go: token CSRF diperiksa sebelum apa pun yang lain
 		if f := map[string]func(*kunjungan) error{"/masuk": g.prosesMasuk, "/siapkan": g.prosesSiapkan, "/keluar": g.prosesKeluar,
 			"/akun": g.prosesSandi}[r.URL.Path]; f != nil {
@@ -152,6 +160,9 @@ func (g *gerbang) kirimFormulir(k *kunjungan, f func(*kunjungan) error) {
 func (g *gerbang) cariFormulir(jalur string) (f func(*permintaan) error, endpoint, id string) {
 	if jalur == "/alat/sematkan" {
 		return g.prosesSematkan, "utama.sematkan_alat", ""
+	}
+	if jalur == alamatKunjungan {
+		return g.prosesKunjungan, "", ""
 	}
 	if c := alamatBuka.FindStringSubmatch(jalur); c != nil {
 		return g.prosesBukaLokasi, "utama.buka_lokasi", c[1]
@@ -241,6 +252,9 @@ func (g *gerbang) jaga(k *kunjungan) error {
 			return err
 		}
 	}
+	if alat := g.alatDi(k.r.URL.Path); alat != "" && k.r.Method == "GET" && !k.dulu {
+		k.r = k.r.WithContext(context.WithValue(k.r.Context(), kunciCatat{}, func() { g.catatKunjungan(k, alat) }))
+	}
 	g.kirimPython(k, nil)
 	return nil
 }
@@ -277,16 +291,24 @@ func (g *gerbang) hak(k *kunjungan) (int, error) {
 			!strings.HasPrefix(jalur, "/pengaturan/perangkat/") { // perangkat ponsel milik masing-masing akun
 		return http.StatusForbidden, nil
 	}
-	for _, x := range g.ket.Alat {
-		if diBawah(jalur, x.Awalan) {
-			a, err := g.muatAkun(k)
-			if err != nil || a.boleh(x.ID) {
-				return 0, err
-			}
-			return http.StatusForbidden, nil
+	if alat := g.alatDi(jalur); alat != "" {
+		a, err := g.muatAkun(k)
+		if err != nil || a.boleh(alat) {
+			return 0, err
 		}
+		return http.StatusForbidden, nil
 	}
 	return 0, nil
+}
+
+// alatDi = id alat pemilik alamat ini, kosong bila bukan halaman alat.
+func (g *gerbang) alatDi(jalur string) string {
+	for _, x := range g.ket.Alat {
+		if diBawah(jalur, x.Awalan) {
+			return x.ID
+		}
+	}
+	return ""
 }
 
 func diBawah(jalur, awalan string) bool {

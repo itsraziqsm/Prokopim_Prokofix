@@ -208,10 +208,6 @@ func pasangan(d [][2]string) []any {
 }
 
 func (g *gerbang) halamanPengaturan(p *permintaan) error {
-	judul := map[string]string{}
-	for _, t := range p.kat.TabPengaturan {
-		judul[t[0]] = t[1]
-	}
 	tab := p.kueri["tab"]
 	if baru, lama := p.kat.TabLama[tab]; lama {
 		return g.keHalaman(p, "utama.pengaturan", map[string]any{"tab": baru})
@@ -239,18 +235,18 @@ func (g *gerbang) halamanPengaturan(p *permintaan) error {
 	if err != nil {
 		return err
 	}
-	if judul[tab] != "" {
+	if p.kat.judulTab(tab) != "" {
 		p.sesi.pasang(sesiTab, tab)
 	} else {
 		tab = p.sesi.teks(sesiTab)
 		if baru, lama := p.kat.TabLama[tab]; lama { // sesi yang masih mengingat nama tab lama
 			tab = baru
 		}
-		if judul[tab] == "" {
+		if p.kat.judulTab(tab) == "" {
 			tab = tabBawaan
 		}
 	}
-	return g.kirim(p, "pengaturan/index.html", map[string]any{"tab": tab, "daftar_tab": pasangan(p.kat.TabPengaturan), "judul_tab": judul[tab],
+	return g.kirim(p, "pengaturan/index.html", map[string]any{"tab": tab, "daftar_tab": pasangan(p.kat.TabPengaturan), "judul_tab": p.kat.judulTab(tab),
 		"tab_sub": p.kat.TabSub, "jumlah": jumlah, "perangkat_ponsel": ponsel, "ada_absensi_os": p.kat.modul(logOs) != nil, "simpan_otomatis": otomatis == "1",
 		"perlu_cadangan": p.a.admin && perluCadangan(g.ket.Instance, time.Now())})
 }

@@ -147,6 +147,7 @@ func kirimHTML(w http.ResponseWriter, kode int, nonce, html string, https, sudah
 	h.Set("Content-Security-Policy", kebijakanIsi(nonce, https))
 	if sudahMasuk {
 		h.Set("Cache-Control", "no-store") // tombol Kembali setelah keluar tidak menampilkan data lagi
+		h.Set(headerAturan, sumberAturan)
 	}
 	pasangKeamanan(h, https)
 	h.Set("Content-Length", fmt.Sprint(len(html)))

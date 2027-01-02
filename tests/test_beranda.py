@@ -1,5 +1,5 @@
 """Uji Beranda, sidebar baru (Direktori + Favorit), halaman Arsip & Panduan, dan data di baliknya
-(inti/berkas.go, inti/halaman.go; kunjungan alat: app/alat_pengguna.py)."""
+(inti/berkas.go, inti/halaman.go; kunjungan alat: inti/dulu.go)."""
 import re
 import unittest
 from html import escape

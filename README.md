@@ -230,6 +230,9 @@ npm run build:js       # gabung sekali sebelum commit
   Pengaturan › Tampilan.
 - **Alt+Shift+N** = buat baru: di halaman alat langsung formulir baru alat itu; di halaman lain muncul pilihan
   (Kegiatan Lembur, Materi Podcast, Seragamkan Berita).
+- **Perpindahan halaman**: halaman baru muncul di atas yang lama tanpa jeda kosong; di Pengaturan hanya isi tab yang berganti. Di
+  Chrome/Edge, halaman sudah diambil saat kursor berhenti di tautannya atau saat tautan mulai ditekan. Pengambilan itu tidak mengubah
+  apa pun di server (`inti/dulu.go`). Browser lain berpindah halaman seperti biasa.
 - **Notifikasi pop-up** di kanan atas: melayang di atas halaman, menutup sendiri, berhenti saat disorot.
   Dari server: `flash("Pesan", "sukses" | "info" | "galat")`. Dari JavaScript: `notifikasi("Pesan", "sukses")`.
 - **Halaman masuk**: formulir 60% kiri, gambar 40% kanan, satu layar tanpa scroll.

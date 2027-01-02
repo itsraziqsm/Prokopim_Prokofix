@@ -204,3 +204,13 @@ func bukaSandi(t string) string {
 	}
 	return b.String()
 }
+
+// judulTab = judul tab Pengaturan, kosong bila tabnya tidak ada.
+func (k *katalog) judulTab(id string) string {
+	for _, t := range k.TabPengaturan {
+		if t[0] == id {
+			return t[1]
+		}
+	}
+	return ""
+}
